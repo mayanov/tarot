@@ -123,7 +123,9 @@ const isPricePart = (s: string) => /^(Rp|\$)\s?[\d.,]/i.test(s.trim());
 const nameParts = (b: Booking) => (b.serviceName || '').split(/\s+[·—]\s+/).map((p) => p.trim()).filter(Boolean);
 
 /** the service on its own: "Chat", "Call", "3-Card Spread" */
-export const serviceTitle = (b: Booking) => SERVICE_NAME[b.serviceId] || nameParts(b)[0] || b.serviceId || '—';
+// (a Special Edition is named by its reading alone, "New Year Reading": the words "Special
+// Edition" only head its group in tables and filters, see serviceGroup)
+export const serviceTitle = (b: Booking) => (b.serviceId === 'special' ? subServiceOf(b) : SERVICE_NAME[b.serviceId] || nameParts(b)[0] || b.serviceId || '—');
 
 // For tables, a booking as a service and what was picked within it. Some services are
 // kinds of one: the written readings are Email, and Pay as you like and the Special
@@ -188,7 +190,7 @@ export const packageEn = (p: string) => p
 export const packageOf = (b: Booking) => nameParts(b).slice(1).filter((p) => !isPricePart(p)).map(packageEn).join(' · ');
 
 /** "Chat · 3 questions", "Meetup · 2 h", "Live Session" (the price lives in its own column) */
-export const serviceLabel = (b: Booking) => [serviceTitle(b), packageOf(b)].filter(Boolean).join(' · ');
+export const serviceLabel = (b: Booking) => (b.serviceId === 'special' ? serviceTitle(b) : [serviceTitle(b), packageOf(b)].filter(Boolean).join(' · '));
 
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 

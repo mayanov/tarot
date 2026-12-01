@@ -153,7 +153,7 @@ export function readingTodo(b: Booking, now: number): Todo | null {
     const left = c.due - now;
     return {
         b, kind: 'reading', at: c.due, title,
-        detail: [chat ? pkg || 'Chat' : serviceTitle(b) + (pkg ? ` · ${pkg}` : ''), amountLabel(b), `due ${whenLabel(c.due, now)}`].filter(Boolean).join(' · '),
+        detail: [chat ? pkg || 'Chat' : serviceLabel(b), amountLabel(b), `due ${whenLabel(c.due, now)}`].filter(Boolean).join(' · '),
         pill: left <= 0 ? `${spanLabel(-left)} late` : `${spanLabel(left)} left`,
         tone: left <= 0 ? 'late' : left < soonMs(b.serviceId) ? 'soon' : 'calm',
     };
