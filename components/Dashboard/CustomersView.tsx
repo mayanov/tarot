@@ -182,8 +182,8 @@ const CustomersView: React.FC = () => {
     const spentLabel = (c: Customer) => moneyLabel(c.paid) || '—';
     const owedLabel = (c: Customer) => moneyLabel(c.owed);
     // where they booked, in their details only (the list has the Indonesia / Global switch)
-    const MarketTag: React.FC<{ c: Customer }> = ({ c }) => (
-        <span className={`ml-1.5 text-[0.65rem] font-normal ${c.markets.length > 1 ? 'text-lilac' : 'text-text-subtle'}`}>
+    const MarketTag: React.FC<{ c: Customer; className?: string }> = ({ c, className = 'ml-1.5 text-[0.65rem] font-normal' }) => (
+        <span className={`${className} ${c.markets.length > 1 ? 'text-lilac' : 'text-text-subtle'}`}>
             {[...c.markets].sort((a) => (a === 'ID' ? -1 : 1)).map((m) => (m === 'ID' ? 'ID' : 'Global')).join(' · ')}
         </span>
     );
@@ -311,13 +311,23 @@ const CustomersView: React.FC = () => {
                     if (sent) { const p = dayParts(sent); return { label: b.serviceId === 'chat' ? 'Answered' : 'Sent', text: `${p.wk} ${p.n} ${p.mon}` }; }
                     return null;
                 };
+                // date of birth, as given on their newest booking that has one (with their age today)
+                const dob = [...selected.bookings].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+                    .map((b) => (b.dob || '').slice(0, 10)).find((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+                const birth = dob ? (() => {
+                    const [y, m, d] = dob.split('-').map(Number);
+                    const now = new Date();
+                    const age = now.getFullYear() - y - (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d) ? 1 : 0);
+                    return { text: new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), age };
+                })() : null;
                 return (
                     <Dialog size="lg" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`}
-                        eyebrow={<span title="Customer id">{selected.clientId}</span>}
-                        title={<span className="inline-flex items-center gap-3"><span className="grid place-items-center w-10 h-10 shrink-0 rounded-full bg-lilac/15 text-lilac font-bold tracking-[-0.01em] text-base">{initials}</span><span>{nameOf(selected)}<MarketTag c={selected} /></span></span>}
+                        eyebrow={<><span title="Customer id">{selected.clientId}</span> · <MarketTag c={selected} className="" /></>}
+                        title={<span className="inline-flex items-center gap-3"><span className="grid place-items-center w-10 h-10 shrink-0 rounded-full bg-lilac/15 text-lilac font-bold tracking-[-0.01em] text-base">{initials}</span><span>{nameOf(selected)}</span></span>}
                         subtitle={`Customer since ${fmtDate(selected.since)}`}>
-                        {/* how to reach them */}
-                        <Section className="shrink-0" title="Contact">
+                        {/* who they are and how to reach them */}
+                        <Section className="shrink-0" title="Details">
+                            {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
                             {/* the number, and beside it the button that opens a chat */}
                             {selected.phone && <KV label="WhatsApp">
                                 <span className="tabular-nums">{fmtPhone(selected.phone)}</span>
