@@ -419,7 +419,7 @@ const CustomersView: React.FC = () => {
                         )}
                         </div>
                         {/* everything they've booked, newest first */}
-                        <Section title="Booking history" aside={<span className="text-[11px] text-text-subtle">by booking date, newest first</span>}
+                        <Section title="Booking history"
                             className="flex-1 min-w-0 md:min-h-0 flex flex-col !pb-0 border-t border-adm-line md:border-t-0">
                             <div className="flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pb-4 space-y-4" data-lenis-prevent>
                                 {months.map((m) => (
