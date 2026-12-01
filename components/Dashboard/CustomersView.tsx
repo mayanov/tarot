@@ -333,7 +333,7 @@ const CustomersView: React.FC = () => {
                         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden" data-lenis-prevent>
                         <div className="md:w-[26rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
                         {/* who they are and how to reach them */}
-                        <Section className="shrink-0" title="Details">
+                        <Section className="shrink-0 [&>div>span:last-child]:font-medium" title="Details">
                             {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
                             {/* the number, and beside it the button that opens a chat */}
                             {selected.phone && <KV label="WhatsApp">
@@ -431,23 +431,23 @@ const CustomersView: React.FC = () => {
                                                 return (
                                                     <li key={b.id}>
                                                         <button type="button" onClick={() => setOpenBooking(b.id)}
-                                                            className="w-full flex items-start gap-3.5 rounded-lg px-2 py-3 -mx-2 text-left hover:bg-adm-hover transition-colors">
+                                                            className="w-full flex items-start gap-3 rounded-lg px-2 py-2.5 -mx-2 text-left hover:bg-adm-hover transition-colors">
                                                             {/* booked on: a small calendar stub */}
-                                                            <span className={`w-11 shrink-0 rounded-lg border text-center leading-none py-1.5 ${off ? 'border-dashed border-red-400/60 bg-red-500/[0.05]' : 'border-adm-line'}`} title="Booked on">
-                                                                <span className="block text-[17px] font-bold tabular-nums text-text-light">{p ? p.n : '–'}</span>
-                                                                <span className="block mt-1 text-[10.5px] uppercase tracking-wider text-text-subtle">{p ? p.mon : ''}</span>
+                                                            <span className={`w-10 shrink-0 rounded-md border text-center leading-none py-1 ${off ? 'border-dashed border-red-400/60 bg-red-500/[0.05]' : 'border-adm-line'}`} title="Booked on">
+                                                                <span className="block text-[14px] font-semibold tabular-nums text-text-light">{p ? p.n : '–'}</span>
+                                                                <span className="block mt-0.5 text-[9.5px] uppercase tracking-wider text-text-subtle">{p ? p.mon : ''}</span>
                                                             </span>
                                                             <span className="min-w-0 flex-1">
                                                                 <span className="flex items-baseline justify-between gap-3">
-                                                                    <span className={`text-[14px] font-medium truncate ${off ? 'text-text-subtle' : 'text-text-light'}`}>{serviceLabel(b)}</span>
-                                                                    <span className={`text-[14px] font-semibold tabular-nums whitespace-nowrap ${off ? 'text-text-subtle line-through decoration-1' : 'text-text-light'}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
+                                                                    <span className={`text-[13.5px] truncate ${off ? 'text-text-subtle' : 'text-text-light'}`}>{serviceLabel(b)}</span>
+                                                                    <span className={`text-[13.5px] tabular-nums whitespace-nowrap ${off ? 'text-text-subtle line-through decoration-1' : 'text-text-light'}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
                                                                 </span>
-                                                                <span className="mt-1 flex items-baseline justify-between gap-3 text-[12.5px]">
+                                                                <span className="mt-0.5 flex items-baseline justify-between gap-3 text-[12px]">
                                                                     <span className="text-text-subtle tabular-nums truncate">{second ? <>{second.label} <span className={off ? '' : 'text-text-light'}>{second.text}</span></> : null}</span>
                                                                     <span className={`whitespace-nowrap ${st.cls}`}>{st.word}</span>
                                                                 </span>
                                                                 {(b.question || b.adminNote) && (
-                                                                    <span className={`mt-1.5 block text-[12.5px] text-text-subtle line-clamp-2 ${b.question ? 'font-serif italic' : ''}`}>{b.question ? `“${b.question}”` : b.adminNote}</span>
+                                                                    <span className={`mt-1 block text-[12px] text-text-subtle line-clamp-2 ${b.question ? 'font-serif italic' : ''}`}>{b.question ? `“${b.question}”` : b.adminNote}</span>
                                                                 )}
                                                             </span>
                                                         </button>
