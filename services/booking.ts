@@ -64,6 +64,7 @@ export interface Booking extends BookingInput {
   doneAt?: string | null; // when it was marked done (a reading sent, a session held)
   paidAt?: string; // when it was first marked paid (an order's delivery clock starts there)
   cancelReason?: 'unpaid' | 'closed' | 'failed' | null; // 'unpaid': not paid within the hour
+  autoDoneAt?: string | null; // a session marked done by itself, 30 min after it ended
   extraFor?: string; // extra time on a session (its ref): a record of its own, with its own price
   extraMinutes?: number;
   holdOnly?: boolean; // a slot held while it's paid for online, not a booking yet

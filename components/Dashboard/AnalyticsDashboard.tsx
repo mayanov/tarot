@@ -3,7 +3,7 @@ import EmptyState from './ui/EmptyState';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
-import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell } from 'lucide-react';
+import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell, BookOpen } from 'lucide-react';
 import { getMockAnalyticsData, DailyVisit, UserLocation, UserDevice, AnalyticsSummary, ServicePerformance, WhatsAppClicks, FormFunnels, Journey } from '../../services/mockAnalytics';
 import { FaWhatsapp } from 'react-icons/fa';
 import { initGoogleAPI, loginToGoogle, fetchGA4Data, resetAnalytics, undoAnalyticsReset } from '../../services/ga4';
@@ -11,6 +11,7 @@ import BookingsView from './BookingsView';
 import EventsView from './EventsView';
 import ServiceFunnel from './ServiceFunnel';
 import RevenueView from './RevenueView';
+import OrderRulesView from './OrderRulesView';
 import CustomersView from './CustomersView';
 import { OPEN_CUSTOMER } from './lib/nav';
 import NotificationsView from './NotificationsView';
@@ -33,7 +34,7 @@ interface AnalyticsDashboardProps {
 
 // Sidebar nav, grouped by purpose and ordered most-used first (day-to-day
 // operations → money → insights → admin). Data-driven so it stays tidy.
-type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events';
+type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events' | 'rules';
 // Grouped by the job each page is for, each group with its own colour (lib/sections):
 // the day's work first, then money, people, the website, admin. A hover hint says what
 // each page is for.
@@ -55,6 +56,7 @@ const NAV_GROUPS: { label: string; tone: Tone; items: { id: View; name: string; 
         { id: 'events', name: 'Events', hint: "What the site's Events section shows", icon: Sparkles },
     ] },
     { label: 'Admin', tone: 'admin', items: [
+        { id: 'rules', name: 'Order rules', hint: 'What happens to bookings by itself', icon: BookOpen },
         { id: 'users', name: 'Manage users', hint: 'Who can sign in here', icon: Users },
     ] },
 ];
@@ -532,6 +534,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     <SalesView />
                 ) : activeView === 'revenue' ? (
                     <RevenueView />
+                ) : activeView === 'rules' ? (
+                    <OrderRulesView />
                 ) : activeView === 'customers' ? (
                     <CustomersView />
                 ) : activeView === 'users' ? (

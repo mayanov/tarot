@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './ui/EmptyState';
-import { ChevronLeft, ChevronRight, Plus, ArrowRight, Pencil, Mail, StickyNote, Check, RefreshCcw, CalendarDays, Send, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, ArrowRight, Pencil, Mail, StickyNote, Check, RefreshCcw, CalendarDays, Send, Wallet, Info } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import Dialog, { DialogIconButton, Section, KV } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
@@ -19,6 +19,7 @@ import { sameCustomer, normPhone as waNumber, moneyLabel, type Money } from './l
 import { openCustomerOf } from './lib/nav';
 import { replyLink } from './lib/reply';
 import { colorFor } from './lib/serviceColor';
+import { bookingRules } from './lib/orderRules';
 import { readingTodo, orderTodo, type Todo } from './lib/notifications';
 import { isSessionTitle, nameFromTitle, entryMinutes, serviceFromTitle, matchCustomers } from './lib/calendarEntry';
 
@@ -1806,6 +1807,17 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         </ol>
                                     )}
                                     {next && <div className="mt-4">{next}</div>}
+                                    {/* the rules that apply to it (what happens by itself), see Order rules */}
+                                    {(() => {
+                                        const rules = bookingRules(b, now);
+                                        return rules.length > 0 && (
+                                            <ul className="mt-4 space-y-1.5 rounded-xl bg-adm-hover px-3.5 py-3 text-[12.5px] leading-snug text-text-subtle" aria-label="Rules for this booking">
+                                                {rules.map((r) => (
+                                                    <li key={r} className="flex items-start gap-2"><Info size={13} className="mt-[2px] shrink-0 text-lilac" aria-hidden />{r}</li>
+                                                ))}
+                                            </ul>
+                                        );
+                                    })()}
                                 </Section>
                             )}
 
