@@ -55,6 +55,35 @@ const marketOf = (b: Booking): Market => (b.market === 'ID' ? 'ID' : 'Global');
 // a rough rate, never shown or used for any total
 const ORDER_RATE = 16_000;
 
+/** What they book: one bar split by service (each part its share, in the service's colour)
+ *  and one line under it: the most booked, or the part under the pointer (or tapped) */
+const TasteBar: React.FC<{ items: { name: string; n: number; color: string }[] }> = ({ items }) => {
+    const [on, setOn] = useState<number | null>(null);
+    const total = items.reduce((t, x) => t + x.n, 0);
+    const pct = (n: number) => Math.round((n / total) * 100);
+    const shown = items[on ?? 0];
+    return (
+        <div onMouseLeave={() => setOn(null)}>
+            <div className="flex h-3 gap-0.5" role="list" aria-label="Bookings by service">
+                {items.map((x, i) => (
+                    <button key={x.name} type="button" role="listitem" aria-label={`${x.name}: ${x.n} (${pct(x.n)}%)`}
+                        onMouseEnter={() => setOn(i)} onFocus={() => setOn(i)} onClick={() => setOn(i)}
+                        className={`h-full first:rounded-l-full last:rounded-r-full transition-opacity ${on != null && on !== i ? 'opacity-35' : ''}`}
+                        style={{ flexGrow: x.n, flexBasis: 0, background: x.color }} />
+                ))}
+            </div>
+            {shown && (
+                <p className="mt-2 flex items-center gap-1.5 text-[14px] min-w-0">
+                    <span className="w-2 h-2 shrink-0 rounded-full" style={{ background: shown.color }} aria-hidden />
+                    {on == null && items.length > 1 && <span className="text-text-subtle">Mostly</span>}
+                    <span className="truncate text-text-light font-medium">{shown.name}</span>
+                    <span className="tabular-nums text-text-subtle whitespace-nowrap">· {shown.n} · {pct(shown.n)}%</span>
+                </p>
+            )}
+        </div>
+    );
+};
+
 const CustomersView: React.FC = () => {
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(true);
@@ -392,29 +421,7 @@ const CustomersView: React.FC = () => {
                         {/* what they come for: each service, how often (cancelled ones left out), most first */}
                         {tastes.length > 0 && (
                             <Section className="shrink-0 md:!px-7 md:!py-5" title="What they book">
-                                {/* one bar split by service, each part its share, in the service's colour;
-                                    the names and counts on a line or two under it */}
-                                {(() => {
-                                    const total = tastes.reduce((t, [, k]) => t + k, 0);
-                                    return (<>
-                                        <div className="flex h-3 gap-0.5 rounded-full overflow-hidden" role="img"
-                                            aria-label={tastes.map(([name, n]) => `${name} ${n}`).join(', ')}>
-                                            {tastes.map(([name, n]) => (
-                                                <div key={name} className="h-full first:rounded-l-full last:rounded-r-full" title={`${name} · ${n} (${Math.round((n / total) * 100)}%)`}
-                                                    style={{ flexGrow: n, flexBasis: 0, background: colorFor(svcOf.get(name) || '') }} />
-                                            ))}
-                                        </div>
-                                        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[14px]">
-                                            {tastes.map(([name, n]) => (
-                                                <li key={name} className="inline-flex items-center gap-1.5 min-w-0">
-                                                    <span className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(svcOf.get(name) || '') }} aria-hidden />
-                                                    <span className="truncate text-text-light">{name}</span>
-                                                    <span className="tabular-nums text-text-subtle">{n}</span>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </>);
-                                })()}
+                                <TasteBar items={tastes.map(([name, n]) => ({ name, n, color: colorFor(svcOf.get(name) || '') }))} />
                             </Section>
                         )}
                         </div>
