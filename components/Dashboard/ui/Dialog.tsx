@@ -25,7 +25,10 @@ export const Dialog: React.FC<{
     label?: string;                // for screen readers when the title isn't plain text
     accent?: string;               // a colour to tint the header with (a booking's service)
     hero?: React.ReactNode;        // the big fact under the title (a session's time)
-}> = ({ onClose, title, eyebrow, subtitle, actions, footer, size = 'md', children, label, accent, hero }) => {
+    /** the content doesn't scroll as a whole: a part of it scrolls on its own (a customer's
+     *  booking history) while the rest stays put */
+    fixedBody?: boolean;
+}> = ({ onClose, title, eyebrow, subtitle, actions, footer, size = 'md', children, label, accent, hero, fixedBody }) => {
     const id = useRef(Symbol('dialog'));
     const close = useRef(onClose);
     close.current = onClose;
@@ -68,7 +71,7 @@ export const Dialog: React.FC<{
                         <DialogIconButton label="Close" onClick={onClose}><X size={18} /></DialogIconButton>
                     </div>
                 </header>
-                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-adm-line" data-lenis-prevent>
+                <div className={`flex-1 min-h-0 divide-y divide-adm-line ${fixedBody ? 'flex flex-col overflow-hidden' : 'overflow-y-auto overscroll-contain'}`} data-lenis-prevent>
                     {children}
                 </div>
                 {footer && <footer className="shrink-0 flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 py-3.5 border-t border-adm-line bg-adm-hover">{footer}</footer>}

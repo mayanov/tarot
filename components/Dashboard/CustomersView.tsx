@@ -312,12 +312,12 @@ const CustomersView: React.FC = () => {
                     return null;
                 };
                 return (
-                    <Dialog size="lg" onClose={() => setSelected(null)} label={`Customer ${selected.name}`}
+                    <Dialog size="lg" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`}
                         eyebrow={<>Customer <span className="font-normal normal-case tracking-normal" title="Client id">· {selected.clientId}</span></>}
                         title={<span className="inline-flex items-center gap-3"><span className="grid place-items-center w-10 h-10 shrink-0 rounded-full bg-lilac/15 text-lilac font-bold tracking-[-0.01em] text-base">{initials}</span><span>{nameOf(selected)}<MarketTag c={selected} /></span></span>}
                         subtitle={`Customer since ${fmtDate(selected.since)}`}>
                         {/* how to reach them */}
-                        <Section title="Contact" aside={selected.phone && (
+                        <Section className="shrink-0" title="Contact" aside={selected.phone && (
                             <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium bg-[#25D366] text-[#0b2e17] hover:bg-[#1fbe5b] transition-colors">
                                 <FaWhatsapp size={14} />Message
@@ -341,7 +341,7 @@ const CustomersView: React.FC = () => {
 
                         {/* their next session, the thing to know first */}
                         {next && (
-                            <Section title="Next session">
+                            <Section className="shrink-0" title="Next session">
                                 <button type="button" onClick={() => setOpenBooking(next.id)}
                                     className="group w-full flex items-center gap-3 rounded-xl border border-lilac/30 bg-lilac/[0.06] px-3.5 py-3 text-left hover:bg-lilac/10 transition-colors">
                                     <span className="grid place-items-center w-9 h-9 shrink-0 rounded-lg bg-lilac/15 text-lilac"><CalendarDays size={16} /></span>
@@ -354,7 +354,7 @@ const CustomersView: React.FC = () => {
                             </Section>
                         )}
 
-                        <Section title="Summary">
+                        <Section className="shrink-0" title="Summary">
                             <div className="grid grid-cols-3 gap-px rounded-xl overflow-hidden border border-adm-line bg-adm-line">
                                 <Stat label="Bookings" sub={selected.bookings.length > liveCount(selected) ? <span className="text-text-subtle">+{selected.bookings.length - liveCount(selected)} cancelled</span> : undefined}>{liveCount(selected)}</Stat>
                                 <Stat label="Paid">{spentLabel(selected)}</Stat>
@@ -363,11 +363,14 @@ const CustomersView: React.FC = () => {
                         </Section>
 
                         {/* everything they've booked, newest first, on one line down the side */}
-                        <Section title="Booking history" aside={<span className="text-[11px] text-text-subtle">by booking date, newest first</span>}>
-                            <div className="space-y-4">
+                        {/* the one part that scrolls; everything above it stays put */}
+                        <Section title="Booking history" aside={<span className="text-[11px] text-text-subtle">by booking date, newest first</span>}
+                            className="flex-1 min-h-0 flex flex-col !pb-0">
+                            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pb-4 space-y-4" data-lenis-prevent>
                                 {months.map((m) => (
                                     <div key={m.key}>
-                                        <div className="mb-1 text-[12px] font-medium text-text-subtle">{m.label}</div>
+                                        {/* the month stays at the top while its bookings scroll under it */}
+                                        <div className="sticky top-0 z-10 -mx-1 px-1 py-1 bg-surface-1 text-[12px] font-medium text-text-subtle">{m.label}</div>
                                         <ol className="divide-y divide-adm-line">
                                             {m.items.map((b) => {
                                                 const amt = amountForBooking(b);
