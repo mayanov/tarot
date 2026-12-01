@@ -1,7 +1,7 @@
 import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
 import Segmented from './ui/Segmented';
-import { FilterBar } from './ui/Filters';
+import { FilterBar, ViewTabs } from './ui/Filters';
 import DateRangeMenu, { daysAgoISO, quickRangeOf } from './ui/DateRangeMenu';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { colorFor } from './lib/serviceColor';
@@ -71,6 +71,8 @@ const RevenueView: React.FC = () => {
     const [to, setTo] = useState('');
     // by day or by week: picked from the range's length unless chosen on the chart
     const [granPick, setGranPick] = useState<Gran | null>(null);
+    // which market the report shows: Indonesia (rupiah) or Global (dollars), one at a time
+    const [mkt, setMkt] = useState<Currency>('IDR');
 
     const load = async () => {
         setLoading(true); setError('');
@@ -292,8 +294,6 @@ const RevenueView: React.FC = () => {
             </svg>
         );
     };
-    // a currency's heading inside a card that shows both
-    const CurHead = ({ c }: { c: Currency }) => <h3 className="text-[11px] font-semibold text-text-subtle mb-2">{curName(c)}</h3>;
     const Seg = <T extends string>(p: { value: T; options: { id: T; label: string }[]; onChange: (v: NoInfer<T>) => void }) => <Segmented size="sm" {...p} />;
 
     // Most booked: each service by how many paid bookings it had in the range, both markets
@@ -320,7 +320,7 @@ const RevenueView: React.FC = () => {
             <PageHeader
                 title="Money report"
                 tone="money"
-                note="Bookings marked paid (cancelled left out), counted on the day they were ordered. Rupiah and dollars are kept apart, never added together. Marking payments is under Sales; who your customers are is under Customers."
+                note="Bookings marked paid (cancelled left out), counted on the day they were ordered. Indonesia (rupiah) and Global (dollars) each on their own tab, never added together. Marking payments is under Sales; who your customers are is under Customers."
                 onRefresh={load}
                 refreshing={loading}
             />
@@ -330,140 +330,116 @@ const RevenueView: React.FC = () => {
             {initialLoading && <LoaderCard />}
 
             {!initialLoading && (<>
-            {/* the range, as the filters on Sales: a word and an arrow with a short menu,
-                on a line that stays under the top bar while scrolling */}
+            {/* Indonesia or Global (one market at a time, so rupiah and dollars never sit side by
+                side), and the range, as the filters on Sales; on a line that stays under the top
+                bar while scrolling */}
             <div className="sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 bg-bg-deep/85 backdrop-blur-md">
-                <FilterBar tabs={<span className="py-2.5 text-[13px] text-text-subtle">{rangeLabel(startISO, endISO)}</span>}>
+                <FilterBar tabs={<ViewTabs label="Which market" value={mkt} onChange={setMkt}
+                    options={[{ id: 'IDR', label: 'Indonesia' }, { id: 'USD', label: 'Global' }]} />}>
+                    <span className="text-[13px] text-text-subtle">{rangeLabel(startISO, endISO)}</span>
                     <DateRangeMenu from={from} to={to} active={quickRangeOf(from, to) !== 'Last 30 days'} icon={<CalendarDays size={15} className="mr-0.5" />}
                         onChange={(f, t) => { setFrom(f); setTo(t); setGranPick(null); }} />
                 </FilterBar>
             </div>
 
-            {/* a line per currency */}
+            {(() => {
+                const r = reports.find((x) => x.currency === mkt)!;
+                const m = booked[reports.indexOf(r)];
+                const c = r.customers;
+                const where = mkt === 'IDR' ? 'in Indonesia' : 'from abroad';
+                return (<>
             <StatStrip layout="four" stats={[
-                { label: 'Total revenue', lines: reports.map((r) => ({ key: r.currency, value: fmtMoney(r.total, r.currency), })) },
-                { label: 'Paid bookings', lines: reports.map((r) => ({ key: r.currency, value: String(r.count), note: r.currency === 'IDR' ? 'in Rp' : 'in $' })) },
-                { label: 'Avg order', lines: reports.map((r) => ({ key: r.currency, value: fmtMoney(r.avg, r.currency), })) },
-                { label: `Best ${gran}`, lines: reports.map((r) => ({ key: r.currency, value: fmtMoney(r.best.value, r.currency), note: r.best.value > 0 ? r.best.label : undefined })) },
+                { label: 'Total revenue', lines: [{ key: r.currency, value: fmtMoney(r.total, r.currency) }] },
+                { label: 'Paid bookings', lines: [{ key: r.currency, value: String(r.count) }] },
+                { label: 'Avg order', lines: [{ key: r.currency, value: fmtMoney(r.avg, r.currency) }] },
+                { label: `Best ${gran}`, lines: [{ key: r.currency, value: fmtMoney(r.best.value, r.currency), note: r.best.value > 0 ? r.best.label : undefined }] },
             ]} />
 
-            {/* the money in the range, by day or week, stacked by service */}
+            {/* the money in the range, by day or week, and the last 12 months (this month
+                lighter, still going); each stacked by service */}
             <div className="grid gap-4 xl:grid-cols-2">
-                {reports.map((r) => (
-                    <Card key={r.currency} title="Money over time" currency={r.currency} figure={fmtMoney(r.total, r.currency)}
-                        note={<span>in this range</span>}
-                        extra={<Seg value={gran} options={[{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }]} onChange={setGranPick} />}>
-                        {r.total === 0 ? <Empty text={`No ${curName(r.currency).toLowerCase()} came in in this range.`} />
-                            : <>
-                                <Bars data={r.series} currency={r.currency} services={r.services} />
-                                <Legend items={r.earners} />
-                            </>}
-                    </Card>
-                ))}
-            </div>
-
-            {/* the last 12 months, this month lighter (still going) */}
-            <div className="grid gap-4 xl:grid-cols-2">
-                {reports.map((r) => (
-                    <Card key={r.currency} title="Last 12 months" currency={r.currency} figure={fmtMoney(r.thisMonth, r.currency)}
-                        note={<span>this month so far</span>}>
-                        {r.yearTotal === 0 ? <Empty text={`No ${curName(r.currency).toLowerCase()} in the last 12 months.`} /> : <>
-                            <Bars data={r.monthlySeries} currency={r.currency} services={r.services} soFar />
-                            <Legend items={r.services.map((id) => ({ id, amount: r.monthSvc.get(id) || 0 }))} />
+                <Card title="Money over time" figure={fmtMoney(r.total, r.currency)}
+                    note={<span>in this range</span>}
+                    extra={<Seg value={gran} options={[{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }]} onChange={setGranPick} />}>
+                    {r.total === 0 ? <Empty text={`Nothing paid ${where} in this range.`} />
+                        : <>
+                            <Bars data={r.series} currency={r.currency} services={r.services} />
+                            <Legend items={r.earners} />
                         </>}
-                    </Card>
-                ))}
+                </Card>
+                <Card title="Last 12 months" figure={fmtMoney(r.thisMonth, r.currency)}
+                    note={<span>this month so far</span>}>
+                    {r.yearTotal === 0 ? <Empty text={`Nothing paid ${where} in the last 12 months.`} /> : <>
+                        <Bars data={r.monthlySeries} currency={r.currency} services={r.services} soFar />
+                        <Legend items={r.services.map((id) => ({ id, amount: r.monthSvc.get(id) || 0 }))} />
+                    </>}
+                </Card>
             </div>
 
-            <div className="grid gap-4">
-                {/* A. most booked in the range: the services by their number of bookings (not
-                    money), Indonesia and Global side by side, each a donut and its ranking */}
+            {/* most booked in the range: the services by their number of bookings (not money),
+                a donut and its ranking; then who booked, and who spent most */}
+            <div className="grid gap-4 xl:grid-cols-3">
                 <Card title="Most booked">
-                    {booked.every((m) => !m.total) ? <Empty text="Nothing paid in this range." /> : (
-                        <div className="grid gap-x-10 gap-y-8 xl:grid-cols-2">
-                            {booked.filter((m) => m.total).map((m) => (
-                                <div key={m.market} className="min-w-0">
-                                    <h3 className="text-[11px] font-semibold text-text-subtle mb-2">{m.market}</h3>
-                                    <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-8">
-                                        <div className="shrink-0 self-center">
-                                            <Donut slices={m.rows.map((x) => ({ share: x.share, color: x.color }))}
-                                                label={`${m.market}: ${m.rows.map((x) => `${x.name} ${x.count} ${x.count === 1 ? 'booking' : 'bookings'}`).join(', ')}`}
-                                                center={String(m.total)} sub={m.total === 1 ? 'booking' : 'bookings'} />
-                                        </div>
-                                        <table className="min-w-0 flex-1 text-[13px]">
-                                            <tbody>
-                                                {m.rows.map((x, i) => (
-                                                    <tr key={x.id} className="border-b border-adm-line last:border-0">
-                                                        <td className="py-2 pr-3 w-6 text-text-subtle tabular-nums">{i + 1}</td>
-                                                        <td className="py-2 pr-3">
-                                                            <span className="flex items-center gap-2 min-w-0">
-                                                                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: x.color }} />
-                                                                <span className="truncate text-text-light font-medium">{x.name}</span>
-                                                            </span>
-                                                        </td>
-                                                        <td className="py-2 pr-3 text-right text-text-light font-semibold tabular-nums whitespace-nowrap">{x.count} {x.count === 1 ? 'booking' : 'bookings'}</td>
-                                                        <td className="py-2 text-right text-text-subtle tabular-nums whitespace-nowrap">{Math.round(x.share * 100)}%</td>
-                                                    </tr>
-                                                ))}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            ))}
+                    {!m.total ? <Empty text="Nothing paid in this range." /> : (
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-8">
+                            <div className="shrink-0 self-center">
+                                <Donut slices={m.rows.map((x) => ({ share: x.share, color: x.color }))}
+                                    label={`${m.market}: ${m.rows.map((x) => `${x.name} ${x.count} ${x.count === 1 ? 'booking' : 'bookings'}`).join(', ')}`}
+                                    center={String(m.total)} sub={m.total === 1 ? 'booking' : 'bookings'} />
+                            </div>
+                            <table className="min-w-0 flex-1 text-[13px]">
+                                <tbody>
+                                    {m.rows.map((x, i) => (
+                                        <tr key={x.id} className="border-b border-adm-line last:border-0">
+                                            <td className="py-2 pr-3 w-6 text-text-subtle tabular-nums">{i + 1}</td>
+                                            <td className="py-2 pr-3">
+                                                <span className="flex items-center gap-2 min-w-0">
+                                                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: x.color }} />
+                                                    <span className="truncate text-text-light font-medium">{x.name}</span>
+                                                </span>
+                                            </td>
+                                            <td className="py-2 pr-3 text-right text-text-light font-semibold tabular-nums whitespace-nowrap">{x.count}</td>
+                                            <td className="py-2 text-right text-text-subtle tabular-nums whitespace-nowrap">{Math.round(x.share * 100)}%</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
                     )}
                 </Card>
-
-            </div>
-
-            {/* C. who booked: how many people, new or back again; and who spent most */}
-            <div className="grid gap-4 lg:grid-cols-2">
                 <Card title="Customers">
-                    {reports.every((r) => !r.count) ? <Empty text="Nothing paid in this range." /> : (
-                        <div className="space-y-6">
-                            {reports.filter((r) => r.count).map((r) => {
-                                const c = r.customers;
-                                return (
-                                    <div key={r.currency}>
-                                        <h3 className="text-[11px] font-semibold text-text-subtle mb-1">{r.currency === 'IDR' ? 'Indonesia' : 'Global'}</h3>
-                                        <div className="flex items-baseline gap-2">
-                                            <span className="text-[26px] font-bold tracking-[-0.02em] text-text-light tabular-nums">{c.all}</span>
-                                            <span className="text-[13px] text-text-subtle">{c.all === 1 ? 'person booked' : 'people booked'}</span>
-                                        </div>
-                                        <div className="mt-2 flex h-2 rounded-full overflow-hidden bg-adm-hover">
-                                            <span style={{ width: `${(c.fresh / c.all) * 100}%` }} className="bg-sec-people" />
-                                            <span style={{ width: `${(c.cameBack / c.all) * 100}%` }} className="bg-sec-money" />
-                                        </div>
-                                        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
-                                            <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sec-people" /><span className="font-semibold text-text-light tabular-nums">{c.fresh}</span><span className="text-text-subtle">new</span></span>
-                                            <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sec-money" /><span className="font-semibold text-text-light tabular-nums">{c.cameBack}</span><span className="text-text-subtle">came back</span></span>
-                                        </div>
-                                    </div>
-                                );
-                            })}
+                    {!r.count ? <Empty text="Nothing paid in this range." /> : (
+                        <div>
+                            <div className="flex items-baseline gap-2">
+                                <span className="text-[26px] font-bold tracking-[-0.02em] text-text-light tabular-nums">{c.all}</span>
+                                <span className="text-[13px] text-text-subtle">{c.all === 1 ? 'person booked' : 'people booked'}</span>
+                            </div>
+                            <div className="mt-2 flex h-2 rounded-full overflow-hidden bg-adm-hover">
+                                <span style={{ width: `${(c.fresh / c.all) * 100}%` }} className="bg-sec-people" />
+                                <span style={{ width: `${(c.cameBack / c.all) * 100}%` }} className="bg-sec-money" />
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+                                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sec-people" /><span className="font-semibold text-text-light tabular-nums">{c.fresh}</span><span className="text-text-subtle">new</span></span>
+                                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sec-money" /><span className="font-semibold text-text-light tabular-nums">{c.cameBack}</span><span className="text-text-subtle">came back</span></span>
+                            </div>
                         </div>
                     )}
                 </Card>
                 <Card title="Top customers">
-                    {reports.every((r) => !r.count) ? <Empty text="Nothing paid in this range." /> : (
-                        <div className="space-y-6">
-                            {reports.filter((r) => r.count).map((r) => (
-                                <div key={r.currency}>
-                                    <h3 className="text-[11px] font-semibold text-text-subtle mb-1">{r.currency === 'IDR' ? 'Indonesia' : 'Global'}</h3>
-                                    <ol className="divide-y divide-adm-line">
-                                        {r.top.map((t, i) => (
-                                            <li key={i} className="flex items-baseline justify-between gap-3 py-2 text-[13px]">
-                                                <span className="flex items-baseline gap-2.5 min-w-0"><span className="text-text-subtle tabular-nums w-3">{i + 1}</span><span className="truncate text-text-light font-medium">{t.name}</span></span>
-                                                <span className="tabular-nums font-semibold text-text-light whitespace-nowrap">{fmtMoney(t.amount, r.currency)}</span>
-                                            </li>
-                                        ))}
-                                    </ol>
-                                </div>
+                    {!r.count ? <Empty text="Nothing paid in this range." /> : (
+                        <ol className="divide-y divide-adm-line">
+                            {r.top.map((t, i) => (
+                                <li key={i} className="flex items-baseline justify-between gap-3 py-2 text-[13px]">
+                                    <span className="flex items-baseline gap-2.5 min-w-0"><span className="text-text-subtle tabular-nums w-3">{i + 1}</span><span className="truncate text-text-light font-medium">{t.name}</span></span>
+                                    <span className="tabular-nums font-semibold text-text-light whitespace-nowrap">{fmtMoney(t.amount, r.currency)}</span>
+                                </li>
                             ))}
-                        </div>
+                        </ol>
                     )}
                 </Card>
             </div>
+                </>);
+            })()}
             </>)}
 
             {loading && <p className="text-center text-sm text-text-subtle">Loading…</p>}
