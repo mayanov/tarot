@@ -1594,10 +1594,13 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     // no sessions at all today: a drawing instead of an empty grid, and when the next one is
                                     const next = calendarSessions.filter((b) => !b.extraFor && b.date > todayISO)
                                         .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))[0];
+                                    // (as tall as the calendar would be, so the panel keeps its place on the page)
                                     return (
-                                        <QuietDay
-                                            note={jobs.length ? 'A good day to catch up on what’s in To do.' : 'Nothing booked and nothing waiting. Enjoy the quiet.'}
-                                            next={next && <>Next session <b className="font-semibold text-text-light">{dayShort(next.date)} · {next.time}</b> · {nameOf(next, 'someone')}</>} />
+                                        <div ref={todayFitRef} className="flex flex-col items-center justify-center" style={{ minHeight: (endH - startH) * HOUR }}>
+                                            <QuietDay
+                                                note={jobs.length ? 'A good day to catch up on what’s in To do.' : 'Nothing booked and nothing waiting. Enjoy the quiet.'}
+                                                next={next && <>Next session <b className="font-semibold text-text-light">{dayShort(next.date)} · {next.time}</b> · {nameOf(next, 'someone')}</>} />
+                                        </div>
                                     );
                                 })() : (
                                 <div ref={todayFitRef} className="relative" style={{ height: (endH - startH) * HOUR }}>
