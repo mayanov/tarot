@@ -9,7 +9,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronRight } from 'lucide-react';
 import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
-import { amountForBooking, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf } from './lib/format';
+import { amountForBooking, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf } from './lib/format';
 import { extractPhone, normPhone, extractEmail, contactTokens, groupBookings, moneyLabel, type Money } from './lib/customers';
 import { firstNameKey } from './lib/calendarEntry';
 import { OPEN_CUSTOMER, takePendingCustomer } from './lib/nav';
@@ -314,12 +314,7 @@ const CustomersView: React.FC = () => {
                 // date of birth, as given on their newest booking that has one (with their age today)
                 const dob = [...selected.bookings].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
                     .map((b) => (b.dob || '').slice(0, 10)).find((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
-                const birth = dob ? (() => {
-                    const [y, m, d] = dob.split('-').map(Number);
-                    const now = new Date();
-                    const age = now.getFullYear() - y - (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d) ? 1 : 0);
-                    return { text: new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), age };
-                })() : null;
+                const birth = birthOf(dob);
                 return (
                     <Dialog size="lg" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`}
                         eyebrow={<><span title="Customer id">{selected.clientId}</span> · <MarketTag c={selected} className="" /></>}

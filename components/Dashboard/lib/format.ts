@@ -279,3 +279,13 @@ export const spanLabel = (ms: number) => {
     const d = Math.floor(h / 24), rest = h % 24;
     return rest ? `${d} d ${rest} h` : `${d} d`;
 };
+
+/** a date of birth ('YYYY-MM-DD') in words, with the age today: { text: '12 Mar 1995', age: 31 } (null if none) */
+export const birthOf = (dob?: string | null) => {
+    const d0 = (dob || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d0)) return null;
+    const [y, m, d] = d0.split('-').map(Number);
+    const now = new Date();
+    const age = now.getFullYear() - y - (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d) ? 1 : 0);
+    return { text: new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), age };
+};
