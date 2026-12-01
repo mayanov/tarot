@@ -319,8 +319,7 @@ const CustomersView: React.FC = () => {
                 return (
                     <Dialog size="lg" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`}
                         eyebrow={<><span title="Customer id">{selected.clientId}</span> · <MarketTag c={selected} className="" /></>}
-                        title={<span className="inline-flex items-center gap-3"><span className="grid place-items-center w-10 h-10 shrink-0 rounded-full bg-lilac/15 text-lilac font-bold tracking-[-0.01em] text-base">{initials}</span><span>{nameOf(selected)}</span></span>}
-                        subtitle={`Customer since ${fmtDate(selected.since)}`}>
+                        title={<span className="inline-flex items-center gap-3"><span className="grid place-items-center w-10 h-10 shrink-0 rounded-full bg-lilac/15 text-lilac font-bold tracking-[-0.01em] text-base">{initials}</span><span>{nameOf(selected)}</span></span>}>
                         {/* who they are and how to reach them */}
                         <Section className="shrink-0" title="Details">
                             {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
@@ -334,6 +333,8 @@ const CustomersView: React.FC = () => {
                             </KV>}
                             {selected.email && <KV label="Email"><a href={`mailto:${selected.email}`} className="text-lilac hover:underline break-all">{selected.email}</a></KV>}
                             {!selected.phone && !selected.email && <p className="text-sm text-text-subtle">No contact saved.</p>}
+                            {selected.since && <KV label="Customer since"><span className="tabular-nums">{fmtDate(selected.since)}</span></KV>}
+                            {selected.lastSeen && <KV label="Last booking"><span className="tabular-nums">{fmtDate(selected.lastSeen)}</span></KV>}
                             {/* different names on the same number or email: kept apart, shown here */}
                             {shared.length > 0 && (
                                 <p className="mt-2 text-xs text-text-subtle">
