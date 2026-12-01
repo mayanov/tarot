@@ -3,6 +3,7 @@ import { ShoppingBag, ChevronLeft, ChevronRight, Plus, ArrowRight, Pencil, Mail,
 import { FaWhatsapp } from 'react-icons/fa';
 import Dialog, { DialogIconButton, Section, KV } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
+import { useFitRoom, fitHour } from './lib/useFitHour';
 import Button, { IconButton, SOFT_BTN } from './ui/Button';
 import Card from './ui/Card';
 import { FilterBar, ViewTabs } from './ui/Filters';
@@ -92,8 +93,7 @@ const fmtHour = (h: number) => `${String(h).padStart(2, '0')}:00`;
 // Grid window: covers all bookable starts (11:00–19:30) and their durations (sessions end by 20:00).
 const DAY_START = 10 * 60; // 10:00 AM
 const DAY_END = 21 * 60;   // 9:00 PM
-const HOUR_H = 56; // px per hour
-const GRID_H = ((DAY_END - DAY_START) / 60) * HOUR_H;
+const GRID_HOURS = (DAY_END - DAY_START) / 60;
 const HOURS = Array.from({ length: (DAY_END - DAY_START) / 60 + 1 }, (_, i) => DAY_START / 60 + i);
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -604,7 +604,6 @@ const ScheduleKey: React.FC = () => (
 // One day of the calendar (Today, and the Schedule on a phone): hours down the side, each session a block
 // as tall as it lasts (the Schedule's colours: colour = service, style = status), her own
 // calendar entries next to them, and a line at the time it is now.
-const DAY_HOUR_H = 64; // px per hour
 const DayTimeline: React.FC<{
     iso: string; bookings: Booking[]; entries: CalEvent[]; now: number;
     onBooking: (id: string) => void; onEntry: (e: CalEvent) => void;
@@ -631,7 +630,10 @@ const DayTimeline: React.FC<{
     // the hours shown: 10:00–20:00, wider when something's earlier or later
     const from = Math.min(10 * 60, ...items.map((i) => Math.floor(i.start / 60) * 60));
     const to = Math.max(20 * 60, ...items.map((i) => Math.ceil(i.end / 60) * 60));
-    const y = (min: number) => ((min - from) / 60) * DAY_HOUR_H;
+    // an hour's height: the hours fill the screen down to its bottom (64px on a phone)
+    const [fitRef, room] = useFitRoom();
+    const hourH = fitHour(room, (to - from) / 60, 64);
+    const y = (min: number) => ((min - from) / 60) * hourH;
     const hours = Array.from({ length: (to - from) / 60 + 1 }, (_, i) => from + i * 60);
     // now, in Jakarta
     const jkt = new Date(now + 7 * 3_600_000);
@@ -641,7 +643,7 @@ const DayTimeline: React.FC<{
     return (
         <div className="px-3 pt-3 pb-4">
             {!sessions && <p className="px-1 pb-2 text-sm text-text-subtle">No sessions today.</p>}
-            <div className="relative" style={{ height: y(to) + 8 }}>
+            <div ref={fitRef} className="relative" style={{ height: y(to) + 8 }}>
                 {hours.map((h) => (
                     <div key={h} className="absolute left-0 right-0 flex items-start" style={{ top: y(h) }}>
                         <span className="w-11 shrink-0 -mt-[7px] pr-2 text-right text-[0.65rem] tabular-nums text-text-subtle">{toHHMM(h)}</span>
@@ -962,6 +964,11 @@ const TodayLine: React.FC<{ b: Booking; onOpen: () => void; children?: React.Rea
 // view 'detail': only one booking's details popup (openId), for another screen (Sales) to
 // open the same details as Orders and Schedule; onClosed when it's closed.
 const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail'; onOpen?: (v: 'calendar' | 'orders') => void; openId?: string; onClosed?: () => void; onCustomer?: () => void }> = ({ view: tab, onOpen, openId, onClosed, onCustomer }) => {
+    // the hours of Today's calendar and the Schedule's week fill the screen down to its bottom
+    const [todayFitRef, todayRoom] = useFitRoom();
+    const [weekFitRef, weekRoom] = useFitRoom(1280);
+    const HOUR_H = fitHour(weekRoom, GRID_HOURS, 56); // px per hour on the week
+    const GRID_H = GRID_HOURS * HOUR_H;
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -1320,7 +1327,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 {/* body: time gutter + 7 day columns */}
                                 <div ref={gridRef} className="grid relative select-none" style={{ gridTemplateColumns: '3.5rem repeat(7, minmax(0,1fr))' }}>
                                     {/* time gutter */}
-                                    <div className="relative" style={{ height: GRID_H }}>
+                                    <div ref={weekFitRef} className="relative" style={{ height: GRID_H }}>
                                         {HOURS.map((h) => (
                                             <div key={h} className="absolute right-2 -translate-y-1/2 text-[0.65rem] text-text-subtle tabular-nums" style={{ top: (h - DAY_START / 60) * HOUR_H }}>{fmtHour(h)}</div>
                                         ))}
@@ -1536,7 +1543,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const durOf = (s: Slot) => s.b?.durationMin || 60;
                 const startH = Math.min(9, ...todaySlots.map((s) => Math.floor(mins(s.at) / 60)));
                 const endH = Math.max(19, ...todaySlots.map((s) => Math.ceil((mins(s.at) + durOf(s)) / 60)));
-                const HOUR = 52;
+                const HOUR = fitHour(todayRoom, endH - startH, 52); // px per hour
                 const nowMin = mins(now);
                 const block = (s: Slot, placed: boolean) => {
                     const svc = s.b?.serviceId || (s.e ? serviceFromTitle(s.e.title) : '');
@@ -1582,7 +1589,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 <h2 className="flex items-baseline gap-2 text-[15px] font-semibold text-text-light">Today
                                     <span className="font-normal text-text-subtle">{parseISO(todayISO).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span></h2>
                                 <div className="mt-3 rounded-2xl bg-surface-1 p-4 sm:p-5">
-                                <div className="relative" style={{ height: (endH - startH) * HOUR }}>
+                                <div ref={todayFitRef} className="relative" style={{ height: (endH - startH) * HOUR }}>
                                     {Array.from({ length: endH - startH + 1 }, (_, i) => (
                                         <div key={i} className="absolute left-0 right-0 flex items-start" style={{ top: i * HOUR }}>
                                             <span className="w-12 -mt-2 text-right pr-2 text-[11.5px] tabular-nums text-text-subtle">{String(startH + i).padStart(2, '0')}:00</span>
