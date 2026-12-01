@@ -299,7 +299,7 @@ const CustomersView: React.FC = () => {
                 });
                 // one word: cancelled, not paid, or where it's at (paid is the norm, so it goes unsaid)
                 const standing = (b: Booking) => b.status === 'cancelled'
-                    ? { word: b.paymentStatus === 'paid' ? 'Cancelled · paid' : 'Cancelled', cls: 'text-text-subtle' }
+                    ? { word: b.paymentStatus === 'paid' ? 'Cancelled · paid' : 'Cancelled', cls: 'due-late rounded-full px-2 py-0.5 -my-0.5 text-[12px] font-semibold' }
                     : b.paymentStatus !== 'paid' ? { word: 'Not paid', cls: 'due-soon-text font-semibold' }
                         : b.status === 'done' ? { word: 'Done', cls: 'text-text-subtle' }
                             : b.status === 'confirmed' ? { word: 'Confirmed', cls: 'text-sage font-medium' }
@@ -313,17 +313,19 @@ const CustomersView: React.FC = () => {
                 };
                 return (
                     <Dialog size="lg" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`}
-                        eyebrow={<>Customer <span className="font-normal normal-case tracking-normal" title="Client id">· {selected.clientId}</span></>}
+                        eyebrow={<span title="Customer id">{selected.clientId}</span>}
                         title={<span className="inline-flex items-center gap-3"><span className="grid place-items-center w-10 h-10 shrink-0 rounded-full bg-lilac/15 text-lilac font-bold tracking-[-0.01em] text-base">{initials}</span><span>{nameOf(selected)}<MarketTag c={selected} /></span></span>}
                         subtitle={`Customer since ${fmtDate(selected.since)}`}>
                         {/* how to reach them */}
-                        <Section className="shrink-0" title="Contact" aside={selected.phone && (
-                            <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium bg-[#25D366] text-[#0b2e17] hover:bg-[#1fbe5b] transition-colors">
-                                <FaWhatsapp size={14} />Message
-                            </a>
-                        )}>
-                            {selected.phone && <KV label="WhatsApp"><a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer" className="text-lilac hover:underline tabular-nums">{fmtPhone(selected.phone)}</a></KV>}
+                        <Section className="shrink-0" title="Contact">
+                            {/* the number, and beside it the button that opens a chat */}
+                            {selected.phone && <KV label="WhatsApp">
+                                <span className="tabular-nums">{fmtPhone(selected.phone)}</span>
+                                <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12.5px] font-medium bg-[#25D366] text-[#0b2e17] hover:bg-[#1fbe5b] transition-colors">
+                                    <FaWhatsapp size={13} />Message
+                                </a>
+                            </KV>}
                             {selected.email && <KV label="Email"><a href={`mailto:${selected.email}`} className="text-lilac hover:underline break-all">{selected.email}</a></KV>}
                             {!selected.phone && !selected.email && <p className="text-sm text-text-subtle">No contact saved.</p>}
                             {/* different names on the same number or email: kept apart, shown here */}
@@ -384,7 +386,7 @@ const CustomersView: React.FC = () => {
                                                         <button type="button" onClick={() => setOpenBooking(b.id)}
                                                             className="w-full flex items-start gap-3.5 rounded-lg px-2 py-3 -mx-2 text-left hover:bg-adm-hover transition-colors">
                                                             {/* booked on: a small calendar stub */}
-                                                            <span className={`w-11 shrink-0 rounded-lg border border-adm-line text-center leading-none py-1.5 ${off ? 'opacity-50' : ''}`} title="Booked on">
+                                                            <span className={`w-11 shrink-0 rounded-lg border text-center leading-none py-1.5 ${off ? 'border-dashed border-red-400/60 bg-red-500/[0.05]' : 'border-adm-line'}`} title="Booked on">
                                                                 <span className="block text-[17px] font-bold tabular-nums text-text-light">{p ? p.n : '–'}</span>
                                                                 <span className="block mt-1 text-[10.5px] uppercase tracking-wider text-text-subtle">{p ? p.mon : ''}</span>
                                                             </span>
