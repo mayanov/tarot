@@ -48,6 +48,15 @@ html, body {
   overflow-x: clip;
 }
 
+/* The scrollbar's room is kept even while the page is locked (the booking form), so
+   the page doesn't jump sideways when the bar comes back. (The room is painted in the
+   page's base colour: a browser can't show the sky through it. The intro keeps the bar
+   itself on screen instead.) Not on the admin: it scrolls inside its own panel, and the
+   room would be an empty strip. */
+html:not(.admin-boot) {
+  scrollbar-gutter: stable;
+}
+
 /* ---- Lenis smooth scroll ---- */
 html.lenis,
 html.lenis body {
@@ -61,6 +70,11 @@ html.lenis body {
 }
 .lenis.lenis-stopped {
   overflow: hidden;
+}
+/* …but not during the intro: the page is held still by script (Loader), and the
+   scrollbar stays on screen so nothing shifts when it lets go */
+html.intro-lock.lenis-stopped {
+  overflow: visible;
 }
 
 /* ---- Living gradient drift (organic, clearly visible) ---- */

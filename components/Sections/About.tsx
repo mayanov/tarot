@@ -152,8 +152,11 @@ const About: React.FC<AboutProps> = ({ isIndonesian = false }) => {
     let t: number | undefined;
     const rise = () => { t = window.setTimeout(() => setRisen(true), REVEAL_FLIGHT_MS + 250); };
     window.addEventListener('mt:reveal', rise, { once: true });
+    // scrolling is free before the entrance ends: a visitor who scrolls gets it at once
+    const now = () => setRisen(true);
+    window.addEventListener('scroll', now, { once: true, passive: true });
     const fallback = window.setTimeout(() => setRisen(true), 6000);
-    return () => { window.removeEventListener('mt:reveal', rise); if (t) clearTimeout(t); clearTimeout(fallback); };
+    return () => { window.removeEventListener('mt:reveal', rise); window.removeEventListener('scroll', now); if (t) clearTimeout(t); clearTimeout(fallback); };
   }, []);
 
   return (

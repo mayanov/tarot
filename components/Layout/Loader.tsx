@@ -35,9 +35,15 @@ const CARRY_DELAY_MS = 200;           // the moon lifts off as the drawing start
 const CARRY_MS = 1150;                // the moon reaches the hero's crescent
 // when the moon has landed (from mt:reveal): the hero's crescent takes over then
 export const REVEAL_FLIGHT_MS = CARRY_DELAY_MS + CARRY_MS;
-// Scrolling stays locked until the hero's entrance (and the About sheet rising under
-// it) has finished, so an early scroll can't catch the page mid-animation.
-const SCROLL_UNLOCK_MS = REVEAL_FLIGHT_MS + 1400;
+// Scrolling is let go as the moon lands on the hero's crescent (any earlier and a scroll
+// would send it to where the crescent was): the hero's words finish coming in while the
+// visitor is free to move, and the About sheet rises at once if they scroll.
+// (it used to wait for the whole entrance, ~2.75 s, which felt like the page was stuck)
+const SCROLL_UNLOCK_MS = REVEAL_FLIGHT_MS - 300;
+// Someone who has seen the intro before gets a shorter one: the drawing and the
+// sunset-to-night timelapse run quicker (remembered in this browser only)
+const SEEN_KEY = 'mt:intro-seen';
+const SEEN = (() => { try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return false; } })();
 
 // Loading is REAL: progress comes from the work the page actually waits on, counted
 // piece by piece (each of the hero's things, then each wash and photo further down), and
@@ -50,16 +56,19 @@ const TASKS = ['fonts', 'paper', 'sky', 'app', 'page', 'sections', 'rest'] as co
 const LAZY_SECTIONS = ['services', 'interlude', 'events', 'faq'];
 const SECTIONS_TIMEOUT_MS = 8000; // (should one be renamed, don't hold the page long)
 const FIRST = TASKS.filter((t) => t !== 'rest');
-const MIN_CLIMB_MS = 1600;    // even on a fast connection the drawing takes this long (no flash)
+const MIN_CLIMB_MS = SEEN ? 600 : 1000; // even on a fast connection the drawing takes this long (no flash)
 const SETTLE_MS = 450;        // the finished drawing (at 100%) holds a beat before the hand-off
 // only so a broken request can't keep the page closed for good: well past anything a
 // slow phone on a slow connection really takes
 const TASK_TIMEOUT_MS = 30000;
-const REST_TIMEOUT_MS = 30000;
+// the washes and photos further down are given this long after the hero's own things
+// are in; whatever isn't finished by then carries on behind the open page (it used to
+// hold the page closed for up to 30 s on a slow phone)
+const REST_TIMEOUT_MS = 1500;
 const PAPER_IMG = `${import.meta.env.BASE_URL}paper.webp`;
 // The timelapse: once the skies are in, sunset turns to dusk and dusk to the hero's
 // twilight over this long (the hand-off waits for it, so it's always seen through)
-const DUSK_MS = 2600;
+const DUSK_MS = SEEN ? 900 : 2600;
 // the sunset and the dusk (WatercolorSky's SUNRISE and DUSK, painted as clear skies so
 // their clouds are the hero's own, in the same places: only the light changes), painted
 // ahead of time so they're there from the first frame (index.html preloads them and
@@ -129,10 +138,11 @@ const Loader: React.FC<LoaderProps> = ({ ready = false, isIndonesian = false }) 
   const [eveningAt, setEveningAt] = useState<number | null>(null); // the skies are in
   const [dusk, setDusk] = useState(reduce ? 1 : 0); // the timelapse, 0 (sunset) → 1 (twilight)
 
-  // The page must not scroll while loading. Native overflow:hidden isn't enough: the
-  // smooth-scroll library (Lenis) starts right after this and drives the scroll itself.
-  // So: pause Lenis, block wheel / touch / keyboard scrolling, keep the page pinned at
-  // the top — and release it all once the hero has finished its entrance.
+  // The page must not scroll while loading: pause the smooth-scroll library (Lenis),
+  // block wheel / touch / keyboard scrolling, keep the page pinned at the top (a drag
+  // of the scrollbar is put straight back) — and release it all once the moon lands.
+  // The scrollbar itself stays on screen (html.intro-lock, index.css): hidden, it came
+  // back at the unlock and the whole page jumped sideways to make room for it.
   useEffect(() => {
     if (!leaving) return;
     const t = window.setTimeout(() => setUnlocked(true), reduce ? 0 : SCROLL_UNLOCK_MS);
@@ -141,10 +151,9 @@ const Loader: React.FC<LoaderProps> = ({ ready = false, isIndonesian = false }) 
   useEffect(() => {
     if (unlocked) return;
     const html = document.documentElement;
-    const prevBody = document.body.style.overflow;
-    const prevHtml = html.style.overflow;
-    document.body.style.overflow = 'hidden';
-    html.style.overflow = 'hidden';
+    html.classList.add('intro-lock');
+    const pin = () => { if (window.scrollY !== 0) window.scrollTo(0, 0); };
+    window.addEventListener('scroll', pin, { passive: true });
     const block = (e: Event) => { e.preventDefault(); stopLenis(); };
     const KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End']);
     const onKey = (e: KeyboardEvent) => { if (KEYS.has(e.key)) e.preventDefault(); };
@@ -158,8 +167,8 @@ const Loader: React.FC<LoaderProps> = ({ ready = false, isIndonesian = false }) 
       window.removeEventListener('wheel', block, opts);
       window.removeEventListener('touchmove', block, opts);
       window.removeEventListener('keydown', onKey, opts);
-      document.body.style.overflow = prevBody;
-      html.style.overflow = prevHtml;
+      window.removeEventListener('scroll', pin);
+      html.classList.remove('intro-lock');
       startLenis();
     };
   }, [unlocked]);
@@ -375,6 +384,7 @@ const Loader: React.FC<LoaderProps> = ({ ready = false, isIndonesian = false }) 
         setCarry(move(moon, disc, disc && moon ? disc.width / (moon.width * 14 / 16) : 1));
       }
       setLeaving(true);
+      try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* private mode */ }
       // tell the hero to take over (its title at once, under this one) and bring its words in
       try { window.dispatchEvent(new CustomEvent('mt:reveal')); } catch { /* noop */ }
       at(reduce ? 0 : REVEAL_FLIGHT_MS - 300, () => setLanded(true)); // (crossfades with the hero's crescent)
@@ -450,7 +460,7 @@ const Loader: React.FC<LoaderProps> = ({ ready = false, isIndonesian = false }) 
           className="fixed inset-x-0 px-8 flex justify-center text-cream/85"
           style={{ top: slots.moonY, transform: 'translateY(-50%)', opacity: shown ? 1 : 0, transition: 'opacity 900ms ease' }}
         >
-        <div className="w-full max-w-[34rem] flex items-center gap-4 md:gap-5" style={{ transform: `translateX(${(slots.moonX - window.innerWidth / 2).toFixed(1)}px)` }}>
+        <div className="w-full max-w-[34rem] flex items-center gap-4 md:gap-5" style={{ transform: `translateX(${(slots.moonX - document.documentElement.clientWidth / 2).toFixed(1)}px)` }}>
           {/* each rule is uncovered outward from the moons: a window slides along over
               it (the line held still inside), transforms only, so nothing is redrawn */}
           <div className="flex-1 min-w-0 overflow-hidden py-2 -my-2" style={fades}>
