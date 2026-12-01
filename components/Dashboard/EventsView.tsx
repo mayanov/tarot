@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import EmptyState from './ui/EmptyState';
 import { Plus, Pencil, Trash2, Check, X, ChevronUp, ChevronDown } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import Card from './ui/Card';
@@ -168,7 +169,7 @@ const EventsView: React.FC = () => {
                 {loading && !events.length ? (
                     <InlineLoader />
                 ) : !events.length ? (
-                    <p className="p-8 text-sm text-text-subtle">No events yet — add the first one above.</p>
+                    <EmptyState art="box" title="No events yet" note="Add the first one above." />
                 ) : (
                     byYear.map((g) => (
                         <div key={g.year} className="border-b border-adm-line last:border-0">

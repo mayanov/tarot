@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { BellOff, CheckCheck, Sparkles, Wallet, XCircle, RefreshCcw, X, PartyPopper, Clock, AlertCircle, CalendarClock, CheckCircle2 } from 'lucide-react';
+import EmptyState from './ui/EmptyState';
+import { CheckCheck, Sparkles, Wallet, XCircle, RefreshCcw, X, Clock, AlertCircle, CalendarClock, CheckCircle2 } from 'lucide-react';
 import BookingsView from './BookingsView';
 import TodoCard from './TodoCard';
 import { BOOKINGS_CHANGED, type Booking } from '../../services/booking';
@@ -153,20 +154,14 @@ const NotificationsView: React.FC<{
                         </div>
                         {err && <p className="mb-2 px-1 text-[12px] due-late-text">{err}</p>}
                         {todos.length ? <ul className="divide-y divide-adm-line">{todos.map(card)}</ul> : (
-                            <div className="flex items-center gap-3 px-3.5 py-3.5 rounded-xl border border-dashed border-adm-line-2 text-text-subtle">
-                                <PartyPopper size={18} className="text-sage shrink-0" />
-                                <span className="text-[13px]">All caught up. Nothing to send, and no session in the next day.</span>
-                            </div>
+                            <EmptyState art="done" size="sm" title="All caught up" note="Nothing to send, and no session in the next day." />
                         )}
                     </section>
 
                     <section className="bg-surface-1 border-t border-adm-line pb-3 min-h-[40%]">
                         <h3 className="px-4 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-text-subtle">Latest</h3>
                         {days.length === 0 ? (
-                            <div className="py-8 flex flex-col items-center gap-2 text-text-subtle">
-                                <BellOff size={20} className="opacity-50" />
-                                <p className="text-[13px]">No bookings in the last two weeks.</p>
-                            </div>
+                            <EmptyState art="bell" size="sm" title="Nothing new" note="No bookings in the last two weeks." />
                         ) : days.map((d) => (
                             <div key={d.heading}>
                                 <p className="px-4 pt-4 pb-1 text-[12px] font-semibold text-text-subtle">{d.heading}</p>

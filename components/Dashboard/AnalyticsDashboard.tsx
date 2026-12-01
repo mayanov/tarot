@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import EmptyState from './ui/EmptyState';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
@@ -597,7 +598,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                                 </div>
                                             ))
                                         ) : (
-                                            <p className="p-8 text-text-subtle text-sm text-center">No admins yet.</p>
+                                            <EmptyState art="box" title="No admins yet" />
                                         )}
                                     </div>
                                 </div>

@@ -1,4 +1,5 @@
 import PageHeader from './ui/PageHeader';
+import EmptyState from './ui/EmptyState';
 import Segmented from './ui/Segmented';
 import { FilterBar } from './ui/Filters';
 import DateRangeMenu, { daysAgoISO, quickRangeOf } from './ui/DateRangeMenu';
@@ -269,7 +270,7 @@ const RevenueView: React.FC = () => {
             {children}
         </div>
     );
-    const Empty = ({ text }: { text: string }) => <p className="text-sm text-text-subtle py-10 text-center">{text}</p>;
+    const Empty = ({ text }: { text: string }) => <EmptyState art="coins" size="sm" title={text} />;
     // a ring split into each service's share (a small gap between slices), the total in the middle
     const Donut = ({ slices, center, sub = 'came in', label }: { slices: { share: number; color: string }[]; center: string; sub?: string; label: string }) => {
         const size = 148, r = 58, sw = 20, c = 2 * Math.PI * r;

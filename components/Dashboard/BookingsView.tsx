@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ShoppingBag, ChevronLeft, ChevronRight, Plus, ArrowRight, Pencil, Mail, StickyNote, Check, RefreshCcw, CalendarDays, Send, Wallet } from 'lucide-react';
+import EmptyState from './ui/EmptyState';
+import { ChevronLeft, ChevronRight, Plus, ArrowRight, Pencil, Mail, StickyNote, Check, RefreshCcw, CalendarDays, Send, Wallet } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import Dialog, { DialogIconButton, Section, KV } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
@@ -1431,7 +1432,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         <p className="text-center text-lilac text-xs">Drop to move to {WEEKDAYS[drag.curDay]} {toHHMM(drag.curStart)}</p>
                     )}
                     {calendarSessions.length === 0 && !loading && !error && (
-                        <p className="text-center text-text-subtle text-sm py-4">No scheduled sessions yet.</p>
+                        <EmptyState art="moon" size="sm" title="No sessions booked yet" note="Calls and meetups show on the calendar once they're booked." />
                     )}
                     {cancelledBookings.some((b) => b.date && b.time) && (
                         <p className="text-center text-text-subtle text-xs">Cancelled sessions leave the calendar and free their time. They're kept under Orders → Cancelled.</p>
@@ -1633,10 +1634,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     </div>
                                 )}
                                 {jobs.length === 0 && (
-                                    <div className="mt-3 rounded-2xl bg-surface-1 px-5 py-8 text-center">
-                                        <span className="mx-auto grid place-items-center w-11 h-11 rounded-full bg-sage/15 text-sage"><Check size={22} strokeWidth={3} /></span>
-                                        <p className="mt-3 text-[16px] font-semibold text-text-light">All done for today</p>
-                                        <p className="mt-1 text-[13.5px] text-text-subtle">{doneToday ? `You finished ${doneToday} ${doneToday === 1 ? 'thing' : 'things'} today. ` : ''}Every reading is sent and every order is paid.</p>
+                                    <div className="mt-3 rounded-2xl bg-surface-1">
+                                        <EmptyState art="done" title="All done for today"
+                                            note={<>{doneToday ? `You finished ${doneToday} ${doneToday === 1 ? 'thing' : 'things'} today. ` : ''}Every reading is sent and every order is paid.</>} />
                                     </div>
                                 )}
                                 <div className="mt-3 space-y-4">
@@ -1957,9 +1957,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         <span className={`text-[14px] tabular-nums ${lane.id === 'active' && lane.list.length ? 'due-soon-text' : 'text-text-subtle font-medium'}`}>{lane.list.length}</span>
                                     </h2>
                                     {lane.list.length === 0 ? (
-                                        <div className="px-3 py-10 text-center text-[13px] text-text-subtle">
-                                            <ShoppingBag size={24} className="mx-auto mb-2 opacity-40" />{lane.empty}
-                                        </div>
+                                        <EmptyState size="sm" art={lane.id === 'active' ? 'done' : 'box'} title={lane.empty} />
                                     ) : (
                                         <ul className="space-y-2">
                                             {shown.map((b) => orderCard(b, lane.id))}

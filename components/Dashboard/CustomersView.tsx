@@ -1,4 +1,5 @@
 import PageHeader from './ui/PageHeader';
+import EmptyState from './ui/EmptyState';
 import { SearchInput } from './ui/Field';
 import { FilterBar, FilterMenu, MenuHead, MenuOption, ClearFilters } from './ui/Filters';
 
@@ -232,7 +233,7 @@ const CustomersView: React.FC = () => {
                     <div className="text-right">Last booking</div>
                 </div>
                 {filtered.length === 0 ? (
-                    loading ? <InlineLoader /> : <p className="text-sm text-text-subtle py-12 text-center">No customers found{q.trim() ? ` for “${q.trim()}”` : ''}.</p>
+                    loading ? <InlineLoader /> : <EmptyState art="search" title={q.trim() ? `No one matches “${q.trim()}”` : 'No customers here'} note="Try another name or number, or clear the filters." />
                 ) : filtered.map((c) => {
                     const count = liveCount(c);
                     return (
