@@ -276,9 +276,9 @@ const CustomersView: React.FC = () => {
                 const initials = selected.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
                 // one figure of the summary, in a row split by hairlines
                 const Stat: React.FC<{ label: string; children: React.ReactNode; sub?: React.ReactNode }> = ({ label, children, sub }) => (
-                    <div className="bg-surface-1 px-3 py-2.5 min-w-0">
+                    <div className="min-w-0 px-4 first:pl-0 last:pr-0">
                         <div className="text-[11px] text-text-subtle">{label}</div>
-                        <div className="text-[15px] font-bold tracking-[-0.01em] text-text-light tabular-nums leading-snug truncate">{children}</div>
+                        <div className="mt-0.5 text-[17px] font-bold tracking-[-0.01em] text-text-light tabular-nums leading-snug truncate">{children}</div>
                         {sub && <div className="text-[11px] leading-snug tabular-nums mt-0.5">{sub}</div>}
                     </div>
                 );
@@ -331,7 +331,7 @@ const CustomersView: React.FC = () => {
                             booked on the right (scrolling on its own, as tall as the popup); on a phone
                             one after the other, the whole sheet scrolling */}
                         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden" data-lenis-prevent>
-                        <div className="md:w-[26rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line md:bg-adm-hover">
+                        <div className="md:w-[26rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
                         {/* who they are and how to reach them */}
                         <Section className="shrink-0" title="Details">
                             {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
@@ -376,7 +376,7 @@ const CustomersView: React.FC = () => {
                         )}
 
                         <Section className="shrink-0" title="Summary">
-                            <div className="grid grid-cols-[0.75fr_1fr_1fr] gap-px rounded-xl overflow-hidden border border-adm-line bg-adm-line">
+                            <div className="grid grid-cols-[0.7fr_1fr_1fr] divide-x divide-adm-line">
                                 <Stat label="Bookings" sub={selected.bookings.length > liveCount(selected) ? <span className="text-text-subtle">+{selected.bookings.length - liveCount(selected)} cancelled</span> : undefined}>{liveCount(selected)}</Stat>
                                 <Stat label="Paid">{lines(spentLabel(selected))}</Stat>
                                 <Stat label="Unpaid">{owedLabel(selected) ? <span className="text-coral-deep">{lines(owedLabel(selected))}</span> : <span className="text-text-subtle font-normal">—</span>}</Stat>
