@@ -10,7 +10,6 @@ import { CalendarDays, ChevronRight } from 'lucide-react';
 import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
 import { amountForBooking, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf } from './lib/format';
-import { StatusPill, PaymentPill } from './lib/status';
 import { extractPhone, normPhone, extractEmail, contactTokens, groupBookings, moneyLabel, type Money } from './lib/customers';
 import { firstNameKey } from './lib/calendarEntry';
 import { OPEN_CUSTOMER, takePendingCustomer } from './lib/nav';
@@ -281,8 +280,37 @@ const CustomersView: React.FC = () => {
                         {sub && <div className="text-[11px] leading-snug tabular-nums mt-0.5">{sub}</div>}
                     </div>
                 );
-                // a dot on the history line, coloured by how the booking stands
-                const dot = (s: Booking['status']) => (s === 'done' ? 'bg-blue' : s === 'confirmed' ? 'bg-sage' : s === 'cancelled' ? 'bg-mauve' : 'bg-coral');
+                // Booking history: grouped by the month it was booked, each row with its booking
+                // date (a small calendar stub), the service, the session's own date (or when a
+                // reading was sent), the amount and one word for how it stands.
+                const jktDay = (iso?: string | null) => (iso && Number.isFinite(Date.parse(iso)) ? new Date(Date.parse(iso)).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) : '');
+                const dayParts = (day: string) => { const d = new Date(day + 'T00:00:00'); return { n: d.getDate(), mon: d.toLocaleDateString('en-US', { month: 'short' }), wk: d.toLocaleDateString('en-GB', { weekday: 'short' }) }; };
+                const history = [...selected.bookings].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+                const months: { key: string; label: string; items: Booking[] }[] = [];
+                history.forEach((b) => {
+                    const day = jktDay(b.createdAt) || b.date || '';
+                    const key = day.slice(0, 7);
+                    let m = months[months.length - 1];
+                    if (!m || m.key !== key) {
+                        m = { key, label: day ? new Date(day + 'T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'No date', items: [] };
+                        months.push(m);
+                    }
+                    m.items.push(b);
+                });
+                // one word: cancelled, not paid, or where it's at (paid is the norm, so it goes unsaid)
+                const standing = (b: Booking) => b.status === 'cancelled'
+                    ? { word: b.paymentStatus === 'paid' ? 'Cancelled · paid' : 'Cancelled', cls: 'text-text-subtle' }
+                    : b.paymentStatus !== 'paid' ? { word: 'Not paid', cls: 'due-soon-text font-semibold' }
+                        : b.status === 'done' ? { word: 'Done', cls: 'text-text-subtle' }
+                            : b.status === 'confirmed' ? { word: 'Confirmed', cls: 'text-sage font-medium' }
+                                : { word: 'Pending', cls: 'text-coral-deep font-medium' };
+                // the second date: the session's day and time, or the day a reading was sent
+                const secondDate = (b: Booking) => {
+                    if (b.date && b.time) { const p = dayParts(b.date); return { label: 'Session', text: `${p.wk} ${p.n} ${p.mon} · ${sessionWhen(b).split(' · ')[1] || b.time}` }; }
+                    const sent = b.status === 'done' ? jktDay(b.doneAt) : '';
+                    if (sent) { const p = dayParts(sent); return { label: b.serviceId === 'chat' ? 'Answered' : 'Sent', text: `${p.wk} ${p.n} ${p.mon}` }; }
+                    return null;
+                };
                 return (
                     <Dialog size="lg" onClose={() => setSelected(null)} label={`Customer ${selected.name}`}
                         eyebrow={<>Customer <span className="font-normal normal-case tracking-normal" title="Client id">· {selected.clientId}</span></>}
@@ -335,34 +363,49 @@ const CustomersView: React.FC = () => {
                         </Section>
 
                         {/* everything they've booked, newest first, on one line down the side */}
-                        <Section title="Booking history" aside={<span className="text-[11px] text-text-subtle">newest first</span>}>
-                            <ol className="relative">
-                                {[...selected.bookings].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).map((b, i, arr) => {
-                                    const amt = amountForBooking(b);
-                                    const note = b.question || b.adminNote;
-                                    return (
-                                        <li key={b.id} className="relative pl-6">
-                                            {i < arr.length - 1 && <span className="absolute left-[5px] top-5 bottom-0 w-px bg-adm-line-2" aria-hidden />}
-                                            <span className={`absolute left-0 top-[1.15rem] w-[11px] h-[11px] rounded-full ring-[3px] ring-surface-1 ${dot(b.status)}`} aria-hidden />
-                                            <button type="button" onClick={() => setOpenBooking(b.id)}
-                                                className={`w-full text-left rounded-xl px-3 py-2.5 -mx-1 hover:bg-adm-hover transition-colors ${b.status === 'cancelled' ? 'opacity-60' : ''}`}>
-                                                <div className="flex items-baseline justify-between gap-3">
-                                                    <span className="text-sm font-medium text-text-light truncate">{serviceLabel(b)}</span>
-                                                    <span className="text-sm font-semibold text-text-light tabular-nums whitespace-nowrap">{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
-                                                </div>
-                                                <div className="mt-0.5 flex items-center justify-between gap-3">
-                                                    <span className="text-xs text-text-subtle tabular-nums truncate">{sessionWhen(b) ? sessionWhen(b) : `Ordered ${fmtDate(b.createdAt)}`}</span>
-                                                    <span className="flex items-center gap-2 shrink-0">
-                                                        <PaymentPill paid={b.paymentStatus === 'paid'} />
-                                                        <StatusPill status={b.status} />
-                                                    </span>
-                                                </div>
-                                                {note && <div className={`mt-1.5 text-xs text-text-subtle line-clamp-2 ${b.question ? 'font-serif italic' : ''}`}>{b.question ? `“${b.question}”` : b.adminNote}</div>}
-                                            </button>
-                                        </li>
-                                    );
-                                })}
-                            </ol>
+                        <Section title="Booking history" aside={<span className="text-[11px] text-text-subtle">by booking date, newest first</span>}>
+                            <div className="space-y-4">
+                                {months.map((m) => (
+                                    <div key={m.key}>
+                                        <div className="mb-1 text-[12px] font-medium text-text-subtle">{m.label}</div>
+                                        <ol className="divide-y divide-adm-line">
+                                            {m.items.map((b) => {
+                                                const amt = amountForBooking(b);
+                                                const booked = jktDay(b.createdAt);
+                                                const p = booked ? dayParts(booked) : null;
+                                                const second = secondDate(b);
+                                                const st = standing(b);
+                                                const off = b.status === 'cancelled';
+                                                return (
+                                                    <li key={b.id}>
+                                                        <button type="button" onClick={() => setOpenBooking(b.id)}
+                                                            className="w-full flex items-start gap-3.5 rounded-lg px-2 py-3 -mx-2 text-left hover:bg-adm-hover transition-colors">
+                                                            {/* booked on: a small calendar stub */}
+                                                            <span className={`w-11 shrink-0 rounded-lg border border-adm-line text-center leading-none py-1.5 ${off ? 'opacity-50' : ''}`} title="Booked on">
+                                                                <span className="block text-[17px] font-bold tabular-nums text-text-light">{p ? p.n : '–'}</span>
+                                                                <span className="block mt-1 text-[10.5px] uppercase tracking-wider text-text-subtle">{p ? p.mon : ''}</span>
+                                                            </span>
+                                                            <span className="min-w-0 flex-1">
+                                                                <span className="flex items-baseline justify-between gap-3">
+                                                                    <span className={`text-[14px] font-medium truncate ${off ? 'text-text-subtle' : 'text-text-light'}`}>{serviceLabel(b)}</span>
+                                                                    <span className={`text-[14px] font-semibold tabular-nums whitespace-nowrap ${off ? 'text-text-subtle line-through decoration-1' : 'text-text-light'}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
+                                                                </span>
+                                                                <span className="mt-1 flex items-baseline justify-between gap-3 text-[12.5px]">
+                                                                    <span className="text-text-subtle tabular-nums truncate">{second ? <>{second.label} <span className={off ? '' : 'text-text-light'}>{second.text}</span></> : null}</span>
+                                                                    <span className={`whitespace-nowrap ${st.cls}`}>{st.word}</span>
+                                                                </span>
+                                                                {(b.question || b.adminNote) && (
+                                                                    <span className={`mt-1.5 block text-[12.5px] text-text-subtle line-clamp-2 ${b.question ? 'font-serif italic' : ''}`}>{b.question ? `“${b.question}”` : b.adminNote}</span>
+                                                                )}
+                                                            </span>
+                                                        </button>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ol>
+                                    </div>
+                                ))}
+                            </div>
                         </Section>
                     </Dialog>
                 );
