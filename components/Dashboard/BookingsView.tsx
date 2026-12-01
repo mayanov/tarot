@@ -4,6 +4,7 @@ import { FaWhatsapp } from 'react-icons/fa';
 import Dialog, { DialogIconButton, Section, KV } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
 import { useFitRoom, fitHour } from './lib/useFitHour';
+import QuietDay from './ui/QuietDay';
 import Button, { IconButton, SOFT_BTN } from './ui/Button';
 import Card from './ui/Card';
 import { FilterBar, ViewTabs } from './ui/Filters';
@@ -1589,6 +1590,16 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 <h2 className="flex items-baseline gap-2 text-[15px] font-semibold text-text-light">Today
                                     <span className="font-normal text-text-subtle">{parseISO(todayISO).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span></h2>
                                 <div className="mt-3 rounded-2xl bg-surface-1 p-4 sm:p-5">
+                                {todaySlots.length === 0 ? (() => {
+                                    // no sessions at all today: a drawing instead of an empty grid, and when the next one is
+                                    const next = calendarSessions.filter((b) => !b.extraFor && b.date > todayISO)
+                                        .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))[0];
+                                    return (
+                                        <QuietDay
+                                            note={jobs.length ? 'A good day to catch up on what’s in To do.' : 'Nothing booked and nothing waiting. Enjoy the quiet.'}
+                                            next={next && <>Next session <b className="font-semibold text-text-light">{dayShort(next.date)} · {next.time}</b> · {nameOf(next, 'someone')}</>} />
+                                    );
+                                })() : (
                                 <div ref={todayFitRef} className="relative" style={{ height: (endH - startH) * HOUR }}>
                                     {Array.from({ length: endH - startH + 1 }, (_, i) => (
                                         <div key={i} className="absolute left-0 right-0 flex items-start" style={{ top: i * HOUR }}>
@@ -1602,8 +1613,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         </div>
                                     )}
                                     {todaySlots.map((s) => block(s, true))}
-                                    {todaySlots.length === 0 && <p className="absolute left-14 right-0 top-6 text-sm text-text-subtle">No sessions today.</p>}
                                 </div>
+                                )}
                                 </div>
                             </section>
 
