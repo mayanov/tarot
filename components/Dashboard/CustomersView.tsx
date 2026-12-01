@@ -277,8 +277,8 @@ const CustomersView: React.FC = () => {
                 // one figure of the summary, in a row split by hairlines
                 const Stat: React.FC<{ label: string; children: React.ReactNode; sub?: React.ReactNode }> = ({ label, children, sub }) => (
                     <div className="min-w-0 px-4 first:pl-0 last:pr-0">
-                        <div className="text-[11px] text-text-subtle">{label}</div>
-                        <div className="mt-0.5 text-[17px] font-bold tracking-[-0.01em] text-text-light tabular-nums leading-snug truncate">{children}</div>
+                        <div className="text-[12.5px] text-text-subtle">{label}</div>
+                        <div className="mt-0.5 text-[20px] font-bold tracking-[-0.01em] text-text-light tabular-nums leading-snug truncate">{children}</div>
                         {sub && <div className="text-[11px] leading-snug tabular-nums mt-0.5">{sub}</div>}
                     </div>
                 );
@@ -331,9 +331,9 @@ const CustomersView: React.FC = () => {
                             booked on the right (scrolling on its own, as tall as the popup); on a phone
                             one after the other, the whole sheet scrolling */}
                         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden" data-lenis-prevent>
-                        <div className="md:w-[26rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
+                        <div className="md:w-[28rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
                         {/* who they are and how to reach them */}
-                        <Section className="shrink-0 [&>div>span:last-child]:font-medium" title="Details">
+                        <Section className="shrink-0 [&>div]:text-[15px] [&>div>span:last-child]:font-medium" title="Details">
                             {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
                             {/* the number, and beside it the button that opens a chat */}
                             {selected.phone && <KV label="WhatsApp">
@@ -391,14 +391,14 @@ const CustomersView: React.FC = () => {
                                 {(() => {
                                     const total = tastes.reduce((t, [, k]) => t + k, 0);
                                     return (<>
-                                        <div className="flex h-2.5 gap-0.5 rounded-full overflow-hidden" role="img"
+                                        <div className="flex h-3 gap-0.5 rounded-full overflow-hidden" role="img"
                                             aria-label={tastes.map(([name, n]) => `${name} ${n}`).join(', ')}>
                                             {tastes.map(([name, n]) => (
                                                 <div key={name} className="h-full first:rounded-l-full last:rounded-r-full" title={`${name} · ${n} (${Math.round((n / total) * 100)}%)`}
                                                     style={{ flexGrow: n, flexBasis: 0, background: colorFor(svcOf.get(name) || '') }} />
                                             ))}
                                         </div>
-                                        <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]">
+                                        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[14px]">
                                             {tastes.map(([name, n]) => (
                                                 <li key={name} className="inline-flex items-center gap-1.5 min-w-0">
                                                     <span className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(svcOf.get(name) || '') }} aria-hidden />
