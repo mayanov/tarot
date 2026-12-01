@@ -19,16 +19,26 @@ const marketOf = (b: Booking): Market => (b.market === 'ID' ? 'ID' : 'Global');
 const PAY = { all: 'All payments', paid: 'Paid', unpaid: 'Not paid' } as const;
 const WHERE = { all: 'Anywhere', ID: 'Indonesia', Global: 'Abroad' } as const;
 const SOURCE = { all: 'Any way', booking: 'Booked on the site', manual: 'Added by hand' } as const;
-// "Any date": clears both dates and closes the menu
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 // the first of this month (local), e.g. "2026-11-01": Sales opens on this month
-const monthStart = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; };
+const monthStart = () => { const d = new Date(); return iso(new Date(d.getFullYear(), d.getMonth(), 1)); };
+// the quick ranges under the dates (as in the Money report): booked from … until …
+// ('' = open). Rolling ones end today, so they're left open at the end.
+const QUICK: { label: string; range: () => [string, string] }[] = [
+    { label: 'Last 7 days', range: () => { const d = new Date(); d.setDate(d.getDate() - 6); return [iso(d), '']; } },
+    { label: 'Last 30 days', range: () => { const d = new Date(); d.setDate(d.getDate() - 29); return [iso(d), '']; } },
+    { label: 'This month', range: () => [monthStart(), ''] },
+    { label: 'Last month', range: () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), iso(new Date(d.getFullYear(), d.getMonth(), 0))]; } },
+    { label: 'This year', range: () => [`${new Date().getFullYear()}-01-01`, ''] },
+    { label: 'Any date', range: () => ['', ''] },
+];
 
 /** a quick pick under the dates in the date menu ("This month", "Any date") */
 const DateQuick: React.FC<{ on: boolean; onPick: () => void; children: React.ReactNode }> = ({ on, onPick, children }) => {
     const close = useCloseMenu();
     return (
         <button type="button" onClick={() => { onPick(); close(); }}
-            className={`flex-1 rounded-lg py-1.5 text-xs transition-colors ${on ? 'bg-adm-hover font-semibold text-text-light' : 'text-text-subtle hover:text-text-light hover:bg-adm-hover'}`}>
+            className={`flex-1 rounded-lg px-2 py-1.5 text-left text-[13px] transition-colors ${on ? 'bg-adm-hover font-semibold text-text-light' : 'text-text-subtle hover:text-text-light hover:bg-adm-hover'}`}>
             {children}
         </button>
     );
@@ -150,7 +160,9 @@ const SalesView: React.FC = () => {
     // Short label for the collapsed booking-date button.
     const shortDate = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { day: '2-digit', month: 'short' });
     const thisMonth = dateFrom === monthStart() && !dateTo;
-    const dateLabel = thisMonth ? 'This month'
+    // the quick range the dates are on, if any ("Last 30 days")
+    const quickOn = QUICK.find((q) => { const [f, t] = q.range(); return f === dateFrom && t === dateTo; })?.label;
+    const dateLabel = quickOn ? quickOn
         : dateFrom && dateTo ? `${shortDate(dateFrom)} – ${shortDate(dateTo)}`
         : dateFrom ? `From ${shortDate(dateFrom)}`
             : dateTo ? `Until ${shortDate(dateTo)}`
@@ -342,9 +354,10 @@ const SalesView: React.FC = () => {
                     <div className="p-1.5 space-y-3">
                         <MenuDate label="Booked from" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} />
                         <MenuDate label="Until" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} />
-                        <div className="flex gap-1">
-                            <DateQuick on={thisMonth} onPick={() => { setDateFrom(monthStart()); setDateTo(''); }}>This month</DateQuick>
-                            <DateQuick on={!dateActive} onPick={() => { setDateFrom(''); setDateTo(''); }}>Any date</DateQuick>
+                        <div className="grid grid-cols-2 gap-0.5 pt-2 border-t border-adm-line">
+                            {QUICK.map((q) => (
+                                <DateQuick key={q.label} on={quickOn === q.label} onPick={() => { const [f, t] = q.range(); setDateFrom(f); setDateTo(t); }}>{q.label}</DateQuick>
+                            ))}
                         </div>
                     </div>
                 </FilterMenu>
