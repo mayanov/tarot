@@ -796,11 +796,6 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                                 <Calendar size={20} className="text-lilac" />
                                                 Visual Traffic Trend
                                             </h3>
-                                            {/* legend — line style differs too, so it isn't colour alone */}
-                                            <div className="flex items-center gap-4 text-xs text-text-subtle">
-                                                <span className="flex items-center gap-2"><span className="w-5 h-[3px] rounded" style={{ backgroundColor: chartColors.id }} /> Indonesia</span>
-                                                <span className="flex items-center gap-2"><span className="w-5 border-t-[3px] border-dashed" style={{ borderColor: chartColors.global }} /> Other countries</span>
-                                            </div>
                                         </div>
 
                                         {isLoading ? (

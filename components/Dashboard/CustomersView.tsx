@@ -6,6 +6,7 @@ import { FilterBar, FilterMenu, MenuHead, MenuOption, ClearFilters } from './ui/
 const WHERE = { all: 'Anywhere', ID: 'Indonesia', Global: 'Abroad' } as const;
 const SORT = { name: 'A–Z', spent: 'Top spenders', bookings: 'Most bookings', recent: 'Most recent' } as const;
 import Dialog, { Section, KV } from './ui/Dialog';
+import { ShareBar } from './ui/ShareChart';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronRight } from 'lucide-react';
 import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/booking';
@@ -54,35 +55,6 @@ const marketOf = (b: Booking): Market => (b.market === 'ID' ? 'ID' : 'Global');
 // only to put customers in order (Top spenders) when rupiah and dollars are both in play:
 // a rough rate, never shown or used for any total
 const ORDER_RATE = 16_000;
-
-/** What they book: one bar split by service (each part its share, in the service's colour)
- *  and one line under it: the most booked, or the part under the pointer (or tapped) */
-const TasteBar: React.FC<{ items: { name: string; n: number; color: string }[] }> = ({ items }) => {
-    const [on, setOn] = useState<number | null>(null);
-    const total = items.reduce((t, x) => t + x.n, 0);
-    const pct = (n: number) => Math.round((n / total) * 100);
-    const shown = items[on ?? 0];
-    return (
-        <div onMouseLeave={() => setOn(null)}>
-            <div className="flex h-3 gap-0.5" role="list" aria-label="Bookings by service">
-                {items.map((x, i) => (
-                    <button key={x.name} type="button" role="listitem" aria-label={`${x.name}: ${x.n} (${pct(x.n)}%)`}
-                        onMouseEnter={() => setOn(i)} onFocus={() => setOn(i)} onClick={() => setOn(i)}
-                        className={`h-full first:rounded-l-full last:rounded-r-full transition-opacity ${on != null && on !== i ? 'opacity-35' : ''}`}
-                        style={{ flexGrow: x.n, flexBasis: 0, background: x.color }} />
-                ))}
-            </div>
-            {shown && (
-                <p className="mt-2 flex items-center gap-1.5 text-[14px] min-w-0">
-                    <span className="w-2 h-2 shrink-0 rounded-full" style={{ background: shown.color }} aria-hidden />
-                    {on == null && items.length > 1 && <span className="text-text-subtle">Mostly</span>}
-                    <span className="truncate text-text-light font-medium">{shown.name}</span>
-                    <span className="tabular-nums text-text-subtle whitespace-nowrap">· {shown.n} · {pct(shown.n)}%</span>
-                </p>
-            )}
-        </div>
-    );
-};
 
 const CustomersView: React.FC = () => {
     const [bookings, setBookings] = useState<Booking[]>([]);
@@ -421,7 +393,7 @@ const CustomersView: React.FC = () => {
                         {/* what they come for: each service, how often (cancelled ones left out), most first */}
                         {tastes.length > 0 && (
                             <Section className="shrink-0 md:!px-7 md:!py-5" title="What they book">
-                                <TasteBar items={tastes.map(([name, n]) => ({ name, n, color: colorFor(svcOf.get(name) || '') }))} />
+                                <ShareBar label="Bookings by service" items={tastes.map(([name, n]) => ({ name, n, color: colorFor(svcOf.get(name) || '') }))} />
                             </Section>
                         )}
                         </div>

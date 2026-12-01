@@ -10,6 +10,7 @@ import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveCo
 import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { LoaderCard } from './ui/InlineLoader';
 import StatStrip from './ui/StatStrip';
+import { ShareBar, ShareDonut } from './ui/ShareChart';
 import { Cur as Currency, amountForBooking, fmtMoney } from './lib/format';
 import { groupBookings } from './lib/customers';
 
@@ -236,23 +237,6 @@ const RevenueView: React.FC = () => {
         );
     };
 
-    // the legend says how much each service brought in
-    // under a chart: which colour is which service (biggest first), in a tidy row that wraps
-    const Legend = ({ items }: { items: { id: string; amount: number }[] }) => {
-        const shown = items.filter((x) => x.amount > 0).sort((a, b) => b.amount - a.amount);
-        if (!shown.length) return null;
-        return (
-            <ul className="mt-4 pt-3 border-t border-adm-line flex flex-wrap gap-x-5 gap-y-1.5 text-[12.5px] text-text-subtle">
-                {shown.map((x) => (
-                    <li key={x.id} className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: colorFor(x.id) }} />
-                        {SERVICE_LABEL[x.id] || x.id}
-                    </li>
-                ))}
-            </ul>
-        );
-    };
-
     const curName = (c: Currency) => (c === 'IDR' ? 'Rupiah' : 'Dollars');
     // a card: what it shows, then the answer (the figure) before the chart or list
     const Card: React.FC<{ title: string; currency?: Currency; figure?: string; note?: React.ReactNode; extra?: React.ReactNode; children: React.ReactNode }> = ({ title, currency, figure, note, extra, children }) => (
@@ -273,27 +257,6 @@ const RevenueView: React.FC = () => {
         </div>
     );
     const Empty = ({ text }: { text: string }) => <EmptyState art="coins" size="sm" title={text} />;
-    // a ring split into each service's share (a small gap between slices), the total in the middle
-    const Donut = ({ slices, center, sub = 'came in', label }: { slices: { share: number; color: string }[]; center: string; sub?: string; label: string }) => {
-        const size = 148, r = 58, sw = 20, c = 2 * Math.PI * r;
-        const gap = slices.length > 1 ? 3 : 0;
-        let at = 0;
-        return (
-            <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} className="shrink-0">
-                <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={sw} className="stroke-adm-hover" />
-                <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
-                    {slices.map((s, i) => {
-                        const len = Math.max(0, s.share * c - gap);
-                        const el = <circle key={i} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={s.color} strokeWidth={sw} strokeDasharray={`${len} ${c}`} strokeDashoffset={-at} />;
-                        at += s.share * c;
-                        return el;
-                    })}
-                </g>
-                <text x={size / 2} y={size / 2 + 1} textAnchor="middle" className="fill-text-light" style={{ fontSize: 15, fontWeight: 700 }}>{center}</text>
-                <text x={size / 2} y={size / 2 + 18} textAnchor="middle" className="fill-text-subtle" style={{ fontSize: 11 }}>{sub}</text>
-            </svg>
-        );
-    };
     const Seg = <T extends string>(p: { value: T; options: { id: T; label: string }[]; onChange: (v: NoInfer<T>) => void }) => <Segmented size="sm" {...p} />;
 
     // Most booked: each service by how many paid bookings it had in the range, both markets
@@ -364,14 +327,12 @@ const RevenueView: React.FC = () => {
                     {r.total === 0 ? <Empty text={`Nothing paid ${where} in this range.`} />
                         : <>
                             <Bars data={r.series} currency={r.currency} services={r.services} />
-                            <Legend items={r.earners} />
                         </>}
                 </Card>
                 <Card title="Last 12 months" figure={fmtMoney(r.thisMonth, r.currency)}
                     note={<span>this month so far</span>}>
                     {r.yearTotal === 0 ? <Empty text={`Nothing paid ${where} in the last 12 months.`} /> : <>
                         <Bars data={r.monthlySeries} currency={r.currency} services={r.services} soFar />
-                        <Legend items={r.services.map((id) => ({ id, amount: r.monthSvc.get(id) || 0 }))} />
                     </>}
                 </Card>
             </div>
@@ -381,30 +342,8 @@ const RevenueView: React.FC = () => {
             <div className="grid gap-4 xl:grid-cols-3">
                 <Card title="Most booked">
                     {!m.total ? <Empty text="Nothing paid in this range." /> : (
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-8">
-                            <div className="shrink-0 self-center">
-                                <Donut slices={m.rows.map((x) => ({ share: x.share, color: x.color }))}
-                                    label={`${m.market}: ${m.rows.map((x) => `${x.name} ${x.count} ${x.count === 1 ? 'booking' : 'bookings'}`).join(', ')}`}
-                                    center={String(m.total)} sub={m.total === 1 ? 'booking' : 'bookings'} />
-                            </div>
-                            <table className="min-w-0 flex-1 text-[13px]">
-                                <tbody>
-                                    {m.rows.map((x, i) => (
-                                        <tr key={x.id} className="border-b border-adm-line last:border-0">
-                                            <td className="py-2 pr-3 w-6 text-text-subtle tabular-nums">{i + 1}</td>
-                                            <td className="py-2 pr-3">
-                                                <span className="flex items-center gap-2 min-w-0">
-                                                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: x.color }} />
-                                                    <span className="truncate text-text-light font-medium">{x.name}</span>
-                                                </span>
-                                            </td>
-                                            <td className="py-2 pr-3 text-right text-text-light font-semibold tabular-nums whitespace-nowrap">{x.count}</td>
-                                            <td className="py-2 text-right text-text-subtle tabular-nums whitespace-nowrap">{Math.round(x.share * 100)}%</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                        <ShareDonut label={m.market} items={m.rows.map((x) => ({ name: x.name, n: x.count, color: x.color }))}
+                            sub={(n) => (n === 1 ? 'booking' : 'bookings')} unit={(n) => `${n} ${n === 1 ? 'booking' : 'bookings'}`} />
                     )}
                 </Card>
                 <Card title="Customers">
@@ -414,13 +353,9 @@ const RevenueView: React.FC = () => {
                                 <span className="text-[26px] font-bold tracking-[-0.02em] text-text-light tabular-nums">{c.all}</span>
                                 <span className="text-[13px] text-text-subtle">{c.all === 1 ? 'person booked' : 'people booked'}</span>
                             </div>
-                            <div className="mt-2 flex h-2 rounded-full overflow-hidden bg-adm-hover">
-                                <span style={{ width: `${(c.fresh / c.all) * 100}%` }} className="bg-sec-people" />
-                                <span style={{ width: `${(c.cameBack / c.all) * 100}%` }} className="bg-sec-money" />
-                            </div>
-                            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
-                                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sec-people" /><span className="font-semibold text-text-light tabular-nums">{c.fresh}</span><span className="text-text-subtle">new</span></span>
-                                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sec-money" /><span className="font-semibold text-text-light tabular-nums">{c.cameBack}</span><span className="text-text-subtle">came back</span></span>
+                            <div className="mt-3">
+                                <ShareBar label="New or back again" keepOrder lead=""
+                                    items={[{ name: 'New', n: c.fresh, color: 'rgb(var(--sec-people))' }, { name: 'Came back', n: c.cameBack, color: 'rgb(var(--sec-money))' }]} />
                             </div>
                         </div>
                     )}
