@@ -277,7 +277,7 @@ const CustomersView: React.FC = () => {
                 const Stat: React.FC<{ label: string; children: React.ReactNode; sub?: React.ReactNode }> = ({ label, children, sub }) => (
                     <div className="bg-surface-1 px-3 py-2.5 min-w-0">
                         <div className="text-[11px] text-text-subtle">{label}</div>
-                        <div className="text-base sm:text-lg font-bold tracking-[-0.01em] text-text-light tabular-nums leading-snug truncate">{children}</div>
+                        <div className="text-[15px] font-bold tracking-[-0.01em] text-text-light tabular-nums leading-snug truncate">{children}</div>
                         {sub && <div className="text-[11px] leading-snug tabular-nums mt-0.5">{sub}</div>}
                     </div>
                 );
@@ -316,16 +316,23 @@ const CustomersView: React.FC = () => {
                 const dob = [...selected.bookings].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
                     .map((b) => (b.dob || '').slice(0, 10)).find((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
                 const birth = birthOf(dob);
+                // rupiah and dollars on a line each ("Rp 1.065.000 + $44" doesn't fit a third of the column)
+                const lines = (label: string) => label.split(' + ').map((x, i) => <span key={i} className="block truncate">{x}</span>);
                 return (
-                    <Dialog size="lg" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`}
+                    <Dialog size="xl" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`}
                         eyebrow={<><span title="Customer id">{selected.clientId}</span> · <MarketTag c={selected} className="" /></>}
                         title={<span className="inline-flex items-center gap-3"><span className="grid place-items-center w-10 h-10 shrink-0 rounded-full bg-lilac/15 text-lilac font-bold tracking-[-0.01em] text-base">{initials}</span><span>{nameOf(selected)}</span></span>}>
+                        {/* two columns on a wide screen: who they are on the left, everything they've
+                            booked on the right (scrolling on its own, as tall as the popup); on a phone
+                            one after the other, the whole sheet scrolling */}
+                        <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden" data-lenis-prevent>
+                        <div className="md:w-[26rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
                         {/* who they are and how to reach them */}
                         <Section className="shrink-0" title="Details">
                             {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
                             {/* the number, and beside it the button that opens a chat */}
                             {selected.phone && <KV label="WhatsApp">
-                                <span className="tabular-nums">{fmtPhone(selected.phone)}</span>
+                                <span className="tabular-nums whitespace-nowrap">{fmtPhone(selected.phone)}</span>
                                 <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12.5px] font-medium bg-[#25D366] text-[#0b2e17] hover:bg-[#1fbe5b] transition-colors">
                                     <FaWhatsapp size={13} />Message
@@ -364,18 +371,18 @@ const CustomersView: React.FC = () => {
                         )}
 
                         <Section className="shrink-0" title="Summary">
-                            <div className="grid grid-cols-3 gap-px rounded-xl overflow-hidden border border-adm-line bg-adm-line">
+                            <div className="grid grid-cols-[0.75fr_1fr_1fr] gap-px rounded-xl overflow-hidden border border-adm-line bg-adm-line">
                                 <Stat label="Bookings" sub={selected.bookings.length > liveCount(selected) ? <span className="text-text-subtle">+{selected.bookings.length - liveCount(selected)} cancelled</span> : undefined}>{liveCount(selected)}</Stat>
-                                <Stat label="Paid">{spentLabel(selected)}</Stat>
-                                <Stat label="Unpaid">{owedLabel(selected) ? <span className="text-coral-deep">{owedLabel(selected)}</span> : <span className="text-text-subtle font-normal">—</span>}</Stat>
+                                <Stat label="Paid">{lines(spentLabel(selected))}</Stat>
+                                <Stat label="Unpaid">{owedLabel(selected) ? <span className="text-coral-deep">{lines(owedLabel(selected))}</span> : <span className="text-text-subtle font-normal">—</span>}</Stat>
                             </div>
                         </Section>
 
-                        {/* everything they've booked, newest first, on one line down the side */}
-                        {/* the one part that scrolls; everything above it stays put */}
+                        </div>
+                        {/* everything they've booked, newest first */}
                         <Section title="Booking history" aside={<span className="text-[11px] text-text-subtle">by booking date, newest first</span>}
-                            className="flex-1 min-h-0 flex flex-col !pb-0">
-                            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pb-4 space-y-4" data-lenis-prevent>
+                            className="flex-1 min-w-0 md:min-h-0 flex flex-col !pb-0 border-t border-adm-line md:border-t-0">
+                            <div className="flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pb-4 space-y-4" data-lenis-prevent>
                                 {months.map((m) => (
                                     <div key={m.key}>
                                         {/* the month stays at the top while its bookings scroll under it */}
@@ -419,6 +426,7 @@ const CustomersView: React.FC = () => {
                                 ))}
                             </div>
                         </Section>
+                        </div>
                     </Dialog>
                 );
             })()}
