@@ -386,24 +386,29 @@ const CustomersView: React.FC = () => {
                         {/* what they come for: each service, how often (cancelled ones left out), most first */}
                         {tastes.length > 0 && (
                             <Section className="shrink-0" title="What they book">
-                                {/* a bar per service, as long as its share of the most booked one */}
-                                <ul className="space-y-2.5" aria-label="Bookings by service">
-                                    {tastes.map(([name, n]) => {
-                                        const c = colorFor(svcOf.get(name) || '');
-                                        const total = tastes.reduce((t, [, k]) => t + k, 0);
-                                        return (
-                                            <li key={name}>
-                                                <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                                                    <span className="min-w-0 truncate text-text-light">{name}</span>
-                                                    <span className="tabular-nums text-text-subtle"><b className="font-semibold text-text-light">{n}</b> · {Math.round((n / total) * 100)}%</span>
-                                                </div>
-                                                <div className="mt-1 h-2 rounded-full bg-adm-hover-2 overflow-hidden" aria-hidden>
-                                                    <div className="h-full rounded-full" style={{ width: `${(n / tastes[0][1]) * 100}%`, background: c }} />
-                                                </div>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
+                                {/* one bar split by service, each part its share, in the service's colour;
+                                    the names and counts on a line or two under it */}
+                                {(() => {
+                                    const total = tastes.reduce((t, [, k]) => t + k, 0);
+                                    return (<>
+                                        <div className="flex h-2.5 gap-0.5 rounded-full overflow-hidden" role="img"
+                                            aria-label={tastes.map(([name, n]) => `${name} ${n}`).join(', ')}>
+                                            {tastes.map(([name, n]) => (
+                                                <div key={name} className="h-full first:rounded-l-full last:rounded-r-full" title={`${name} · ${n} (${Math.round((n / total) * 100)}%)`}
+                                                    style={{ flexGrow: n, flexBasis: 0, background: colorFor(svcOf.get(name) || '') }} />
+                                            ))}
+                                        </div>
+                                        <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]">
+                                            {tastes.map(([name, n]) => (
+                                                <li key={name} className="inline-flex items-center gap-1.5 min-w-0">
+                                                    <span className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(svcOf.get(name) || '') }} aria-hidden />
+                                                    <span className="truncate text-text-light">{name}</span>
+                                                    <span className="tabular-nums text-text-subtle">{n}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </>);
+                                })()}
                             </Section>
                         )}
                         </div>
