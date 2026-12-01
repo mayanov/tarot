@@ -10,7 +10,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronRight } from 'lucide-react';
 import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
-import { amountForBooking, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf } from './lib/format';
+import { amountForBooking, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle } from './lib/format';
+import { colorFor } from './lib/serviceColor';
 import { extractPhone, normPhone, extractEmail, contactTokens, groupBookings, moneyLabel, type Money } from './lib/customers';
 import { firstNameKey } from './lib/calendarEntry';
 import { OPEN_CUSTOMER, takePendingCustomer } from './lib/nav';
@@ -317,6 +318,10 @@ const CustomersView: React.FC = () => {
                     .map((b) => (b.dob || '').slice(0, 10)).find((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
                 const birth = birthOf(dob);
                 // rupiah and dollars on a line each ("Rp 1.065.000 + $44" doesn't fit a third of the column)
+                const svcOf = new Map<string, string>();
+                const tastes = [...selected.bookings.filter((b) => b.status !== 'cancelled' && !b.extraFor)
+                    .reduce((m, b) => { const t = serviceTitle(b); svcOf.set(t, b.serviceId); return m.set(t, (m.get(t) || 0) + 1); }, new Map<string, number>())]
+                    .sort((a, b) => b[1] - a[1]);
                 const lines = (label: string) => label.split(' + ').map((x, i) => <span key={i} className="block truncate">{x}</span>);
                 return (
                     <Dialog size="xl" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`}
@@ -326,7 +331,7 @@ const CustomersView: React.FC = () => {
                             booked on the right (scrolling on its own, as tall as the popup); on a phone
                             one after the other, the whole sheet scrolling */}
                         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden" data-lenis-prevent>
-                        <div className="md:w-[26rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
+                        <div className="md:w-[26rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line md:bg-adm-hover">
                         {/* who they are and how to reach them */}
                         <Section className="shrink-0" title="Details">
                             {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
@@ -378,6 +383,20 @@ const CustomersView: React.FC = () => {
                             </div>
                         </Section>
 
+                        {/* what they come for: each service, how often (cancelled ones left out), most first */}
+                        {tastes.length > 0 && (
+                            <Section className="shrink-0" title="What they book">
+                                <ul className="space-y-1.5">
+                                    {tastes.map(([name, n]) => (
+                                        <li key={name} className="flex items-center gap-2.5 text-sm">
+                                            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: colorFor(svcOf.get(name) || '') }} aria-hidden />
+                                            <span className="flex-1 min-w-0 truncate text-text-light">{name}</span>
+                                            <span className="tabular-nums text-text-subtle">{n}×</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </Section>
+                        )}
                         </div>
                         {/* everything they've booked, newest first */}
                         <Section title="Booking history" aside={<span className="text-[11px] text-text-subtle">by booking date, newest first</span>}
