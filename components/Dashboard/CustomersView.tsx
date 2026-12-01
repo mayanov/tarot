@@ -325,15 +325,21 @@ const CustomersView: React.FC = () => {
                 const lines = (label: string) => label.split(' + ').map((x, i) => <span key={i} className="block truncate">{x}</span>);
                 return (
                     <Dialog size="xl" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`}
-                        eyebrow={<><span title="Customer id">{selected.clientId}</span> · <MarketTag c={selected} className="" /></>}
-                        title={<span className="inline-flex items-center gap-3"><span className="grid place-items-center w-10 h-10 shrink-0 rounded-full bg-lilac/15 text-lilac font-bold tracking-[-0.01em] text-base">{initials}</span><span>{nameOf(selected)}</span></span>}>
+                        title={<span className="flex items-center gap-3.5">
+                            <span className="grid place-items-center w-12 h-12 shrink-0 rounded-full bg-lilac/15 text-lilac font-bold tracking-[-0.01em] text-lg">{initials}</span>
+                            {/* the name, and under it their id and where they're from */}
+                            <span className="min-w-0">
+                                <span className="block truncate">{nameOf(selected)}</span>
+                                <span className="block mt-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle"><span title="Customer id">{selected.clientId}</span> · <MarketTag c={selected} className="" /></span>
+                            </span>
+                        </span>}>
                         {/* two columns on a wide screen: who they are on the left, everything they've
                             booked on the right (scrolling on its own, as tall as the popup); on a phone
                             one after the other, the whole sheet scrolling */}
                         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden" data-lenis-prevent>
-                        <div className="md:w-[28rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
+                        <div className="md:w-[32rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
                         {/* who they are and how to reach them */}
-                        <Section className="shrink-0 [&>div]:text-[15px] [&>div>span:last-child]:font-medium" title="Details">
+                        <Section className="shrink-0 md:!px-7 md:!py-5 [&>div]:text-[15px] [&>div]:min-h-[2.6rem] [&>div>span:last-child]:font-medium" title="Details">
                             {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
                             {/* the number, and beside it the button that opens a chat */}
                             {selected.phone && <KV label="WhatsApp">
@@ -362,7 +368,7 @@ const CustomersView: React.FC = () => {
 
                         {/* their next session, the thing to know first */}
                         {next && (
-                            <Section className="shrink-0" title="Next session">
+                            <Section className="shrink-0 md:!px-7 md:!py-5" title="Next session">
                                 <button type="button" onClick={() => setOpenBooking(next.id)}
                                     className="group w-full flex items-center gap-3 rounded-xl border border-lilac/30 bg-lilac/[0.06] px-3.5 py-3 text-left hover:bg-lilac/10 transition-colors">
                                     <span className="grid place-items-center w-9 h-9 shrink-0 rounded-lg bg-lilac/15 text-lilac"><CalendarDays size={16} /></span>
@@ -375,7 +381,7 @@ const CustomersView: React.FC = () => {
                             </Section>
                         )}
 
-                        <Section className="shrink-0" title="Summary">
+                        <Section className="shrink-0 md:!px-7 md:!py-5" title="Summary">
                             <div className="grid grid-cols-[0.7fr_1fr_1fr] divide-x divide-adm-line">
                                 <Stat label="Bookings" sub={selected.bookings.length > liveCount(selected) ? <span className="text-text-subtle">+{selected.bookings.length - liveCount(selected)} cancelled</span> : undefined}>{liveCount(selected)}</Stat>
                                 <Stat label="Paid">{lines(spentLabel(selected))}</Stat>
@@ -385,7 +391,7 @@ const CustomersView: React.FC = () => {
 
                         {/* what they come for: each service, how often (cancelled ones left out), most first */}
                         {tastes.length > 0 && (
-                            <Section className="shrink-0" title="What they book">
+                            <Section className="shrink-0 md:!px-7 md:!py-5" title="What they book">
                                 {/* one bar split by service, each part its share, in the service's colour;
                                     the names and counts on a line or two under it */}
                                 {(() => {
