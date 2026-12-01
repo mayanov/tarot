@@ -6,9 +6,6 @@ import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, Bar
 import { getMockAnalyticsData, DailyVisit, UserLocation, UserDevice, AnalyticsSummary, ServicePerformance, WhatsAppClicks, FormFunnels, Journey } from '../../services/mockAnalytics';
 import { FaWhatsapp } from 'react-icons/fa';
 import { initGoogleAPI, loginToGoogle, fetchGA4Data, resetAnalytics, undoAnalyticsReset } from '../../services/ga4';
-import { DayPicker } from 'react-day-picker';
-import 'react-day-picker/style.css';
-import { format, parseISO } from 'date-fns';
 import BookingsView from './BookingsView';
 import EventsView from './EventsView';
 import ServiceFunnel from './ServiceFunnel';
@@ -20,40 +17,14 @@ import Dialog, { FIELD, FIELD_LABEL } from './ui/Dialog';
 import { notesFrom, lastSeen, markSeen, readingTodo } from './lib/notifications';
 import { getAllBookings, BOOKINGS_CHANGED, type Booking } from '../../services/booking';
 import SalesView from './SalesView';
-import { FilterBar, ViewTabs, FilterMenu, MenuHead, MenuOption, useCloseMenu } from './ui/Filters';
+import { FilterBar, ViewTabs, FilterMenu, MenuHead, MenuOption } from './ui/Filters';
+import DateRangeMenu, { daysAgoISO, todayISO, quickRangeOf } from './ui/DateRangeMenu';
 import { LoaderCard } from './ui/InlineLoader';
 import { TONE, type Tone } from './lib/sections';
 
 // Same base as services/booking.ts — empty in prod (relative /api) so calls hit the
 // deployed serverless API instead of a hardcoded localhost that only works in dev.
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || '';
-
-type DateRangePreset = '7D' | '30D' | 'THIS_MONTH' | 'CUSTOM';
-
-// a custom range, picked on a calendar inside the date menu; "Apply range" closes it
-const RangePicker: React.FC<{ startDate: string; endDate: string; onChange: (from: string, to: string) => void; onDone: () => void }> = ({ startDate, endDate, onChange, onDone }) => {
-    const close = useCloseMenu();
-    return (
-        <div className="mt-1 pt-1 border-t border-adm-line date-picker-popup">
-            <div className="rdp-custom-wrapper text-text-light">
-                <DayPicker
-                    mode="range"
-                    selected={{ from: startDate ? parseISO(startDate) : undefined, to: endDate ? parseISO(endDate) : undefined }}
-                    onSelect={(range) => {
-                        // (range.to stays empty until a second day is picked)
-                        if (range?.from) onChange(format(range.from, 'yyyy-MM-dd'), range.to ? format(range.to, 'yyyy-MM-dd') : '');
-                        else onChange('', '');
-                    }}
-                    defaultMonth={startDate ? parseISO(startDate) : new Date()}
-                />
-            </div>
-            <div className="px-1.5 pb-1">
-                <button type="button" disabled={!startDate || !endDate} onClick={() => { onDone(); close(); }}
-                    className="w-full rounded-lg bg-lilac text-white text-[13px] font-semibold py-1.5 disabled:opacity-40 transition-opacity">Apply range</button>
-            </div>
-        </div>
-    );
-};
 
 interface AnalyticsDashboardProps {
     onLogout?: () => void;
@@ -95,10 +66,11 @@ const TAB_BAR: View[] = ['today', 'schedule', 'orders', 'sales'];
 
 const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => {
     // State
-    const [startDate, setStartDate] = useState<string>('');
-    const [endDate, setEndDate] = useState<string>('');
-    const [activePreset, setActivePreset] = useState<DateRangePreset>('7D');
-    const [showCustomPicker, setShowCustomPicker] = useState(false);
+    // the dates, as on Sales ('' = open: the last 7 days' start / until today); opens on the last 7 days
+    const [rangeFrom, setRangeFrom] = useState<string>(() => daysAgoISO(6));
+    const [rangeTo, setRangeTo] = useState<string>('');
+    const startDate = rangeFrom || daysAgoISO(6);
+    const endDate = rangeTo || todayISO();
     const [serviceTab, setServiceTab] = useState<'ID' | 'Global'>('ID');
     // Analytics in three parts instead of one long page: visits, the booking path, the site itself
     const [aTab, setATab] = useState<'overview' | 'bookings' | 'website'>('overview');
@@ -124,31 +96,6 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
     const [resetBusy, setResetBusy] = useState(false);
     // which website's traffic: the real site, or the private staging copy (Vercel)
     const [site, setSite] = useState<'live' | 'staging'>('live');
-
-    // Helper: Apply Presets
-    const applyPreset = (preset: DateRangePreset) => {
-        setActivePreset(preset);
-        const end = new Date();
-        const start = new Date();
-
-        if (preset === '7D') {
-            start.setDate(end.getDate() - 6);
-        } else if (preset === '30D') {
-            start.setDate(end.getDate() - 29);
-        } else if (preset === 'THIS_MONTH') {
-            start.setDate(1); // 1st of current month
-        }
-
-        if (preset !== 'CUSTOM') {
-            const endStr = end.toISOString().split('T')[0];
-            const startStr = start.toISOString().split('T')[0];
-            setStartDate(startStr);
-            setEndDate(endStr);
-            setShowCustomPicker(false);
-        } else {
-            setShowCustomPicker(true);
-        }
-    };
 
     const [clientId, setClientId] = useState('1053786819507-t7aalq26e9djq7lkf3q6jge02jf36qdr.apps.googleusercontent.com');
     const [propertyId, setPropertyId] = useState('386315459');
@@ -221,7 +168,6 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
     // Today, and Analytics' numbers (and Google's script, only needed to connect by hand)
     // took ~5 s on every open; they load when Analytics is first opened.
     useEffect(() => {
-        applyPreset('7D');
         setUseRealData(true);
     }, []);
 
@@ -789,21 +735,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                 <MenuOption on={site === 'live'} onPick={() => setSite('live')}>Live site</MenuOption>
                                 <MenuOption on={site === 'staging'} onPick={() => setSite('staging')}>Staging</MenuOption>
                             </FilterMenu>
-                            <FilterMenu active={activePreset !== '7D'} align="end" menuClassName={activePreset === 'CUSTOM' || showCustomPicker ? 'w-auto' : 'w-56'}
-                                icon={<Calendar size={15} className="mr-0.5" />}
-                                label={activePreset === '7D' ? 'Last 7 days' : activePreset === '30D' ? 'Last 30 days' : activePreset === 'THIS_MONTH' ? 'This month' : `${startDate} – ${endDate || '…'}`}>
-                                {(['7D', '30D', 'THIS_MONTH'] as DateRangePreset[]).map((p) => (
-                                    <MenuOption key={p} on={activePreset === p} onPick={() => applyPreset(p)}>
-                                        {p === '7D' ? 'Last 7 days' : p === '30D' ? 'Last 30 days' : 'This month'}
-                                    </MenuOption>
-                                ))}
-                                <MenuOption on={activePreset === 'CUSTOM'} keepOpen onPick={() => applyPreset('CUSTOM')}>Custom</MenuOption>
-                                {(showCustomPicker || activePreset === 'CUSTOM') && (
-                                    <RangePicker startDate={startDate} endDate={endDate}
-                                        onChange={(from, to) => { setStartDate(from); setEndDate(to); }}
-                                        onDone={() => setShowCustomPicker(false)} />
-                                )}
-                            </FilterMenu>
+                            <DateRangeMenu from={rangeFrom} to={rangeTo} anyDate={false} active={quickRangeOf(rangeFrom, rangeTo) !== 'Last 7 days'}
+                                icon={<Calendar size={15} className="mr-0.5" />} onChange={(f, t) => { setRangeFrom(f); setRangeTo(t); }} />
                         </FilterBar>
 
                         {/* ERROR STATE */}

@@ -1,6 +1,7 @@
 import PageHeader from './ui/PageHeader';
 import Segmented from './ui/Segmented';
-import { FilterBar, FilterMenu, MenuOption, MenuDate, useCloseMenu } from './ui/Filters';
+import { FilterBar } from './ui/Filters';
+import DateRangeMenu, { daysAgoISO, quickRangeOf } from './ui/DateRangeMenu';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { colorFor } from './lib/serviceColor';
 import { CalendarDays } from 'lucide-react';
@@ -12,26 +13,6 @@ import { Cur as Currency, amountForBooking, fmtMoney } from './lib/format';
 import { groupBookings } from './lib/customers';
 
 type Gran = 'day' | 'week';
-type Preset = '7d' | '30d' | 'thisMonth' | 'lastMonth' | 'year' | 'all' | 'custom';
-const PRESETS: { id: Preset; label: string }[] = [
-    { id: '7d', label: 'Last 7 days' }, { id: '30d', label: 'Last 30 days' },
-    { id: 'thisMonth', label: 'This month' }, { id: 'lastMonth', label: 'Last month' },
-    { id: 'year', label: 'This year' }, { id: 'all', label: 'All time' }, { id: 'custom', label: 'Custom' },
-];
-
-// the dates of a custom range, inside the range menu: nothing changes until "Show these dates"
-const CustomDates: React.FC<{ draft: { start: string; end: string }; setDraft: React.Dispatch<React.SetStateAction<{ start: string; end: string }>>; onShow: () => void }> = ({ draft, setDraft, onShow }) => {
-    const close = useCloseMenu();
-    return (
-        <div className="mt-1 pt-2.5 px-1.5 pb-1.5 border-t border-adm-line space-y-3">
-            <MenuDate label="From" value={draft.start} max={draft.end || undefined} onChange={(e) => setDraft((d) => ({ ...d, start: e.target.value }))} />
-            <MenuDate label="To" value={draft.end} min={draft.start || undefined} onChange={(e) => setDraft((d) => ({ ...d, end: e.target.value }))} />
-            <button type="button" disabled={!draft.start || !draft.end || draft.end < draft.start} onClick={() => { onShow(); close(); }}
-                className="w-full rounded-lg bg-lilac text-white text-[13px] font-semibold py-1.5 disabled:opacity-40 transition-opacity">Show these dates</button>
-        </div>
-    );
-};
-
 // the service a sub-service belongs to, for Most booked (the rest are services of their own)
 const SERVICE_OF: Record<string, string> = { '3card': 'email', '5card': 'email', payl: 'special', live: 'call' };
 const SERVICE_NAME_OF: Record<string, string> = { email: 'Email', special: 'Special Edition' };
@@ -84,17 +65,11 @@ const RevenueView: React.FC = () => {
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [preset, setPreset] = useState<Preset>('30d');
+    // the range: from … until ('' = open: since the first paid booking / until today); opens on the last 30 days
+    const [from, setFrom] = useState(() => daysAgoISO(29));
+    const [to, setTo] = useState('');
     // by day or by week: picked from the range's length unless chosen on the chart
     const [granPick, setGranPick] = useState<Gran | null>(null);
-    const [customStart, setCustomStart] = useState('');
-    const [customEnd, setCustomEnd] = useState('');
-    const [customOpen, setCustomOpen] = useState(false); // picking dates; the page changes only on Show
-    const [draft, setDraft] = useState({ start: '', end: '' }); // the custom dates while being picked
-    const pickPreset = (id: Preset) => {
-        if (id === 'custom') { setDraft({ start: startISO, end: endISO }); setCustomOpen(true); return; }
-        setPreset(id); setGranPick(null); setCustomOpen(false);
-    };
 
     const load = async () => {
         setLoading(true); setError('');
@@ -129,20 +104,8 @@ const RevenueView: React.FC = () => {
 
     // The range, in real dates (so the chip can say them).
     const firstDay = useMemo(() => paidRows.map((r) => r.day).sort()[0] || toISO(new Date()), [paidRows]);
-    const { startISO, endISO } = useMemo(() => {
-        const today = new Date(); today.setHours(0, 0, 0, 0);
-        const end = toISO(today);
-        const y = today.getFullYear(), m = today.getMonth();
-        switch (preset) {
-            case '7d': return { startISO: toISO(addDays(today, -6)), endISO: end };
-            case '30d': return { startISO: toISO(addDays(today, -29)), endISO: end };
-            case 'thisMonth': return { startISO: toISO(new Date(y, m, 1)), endISO: end };
-            case 'lastMonth': return { startISO: toISO(new Date(y, m - 1, 1)), endISO: toISO(new Date(y, m, 0)) };
-            case 'year': return { startISO: toISO(new Date(y, 0, 1)), endISO: end };
-            case 'custom': return { startISO: customStart || firstDay, endISO: customEnd || end };
-            default: return { startISO: firstDay, endISO: end };
-        }
-    }, [preset, customStart, customEnd, firstDay]);
+    const startISO = from || firstDay;
+    const endISO = to || toISO(new Date());
     const gran: Gran = granPick || (daysBetween(startISO, endISO) > 62 ? 'week' : 'day');
 
     // each person (the same grouping as Customers) and when they first paid, so a booking can
@@ -370,16 +333,8 @@ const RevenueView: React.FC = () => {
                 on a line that stays under the top bar while scrolling */}
             <div className="sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 bg-bg-deep/85 backdrop-blur-md">
                 <FilterBar tabs={<span className="py-2.5 text-[13px] text-text-subtle">{rangeLabel(startISO, endISO)}</span>}>
-                    <FilterMenu active={preset !== '30d'} label={PRESETS.find((x) => x.id === preset)!.label} align="end" menuClassName="w-64"
-                        icon={<CalendarDays size={15} className="mr-0.5" />}>
-                        {PRESETS.map((x) => (
-                            <MenuOption key={x.id} on={preset === x.id} keepOpen={x.id === 'custom'} onPick={() => pickPreset(x.id)}>{x.label}</MenuOption>
-                        ))}
-                        {(customOpen || preset === 'custom') && (
-                            <CustomDates draft={draft} setDraft={setDraft}
-                                onShow={() => { setCustomStart(draft.start); setCustomEnd(draft.end); setPreset('custom'); setGranPick(null); setCustomOpen(false); }} />
-                        )}
-                    </FilterMenu>
+                    <DateRangeMenu from={from} to={to} active={quickRangeOf(from, to) !== 'Last 30 days'} icon={<CalendarDays size={15} className="mr-0.5" />}
+                        onChange={(f, t) => { setFrom(f); setTo(t); setGranPick(null); }} />
                 </FilterBar>
             </div>
 
