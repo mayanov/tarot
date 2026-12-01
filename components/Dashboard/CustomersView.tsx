@@ -386,14 +386,23 @@ const CustomersView: React.FC = () => {
                         {/* what they come for: each service, how often (cancelled ones left out), most first */}
                         {tastes.length > 0 && (
                             <Section className="shrink-0" title="What they book">
-                                <ul className="space-y-1.5">
-                                    {tastes.map(([name, n]) => (
-                                        <li key={name} className="flex items-center gap-2.5 text-sm">
-                                            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: colorFor(svcOf.get(name) || '') }} aria-hidden />
-                                            <span className="flex-1 min-w-0 truncate text-text-light">{name}</span>
-                                            <span className="tabular-nums text-text-subtle">{n}×</span>
-                                        </li>
-                                    ))}
+                                {/* a bar per service, as long as its share of the most booked one */}
+                                <ul className="space-y-2.5" aria-label="Bookings by service">
+                                    {tastes.map(([name, n]) => {
+                                        const c = colorFor(svcOf.get(name) || '');
+                                        const total = tastes.reduce((t, [, k]) => t + k, 0);
+                                        return (
+                                            <li key={name}>
+                                                <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                                                    <span className="min-w-0 truncate text-text-light">{name}</span>
+                                                    <span className="tabular-nums text-text-subtle"><b className="font-semibold text-text-light">{n}</b> · {Math.round((n / total) * 100)}%</span>
+                                                </div>
+                                                <div className="mt-1 h-2 rounded-full bg-adm-hover-2 overflow-hidden" aria-hidden>
+                                                    <div className="h-full rounded-full" style={{ width: `${(n / tastes[0][1]) * 100}%`, background: c }} />
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
                             </Section>
                         )}
