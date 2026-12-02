@@ -161,145 +161,6 @@ type EvPay = 'unpaid' | 'dp' | 'paid';
 const EV_PAY: { id: EvPay; label: string }[] = [
     { id: 'unpaid', label: 'Not paid yet' }, { id: 'dp', label: 'DP paid' }, { id: 'paid', label: 'Paid in full' },
 ];
-const AddEventDialog: React.FC<{ clients: Client[]; onService: (id: string) => void; onClose: () => void; onCreated: (msg: string) => void }> = ({ clients, onService, onClose, onCreated }) => {
-    const today = toISO(new Date());
-    const [eventName, setEventName] = useState('');
-    const [name, setName] = useState('');
-    const [phone, setPhone] = useState('');
-    const [eventDate, setEventDate] = useState(today);
-    const [price, setPrice] = useState('');
-    const [pay, setPay] = useState<EvPay>('unpaid');
-    const [dp, setDp] = useState('');
-    const [open, setOpen] = useState(false);
-    const [hi, setHi] = useState(-1);
-    const [busy, setBusy] = useState(false);
-    const [err, setErr] = useState('');
-
-    // the name suggests who she's added before (picking one fills in their number)
-    const results = useMemo(() => (name.trim() ? searchClients(name, clients, 5) : []), [name, clients]);
-    const pick = (c: Client) => { setName(c.name); setPhone(c.phone ? fmtPhone(c.phone) : ''); setOpen(false); setHi(-1); };
-    const onNameKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (!open || !results.length) return;
-        if (e.key === 'ArrowDown') { e.preventDefault(); setHi((hi + 1) % results.length); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((hi - 1 + results.length) % results.length); }
-        else if (e.key === 'Enter' && hi >= 0) { e.preventDefault(); pick(results[hi]); }
-        else if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); }
-    };
-
-    const total = Number(price) || 0;
-    const dpNum = Number(dp) || 0;
-    const rest = Math.max(0, total - dpNum);
-    const payWord = EV_PAY.find((p) => p.id === pay)!.label;
-    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(eventDate);
-    const ready = Boolean(eventName.trim() && name.trim() && total > 0 && validDate && (pay !== 'dp' || (dpNum > 0 && dpNum < total)));
-
-    const submit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setErr('');
-        if (!eventName.trim()) { setErr('Type which event it is.'); return; }
-        if (!name.trim()) { setErr('Type the customer’s name.'); return; }
-        if (total <= 0) { setErr('Type the price.'); return; }
-        if (pay === 'dp' && !(dpNum > 0 && dpNum < total)) { setErr('The DP should be less than the price.'); return; }
-        setBusy(true);
-        try {
-            const token = localStorage.getItem('authToken') || undefined;
-            const ev = eventName.trim().replace(/\s*·\s*/g, ', ');
-            const tel = phone.trim();
-            await createManualBooking({
-                serviceId: 'event', serviceName: `Event · ${ev}`,
-                name: name.trim(), contact: tel ? `WA: ${tel}` : '',
-                amount: total, currency: 'IDR', orderDate: today, status: 'done',
-                paymentStatus: pay === 'paid' ? 'paid' : 'unpaid',
-                eventDate, ...(pay === 'dp' ? { deposit: dpNum } : {}),
-            }, token);
-            onCreated(`Event added: ${ev}`);
-        } catch {
-            setErr('Failed to add the event.');
-            setBusy(false);
-        }
-    };
-
-    return (
-        <Dialog size="lg" onClose={onClose} title="Add booking" subtitle="Taken on WhatsApp, by phone or in person"
-            footer={<>
-                <div className="flex-1 min-w-[10rem] text-[13px] text-text-subtle" aria-live="polite">
-                    {['Event', validDate ? parseISO(eventDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '', payWord].filter(Boolean).join(' · ')}
-                </div>
-                <div className="flex justify-end gap-2 shrink-0">
-                    <button type="button" onClick={onClose} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
-                    <button type="submit" form="add-event" disabled={busy || !ready} className="px-5 py-2 rounded-full bg-lilac text-white text-sm font-semibold hover:bg-lilac-dark hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-                        {busy ? 'Adding…' : 'Add event'}
-                    </button>
-                </div>
-            </>}>
-            <form id="add-event" onSubmit={submit} className="px-5 sm:px-6 py-5 space-y-4">
-                <label className="block">
-                    <span className={EV_LBL}>Service</span>
-                    <select value="event" onChange={(e) => onService(e.target.value)} className={FLD}>
-                        {MANUAL_SERVICES.map((s) => <option key={s.id} value={s.id}>{CHIP_NAME[s.id] || s.name}</option>)}
-                    </select>
-                </label>
-                <label className="block">
-                    <span className={EV_LBL}>Event</span>
-                    <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100} autoFocus
-                        placeholder="e.g. Halloween at Hotel Ciputra" className={FLD} />
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="relative">
-                        <label className={EV_LBL} htmlFor="ev-name">Customer name</label>
-                        <input id="ev-name" value={name} autoComplete="off" maxLength={120}
-                            onChange={(e) => { setName(e.target.value); setOpen(true); setHi(-1); }}
-                            onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={onNameKey}
-                            role="combobox" aria-expanded={open && results.length > 0} aria-controls="ev-customer-list" className={FLD} />
-                        {open && results.length > 0 && (
-                            <ul id="ev-customer-list" role="listbox" className="absolute z-20 left-0 right-0 sm:right-auto sm:w-[min(26rem,80vw)] mt-1 max-h-64 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
-                                {results.map((c, i) => (
-                                    <li key={c.key} role="option" aria-selected={hi === i}
-                                        onMouseDown={(e) => { e.preventDefault(); pick(c); }} onMouseEnter={() => setHi(i)}
-                                        className={`px-3 py-2 cursor-pointer ${hi === i ? 'bg-adm-hover' : ''}`}>
-                                        <div className="text-sm text-text-light truncate">{c.name}</div>
-                                        <div className="text-[12.5px] text-text-subtle truncate">{[c.phone ? fmtPhone(c.phone) : c.email, c.events.length ? `Event · ${c.events.join(', ')}` : bookingsWord(c.count)].filter(Boolean).join(' · ')}</div>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
-                    <label className="block">
-                        <span className={EV_LBL}>Phone number</span>
-                        <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} placeholder="0812…" className={FLD} />
-                    </label>
-                </div>
-                <label className="block">
-                    <span className={EV_LBL}>Date</span>
-                    <input type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} className={FLD} />
-                </label>
-                <label className="block">
-                    <span className={EV_LBL}>Price</span>
-                    <input inputMode="numeric" value={rupiah(price)} onChange={(e) => setPrice(onlyDigits(e.target.value))} placeholder="Rp 3.000.000" className={`${FLD} tabular-nums`} />
-                </label>
-                <div>
-                    <span className={EV_LBL}>Payment</span>
-                    <div className="flex flex-wrap gap-2" role="group" aria-label="Payment">
-                        {EV_PAY.map((p) => (
-                            <button key={p.id} type="button" onClick={() => setPay(p.id)} aria-pressed={pay === p.id}
-                                className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${pay === p.id ? 'bg-lilac text-white' : 'bg-adm-hover text-text-light hover:bg-adm-hover-2'}`}>{p.label}</button>
-                        ))}
-                    </div>
-                    {pay === 'dp' && (
-                        <div className="mt-2.5 flex flex-wrap items-center gap-2.5 text-sm text-text-subtle">
-                            <span>DP</span>
-                            <input inputMode="numeric" value={rupiah(dp)} onChange={(e) => setDp(onlyDigits(e.target.value))} autoFocus
-                                placeholder="Rp 1.500.000" aria-label="DP amount" className={`${FLD} !w-44 tabular-nums`} />
-                            {total > 0 && <span className={dpNum >= total ? 'due-late-text' : ''}>{dpNum >= total ? '· more than the price' : `· rest ${rupiah(String(rest))} due`}</span>}
-                        </div>
-                    )}
-                </div>
-                {err && <div className="text-sm text-coral-deep bg-coral/10 border border-coral/30 rounded-lg px-3 py-2">{err}</div>}
-            </form>
-        </Dialog>
-    );
-};
-
 // Modal to record a booking taken manually (e.g. over WhatsApp). With `fromEntry`, it turns
 // a session Mayanov put in her Google Calendar herself into a booking: its time comes from
 // the entry, and the entry itself becomes the booking's (nothing new on her calendar).
@@ -314,7 +175,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
         ? Math.max(0, (SERVICE_OPTIONS[entrySvc] || []).reduce((best, o, i, arr) =>
             Math.abs((o.durationMin || 0) - entryMin) < Math.abs((arr[best].durationMin || 0) - entryMin) ? i : best, 0))
         : 0;
-    const [serviceId, setServiceId] = useState<string>(entrySvc || MANUAL_SERVICES[0].id);
+    // (nothing but the services until one is picked; a calendar entry already says which)
+    const [serviceId, setServiceId] = useState<string>(entrySvc || '');
     const [detailIdx, setDetailIdx] = useState(entryIdx);
     const [customAmount, setCustomAmount] = useState('');
     const [customCur, setCustomCur] = useState<'IDR' | 'USD'>('IDR');
@@ -325,6 +187,11 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const [payment, setPayment] = useState<'paid' | 'unpaid'>('paid');
     const [question, setQuestion] = useState('');
     const [eventName, setEventName] = useState('');
+    const [evDate, setEvDate] = useState(today);
+    const [evPay, setEvPay] = useState<EvPay>('unpaid');
+    const [evDp, setEvDp] = useState('');
+    const [evOpen, setEvOpen] = useState(false);
+    const [evHi, setEvHi] = useState(-1);
     const [more, setMore] = useState(false);
     const [schedule, setSchedule] = useState(Boolean(fromEntry) || TIMED.has(serviceId));
     const [date, setDate] = useState(fromEntry?.date || today);
@@ -394,6 +261,21 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const total = baseAmount + tipNum;
     const pickService = (id: string) => {
         if (id === serviceId) return;
+        // an event has its own name and phone fields: carry the customer across both ways
+        if (id === 'event' && !fromEntry) {
+            if (picked) { setName(picked.name); setContact(picked.phone ? fmtPhone(picked.phone) : picked.contact); }
+            else if (!creating && query.trim()) setName(query.trim());
+            if (customAmount) setCustomAmount(String(Math.round(Number(customAmount) * (customCur === 'USD' ? 0 : 1)) || ''));
+        } else if (serviceId === 'event' && !fromEntry) {
+            const n = name.trim();
+            const tail = phoneTail(contact);
+            const hit = !n ? undefined : clients.find((c) => (tail.length >= 6
+                ? phoneTail(c.phone) === tail
+                : !contact.trim() && c.name.trim().toLowerCase() === n.toLowerCase()));
+            if (hit) { setPicked(hit); setCreating(false); }
+            else { setPicked(null); setCreating(Boolean(n)); }
+            if (customAmount) setCustomCur('IDR');
+        }
         setServiceId(id);
         setDetailIdx(0);
         if (!fromEntry) setSchedule(TIMED.has(id));
@@ -419,6 +301,49 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const pkg = isEvent ? eventName.trim() : !payl && opt && opts.length > 1 ? packageEn(opt.label) : '';
     const when = fromEntry ? `${dayShort(fromEntry.date)} ${fromEntry.time}` : schedule && showWhen ? `${dayShort(date)} ${time}` : '';
     const ready = Boolean(customerName) && baseAmount > 0;
+
+    // ── An event (the "Add an event" board): the event, who, its day, the price, and how
+    // much is paid (nothing yet, a DP with the rest due, or all of it). No time, no emails.
+    const evTotal = Number(onlyDigits(customAmount)) || 0;
+    const evDpNum = Number(evDp) || 0;
+    const evRest = Math.max(0, evTotal - evDpNum);
+    const evValidDate = /^\d{4}-\d{2}-\d{2}$/.test(evDate);
+    const evReady = Boolean(eventName.trim() && name.trim() && evTotal > 0 && evValidDate && (evPay !== 'dp' || (evDpNum > 0 && evDpNum < evTotal)));
+    const evResults = useMemo(() => (name.trim() ? searchClients(name, clients, 5) : []), [name, clients]);
+    const evPick = (c: Client) => { setName(c.name); setContact(c.phone ? fmtPhone(c.phone) : ''); setEvOpen(false); setEvHi(-1); };
+    const onEvNameKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (!evOpen || !evResults.length) return;
+        if (e.key === 'ArrowDown') { e.preventDefault(); setEvHi((evHi + 1) % evResults.length); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setEvHi((evHi - 1 + evResults.length) % evResults.length); }
+        else if (e.key === 'Enter' && evHi >= 0) { e.preventDefault(); evPick(evResults[evHi]); }
+        else if (e.key === 'Escape') { e.stopPropagation(); setEvOpen(false); }
+    };
+    const submitEvent = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setErr('');
+        if (!eventName.trim()) { setErr('Type which event it is.'); return; }
+        if (!name.trim()) { setErr('Type the customer’s name.'); return; }
+        if (evTotal <= 0) { setErr('Type the price.'); return; }
+        if (evPay === 'dp' && !(evDpNum > 0 && evDpNum < evTotal)) { setErr('The DP should be less than the price.'); return; }
+        setBusy(true);
+        try {
+            const token = localStorage.getItem('authToken') || undefined;
+            const ev = eventName.trim().replace(/\s*·\s*/g, ', ');
+            const tel = contact.trim();
+            await createManualBooking({
+                serviceId: 'event', serviceName: `Event · ${ev}`,
+                name: name.trim(), contact: tel ? (/^(WA|Email):/i.test(tel) ? tel : `WA: ${tel}`) : '',
+                amount: evTotal, currency: 'IDR', orderDate: today, status: 'done',
+                paymentStatus: evPay === 'paid' ? 'paid' : 'unpaid',
+                eventDate: evDate, ...(evPay === 'dp' ? { deposit: evDpNum } : {}),
+            }, token);
+            onCreated(`Event added: ${ev}`);
+        } catch {
+            setErr('Failed to add the event.');
+            setBusy(false);
+        }
+    };
+    const eventForm = isEvent && !fromEntry;
 
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -455,15 +380,27 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
         }
     };
 
-    // an event has a form of its own (as the "Add an event" board)
-    if (isEvent && !fromEntry) return <AddEventDialog clients={clients} onService={pickService} onClose={onClose} onCreated={onCreated} />;
-
     return (
         <Dialog size="lg" onClose={onClose}
             eyebrow={fromEntry ? 'From your calendar' : 'New booking'}
             title={fromEntry ? 'Turn into a booking' : 'Add booking'}
-            subtitle={fromEntry ? undefined : 'One taken on WhatsApp, by phone or in person'}
-            footer={<>
+            subtitle={fromEntry ? undefined : 'Taken on WhatsApp, by phone or in person'}
+            footer={!serviceId ? (
+                <div className="flex w-full items-center gap-2">
+                    <div className="flex-1 text-[12.5px] text-text-subtle">Pick a service first.</div>
+                    <button type="button" onClick={onClose} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
+                </div>
+            ) : eventForm ? (<>
+                <div className="flex-1 min-w-[10rem] text-[12.5px] text-text-subtle" aria-live="polite">
+                    {['Event', evValidDate ? parseISO(evDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '', EV_PAY.find((p) => p.id === evPay)!.label].filter(Boolean).join(' · ')}
+                </div>
+                <div className="flex justify-end gap-2 shrink-0">
+                    <button type="button" onClick={onClose} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
+                    <button type="submit" form="add-booking" disabled={busy || !evReady} className="px-5 py-2 rounded-full bg-lilac text-white text-sm font-semibold hover:bg-lilac-dark hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                        {busy ? 'Adding…' : 'Add event'}
+                    </button>
+                </div>
+            </>) : <>
                 <div className="flex-1 min-w-[12rem] text-[12.5px] text-text-subtle leading-relaxed" aria-live="polite">
                     <span className={customerName ? 'text-text-light font-medium' : ''}>{customerName || 'No customer yet'}</span>
                     {' · '}{svcName}{pkg ? ` ${pkg}` : ''}
@@ -478,7 +415,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     </button>
                 </div>
             </>}>
-                <form id="add-booking" onSubmit={submit} className="px-5 sm:px-6 py-5 space-y-6">
+                <form id="add-booking" onSubmit={eventForm ? submitEvent : submit} className="px-5 sm:px-6 py-5 space-y-6">
                     {fromEntry && (
                         <div className="rounded-lg bg-adm-hover border border-adm-line-2 px-3 py-2.5 text-[12.5px] text-text-subtle leading-relaxed">
                             <div className="text-sm text-text-light font-medium">“{fromEntry.title}”</div>
@@ -487,6 +424,110 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         </div>
                     )}
 
+                    {/* Service, then its package (or the amount, for Pay as you like) */}
+                    <section>
+                        <div className={SECTION}>Service</div>
+                        <div className="flex flex-wrap gap-1.5">
+                            {MANUAL_SERVICES.map((s) => (
+                                <button key={s.id} type="button" onClick={() => pickService(s.id)} aria-pressed={serviceId === s.id} className={chipCls(serviceId === s.id)}>
+                                    {CHIP_NAME[s.id] || s.name}
+                                </button>
+                            ))}
+                        </div>
+                        {serviceId && !eventForm && (<>
+                        {isEvent && (
+                            <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100}
+                                placeholder="Which event, e.g. FOMO Market, Halloween at Ciputra" aria-label="Event name" className={`${FLD} mt-3`} />
+                        )}
+                        {payl ? (
+                            <div className="mt-3 flex items-center gap-2">
+                                <div className="inline-flex rounded-lg border border-adm-line-2 overflow-hidden shrink-0" role="group" aria-label="Currency">
+                                    {(['IDR', 'USD'] as const).map((c) => (
+                                        <button key={c} type="button" onClick={() => setCustomCur(c)} aria-pressed={customCur === c}
+                                            className={`px-3 py-2 text-sm ${customCur === c ? 'bg-lilac text-white' : 'text-text-subtle hover:text-text-light'}`}>{c === 'IDR' ? 'Rp' : '$'}</button>
+                                    ))}
+                                </div>
+                                <input type="number" min="0" step={customCur === 'USD' ? '0.01' : '1000'} inputMode="decimal" value={customAmount}
+                                    onChange={(e) => setCustomAmount(e.target.value)} placeholder={customCur === 'USD' ? 'Amount they pay, e.g. 30' : isEvent ? 'Amount for the event, e.g. 1500000' : 'Amount they pay, e.g. 200000'}
+                                    aria-label="Amount they pay" className={FLD} />
+                            </div>
+                        ) : opts.length > 1 ? (
+                            <div className="mt-3 flex flex-wrap gap-1.5">
+                                {opts.map((o, i) => (
+                                    <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i}
+                                        className={`rounded-lg border px-3 py-1.5 text-left transition-colors ${detailIdx === i ? 'border-lilac bg-lilac/10' : 'border-adm-line-2 hover:border-lilac/60'}`}>
+                                        <div className="text-sm text-text-light">{packageEn(o.label)}</div>
+                                        <div className="text-[12.5px] text-text-subtle tabular-nums">{fmtOptPrice(o)}</div>
+                                    </button>
+                                ))}
+                            </div>
+                        ) : opt ? (
+                            <div className="mt-2 text-[12.5px] text-text-subtle">{packageEn(opt.label)} · {fmtOptPrice(opt)}</div>
+                        ) : null}
+                        </>)}
+                    </section>
+
+                    {eventForm && (
+                        <div className="space-y-4">
+                            <label className="block">
+                                <span className={EV_LBL}>Event</span>
+                                <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100} autoFocus
+                                    placeholder="e.g. Halloween at Hotel Ciputra" className={FLD} />
+                            </label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="relative">
+                                    <label className={EV_LBL} htmlFor="ev-name">Customer name</label>
+                                    <input id="ev-name" value={name} autoComplete="off" maxLength={120}
+                                        onChange={(e) => { setName(e.target.value); setEvOpen(true); setEvHi(-1); }}
+                                        onFocus={() => setEvOpen(true)} onBlur={() => setEvOpen(false)} onKeyDown={onEvNameKey}
+                                        role="combobox" aria-expanded={evOpen && evResults.length > 0} aria-controls="ev-customer-list" className={FLD} />
+                                    {evOpen && evResults.length > 0 && (
+                                        <ul id="ev-customer-list" role="listbox" className="absolute z-20 left-0 right-0 sm:right-auto sm:w-[min(26rem,80vw)] mt-1 max-h-64 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
+                                            {evResults.map((c, i) => (
+                                                <li key={c.key} role="option" aria-selected={evHi === i}
+                                                    onMouseDown={(e) => { e.preventDefault(); evPick(c); }} onMouseEnter={() => setEvHi(i)}
+                                                    className={`px-3 py-2 cursor-pointer ${evHi === i ? 'bg-adm-hover' : ''}`}>
+                                                    <div className="text-sm text-text-light truncate">{c.name}</div>
+                                                    <div className="text-[12.5px] text-text-subtle truncate">{[c.phone ? fmtPhone(c.phone) : c.email, c.events.length ? `Event · ${c.events.join(', ')}` : bookingsWord(c.count)].filter(Boolean).join(' · ')}</div>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>
+                                <label className="block">
+                                    <span className={EV_LBL}>Phone number</span>
+                                    <input type="tel" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={60} placeholder="0812…" className={FLD} />
+                                </label>
+                            </div>
+                            <label className="block">
+                                <span className={EV_LBL}>Date</span>
+                                <input type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} className={FLD} />
+                            </label>
+                            <label className="block">
+                                <span className={EV_LBL}>Price</span>
+                                <input inputMode="numeric" value={rupiah(onlyDigits(customAmount))} onChange={(e) => setCustomAmount(onlyDigits(e.target.value))} placeholder="Rp 3.000.000" className={`${FLD} tabular-nums`} />
+                            </label>
+                            <div>
+                                <span className={EV_LBL}>Payment</span>
+                                <div className="flex flex-wrap gap-2" role="group" aria-label="Payment">
+                                    {EV_PAY.map((p) => (
+                                        <button key={p.id} type="button" onClick={() => setEvPay(p.id)} aria-pressed={evPay === p.id}
+                                            className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${evPay === p.id ? 'bg-lilac text-white' : 'bg-adm-hover text-text-light hover:bg-adm-hover-2'}`}>{p.label}</button>
+                                    ))}
+                                </div>
+                                {evPay === 'dp' && (
+                                    <div className="mt-2.5 flex flex-wrap items-center gap-2.5 text-sm text-text-subtle">
+                                        <span>DP</span>
+                                        <input inputMode="numeric" value={rupiah(evDp)} onChange={(e) => setEvDp(onlyDigits(e.target.value))} autoFocus
+                                            placeholder="Rp 1.500.000" aria-label="DP amount" className={`${FLD} !w-44 tabular-nums`} />
+                                        {evTotal > 0 && <span className={evDpNum >= evTotal ? 'due-late-text' : ''}>{evDpNum >= evTotal ? '· more than the price' : `· rest ${rupiah(String(evRest))} due`}</span>}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {serviceId && !eventForm && (<>
                     {/* Customer */}
                     <section>
                         <div className={SECTION}>Customer</div>
@@ -541,47 +582,6 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                 )}
                             </div>
                         )}
-                    </section>
-
-                    {/* Service, then its package (or the amount, for Pay as you like) */}
-                    <section>
-                        <div className={SECTION}>Service</div>
-                        <div className="flex flex-wrap gap-1.5">
-                            {MANUAL_SERVICES.map((s) => (
-                                <button key={s.id} type="button" onClick={() => pickService(s.id)} aria-pressed={serviceId === s.id} className={chipCls(serviceId === s.id)}>
-                                    {CHIP_NAME[s.id] || s.name}
-                                </button>
-                            ))}
-                        </div>
-                        {isEvent && (
-                            <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100}
-                                placeholder="Which event, e.g. FOMO Market, Halloween at Ciputra" aria-label="Event name" className={`${FLD} mt-3`} />
-                        )}
-                        {payl ? (
-                            <div className="mt-3 flex items-center gap-2">
-                                <div className="inline-flex rounded-lg border border-adm-line-2 overflow-hidden shrink-0" role="group" aria-label="Currency">
-                                    {(['IDR', 'USD'] as const).map((c) => (
-                                        <button key={c} type="button" onClick={() => setCustomCur(c)} aria-pressed={customCur === c}
-                                            className={`px-3 py-2 text-sm ${customCur === c ? 'bg-lilac text-white' : 'text-text-subtle hover:text-text-light'}`}>{c === 'IDR' ? 'Rp' : '$'}</button>
-                                    ))}
-                                </div>
-                                <input type="number" min="0" step={customCur === 'USD' ? '0.01' : '1000'} inputMode="decimal" value={customAmount}
-                                    onChange={(e) => setCustomAmount(e.target.value)} placeholder={customCur === 'USD' ? 'Amount they pay, e.g. 30' : isEvent ? 'Amount for the event, e.g. 1500000' : 'Amount they pay, e.g. 200000'}
-                                    aria-label="Amount they pay" className={FLD} />
-                            </div>
-                        ) : opts.length > 1 ? (
-                            <div className="mt-3 flex flex-wrap gap-1.5">
-                                {opts.map((o, i) => (
-                                    <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i}
-                                        className={`rounded-lg border px-3 py-1.5 text-left transition-colors ${detailIdx === i ? 'border-lilac bg-lilac/10' : 'border-adm-line-2 hover:border-lilac/60'}`}>
-                                        <div className="text-sm text-text-light">{packageEn(o.label)}</div>
-                                        <div className="text-[12.5px] text-text-subtle tabular-nums">{fmtOptPrice(o)}</div>
-                                    </button>
-                                ))}
-                            </div>
-                        ) : opt ? (
-                            <div className="mt-2 text-[12.5px] text-text-subtle">{packageEn(opt.label)} · {fmtOptPrice(opt)}</div>
-                        ) : null}
                     </section>
 
                     {/* When: sessions only (a calendar entry already has its time, shown above) */}
@@ -669,6 +669,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                             </div>
                         )}
                     </section>
+
+                    </>)}
 
                     {err && <div className="text-sm text-coral-deep bg-coral/10 border border-coral/30 rounded-lg px-3 py-2">{err}</div>}
 
