@@ -340,7 +340,7 @@ const CustomersView: React.FC = () => {
                         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden" data-lenis-prevent>
                         <div className="md:w-[32rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
                         {/* who they are and how to reach them */}
-                        <Section className="shrink-0 !py-5 [&>div]:text-[14px] [&>div]:min-h-[2.5rem] [&>div>span:last-child]:font-medium" title="Details">
+                        <Section className="shrink-0 !py-5 [&>div+div]:text-[14px] [&>div+div]:min-h-[2.5rem] [&>div+div>span:last-child]:font-medium [&>div:nth-child(2)]:-mt-1.5" title="Details">
                             {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
                             {/* the number, and beside it the button that opens a chat */}
                             {selected.phone && <KV label="WhatsApp">
@@ -383,7 +383,7 @@ const CustomersView: React.FC = () => {
                         )}
 
                         <Section className="shrink-0 !py-5" title="Summary">
-                            <div className="grid grid-cols-[0.7fr_1fr_1fr] divide-x divide-adm-line">
+                            <div className="pt-1 grid grid-cols-[0.7fr_1fr_1fr] divide-x divide-adm-line">
                                 <Stat label="Bookings" sub={selected.bookings.length > liveCount(selected) ? <span className="text-text-subtle">+{selected.bookings.length - liveCount(selected)} cancelled</span> : undefined}>{liveCount(selected)}</Stat>
                                 <Stat label="Paid">{lines(spentLabel(selected))}</Stat>
                                 <Stat label="Unpaid">{owedLabel(selected) ? <span className="text-coral-deep">{lines(owedLabel(selected))}</span> : <span className="text-text-subtle font-normal">—</span>}</Stat>
@@ -393,7 +393,7 @@ const CustomersView: React.FC = () => {
                         {/* what they come for: each service, how often (cancelled ones left out), most first */}
                         {tastes.length > 0 && (
                             <Section className="shrink-0 !py-5" title="What they book">
-                                <ShareBar label="Bookings by service" items={tastes.map(([name, n]) => ({ name, n, color: colorFor(svcOf.get(name) || '') }))} />
+                                <div className="pt-1"><ShareBar label="Bookings by service" items={tastes.map(([name, n]) => ({ name, n, color: colorFor(svcOf.get(name) || '') }))} /></div>
                             </Section>
                         )}
                         </div>
