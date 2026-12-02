@@ -71,6 +71,8 @@ export interface Booking extends BookingInput {
   holdOnly?: boolean; // a slot held while it's paid for online, not a booking yet
   holdUntil?: string | null; // when an unpaid one is let go
   adminNote?: string; // a private note only the dashboard shows
+  eventDate?: string; // an event: the day of the event ('YYYY-MM-DD'; not a session date)
+  deposit?: { amount: number; paidAt: string } | null; // an event: the DP paid ahead, the rest (pelunasan) due
 }
 
 // Admin — fix a booking's details after it's saved (only the fields given change).
@@ -106,6 +108,9 @@ export interface ManualBookingInput {
   durationMin?: number;
   /** an entry already on her Google Calendar that becomes this booking's entry */
   linkEventId?: string;
+  /** an event: its day, and the DP already paid (the rest is due) */
+  eventDate?: string;
+  deposit?: number;
 }
 
 export async function createManualBooking(input: ManualBookingInput, token?: string): Promise<Booking> {

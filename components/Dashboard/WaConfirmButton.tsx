@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, CircleCheck, Wallet } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import type { Booking } from '../../services/booking';
-import { amountForBooking, fmtMoney } from './lib/format';
+import { amountForBooking, fmtMoney, paidOwed } from './lib/format';
 import { SOFT_BTN } from './ui/Button';
 
 // "Send confirmation" for a booking: opens Mayanov's own WhatsApp (app or web) on the
@@ -77,6 +77,10 @@ export const paymentRequestText = (b: Booking) => {
   const service = (b.serviceName || '').split(' · ').filter((p) => !/^(Rp|\$)/i.test(p.trim())).join(' · ');
   const total = totalOf(b);
   const timed = !!(b.date && b.time);
+  // an event with its DP in: what's asked for is the rest (pelunasan)
+  const a = b.deposit ? amountForBooking(b) : null;
+  const rest = a ? paidOwed(b).owed : 0;
+  const restLine = a && rest > 0 ? (id ? `Pelunasan: ${fmtMoney(rest, a.currency)}` : `Balance due: ${fmtMoney(rest, a.currency)}`) : null;
   return id
     ? [
         `Halo ${first}, terima kasih sudah booking di Mayanov Tarot ✨`,
@@ -84,6 +88,7 @@ export const paymentRequestText = (b: Booking) => {
         `Layanan: ${service}`,
         timed ? `Jadwal: ${scheduleOf(b, true)}` : null,
         total ? `Total: ${total}` : null,
+        restLine,
         '',
         'Pembayarannya bisa lewat:',
         `• Transfer ${BANK.name} ${BANK.number} a.n. ${BANK.holder}`,
@@ -97,6 +102,7 @@ export const paymentRequestText = (b: Booking) => {
         `Service: ${service}`,
         timed ? `When: ${scheduleOf(b, false)}` : null,
         total ? `Total: ${total}` : null,
+        restLine,
         '',
         'I’ll send the payment link right here. Once it’s paid, you’re all set! ☺️',
       ].filter((l) => l !== null).join('\n');

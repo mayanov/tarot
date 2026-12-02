@@ -43,6 +43,27 @@ export const amountForBooking = (b: Booking): { amount: number; currency: Cur } 
     return parseAmount(priceToken(b.price) || priceToken(b.serviceName) || fallback || null);
 };
 
+/** One payment of a booking, on the day it was (or is to be) paid. Most bookings are one
+ *  payment, dated by the order (as the reports always did). An event with a DP is two: the
+ *  DP, paid on its own day, and the rest (pelunasan), paid when it's marked paid. */
+export interface PayPart { label: string; amount: number; currency: Cur; day: string; paid: boolean }
+export const paymentParts = (b: Booking): PayPart[] => {
+    const a = amountForBooking(b);
+    if (!a) return [];
+    const paid = b.paymentStatus === 'paid';
+    const dp = b.deposit && b.deposit.amount > 0 && b.deposit.amount < a.amount ? b.deposit : null;
+    if (!dp) return [{ label: 'Price', amount: a.amount, currency: a.currency, day: b.createdAt || '', paid }];
+    return [
+        { label: 'DP', amount: dp.amount, currency: a.currency, day: dp.paidAt || b.createdAt || '', paid: true },
+        { label: 'Pelunasan', amount: a.amount - dp.amount, currency: a.currency, day: paid ? b.paidAt || b.createdAt || '' : b.createdAt || '', paid },
+    ];
+};
+/** what's been paid so far, and what's still owed */
+export const paidOwed = (b: Booking) => paymentParts(b).reduce((t, p) => {
+    if (p.paid) t.paid += p.amount; else t.owed += p.amount;
+    return t;
+}, { paid: 0, owed: 0 });
+
 // Search: the words anywhere in the texts (any case), and a phone number however it's
 // written: "0812 3456", "+62 812-3456" and "8123456" all find the same person.
 export const matchesSearch = (needle: string, ...texts: (string | undefined | null)[]) => {

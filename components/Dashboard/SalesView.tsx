@@ -3,7 +3,7 @@ import EmptyState from './ui/EmptyState';
 import { RefreshCcw } from 'lucide-react';
 import { getAllBookings, updatePaymentStatus, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
-import { amountForBooking as amountOf, matchesSearch, fmtMoney, serviceLabel, serviceTitle, nameOf, serviceGroup, subServiceOf, ALL_SERVICES } from './lib/format';
+import { amountForBooking as amountOf, paymentParts, matchesSearch, fmtMoney, serviceLabel, serviceTitle, nameOf, serviceGroup, subServiceOf, ALL_SERVICES } from './lib/format';
 import BookingsView, { AskToPay } from './BookingsView';
 import WaConfirmButton from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
@@ -124,9 +124,8 @@ const SalesView: React.FC = () => {
         scoped.forEach((b) => {
             const paid = b.paymentStatus === 'paid';
             paid ? t.paidCount++ : t.unpaidCount++;
-            const a = amountOf(b);
-            if (!a) return;
-            (paid ? t.paid : t.unpaid)[a.currency as Cur] += a.amount;
+            // (an event's DP is money in, its rest still owed)
+            paymentParts(b).forEach((p) => { (p.paid ? t.paid : t.unpaid)[p.currency as Cur] += p.amount; });
         });
         return t;
     }, [scoped]);
@@ -213,7 +212,7 @@ const SalesView: React.FC = () => {
                 </span>
                 <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
                 <span className="hidden sm:block" onClick={(e) => e.stopPropagation()}>
-                    <PaymentPill paid={paid} onToggle={() => togglePaid(b)} busy={savingId === b.id} />
+                    <PaymentPill paid={paid} dp={!!b.deposit} onToggle={() => togglePaid(b)} busy={savingId === b.id} />
                 </span>
                 <span className="col-span-2 sm:col-span-1 mt-1.5 sm:mt-0 flex flex-wrap sm:flex-nowrap items-center sm:justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                     {paid ? (b.market === 'ID'
@@ -222,7 +221,7 @@ const SalesView: React.FC = () => {
                     ) : <>
                         <AskToPay b={b} onSent={markWa(b.id)} onNote={() => {}} />
                         <button type="button" onClick={() => togglePaid(b)} disabled={savingId === b.id}
-                            className={SOFT_BTN}>Mark paid</button>
+                            className={SOFT_BTN}>{b.deposit ? 'Mark rest paid' : 'Mark paid'}</button>
                     </>}
                 </span>
             </div>

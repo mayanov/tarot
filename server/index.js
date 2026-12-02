@@ -1141,7 +1141,7 @@ app.get('/api/admin/bookings', verifyToken, async (req, res) => {
 // Admin: create a booking manually (e.g. orders taken over WhatsApp) so they
 // show up in the schedule, customer list and revenue report.
 app.post('/api/admin/bookings', verifyToken, async (req, res) => {
-    const { serviceId, serviceName, date, time, durationMin, name, contact, question, amount, currency, orderDate, status, paymentStatus, linkEventId } = req.body || {};
+    const { serviceId, serviceName, date, time, durationMin, name, contact, question, amount, currency, orderDate, status, paymentStatus, linkEventId, eventDate, deposit } = req.body || {};
     if (linkEventId !== undefined && !(typeof linkEventId === 'string' && /^[A-Za-z0-9_-]{1,1024}$/.test(linkEventId) && date && time)) {
         return res.status(400).json({ error: 'Invalid calendar entry' });
     }
@@ -1167,6 +1167,16 @@ app.post('/api/admin/bookings', verifyToken, async (req, res) => {
         ? `${orderDate}T12:00:00.000Z`
         : new Date().toISOString();
     const scheduled = Boolean(date && time);
+    // An event (read at, not booked on the site): its day, and a DP paid ahead with the
+    // rest (pelunasan) still due. The DP is its own payment, dated the day it's recorded.
+    const isEvent = serviceId === 'event';
+    if (eventDate !== undefined && eventDate !== '' && !(isEvent && /^\d{4}-\d{2}-\d{2}$/.test(String(eventDate)))) {
+        return res.status(400).json({ error: 'Invalid event date' });
+    }
+    const dp = deposit === undefined || deposit === null || deposit === '' ? 0 : Number(deposit);
+    if (dp && !(isEvent && Number.isFinite(dp) && dp > 0 && dp < amt && paymentStatus !== 'paid')) {
+        return res.status(400).json({ error: 'Invalid DP' });
+    }
     try {
         const booking = await bookingStore.createBooking({
             serviceId: String(serviceId).slice(0, 60),
@@ -1184,6 +1194,8 @@ app.post('/api/admin/bookings', verifyToken, async (req, res) => {
             status: st,
             paymentStatus: paymentStatus === 'paid' ? 'paid' : 'unpaid',
             createdAt,
+            ...(isEvent && eventDate ? { eventDate: String(eventDate) } : {}),
+            ...(dp ? { deposit: { amount: cur === 'USD' ? dp : Math.round(dp), paidAt: createdAt } } : {}),
             // Only put a manual booking on Google Calendar if it's an actual upcoming
             // session (has date + time); pure report records skip the calendar.
             skipCalendar: !scheduled,

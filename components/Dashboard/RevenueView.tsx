@@ -11,7 +11,7 @@ import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/bookin
 import { LoaderCard } from './ui/InlineLoader';
 import StatStrip from './ui/StatStrip';
 import { ShareBar, ShareDonut } from './ui/ShareChart';
-import { Cur as Currency, amountForBooking, fmtMoney } from './lib/format';
+import { Cur as Currency, paymentParts, fmtMoney } from './lib/format';
 import { groupBookings } from './lib/customers';
 
 type Gran = 'day' | 'week';
@@ -101,10 +101,12 @@ const RevenueView: React.FC = () => {
 
     // Paid bookings (cancelled left out), each in its own currency: rupiah and dollars are
     // never added together or converted, so the page shows both side by side.
+    // (each payment on its own day: an event's DP when it came in, the rest when it's paid)
     const paidRows = useMemo(() => bookings
-        .filter((b) => b.paymentStatus === 'paid' && b.status !== 'cancelled')
-        .map((b) => ({ b, day: (b.createdAt || '').slice(0, 10), amt: amountForBooking(b) }))
-        .filter((r) => r.amt && r.day), [bookings]);
+        .filter((b) => b.status !== 'cancelled')
+        .flatMap((b) => paymentParts(b).filter((p) => p.paid)
+            .map((p) => ({ b, day: (p.day || '').slice(0, 10), amt: { amount: p.amount, currency: p.currency } })))
+        .filter((r) => r.amt.amount > 0 && r.day), [bookings]);
 
     // The range, in real dates (so the chip can say them).
     const firstDay = useMemo(() => paidRows.map((r) => r.day).sort()[0] || toISO(new Date()), [paidRows]);
@@ -120,7 +122,7 @@ const RevenueView: React.FC = () => {
         const name: string[] = [];
         groupBookings(bookings).forEach((g, i) => {
             g.forEach((b) => of.set(b.id, i));
-            first[i] = g.filter((b) => b.paymentStatus === 'paid' && b.status !== 'cancelled').map((b) => b.createdAt || '').filter(Boolean).sort()[0] || '';
+            first[i] = g.filter((b) => b.status !== 'cancelled').flatMap((b) => paymentParts(b).filter((p) => p.paid).map((p) => p.day)).filter(Boolean).sort()[0] || '';
             name[i] = [...g].sort((x, y) => (y.createdAt || '').localeCompare(x.createdAt || '')).find((b) => b.name)?.name || '—';
         });
         return { of, first, name };
@@ -139,11 +141,14 @@ const RevenueView: React.FC = () => {
         const inRange = (day: string) => day >= startISO && day <= endISO;
         const rangeRows = allRows.filter((r) => inRange(r.day));
         const total = rangeRows.reduce((sum, r) => sum + r.amount, 0);
-        const avg = rangeRows.length ? total / rangeRows.length : 0;
+        // (bookings, not payments: an event's DP and its rest are one booking)
+        const count = new Set(rangeRows.map((r) => r.b.id)).size;
+        const avg = count ? total / count : 0;
 
         // each service's money, bookings and share in the range (Most booked counts the bookings)
         const bySvc = new Map<string, { amount: number; count: number }>();
-        rangeRows.forEach((r) => { const x = bySvc.get(r.serviceId) || { amount: 0, count: 0 }; x.amount += r.amount; x.count++; bySvc.set(r.serviceId, x); });
+        const seen = new Set<string>();
+        rangeRows.forEach((r) => { const x = bySvc.get(r.serviceId) || { amount: 0, count: 0 }; x.amount += r.amount; if (!seen.has(r.b.id)) { seen.add(r.b.id); x.count++; } bySvc.set(r.serviceId, x); });
         const earners = [...bySvc.entries()].map(([id, x]) => ({ id, ...x, share: total ? x.amount / total : 0 })).sort((a, b) => b.amount - a.amount);
 
         // daily / weekly stacked series across the range (continuous buckets)
@@ -189,7 +194,7 @@ const RevenueView: React.FC = () => {
 
         const best = series.reduce((m, x) => ((x.total as number) > m.value ? { label: x.label, value: x.total as number } : m), { label: '—', value: 0 });
         return {
-            currency, services, count: rangeRows.length, total, avg, series, monthlySeries, monthSvc, thisMonth, yearTotal, best,
+            currency, services, count, total, avg, series, monthlySeries, monthSvc, thisMonth, yearTotal, best,
             earners, customers, top,
         };
     };

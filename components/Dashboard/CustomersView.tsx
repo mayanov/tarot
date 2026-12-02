@@ -11,7 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronRight, MessageSquareText } from 'lucide-react';
 import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
-import { amountForBooking, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle } from './lib/format';
+import { amountForBooking, paymentParts, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle } from './lib/format';
 import { colorFor } from './lib/serviceColor';
 import { extractPhone, normPhone, extractEmail, contactTokens, groupBookings, moneyLabel, eventNames, type Money } from './lib/customers';
 import { firstNameKey } from './lib/calendarEntry';
@@ -124,8 +124,8 @@ const CustomersView: React.FC = () => {
                 if (b.status === 'cancelled') continue; // in their history, not in the money or services
                 if (!c.markets.includes(marketOf(b))) c.markets.push(marketOf(b));
                 // "paid" is money that came in; an unpaid booking only counts as owed
-                const amt = amountForBooking(b);
-                if (amt) (b.paymentStatus === 'paid' ? c.paid : c.owed)[amt.currency] += amt.amount;
+                // (an event's DP came in; its rest is owed until it's paid)
+                paymentParts(b).forEach((p) => { (p.paid ? c.paid : c.owed)[p.currency] += p.amount; });
                 // (a Live Session is the global call: one Call, not two)
                 const svc = b.serviceId === 'live' ? 'call' : b.serviceId;
                 if (!c.services.includes(svc)) c.services.push(svc);
