@@ -192,7 +192,7 @@ const CustomersView: React.FC = () => {
     );
 
     return (
-        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8">
+        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
             <PageHeader
                 title="Customers"
                 tone="people"
@@ -222,8 +222,8 @@ const CustomersView: React.FC = () => {
                 <ClearFilters show={market !== 'all' || sort !== 'name'} onClear={() => { setMarket('all'); setSort('name'); }} />
             </FilterBar>
 
-            {/* list */}
-            <div className="rounded-2xl bg-surface-1 overflow-hidden">
+            {/* list (on a big screen it reaches the bottom) */}
+            <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 {/* one line per person; their history is in their details */}
                 <div className="hidden lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_7.5rem_7rem] gap-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line">
                     <div>Customer</div>
@@ -235,7 +235,7 @@ const CustomersView: React.FC = () => {
                     <div className="text-right">Last booking</div>
                 </div>
                 {filtered.length === 0 ? (
-                    loading ? <InlineLoader /> : <EmptyState art="search" title={q.trim() ? `No one matches “${q.trim()}”` : 'No customers here'} note="Try another name or number, or clear the filters." />
+                    loading ? <InlineLoader /> : <div className="lg:flex-1 lg:grid lg:place-items-center"><EmptyState art="search" title={q.trim() ? `No one matches “${q.trim()}”` : 'No customers here'} note="Try another name or number, or clear the filters." /></div>
                 ) : filtered.map((c) => {
                     const count = liveCount(c);
                     return (

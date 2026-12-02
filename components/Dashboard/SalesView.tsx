@@ -231,7 +231,7 @@ const SalesView: React.FC = () => {
     const groupHead = (text: string) => <div className="px-4 sm:px-5 pt-5 pb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle border-b border-adm-line">{text}</div>;
 
     return (
-        <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8">
+        <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
             <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <h1 className="text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Sales</h1>
@@ -322,13 +322,13 @@ const SalesView: React.FC = () => {
                     onClear={() => { setPayFilter('all'); setMarket('all'); setServiceFilter('all'); setSubFilter('all'); setSourceFilter('all'); setDateFrom(monthStart()); setDateTo(''); }} />
             </FilterBar>
 
-            {/* one list: not paid first, then month by month */}
-            <div className="rounded-2xl bg-surface-1 overflow-hidden">
+            {/* one list: not paid first, then month by month (on a big screen it reaches the bottom) */}
+            <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
                     <span>Date</span><span>Customer</span><span>Service</span><span>Sub-service</span><span className="text-right">Amount</span><span>Status</span><span className="text-right">Action</span>
                 </div>
                 {loading && filtered.length === 0 && <InlineLoader />}
-                {!loading && filtered.length === 0 && <EmptyState art="search" title={q.trim() ? `No orders match “${q.trim()}”` : 'No orders in these dates'} note="Try other dates or filters, or Any date to see everything." />}
+                {!loading && filtered.length === 0 && <div className="lg:flex-1 lg:grid lg:place-items-center"><EmptyState art="search" title={q.trim() ? `No orders match “${q.trim()}”` : 'No orders in these dates'} note="Try other dates or filters, or Any date to see everything." /></div>}
                 {unpaidRows.length > 0 && <>{groupHead(`Not paid yet · ${unpaidRows.length}`)}{unpaidRows.map(row)}</>}
                 {paidRows.map((b, i) => (
                     <React.Fragment key={b.id}>

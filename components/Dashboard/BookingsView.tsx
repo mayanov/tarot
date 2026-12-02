@@ -1227,7 +1227,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     const initialLoading = loading && bookings.length === 0;
 
     return (
-        <div className={detailOnly ? '' : 'space-y-5 pt-20 lg:pt-8 p-4 md:px-8'}>
+        <div className={detailOnly ? '' : 'space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col'}>
             {!detailOnly && tab === 'today' && (
                 <div className="flex items-end justify-between gap-4">
                     <div>
@@ -1957,7 +1957,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         <FilterBar tabs={<ViewTabs label="Which orders" value={orderView} onChange={setOrderView}
                             options={lanes.map((l) => ({ id: l.id, label: l.label, count: l.list.length, tone: l.id === 'active' ? 'due' as const : undefined }))} />} />
                     </div>
-                    <div className="grid lg:grid-cols-3 gap-4 items-start">
+                    <div className="grid lg:grid-cols-3 gap-4 items-start lg:items-stretch lg:flex-1">
                         {lanes.map((lane) => {
                             const all = laneAll[lane.id] || lane.id === 'active';
                             const shown = all ? lane.list : lane.list.slice(0, LANE_MAX);

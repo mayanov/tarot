@@ -220,7 +220,8 @@ const RevenueView: React.FC = () => {
     const Bars = ({ data, currency, services, soFar }: { data: StackRow[]; currency: Currency; services: string[]; soFar?: boolean }) => {
         const tick = data.length > 14 ? Math.ceil(data.length / 12) : 0;
         return (
-            <ResponsiveContainer width="100%" height={240}>
+            <div className="relative h-[240px] xl:h-auto xl:flex-1 xl:min-h-[240px]"><div className="absolute inset-0">
+            <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                     <CartesianGrid stroke="rgba(128,128,128,0.14)" vertical={false} />
                     <XAxis dataKey="label" {...axis} interval={tick} />
@@ -234,13 +235,14 @@ const RevenueView: React.FC = () => {
                     ))}
                 </BarChart>
             </ResponsiveContainer>
+            </div></div>
         );
     };
 
     const curName = (c: Currency) => (c === 'IDR' ? 'Rupiah' : 'Dollars');
     // a card: what it shows, then the answer (the figure) before the chart or list
     const Card: React.FC<{ title: string; currency?: Currency; figure?: string; note?: React.ReactNode; extra?: React.ReactNode; children: React.ReactNode }> = ({ title, currency, figure, note, extra, children }) => (
-        <div className="rounded-2xl bg-surface-1 p-4 sm:p-5 min-w-0">
+        <div className="rounded-2xl bg-surface-1 p-4 sm:p-5 min-w-0 flex flex-col">
             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-3">
                 <div className="min-w-0">
                     <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle">{title}{currency && <span className="font-normal normal-case tracking-normal"> · {curName(currency)}</span>}</h2>
@@ -253,10 +255,10 @@ const RevenueView: React.FC = () => {
                 </div>
                 {extra && <div className="flex items-center gap-2">{extra}</div>}
             </div>
-            {children}
+            <div className="flex-1 min-h-0 flex flex-col">{children}</div>
         </div>
     );
-    const Empty = ({ text }: { text: string }) => <EmptyState art="coins" size="sm" title={text} />;
+    const Empty = ({ text }: { text: string }) => <div className="flex-1 grid place-items-center"><EmptyState art="coins" size="sm" title={text} /></div>;
     const Seg = <T extends string>(p: { value: T; options: { id: T; label: string }[]; onChange: (v: NoInfer<T>) => void }) => <Segmented size="sm" {...p} />;
 
     // Most booked: each service by how many paid bookings it had in the range, both markets
@@ -279,7 +281,7 @@ const RevenueView: React.FC = () => {
     const initialLoading = loading && bookings.length === 0;
 
     return (
-        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8">
+        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
             <PageHeader
                 title="Money report"
                 tone="money"
@@ -320,7 +322,7 @@ const RevenueView: React.FC = () => {
 
             {/* the money in the range, by day or week, and the last 12 months (this month
                 lighter, still going); each stacked by service */}
-            <div className="grid gap-4 xl:grid-cols-2">
+            <div className="grid gap-4 xl:grid-cols-2 xl:flex-1 xl:min-h-[22rem]">
                 <Card title="Money over time" figure={fmtMoney(r.total, r.currency)}
                     note={<span>in this range</span>}
                     extra={<Seg value={gran} options={[{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }]} onChange={setGranPick} />}>
