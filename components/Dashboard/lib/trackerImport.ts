@@ -84,10 +84,26 @@ export function mapService(sheetService: string, note: string): { id: string; na
     const k = key(sheetService);
     if (SERVICE_MAP[k]) return { ...SERVICE_MAP[k], known: true };
     const what = (s: string) => s.replace(/\s*·\s*/g, ', ').trim().slice(0, 120);
-    if (k === 'others' || k === 'other') return { id: 'other', name: `Other · ${what(note) || 'Other'}`, known: true };
+    if (k === 'others' || k === 'other') {
+        // an event (a market, an office, a party; its deposit and the rest paid after) → Event
+        const n = note.trim();
+        if (/\bevent\b|\bDP\b|pelunasan/i.test(n)) {
+            // 'Event Grand Dafam' → 'Event · Grand Dafam' (the word isn't said twice)
+            const which = what(n.replace(/\bevent\b/i, ' ').replace(/\s+/g, ' '));
+            return { id: 'event', name: which ? `Event · ${which}` : 'Event', known: true };
+        }
+        if (/^tips?$/i.test(n)) return { id: 'tip', name: 'Tip', known: true };
+        if (/zodiac/i.test(n)) return { id: 'zodiac', name: 'Monthly zodiac reading', known: true };
+        if (/chat\s*2\s*pertanyaan/i.test(n)) return { id: 'chat', name: `${CHAT} · 2 Pertanyaan`, known: true };
+        if (/chat\s*bule/i.test(n)) return { id: 'chat', name: `${CHAT} · International`, known: true };
+        if (/^(additional|extra+)\b.*\b30\s*min/i.test(n)) return { id: 'meetup', name: `${MEET} · Tambahan 30 Menit`, known: true };
+        if (/^int(ernational)?\.?\s*call\s*30\s*min/i.test(n)) return { id: 'call', name: `${CALL} · 30 Menit · International`, known: true };
+        return { id: 'other', name: what(n) ? `Other · ${what(n)}` : 'Other', known: true };
+    }
+    if (k === 'event' || k === 'events') return { id: 'event', name: what(note) ? `Event · ${what(note)}` : 'Event', known: true };
     return { id: 'other', name: `Other · ${what(sheetService)}`, known: false };
 }
-export const IMPORT_GROUP: Record<string, string> = { call: 'Call', chat: 'Chat', meetup: 'Meetup', special: 'Special Edition', payl: 'Pay as you like', other: 'Other' };
+export const IMPORT_GROUP: Record<string, string> = { call: 'Call', chat: 'Chat', meetup: 'Meetup', special: 'Special Edition', payl: 'Pay as you like', event: 'Event', tip: 'Tip', zodiac: 'Monthly zodiac reading', other: 'Other' };
 
 // ---- the cells ----
 const MONTHS: Record<string, number> = {

@@ -58,7 +58,7 @@ export const matchesSearch = (needle: string, ...texts: (string | undefined | nu
 
 // A booking code in words, for the dashboard: "C-42" → "Call · booking no. 42"
 // (server/bookingStore.js nextRef). Older random codes → ''.
-const REF_SERVICE: Record<string, string> = { C: 'Call', M: 'Meetup', H: 'Chat', S: 'Special Edition', T: '3-Card', F: '5-Card', L: 'Call', P: 'Pay as you like', O: 'Other' };
+const REF_SERVICE: Record<string, string> = { C: 'Call', M: 'Meetup', H: 'Chat', S: 'Special Edition', T: '3-Card', F: '5-Card', L: 'Call', P: 'Pay as you like', E: 'Event', G: 'Tip', Z: 'Monthly zodiac reading', O: 'Other' };
 export const refInWords = (ref?: string) => {
     const m = (ref || '').match(/^([A-Z])-(\d+)$/);
     return m ? `${REF_SERVICE[m[1]] || 'Booking'} · booking no. ${m[2]}` : '';
@@ -118,6 +118,10 @@ export const SERVICE_NAME: Record<string, string> = {
     '3card': '3-Card Spread', '5card': '5-Card Deep', live: 'Call',
     payl: 'Pay as you like',
     // past orders from the old tracker that were none of the above (events, tips, …)
+    // an event she reads at (added in the dashboard only)
+    event: 'Event',
+    // from the old tracker: tips on their own, and the monthly zodiac readings
+    tip: 'Tip', zodiac: 'Monthly zodiac reading',
     other: 'Other',
 };
 

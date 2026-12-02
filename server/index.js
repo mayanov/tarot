@@ -1411,7 +1411,7 @@ app.post('/api/admin/bookings/:id/status', verifyToken, async (req, res) => {
 // (status done, no date or time), in a collection of its own (server/bookingStore.js), so
 // no reminder, email, calendar entry or WhatsApp ever comes from it. A row's id comes from
 // its contents, so sending the same file twice adds nothing twice.
-const IMPORT_SERVICES = new Set(['chat', 'call', 'meetup', 'special', 'payl', 'other']);
+const IMPORT_SERVICES = new Set(['chat', 'call', 'meetup', 'special', 'payl', 'event', 'tip', 'zodiac', 'other']);
 const IMPORT_MAX_ROWS = 500;
 const importId = (r) => 'imp_' + crypto.createHash('sha1')
     .update([r.date, r.name, r.phone, r.serviceId, r.serviceName, r.amount, r.note, r.occ].join('|'))

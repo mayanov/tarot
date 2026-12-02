@@ -141,7 +141,8 @@ export interface Todo {
 }
 // a paid reading or chat not sent yet, as a to do (null for anything else)
 export function readingTodo(b: Booking, now: number): Todo | null {
-    if (b.extraFor || b.holdOnly || b.source === 'import' || b.status === 'cancelled' || b.status === 'done' || (b.date && b.time)) return null;
+    // (an event isn't a reading to send)
+    if (b.extraFor || b.holdOnly || b.source === 'import' || b.serviceId === 'event' || b.status === 'cancelled' || b.status === 'done' || (b.date && b.time)) return null;
     const c = orderClock(b);
     if (c.kind === 'unpaid') return null;
     const name = nameOf(b, 'someone');

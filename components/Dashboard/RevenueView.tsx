@@ -22,7 +22,7 @@ const SERVICE_NAME_OF: Record<string, string> = { email: 'Email', special: 'Spec
 const SERVICE_LABEL: Record<string, string> = {
     chat: 'Chat', call: 'Call', meetup: 'Meetup', special: 'New Year Reading (PDF)',
     '3card': '3-Card Spread', '5card': '5-Card Deep', live: 'Call',
-    payl: 'Pay as you like', other: 'Other',
+    payl: 'Pay as you like', event: 'Event', tip: 'Tip', zodiac: 'Monthly zodiac reading', other: 'Other',
 };
 
 const toISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

@@ -176,7 +176,8 @@ export function dueSoonEmail(b, now = Date.now()) {
 
 const emailOf = (b) => mailer.emailOf(b.contact);
 /** a global session with a time and an email address: its customer hears from us */
-const customerSession = (b) => !!(b?.date && b?.time && !mailer.isIndonesian(b) && emailOf(b));
+// (an event is hers to run: no reminder emails to whoever booked it)
+const customerSession = (b) => !!(b?.date && b?.time && b?.serviceId !== 'event' && !mailer.isIndonesian(b) && emailOf(b));
 
 /** their Live Session is tomorrow (kind 'day') or in an hour (kind 'hour') */
 export function reminderEmail(b, kind, meet = '') {
