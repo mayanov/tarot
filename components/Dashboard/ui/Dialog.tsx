@@ -49,7 +49,7 @@ export const Dialog: React.FC<{
     }, []);
     // the admin's colours (light or dark) live on its wrapper; the popup takes the same
     const theme = document.querySelector('.admin-shell[data-theme]')?.getAttribute('data-theme') || 'light';
-    const width = size === 'sm' ? 'sm:max-w-sm' : size === 'lg' ? 'sm:max-w-lg' : size === 'xl' ? 'sm:max-w-lg md:max-w-[66rem]' : 'sm:max-w-md';
+    const width = size === 'sm' ? 'sm:max-w-sm' : size === 'lg' ? 'sm:max-w-lg' : size === 'xl' ? 'sm:max-w-lg md:max-w-[66rem] md:h-[min(40rem,88vh)]' : 'sm:max-w-md';
     return createPortal(
         // (z-[90]: the bell's panel checks for it before closing on Escape)
         <div className="admin-shell fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-4 text-text-light font-sans" data-theme={theme} role="presentation">

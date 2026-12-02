@@ -340,7 +340,7 @@ const CustomersView: React.FC = () => {
                         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden" data-lenis-prevent>
                         <div className="md:w-[32rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
                         {/* who they are and how to reach them */}
-                        <Section className="shrink-0 md:!px-7 md:!py-5 [&>div]:text-[14px] [&>div]:min-h-[2.5rem] [&>div>span:last-child]:font-medium" title="Details">
+                        <Section className="shrink-0 !py-5 [&>div]:text-[14px] [&>div]:min-h-[2.5rem] [&>div>span:last-child]:font-medium" title="Details">
                             {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
                             {/* the number, and beside it the button that opens a chat */}
                             {selected.phone && <KV label="WhatsApp">
@@ -369,7 +369,7 @@ const CustomersView: React.FC = () => {
 
                         {/* their next session, the thing to know first */}
                         {next && (
-                            <Section className="shrink-0 md:!px-7 md:!py-5" title="Next session">
+                            <Section className="shrink-0 !py-5" title="Next session">
                                 <button type="button" onClick={() => setOpenBooking(next.id)}
                                     className="group w-full flex items-center gap-3 rounded-xl border border-lilac/30 bg-lilac/[0.06] px-3.5 py-3 text-left hover:bg-lilac/10 transition-colors">
                                     <span className="grid place-items-center w-9 h-9 shrink-0 rounded-lg bg-lilac/15 text-lilac"><CalendarDays size={16} /></span>
@@ -382,7 +382,7 @@ const CustomersView: React.FC = () => {
                             </Section>
                         )}
 
-                        <Section className="shrink-0 md:!px-7 md:!py-5" title="Summary">
+                        <Section className="shrink-0 !py-5" title="Summary">
                             <div className="grid grid-cols-[0.7fr_1fr_1fr] divide-x divide-adm-line">
                                 <Stat label="Bookings" sub={selected.bookings.length > liveCount(selected) ? <span className="text-text-subtle">+{selected.bookings.length - liveCount(selected)} cancelled</span> : undefined}>{liveCount(selected)}</Stat>
                                 <Stat label="Paid">{lines(spentLabel(selected))}</Stat>
@@ -392,14 +392,14 @@ const CustomersView: React.FC = () => {
 
                         {/* what they come for: each service, how often (cancelled ones left out), most first */}
                         {tastes.length > 0 && (
-                            <Section className="shrink-0 md:!px-7 md:!py-5" title="What they book">
+                            <Section className="shrink-0 !py-5" title="What they book">
                                 <ShareBar label="Bookings by service" items={tastes.map(([name, n]) => ({ name, n, color: colorFor(svcOf.get(name) || '') }))} />
                             </Section>
                         )}
                         </div>
                         {/* everything they've booked, newest first */}
                         <Section title="Booking history"
-                            className="flex-1 min-w-0 md:min-h-0 flex flex-col !pb-0 border-t border-adm-line md:border-t-0">
+                            className="flex-1 min-w-0 md:min-h-0 flex flex-col !pt-5 !pb-0 border-t border-adm-line md:border-t-0">
                             <div className="flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pb-4 space-y-4" data-lenis-prevent>
                                 {months.map((m) => (
                                     <div key={m.key}>
