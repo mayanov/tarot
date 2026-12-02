@@ -13,7 +13,7 @@ import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/bookin
 import { InlineLoader } from './ui/InlineLoader';
 import { amountForBooking, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle } from './lib/format';
 import { colorFor } from './lib/serviceColor';
-import { extractPhone, normPhone, extractEmail, contactTokens, groupBookings, moneyLabel, type Money } from './lib/customers';
+import { extractPhone, normPhone, extractEmail, contactTokens, groupBookings, moneyLabel, eventNames, type Money } from './lib/customers';
 import { firstNameKey } from './lib/calendarEntry';
 import { OPEN_CUSTOMER, takePendingCustomer } from './lib/nav';
 import BookingsView from './BookingsView';
@@ -172,7 +172,8 @@ const CustomersView: React.FC = () => {
         const needle = q.trim().toLowerCase();
         let list = inMarket;
         if (needle) list = list.filter((c) =>
-            matchesSearch(needle, c.name, c.phone, c.email, ...c.bookings.map((b) => b.contact), ...c.bookings.map((b) => b.adminNote)));
+            // (and the events they booked: 'FOMO' finds whoever booked the FOMO Market)
+            matchesSearch(needle, c.name, c.phone, c.email, ...c.bookings.map((b) => b.contact), ...c.bookings.map((b) => b.adminNote), ...eventNames(c.bookings)));
         return [...list].sort((a, b) =>
             sort === 'name' ? nameOf(a).localeCompare(nameOf(b), 'id', { sensitivity: 'base' })
             : sort === 'recent' ? b.lastSeen.localeCompare(a.lastSeen)
@@ -247,6 +248,7 @@ const CustomersView: React.FC = () => {
                                     <span className="text-[14px] text-text-light truncate">{nameOf(c)}</span>
                                     <span className="text-[14px] text-text-light tabular-nums whitespace-nowrap">{spentLabel(c)}</span>
                                 </div>
+                                {eventNames(c.bookings).length > 0 && <div className="text-[12.5px] text-text-subtle truncate">Event · {eventNames(c.bookings).join(', ')}</div>}
                                 <div className="mt-0.5 flex items-baseline justify-between gap-3 text-[12.5px] text-text-subtle">
                                     <span className="truncate tabular-nums">{[c.phone ? fmtPhone(c.phone) : c.email, `${count} booking${count === 1 ? '' : 's'}`, `since ${fmtDate(c.since)}`].filter(Boolean).join(' · ')}</span>
                                     {owedLabel(c) && <span className="whitespace-nowrap">{owedLabel(c)} unpaid</span>}
@@ -254,6 +256,8 @@ const CustomersView: React.FC = () => {
                             </div>
                             <div className="hidden lg:block min-w-0">
                                 <span className="block text-[14px] text-text-light truncate">{nameOf(c)}</span>
+                                {/* who booked an event: which one(s), in a grey line under the name */}
+                                {eventNames(c.bookings).length > 0 && <span className="block text-[12.5px] text-text-subtle truncate" title={eventNames(c.bookings).join(', ')}>Event · {eventNames(c.bookings).join(', ')}</span>}
                             </div>
                             <div className="hidden lg:block text-[14px] text-text-light tabular-nums truncate">{c.phone ? fmtPhone(c.phone) : '-'}</div>
                             <div className="hidden lg:block text-[14px] text-text-light truncate" title={c.email || undefined}>{c.email || '-'}</div>

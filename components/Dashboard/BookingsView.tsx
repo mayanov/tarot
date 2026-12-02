@@ -15,7 +15,7 @@ import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from '.
 import EmailConfirmButton from './EmailConfirmButton';
 import { amountForBooking, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, birthOf } from './lib/format';
 import { StatusSelect, PaymentPill } from './lib/status';
-import { sameCustomer, normPhone as waNumber, moneyLabel, type Money } from './lib/customers';
+import { sameCustomer, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf } from './lib/nav';
 import { replyLink } from './lib/reply';
 import { colorFor } from './lib/serviceColor';
@@ -114,7 +114,7 @@ const CHIP_NAME: Record<string, string> = {
 const chipCls = (on: boolean) =>
     `rounded-full border px-3 py-1.5 text-sm transition-colors ${on ? 'border-lilac bg-lilac text-white' : 'border-adm-line-2 text-text-light hover:border-lilac/60'}`;
 const SECTION = 'text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle mb-2.5';
-type Client = { key: string; name: string; contact: string; phone: string; email: string; count: number };
+type Client = { key: string; name: string; contact: string; phone: string; email: string; count: number; events: string[] };
 // a phone written any way (0812…, 62812…, +62 812…) → the same digits
 const phoneTail = (p: string) => normPhone(p).replace(/^(62|0)/, '');
 const dayShort = (iso: string) => parseISO(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -132,7 +132,7 @@ const searchClients = (q: string, clients: Client[], max = 6): Client[] => {
         if (n.split(/\s+/).some((w) => w.startsWith(t)) || n.startsWith(t)) s = 3;
         else if (n.includes(t)) s = 2;
         else if (digits.length >= 3 && phoneTail(c.phone).includes(digits)) s = 2;
-        else if (c.email.toLowerCase().includes(t) || c.contact.toLowerCase().includes(t)) s = 1;
+        else if (c.email.toLowerCase().includes(t) || c.contact.toLowerCase().includes(t) || c.events.some((e) => e.toLowerCase().includes(t))) s = 1;
         return { c, s };
     }).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || b.c.count - a.c.count).map((x) => x.c);
     matchCustomers(q, clients.filter((c) => c.name)).forEach((c) => { if (!scored.includes(c)) scored.push(c); });
@@ -180,9 +180,11 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
             const phone = extractPhone(b.contact);
             const key = normPhone(phone) || (b.contact || '').trim().toLowerCase();
             if (!key) return;
-            const c = map.get(key);
-            if (c) c.count++;
-            else map.set(key, { key, name: b.name || '', contact: b.contact || '', phone, email: emailOf(b.contact), count: 1 });
+            const c = map.get(key) || { key, name: b.name || '', contact: b.contact || '', phone, email: emailOf(b.contact), count: 0, events: [] };
+            c.count++;
+            // the events they booked, so typing "FOMO" finds who booked the FOMO Market
+            eventNames([b]).forEach((e) => { if (!c.events.includes(e)) c.events.push(e); });
+            map.set(key, c);
         });
         return [...map.values()].filter((c) => c.name);
     }, [bookings]);
@@ -359,7 +361,10 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                             <li key={c.key} role="option" aria-selected={hi === i}
                                                 onMouseDown={(e) => { e.preventDefault(); choose(c); }} onMouseEnter={() => setHi(i)}
                                                 className={`px-3 py-2 cursor-pointer flex items-baseline justify-between gap-3 ${hi === i ? 'bg-adm-hover' : ''}`}>
-                                                <span className="text-sm text-text-light truncate">{c.name}</span>
+                                                <span className="min-w-0 truncate">
+                                                    <span className="text-sm text-text-light">{c.name}</span>
+                                                    {c.events.length > 0 && <span className="text-[12.5px] text-text-subtle"> · Event · {c.events.join(', ')}</span>}
+                                                </span>
                                                 <span className="text-[12.5px] text-text-subtle whitespace-nowrap">{[c.phone ? fmtPhone(c.phone) : c.email, bookingsWord(c.count)].filter(Boolean).join(' · ')}</span>
                                             </li>
                                         ))}

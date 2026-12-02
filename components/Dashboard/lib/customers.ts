@@ -20,6 +20,10 @@ export const normPhone = (raw: string) => {
     if (d.startsWith('8') && d.length >= 9 && d.length <= 13) return '62' + d;
     return d;
 };
+/** the events in these bookings, by name: ['FOMO Market', 'Halloween at Ciputra'] ('Event' when unnamed) */
+export const eventNames = (list: Booking[]) => [...new Set(list
+    .filter((b) => b.serviceId === 'event' && b.status !== 'cancelled')
+    .map((b) => (b.serviceName || '').replace(/^Event\s*(·\s*)?/i, '').trim() || 'Event'))];
 export const extractEmail = (contact?: string) => contact?.match(/[\w.+-]+@[\w-]+\.[\w.-]+/)?.[0] || '';
 
 export type Money = { IDR: number; USD: number };
