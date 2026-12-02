@@ -12,7 +12,7 @@ import { fetchEvents, createEvent, updateEvent, deleteEvent, moveEvent, EventIte
 // Add an event (year, title, location), edit one in place, move it up/down within
 // its year, or delete it.
 const FLD = `w-full px-3 py-2 ${CONTROL}`;
-const LBL = 'block text-xs font-medium text-text-subtle mb-1.5';
+const LBL = 'block text-[12.5px] font-medium text-text-subtle mb-1.5';
 const thisYear = String(new Date().getFullYear());
 // newest year first; within a year, the most recently added first (matches the server)
 const sortNewestFirst = (list: EventItem[]) =>
@@ -173,7 +173,7 @@ const EventsView: React.FC = () => {
                 ) : (
                     byYear.map((g) => (
                         <div key={g.year} className="border-b border-adm-line last:border-0">
-                            <div className="px-5 py-2.5 bg-adm-hover/40 text-xs font-semibold tracking-[0.14em] text-text-subtle">{g.year}</div>
+                            <div className="px-5 py-2.5 bg-adm-hover/40 text-[12.5px] font-semibold tracking-[0.14em] text-text-subtle">{g.year}</div>
                             <ul>
                                 {g.items.map((ev, idx) => {
                                     const editing = editId === ev.id;
@@ -197,7 +197,7 @@ const EventsView: React.FC = () => {
                                                 <div className="flex items-center gap-4">
                                                     <div className="min-w-0 flex-1">
                                                         <p className="text-sm font-medium text-text-light truncate">{ev.title}</p>
-                                                        {ev.loc && <p className="text-xs font-medium text-lilac truncate mt-0.5">{ev.loc}</p>}
+                                                        {ev.loc && <p className="text-[12.5px] font-medium text-lilac truncate mt-0.5">{ev.loc}</p>}
                                                     </div>
                                                     <div className="flex items-center gap-1 shrink-0">
                                                         {g.items.length > 1 && (

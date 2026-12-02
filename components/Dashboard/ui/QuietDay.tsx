@@ -7,7 +7,7 @@ import { EmptyState } from './EmptyState';
 /** the panel's content on a day with no sessions */
 export const QuietDay: React.FC<{ note?: React.ReactNode; next?: React.ReactNode }> = ({ note, next }) => (
     <EmptyState art="moon" size="lg" title="No sessions today" note={note}
-        extra={next && <p className="rounded-full bg-adm-hover px-3.5 py-1.5 text-[13px] text-text-subtle">{next}</p>} />
+        extra={next && <p className="rounded-full bg-adm-hover px-3.5 py-1.5 text-[12.5px] text-text-subtle">{next}</p>} />
 );
 
 export default QuietDay;

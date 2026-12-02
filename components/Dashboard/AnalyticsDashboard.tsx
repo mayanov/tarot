@@ -464,7 +464,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                 <nav className="flex-1 px-3 pb-3 overflow-y-auto">
                     {NAV_GROUPS.map((group, gi) => (
                         <div key={group.label} role="group" aria-label={group.label} className={`space-y-0.5 ${gi ? 'mt-3 pt-3 border-t border-white/10' : ''}`}>
-                            <p className="px-3 pt-1 pb-1.5 flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/50">
+                            <p className="px-3 pt-1 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">
                                 <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: NAV_DOT[group.tone] }} />
                                 {group.label}
                             </p>
@@ -479,7 +479,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                         onClick={() => { setActiveView(item.id); setSidebarOpen(false); }}
                                         aria-current={active ? 'page' : undefined}
                                         title={item.hint}
-                                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[15px] transition-colors ${active ? 'bg-white text-[#251B3A] font-semibold' : 'text-[#D9D1EA] hover:text-white hover:bg-white/10'}`}
+                                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[14px] transition-colors ${active ? 'bg-white text-[#251B3A] font-semibold' : 'text-[#D9D1EA] hover:text-white hover:bg-white/10'}`}
                                     >
                                         <Icon size={17} className={active ? 'text-[#4A3482]' : 'opacity-70'} />
                                         <span className="flex-1 text-left">{item.name}</span>
@@ -547,7 +547,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                             </div>
                             <button
                                 onClick={() => setShowAddUserModal(true)}
-                                className="inline-flex items-center gap-2 rounded-xl bg-lilac text-white px-5 py-3 text-[15px] font-semibold hover:bg-lilac/90 transition-colors"
+                                className="inline-flex items-center gap-2 rounded-xl bg-lilac text-white px-5 py-3 text-[14px] font-semibold hover:bg-lilac/90 transition-colors"
                             >
                                 <Plus size={17} />
                                 <span>Add an admin</span>
@@ -559,8 +559,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                             <div className="space-y-4">
                                 <div className="bg-surface-1 rounded-2xl overflow-hidden">
                                     <div className="px-5 py-3 border-b border-adm-line flex justify-between items-center">
-                                        <h3 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-text-subtle">Admins</h3>
-                                        <span className="text-[13px] text-text-subtle tabular-nums">{userList.length} {userList.length === 1 ? 'person' : 'people'}</span>
+                                        <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle">Admins</h3>
+                                        <span className="text-[12.5px] text-text-subtle tabular-nums">{userList.length} {userList.length === 1 ? 'person' : 'people'}</span>
                                     </div>
 
                                     <div className="divide-y divide-adm-line">
@@ -576,7 +576,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                                             {u.charAt(0).toUpperCase()}
                                                         </div>
                                                         <div className="min-w-0">
-                                                            <p className="text-[15px] font-semibold text-text-light truncate">{u}</p>
+                                                            <p className="text-[14px] font-semibold text-text-light truncate">{u}</p>
                                                             {u === currentUserEmail && <span className="text-[12.5px] text-text-subtle">you</span>}
                                                         </div>
                                                     </div>
@@ -662,7 +662,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                     </div>
                                     <div>
                                         <h3 className="text-sm font-bold text-text-light">Google Authorization Required</h3>
-                                        <p className="text-xs text-text-subtle">
+                                        <p className="text-[12.5px] text-text-subtle">
                                             {apiError.includes('popup_closed')
                                                 ? "Pop-up was closed. Please authorize to view data."
                                                 : "Please sign in to Google to view real analytics data."}
@@ -671,7 +671,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                 </div>
                                 <button
                                     onClick={handleConnect}
-                                    className="px-4 py-2 bg-lilac text-white text-xs font-bold rounded-lg hover:bg-lilac-dark transition-colors flex items-center gap-2"
+                                    className="px-4 py-2 bg-lilac text-white text-[12.5px] font-bold rounded-lg hover:bg-lilac-dark transition-colors flex items-center gap-2"
                                 >
                                     <LogIn size={14} />
                                     Authorize Access
@@ -687,7 +687,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                         Site visits
                                     </h1>
                                     {isConnected && (
-                                        <span className="px-2 py-0.5 bg-green-500/20 text-green-400 text-[10px] uppercase font-bold tracking-wider rounded border border-green-500/20">
+                                        <span className="px-2 py-0.5 bg-green-500/20 text-green-400 text-[11px] uppercase font-bold tracking-wider rounded border border-green-500/20">
                                             LIVE DATA
                                         </span>
                                     )}
@@ -697,7 +697,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                     {' · '}<span className="text-text-light font-medium">{site === 'live' ? 'tarotreadingbymayanov.com' : 'mayanov-tarot.vercel.app (staging)'}</span>
                                 </p>
                                 {data?.since && (
-                                    <p className="mt-1.5 text-xs text-text-subtle">
+                                    <p className="mt-1.5 text-[12.5px] text-text-subtle">
                                         Analytics reset — counting from <span className="text-text-light font-medium">{data.since}</span>.{' '}
                                         <button onClick={handleUndoReset} disabled={resetBusy} className="text-lilac hover:underline disabled:opacity-50">Undo reset</button>
                                     </p>
@@ -709,7 +709,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                 <button
                                     onClick={handleReset}
                                     disabled={resetBusy}
-                                    className="px-3 py-2 text-xs font-semibold whitespace-nowrap text-text-subtle hover:text-text-light hover:bg-adm-hover rounded-lg transition-colors disabled:opacity-50"
+                                    className="px-3 py-2 text-[12.5px] font-semibold whitespace-nowrap text-text-subtle hover:text-text-light hover:bg-adm-hover rounded-lg transition-colors disabled:opacity-50"
                                     title="Start counting from today (history stays in Google Analytics; can be undone)"
                                 >
                                     Reset analytics
@@ -792,7 +792,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                     {/* 1. Visual Traffic Trend */}
                                     <div className="bg-surface-1 p-5 rounded-2xl relative min-h-[400px]">
                                         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                                            <h3 className="text-[17px] font-semibold text-text-light flex items-center gap-2">
+                                            <h3 className="text-[18px] font-semibold text-text-light flex items-center gap-2">
                                                 <Calendar size={20} className="text-lilac" />
                                                 Visual Traffic Trend
                                             </h3>
@@ -859,7 +859,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                             </div>
                                         )}
                                         {endDate === todayJakarta && (
-                                            <p className="mt-4 text-xs text-text-subtle">
+                                            <p className="mt-4 text-[12.5px] text-text-subtle">
                                                 Today isn't over yet, so its numbers are still coming in and the last point looks lower. Google Analytics can also take a few hours to count recent visits.
                                             </p>
                                         )}
@@ -871,7 +871,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                     {/* 2. Service Engagement Section */}
                                     <div className="bg-surface-1 rounded-2xl overflow-hidden relative min-h-[300px]">
                                         <div className="p-5 border-b border-adm-line flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                                            <h3 className="text-[17px] font-semibold text-text-light flex items-center gap-2">
+                                            <h3 className="text-[18px] font-semibold text-text-light flex items-center gap-2">
                                                 <BarChart2 size={20} className="text-gold-accent" />
                                                 Booking Funnel
                                             </h3>
@@ -899,11 +899,11 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                         return (
                                             <div className="bg-surface-1 p-5 rounded-2xl flex flex-col relative">
                                                 <div className="flex items-start justify-between gap-4 mb-6">
-                                                    <h3 className="text-[17px] font-semibold text-text-light flex items-center gap-2">
+                                                    <h3 className="text-[18px] font-semibold text-text-light flex items-center gap-2">
                                                         <BarChart2 size={20} className="text-gold-accent" />
                                                         Booking form steps
                                                     </h3>
-                                                    <span className="text-xs text-text-subtle mt-1.5">{serviceTab === 'ID' ? 'Indonesia (IDR)' : 'Global (USD)'}</span>
+                                                    <span className="text-[12.5px] text-text-subtle mt-1.5">{serviceTab === 'ID' ? 'Indonesia (IDR)' : 'Global (USD)'}</span>
                                                 </div>
                                                 {isLoading ? (
                                                     <div className="flex items-center justify-center py-10">
@@ -924,7 +924,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                                                     <div key={s.step}>
                                                                         <div className="flex justify-between gap-4 text-sm mb-2">
                                                                             <span className="text-text-light font-medium">{s.label}{s.step === 'schedule' && <span className="text-text-subtle font-normal"> (sessions with a time)</span>}</span>
-                                                                            <span className="text-text-subtle font-mono text-xs whitespace-nowrap">
+                                                                            <span className="text-text-subtle font-mono text-[12.5px] whitespace-nowrap">
                                                                                 {s.count} · {share}%{lost > 0 && <span className="text-rose-400"> · −{lost}</span>}
                                                                             </span>
                                                                         </div>
@@ -942,7 +942,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                                                     {f.issues.map((i) => (
                                                                         <li key={i.reason} className="flex justify-between gap-4 text-sm">
                                                                             <span className="text-text-subtle">{i.label}</span>
-                                                                            <span className="font-mono text-xs text-text-light">{i.count}</span>
+                                                                            <span className="font-mono text-[12.5px] text-text-light">{i.count}</span>
                                                                         </li>
                                                                     ))}
                                                                 </ul>
@@ -959,14 +959,14 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                     {/* WhatsApp clicks: in all (and how many people), then per place on the site */}
                                     <div className="bg-surface-1 p-5 rounded-2xl flex flex-col relative">
                                         <div className="flex items-start justify-between gap-4 mb-6">
-                                            <h3 className="text-[17px] font-semibold text-text-light flex items-center gap-2">
+                                            <h3 className="text-[18px] font-semibold text-text-light flex items-center gap-2">
                                                 <span className="text-teal-accent inline-flex"><FaWhatsapp size={20} /></span>
                                                 WhatsApp clicks
                                             </h3>
                                             {!isLoading && (
                                                 <div className="text-right">
-                                                    <div className="text-2xl font-mono text-text-light leading-none">{data?.whatsapp ? data.whatsapp.clicks : '—'}</div>
-                                                    <div className="mt-1 text-xs text-text-subtle">
+                                                    <div className="text-[26px] font-mono text-text-light leading-none">{data?.whatsapp ? data.whatsapp.clicks : '—'}</div>
+                                                    <div className="mt-1 text-[12.5px] text-text-subtle">
                                                         {data?.whatsapp ? `by ${data.whatsapp.people} ${data.whatsapp.people === 1 ? 'person' : 'people'}` : 'couldn’t load'}
                                                     </div>
                                                 </div>
@@ -983,7 +983,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                                     <div key={p.place}>
                                                         <div className="flex justify-between gap-4 text-sm mb-2">
                                                             <span className="text-text-light font-medium">{p.place}</span>
-                                                            <span className="text-text-subtle font-mono text-xs whitespace-nowrap">{p.clicks} · {p.people} {p.people === 1 ? 'person' : 'people'}</span>
+                                                            <span className="text-text-subtle font-mono text-[12.5px] whitespace-nowrap">{p.clicks} · {p.people} {p.people === 1 ? 'person' : 'people'}</span>
                                                         </div>
                                                         <div className="h-1.5 w-full bg-surface-2 rounded-full overflow-hidden">
                                                             <div
@@ -1018,8 +1018,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                         const Card = ({ icon, title, sub, children }: { icon: React.ReactNode; title: string; sub?: string; children: React.ReactNode }) => (
                                             <div className="bg-surface-1 p-5 rounded-2xl flex flex-col relative">
                                                 <div className="flex items-start justify-between gap-4 mb-6">
-                                                    <h3 className="text-[17px] font-semibold text-text-light flex items-center gap-2">{icon}{title}</h3>
-                                                    {sub && <span className="text-xs text-text-subtle mt-1.5 whitespace-nowrap">{sub}</span>}
+                                                    <h3 className="text-[18px] font-semibold text-text-light flex items-center gap-2">{icon}{title}</h3>
+                                                    {sub && <span className="text-[12.5px] text-text-subtle mt-1.5 whitespace-nowrap">{sub}</span>}
                                                 </div>
                                                 {isLoading ? (
                                                     <div className="flex items-center justify-center py-10"><RefreshCcw className="animate-spin text-gold-accent" size={28} /></div>
@@ -1046,13 +1046,13 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                                                     <div key={b.place}>
                                                                         <div className="flex justify-between gap-4 text-sm mb-2">
                                                                             <span className="text-text-light font-medium">{b.label}</span>
-                                                                            <span className="text-text-subtle font-mono text-xs whitespace-nowrap">{b.clicks} · {ppl(b.people)} · {b.booked} booked</span>
+                                                                            <span className="text-text-subtle font-mono text-[12.5px] whitespace-nowrap">{b.clicks} · {ppl(b.people)} · {b.booked} booked</span>
                                                                         </div>
                                                                         <Bar value={b.clicks} max={books[0]?.clicks || 0} />
                                                                     </div>
                                                                 ))}
                                                             </div>
-                                                            <p className="mt-5 text-xs text-text-subtle leading-relaxed">
+                                                            <p className="mt-5 text-[12.5px] text-text-subtle leading-relaxed">
                                                                 Presses of each “Book” button. “Booked” counts the {booked} {booked === 1 ? 'booking' : 'bookings'} by where that visitor first pressed one; “No button recorded” means they got to the form some other way.
                                                             </p>
                                                         </>
@@ -1070,13 +1070,13 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                                                     <div key={s.id}>
                                                                         <div className="flex justify-between gap-4 text-sm mb-2">
                                                                             <span className="text-text-light font-medium">{s.label}</span>
-                                                                            <span className="text-text-subtle font-mono text-xs whitespace-nowrap">{Math.round((s.people / top) * 100)}% · {ppl(s.people)}</span>
+                                                                            <span className="text-text-subtle font-mono text-[12.5px] whitespace-nowrap">{Math.round((s.people / top) * 100)}% · {ppl(s.people)}</span>
                                                                         </div>
                                                                         <Bar value={s.people} max={top} />
                                                                     </div>
                                                                 ))}
                                                             </div>
-                                                            <p className="mt-5 text-xs text-text-subtle leading-relaxed">Share of visitors who reached each part of the page, in page order.</p>
+                                                            <p className="mt-5 text-[12.5px] text-text-subtle leading-relaxed">Share of visitors who reached each part of the page, in page order.</p>
                                                         </>
                                                     )}
                                                 </Card>
@@ -1090,7 +1090,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                                                 <div key={q.question}>
                                                                     <div className="flex justify-between gap-4 text-sm mb-2">
                                                                         <span className="text-text-light font-medium">{q.question}</span>
-                                                                        <span className="text-text-subtle font-mono text-xs whitespace-nowrap">{q.opens} · {ppl(q.people)}</span>
+                                                                        <span className="text-text-subtle font-mono text-[12.5px] whitespace-nowrap">{q.opens} · {ppl(q.people)}</span>
                                                                     </div>
                                                                     <Bar value={q.opens} max={faq[0]?.opens || 0} />
                                                                 </div>
@@ -1109,13 +1109,13 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                                                     <div key={`${s.to}-${s.country}`}>
                                                                         <div className="flex justify-between gap-4 text-sm mb-2">
                                                                             <span className="text-text-light font-medium">To {s.to === 'ID' ? 'Indonesia' : 'Global'} <span className="text-text-subtle font-normal">· visitors in {s.country}</span></span>
-                                                                            <span className="text-text-subtle font-mono text-xs whitespace-nowrap">{s.count} · {ppl(s.people)}</span>
+                                                                            <span className="text-text-subtle font-mono text-[12.5px] whitespace-nowrap">{s.count} · {ppl(s.people)}</span>
                                                                         </div>
                                                                         <Bar value={s.count} max={switches[0]?.count || 0} />
                                                                     </div>
                                                                 ))}
                                                             </div>
-                                                            <p className="mt-5 text-xs text-text-subtle leading-relaxed">Someone in Indonesia switching to Indonesia (or elsewhere switching to Global) means the site guessed their location wrong.</p>
+                                                            <p className="mt-5 text-[12.5px] text-text-subtle leading-relaxed">Someone in Indonesia switching to Indonesia (or elsewhere switching to Global) means the site guessed their location wrong.</p>
                                                         </>
                                                     )}
                                                 </Card>
@@ -1127,7 +1127,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                     {/* 3. Geography Breakdown: with the visits, on Overview */}
                                     {aTab === 'overview' && (
                                     <div className="bg-surface-1 p-5 rounded-2xl flex flex-col relative min-h-[400px]">
-                                        <h3 className="text-[17px] font-semibold text-text-light mb-6 flex items-center gap-2">
+                                        <h3 className="text-[18px] font-semibold text-text-light mb-6 flex items-center gap-2">
                                             <Globe size={20} className="text-teal-accent" />
                                             Geography
                                         </h3>
@@ -1142,7 +1142,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                                     <div key={idx} className="group cursor-pointer">
                                                         <div className="flex justify-between text-sm mb-2">
                                                             <span className="text-text-light font-medium group-hover:text-teal-accent transition-colors">{loc.city}, {loc.country}</span>
-                                                            <span className="text-text-subtle font-mono text-xs">{loc.count}</span>
+                                                            <span className="text-text-subtle font-mono text-[12.5px]">{loc.count}</span>
                                                         </div>
                                                         <div className="h-1.5 w-full bg-surface-2 rounded-full overflow-hidden">
                                                             <div
@@ -1229,14 +1229,14 @@ const SummaryCard = ({ icon, label, value, trend, isNegative, loading }: any) =>
                         {icon}
                     </div>
                     {trend && (
-                        <span className={`text-xs font-bold px-2 py-1 rounded-full ${isNegative ? 'bg-red-500/20 text-red-300' : 'bg-green-500/20 text-green-300'}`}>
+                        <span className={`text-[12.5px] font-bold px-2 py-1 rounded-full ${isNegative ? 'bg-red-500/20 text-red-300' : 'bg-green-500/20 text-green-300'}`}>
                             {trend}
                         </span>
                     )}
                 </div>
                 <div>
                     <h4 className="text-text-subtle text-sm mb-0.5">{label}</h4>
-                    <p className="text-[28px] font-bold tracking-[-0.02em] tabular-nums text-text-light">{value}</p>
+                    <p className="text-[26px] font-bold tracking-[-0.02em] tabular-nums text-text-light">{value}</p>
                 </div>
             </>
         )}
@@ -1250,7 +1250,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 
         return (
             <div className="bg-surface-1 border border-adm-line-2 p-4 rounded-xl shadow-xl">
-                <p className="text-text-subtle text-xs font-bold mb-3 uppercase tracking-wider">{label}</p>
+                <p className="text-text-subtle text-[11px] font-bold mb-3 uppercase tracking-wider">{label}</p>
                 <div className="space-y-2">
                     {payload.slice(0).reverse().map((entry: any, index: number) => (
                         <div key={index} className="flex items-center justify-between gap-6 text-sm">
@@ -1262,8 +1262,8 @@ const CustomTooltip = ({ active, payload, label }: any) => {
                         </div>
                     ))}
                     <div className="pt-2 border-t border-adm-line-2 flex justify-between items-center gap-6 mt-2">
-                        <span className="text-lilac font-bold text-xs uppercase">Total Visits</span>
-                        <span className="text-lilac font-bold text-base font-mono">{total}</span>
+                        <span className="text-lilac font-bold text-[11px] uppercase">Total Visits</span>
+                        <span className="text-lilac font-bold text-[18px] font-mono">{total}</span>
                     </div>
                 </div>
             </div>

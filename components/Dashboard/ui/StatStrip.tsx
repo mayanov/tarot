@@ -14,7 +14,7 @@ const StatStrip: React.FC<{ stats: Stat[]; layout: 'three' | 'four' }> = ({ stat
     <div className={`grid border-y border-adm-line ${layout === 'three' ? 'grid-cols-3 [&>*+*]:border-l' : 'grid-cols-2 lg:grid-cols-4 [&>*:nth-child(even)]:border-l lg:[&>*+*]:border-l max-lg:[&>*:nth-child(n+3)]:border-t'} [&>*]:border-adm-line`}>
         {stats.map((s) => (
             <div key={s.label} className="min-w-0 px-3 py-4 sm:px-5 first:pl-0">
-                <div className="text-[13px] sm:text-sm text-text-subtle truncate">{s.label}</div>
+                <div className="text-[12.5px] text-text-subtle truncate">{s.label}</div>
                 <div className="mt-2 space-y-1 xl:space-y-0 xl:flex xl:gap-5 xl:[&>*+*]:border-l xl:[&>*+*]:border-adm-line xl:[&>*+*]:pl-5">
                     {s.lines.map((l) => (
                         // the note goes under the figure when there's no room beside it
@@ -24,7 +24,7 @@ const StatStrip: React.FC<{ stats: Stat[]; layout: 'three' | 'four' }> = ({ stat
                         </div>
                     ))}
                 </div>
-                {s.foot && <div className="mt-1 text-[12px] sm:text-[13px] font-semibold text-text-subtle truncate">{s.foot}</div>}
+                {s.foot && <div className="mt-1 text-[12.5px] font-semibold text-text-subtle truncate">{s.foot}</div>}
             </div>
         ))}
     </div>

@@ -60,7 +60,7 @@ const ServiceFunnel: React.FC<Props> = ({ services }) => {
                     <button
                         key={c.name}
                         onClick={() => setFilter(c.name)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${filter === c.name
+                        className={`px-3 py-1.5 rounded-full text-[12.5px] font-medium border transition-colors ${filter === c.name
                             ? 'bg-lilac text-white border-lilac'
                             : 'border-adm-line text-text-subtle hover:text-text-light hover:bg-adm-hover'}`}
                     >
@@ -70,7 +70,7 @@ const ServiceFunnel: React.FC<Props> = ({ services }) => {
             </div>
 
             {/* LEGEND */}
-            <div className="flex items-center gap-5 text-xs text-text-subtle">
+            <div className="flex items-center gap-5 text-[12.5px] text-text-subtle">
                 <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-sm bg-lilac" /> Reached this step</span>
                 <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-sm border border-lilac/40" style={DROP_STYLE} /> Dropped off</span>
             </div>
@@ -97,10 +97,10 @@ const ServiceFunnel: React.FC<Props> = ({ services }) => {
                                 {i > 0 && (
                                     // drop-off between the two columns
                                     <div className="w-12 sm:w-16 flex flex-col justify-center items-center" style={{ height: CHART_H }}>
-                                        <span className={`text-xs sm:text-sm font-semibold tabular-nums ${dropPct(i) ? 'text-text-light' : 'text-text-subtle'}`}>
+                                        <span className={`text-[12.5px] sm:text-sm font-semibold tabular-nums ${dropPct(i) ? 'text-text-light' : 'text-text-subtle'}`}>
                                             {dropPct(i) === null ? '—' : `−${dropPct(i)}%`}
                                         </span>
-                                        <span className="text-[10px] uppercase tracking-wider text-text-subtle">dropped</span>
+                                        <span className="text-[11px] uppercase tracking-wider text-text-subtle">dropped</span>
                                     </div>
                                 )}
                                 <div
@@ -123,7 +123,7 @@ const ServiceFunnel: React.FC<Props> = ({ services }) => {
 
                                     {/* tooltip */}
                                     {isHover && !empty && (
-                                        <div className="absolute z-10 left-1/2 -translate-x-1/2 top-9 w-52 rounded-lg border border-adm-line bg-surface-1 shadow-xl p-3 text-xs">
+                                        <div className="absolute z-10 left-1/2 -translate-x-1/2 top-9 w-52 rounded-lg border border-adm-line bg-surface-1 shadow-xl p-3 text-[12.5px]">
                                             <p className="font-semibold text-text-light mb-1.5">{st.label}</p>
                                             <div className="space-y-0.5 text-text-subtle tabular-nums">
                                                 <p className="flex justify-between"><span>People</span><span className="text-text-light">{n}</span></p>
@@ -145,7 +145,7 @@ const ServiceFunnel: React.FC<Props> = ({ services }) => {
                         <React.Fragment key={st.key}>
                             {i > 0 && <span className="w-12 sm:w-16" />}
                             <div className="text-center">
-                                <p className="text-xs sm:text-sm font-medium text-text-light">{st.label}</p>
+                                <p className="text-[12.5px] sm:text-sm font-medium text-text-light">{st.label}</p>
                                 <p className="text-[11px] text-text-subtle tabular-nums">{i === 0 ? 'start' : `${fmtPct(pct(counts[i], counts[0]))} of start`}</p>
                             </div>
                         </React.Fragment>
@@ -157,7 +157,7 @@ const ServiceFunnel: React.FC<Props> = ({ services }) => {
                 )}
             </div>
             {!empty && counts[1] > counts[0] && (
-                <p className="text-xs text-text-subtle">
+                <p className="text-[12.5px] text-text-subtle">
                     More Pesan clicks than card opens: Google Analytics can take up to a day to count card opens, so recent numbers may still be catching up.
                 </p>
             )}

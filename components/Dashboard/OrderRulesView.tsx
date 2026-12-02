@@ -17,8 +17,8 @@ const OrderRulesView: React.FC = () => (
                     <ul className="mt-2 divide-y divide-adm-line">
                         {g.rules.map((r) => (
                             <li key={r.head} className="py-3">
-                                <p className="text-[15px] font-semibold text-text-light">{r.head}</p>
-                                <p className="mt-0.5 text-[13.5px] leading-relaxed text-text-subtle">{r.body}</p>
+                                <p className="text-[14px] font-semibold text-text-light">{r.head}</p>
+                                <p className="mt-0.5 text-[14px] leading-relaxed text-text-subtle">{r.body}</p>
                             </li>
                         ))}
                     </ul>

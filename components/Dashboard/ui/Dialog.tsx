@@ -111,7 +111,7 @@ export const KV: React.FC<{ label: React.ReactNode; children: React.ReactNode; s
 );
 
 /** form field styles shared by the popups */
-export const FIELD_LABEL = 'block text-[12px] font-medium text-text-subtle mb-1.5';
+export const FIELD_LABEL = 'block text-[12.5px] font-medium text-text-subtle mb-1.5';
 export const FIELD = 'w-full rounded-lg border border-adm-line-2 bg-bg-dark px-3 py-2 text-sm text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/20';
 
 export default Dialog;

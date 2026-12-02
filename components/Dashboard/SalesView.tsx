@@ -207,7 +207,7 @@ const SalesView: React.FC = () => {
                     <span className="truncate">{service}</span>
                 </span>
                 <span className="hidden sm:block min-w-0 truncate text-[14px] text-text-light">{detail || '—'}</span>
-                <span className="sm:hidden col-span-2 flex items-center gap-2 text-[13px] text-text-subtle min-w-0">
+                <span className="sm:hidden col-span-2 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
                     <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                     <span className="truncate">{[service, detail, dayOf(b.createdAt)].filter(Boolean).join(' · ')}</span>
                 </span>
@@ -228,7 +228,7 @@ const SalesView: React.FC = () => {
             </div>
         );
     };
-    const groupHead = (text: string) => <div className="px-4 sm:px-5 pt-5 pb-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-text-subtle border-b border-adm-line">{text}</div>;
+    const groupHead = (text: string) => <div className="px-4 sm:px-5 pt-5 pb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle border-b border-adm-line">{text}</div>;
 
     return (
         <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8">
@@ -267,7 +267,7 @@ const SalesView: React.FC = () => {
                             style={{ width: 'calc(100% + 1rem)' }}>
                             <span className={`text-[14px] ${due ? 'text-amber-300 font-semibold' : r.id === 'all' ? 'font-semibold text-white' : 'text-white/85'}`}>{r.label}</span>
                             {curs.map((c) => (
-                                <span key={c} className={`text-right text-[15px] sm:text-[18px] font-semibold tracking-[-0.01em] whitespace-nowrap ${r.money[c] ? 'text-white' : 'text-white/45'}`}>
+                                <span key={c} className={`text-right text-[14px] sm:text-[18px] font-semibold tracking-[-0.01em] whitespace-nowrap ${r.money[c] ? 'text-white' : 'text-white/45'}`}>
                                     {fmtMoney(r.money[c], c)}
                                 </span>
                             ))}
@@ -324,7 +324,7 @@ const SalesView: React.FC = () => {
 
             {/* one list: not paid first, then month by month */}
             <div className="rounded-2xl bg-surface-1 overflow-hidden">
-                <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[13px] font-semibold text-text-subtle border-b border-adm-line`}>
+                <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
                     <span>Date</span><span>Customer</span><span>Service</span><span>Sub-service</span><span className="text-right">Amount</span><span>Status</span><span className="text-right">Action</span>
                 </div>
                 {loading && filtered.length === 0 && <InlineLoader />}

@@ -185,7 +185,7 @@ const CustomersView: React.FC = () => {
     const spentLabel = (c: Customer) => moneyLabel(c.paid) || '—';
     const owedLabel = (c: Customer) => moneyLabel(c.owed);
     // where they booked, in their details only (the list has the Indonesia / Global switch)
-    const MarketTag: React.FC<{ c: Customer; className?: string }> = ({ c, className = 'ml-1.5 text-[0.65rem] font-normal' }) => (
+    const MarketTag: React.FC<{ c: Customer; className?: string }> = ({ c, className = 'ml-1.5 text-[11px] font-normal' }) => (
         <span className={`${className} ${c.markets.length > 1 ? 'text-lilac' : 'text-text-subtle'}`}>
             {[...c.markets].sort((a) => (a === 'ID' ? -1 : 1)).map((m) => (m === 'ID' ? 'ID' : 'Global')).join(' · ')}
         </span>
@@ -225,7 +225,7 @@ const CustomersView: React.FC = () => {
             {/* list */}
             <div className="rounded-2xl bg-surface-1 overflow-hidden">
                 {/* one line per person; their history is in their details */}
-                <div className="hidden lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_7.5rem_7rem] gap-4 px-5 py-3 text-[13px] font-semibold text-text-subtle border-b border-adm-line">
+                <div className="hidden lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_7.5rem_7rem] gap-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line">
                     <div>Customer</div>
                     <div>WhatsApp</div>
                     <div>Email</div>
@@ -247,7 +247,7 @@ const CustomersView: React.FC = () => {
                                     <span className="text-[14px] text-text-light truncate">{nameOf(c)}</span>
                                     <span className="text-[14px] text-text-light tabular-nums whitespace-nowrap">{spentLabel(c)}</span>
                                 </div>
-                                <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-text-subtle">
+                                <div className="mt-0.5 flex items-baseline justify-between gap-3 text-[12.5px] text-text-subtle">
                                     <span className="truncate tabular-nums">{[c.phone ? fmtPhone(c.phone) : c.email, `${count} booking${count === 1 ? '' : 's'}`, `since ${fmtDate(c.since)}`].filter(Boolean).join(' · ')}</span>
                                     {owedLabel(c) && <span className="whitespace-nowrap">{owedLabel(c)} unpaid</span>}
                                 </div>
@@ -420,7 +420,7 @@ const CustomersView: React.FC = () => {
                                                             {/* booked on: a small calendar stub */}
                                                             <span className={`w-10 shrink-0 rounded-md border text-center leading-none py-1 ${off ? 'border-dashed border-red-400/60 bg-red-500/[0.05]' : 'border-adm-line'}`} title="Booked on">
                                                                 <span className="block text-[14px] font-semibold tabular-nums text-text-light">{p ? p.n : '–'}</span>
-                                                                <span className="block mt-0.5 text-[10px] uppercase tracking-wide text-text-subtle">{p ? p.mon : ''}</span>
+                                                                <span className="block mt-0.5 text-[11px] uppercase tracking-wide text-text-subtle">{p ? p.mon : ''}</span>
                                                             </span>
                                                             <span className="min-w-0 flex-1">
                                                                 <span className="flex items-baseline justify-between gap-3">

@@ -202,7 +202,7 @@ const RevenueView: React.FC = () => {
         const rows = payload.filter((p: any) => p.value > 0);
         const tot = rows.reduce((s: number, p: any) => s + p.value, 0);
         return (
-            <div className="rounded-xl bg-surface-1 border border-adm-line-2 shadow-lg px-3 py-2 text-xs">
+            <div className="rounded-xl bg-surface-1 border border-adm-line-2 shadow-lg px-3 py-2 text-[12.5px]">
                 <div className="font-semibold text-text-light mb-1">{label}</div>
                 {rows.map((p: any) => (
                     <div key={p.dataKey} className="flex items-center justify-between gap-4">
@@ -246,8 +246,8 @@ const RevenueView: React.FC = () => {
                     <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle">{title}{currency && <span className="font-normal normal-case tracking-normal"> · {curName(currency)}</span>}</h2>
                     {figure !== undefined && (
                         <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                            <span className="text-[24px] sm:text-[30px] font-bold tracking-[-0.02em] text-text-light tabular-nums">{figure}</span>
-                            {note && <span className="text-[12px] text-text-subtle inline-flex items-baseline gap-1.5">{note}</span>}
+                            <span className="text-[22px] sm:text-[26px] font-bold tracking-[-0.02em] text-text-light tabular-nums">{figure}</span>
+                            {note && <span className="text-[12.5px] text-text-subtle inline-flex items-baseline gap-1.5">{note}</span>}
                         </div>
                     )}
                 </div>
@@ -299,7 +299,7 @@ const RevenueView: React.FC = () => {
             <div className="sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 bg-bg-deep/85 backdrop-blur-md">
                 <FilterBar tabs={<ViewTabs label="Which market" value={mkt} onChange={setMkt}
                     options={[{ id: 'IDR', label: 'Indonesia' }, { id: 'USD', label: 'Global' }]} />}>
-                    <span className="text-[13px] text-text-subtle">{rangeLabel(startISO, endISO)}</span>
+                    <span className="text-[12.5px] text-text-subtle">{rangeLabel(startISO, endISO)}</span>
                     <DateRangeMenu from={from} to={to} active={quickRangeOf(from, to) !== 'Last 30 days'} icon={<CalendarDays size={15} className="mr-0.5" />}
                         onChange={(f, t) => { setFrom(f); setTo(t); setGranPick(null); }} />
                 </FilterBar>
@@ -351,7 +351,7 @@ const RevenueView: React.FC = () => {
                         <div>
                             <div className="flex items-baseline gap-2">
                                 <span className="text-[26px] font-bold tracking-[-0.02em] text-text-light tabular-nums">{c.all}</span>
-                                <span className="text-[13px] text-text-subtle">{c.all === 1 ? 'person booked' : 'people booked'}</span>
+                                <span className="text-[12.5px] text-text-subtle">{c.all === 1 ? 'person booked' : 'people booked'}</span>
                             </div>
                             <div className="mt-3">
                                 <ShareBar label="New or back again" keepOrder lead=""
@@ -364,7 +364,7 @@ const RevenueView: React.FC = () => {
                     {!r.count ? <Empty text="Nothing paid in this range." /> : (
                         <ol className="divide-y divide-adm-line">
                             {r.top.map((t, i) => (
-                                <li key={i} className="flex items-baseline justify-between gap-3 py-2 text-[13px]">
+                                <li key={i} className="flex items-baseline justify-between gap-3 py-2 text-[14px]">
                                     <span className="flex items-baseline gap-2.5 min-w-0"><span className="text-text-subtle tabular-nums w-3">{i + 1}</span><span className="truncate text-text-light font-medium">{t.name}</span></span>
                                     <span className="tabular-nums font-semibold text-text-light whitespace-nowrap">{fmtMoney(t.amount, r.currency)}</span>
                                 </li>

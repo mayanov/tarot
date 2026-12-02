@@ -58,7 +58,7 @@ const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin }) => {
 
                 <form onSubmit={handleLogin} className="space-y-6">
                     <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-text-subtle mb-2">Email</label>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-text-subtle mb-2">Email</label>
                         <input
                             type="email"
                             required
@@ -69,7 +69,7 @@ const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin }) => {
                         />
                     </div>
                     <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-text-subtle mb-2">Password</label>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-text-subtle mb-2">Password</label>
                         <input
                             type="password"
                             required
@@ -81,7 +81,7 @@ const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin }) => {
                     </div>
 
                     {error && (
-                        <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-200 text-xs text-center">
+                        <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-200 text-[12.5px] text-center">
                             {error}
                         </div>
                     )}
@@ -95,7 +95,7 @@ const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin }) => {
                     </button>
 
                     <div className="text-center pt-4">
-                        <a href="/" className="text-xs text-text-subtle hover:text-ink transition-colors">
+                        <a href="/" className="text-[12.5px] text-text-subtle hover:text-ink transition-colors">
                             ← Back to Website
                         </a>
                     </div>

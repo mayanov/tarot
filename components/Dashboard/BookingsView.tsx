@@ -101,7 +101,7 @@ const HOURS = Array.from({ length: (DAY_END - DAY_START) / 60 + 1 }, (_, i) => D
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const FLD = "w-full rounded-lg border border-adm-line-2 bg-bg-dark px-3 py-2 text-sm text-text-light focus:border-lilac focus:outline-none";
-const LBL = "block text-xs font-medium text-text-subtle mb-1.5";
+const LBL = "block text-[12.5px] font-medium text-text-subtle mb-1.5";
 
 // Sessions with a time of their own (they go on the calendar); readings and chats don't.
 const TIMED = new Set(['call', 'meetup', 'live']);
@@ -289,7 +289,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
             title={fromEntry ? 'Turn into a booking' : 'Add booking'}
             subtitle={fromEntry ? undefined : 'One taken on WhatsApp, by phone or in person'}
             footer={<>
-                <div className="flex-1 min-w-[12rem] text-xs text-text-subtle leading-relaxed" aria-live="polite">
+                <div className="flex-1 min-w-[12rem] text-[12.5px] text-text-subtle leading-relaxed" aria-live="polite">
                     <span className={customerName ? 'text-text-light font-medium' : ''}>{customerName || 'No customer yet'}</span>
                     {' · '}{svcName}{pkg ? ` ${pkg}` : ''}
                     {when ? ` · ${when}` : ''}
@@ -305,7 +305,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
             </>}>
                 <form id="add-booking" onSubmit={submit} className="px-5 sm:px-6 py-5 space-y-6">
                     {fromEntry && (
-                        <div className="rounded-lg bg-adm-hover border border-adm-line-2 px-3 py-2.5 text-xs text-text-subtle leading-relaxed">
+                        <div className="rounded-lg bg-adm-hover border border-adm-line-2 px-3 py-2.5 text-[12.5px] text-text-subtle leading-relaxed">
                             <div className="text-sm text-text-light font-medium">“{fromEntry.title}”</div>
                             <div className="mt-0.5">{fmtDate(fromEntry.date)} · {fromEntry.time}–{fromEntry.endTime || toHHMM(toMin(fromEntry.time || '00:00') + entryMin)} ({entryMin} min)</div>
                             <div className="mt-1.5">Your calendar entry stays as it is; it becomes this booking's entry, so nothing new is added to your calendar. It then counts in Sales, Revenue and Customers.</div>
@@ -319,9 +319,9 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                             <div className="flex items-center gap-3 rounded-lg border border-adm-line-2 bg-adm-hover px-3 py-2.5">
                                 <div className="min-w-0 flex-1">
                                     <div className="text-sm font-medium text-text-light truncate">{picked.name}</div>
-                                    <div className="text-xs text-text-subtle truncate">{[picked.phone ? fmtPhone(picked.phone) : picked.email, bookingsWord(picked.count)].filter(Boolean).join(' · ')}</div>
+                                    <div className="text-[12.5px] text-text-subtle truncate">{[picked.phone ? fmtPhone(picked.phone) : picked.email, bookingsWord(picked.count)].filter(Boolean).join(' · ')}</div>
                                 </div>
-                                <button type="button" onClick={change} className="text-xs text-lilac hover:underline shrink-0">Change</button>
+                                <button type="button" onClick={change} className="text-[12.5px] text-lilac hover:underline shrink-0">Change</button>
                             </div>
                         ) : creating ? (
                             <div className="space-y-2">
@@ -330,14 +330,14 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                     <input value={contact} onChange={(e) => setContact(e.target.value)} autoFocus={Boolean(name)}
                                         placeholder={currency === 'USD' ? 'Email' : 'WhatsApp, 0812…'} aria-label={currency === 'USD' ? 'Email' : 'WhatsApp'} className={FLD} />
                                 </div>
-                                <div className="flex items-center justify-between text-xs">
+                                <div className="flex items-center justify-between text-[12.5px]">
                                     <span className="text-text-subtle">New customer</span>
                                     <button type="button" onClick={change} className="text-lilac hover:underline">Find an existing one</button>
                                 </div>
                             </div>
                         ) : (
                             <div className="relative">
-                                {guessed && <div className="mb-1.5 text-xs text-text-subtle">From your calendar: <span className="text-text-light">“{guess}”</span>. Pick who it is, or add them.</div>}
+                                {guessed && <div className="mb-1.5 text-[12.5px] text-text-subtle">From your calendar: <span className="text-text-light">“{guess}”</span>. Pick who it is, or add them.</div>}
                                 <input value={query} autoFocus autoComplete="off" placeholder="Search name or number, or add a new one" aria-label="Search or add customer"
                                     onChange={(e) => { setQuery(e.target.value); setGuessed(false); setOpen(true); setHi(0); }}
                                     onFocus={(e) => { setOpen(true); if (guessed) e.currentTarget.select(); }}
@@ -345,13 +345,13 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                     role="combobox" aria-expanded={open} aria-controls="mt-customer-list" className={FLD} />
                                 {open && (
                                     <ul id="mt-customer-list" role="listbox" className="absolute z-20 left-0 right-0 mt-1 max-h-72 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
-                                        {!query.trim() && results.length > 0 && <li className="px-3 pt-1 pb-0.5 text-[10px] uppercase tracking-wider text-text-subtle">Recent</li>}
+                                        {!query.trim() && results.length > 0 && <li className="px-3 pt-1 pb-0.5 text-[11px] uppercase tracking-wider text-text-subtle">Recent</li>}
                                         {results.map((c, i) => (
                                             <li key={c.key} role="option" aria-selected={hi === i}
                                                 onMouseDown={(e) => { e.preventDefault(); choose(c); }} onMouseEnter={() => setHi(i)}
                                                 className={`px-3 py-2 cursor-pointer flex items-baseline justify-between gap-3 ${hi === i ? 'bg-adm-hover' : ''}`}>
                                                 <span className="text-sm text-text-light truncate">{c.name}</span>
-                                                <span className="text-xs text-text-subtle whitespace-nowrap">{[c.phone ? fmtPhone(c.phone) : c.email, bookingsWord(c.count)].filter(Boolean).join(' · ')}</span>
+                                                <span className="text-[12.5px] text-text-subtle whitespace-nowrap">{[c.phone ? fmtPhone(c.phone) : c.email, bookingsWord(c.count)].filter(Boolean).join(' · ')}</span>
                                             </li>
                                         ))}
                                         <li role="option" aria-selected={hi === results.length}
@@ -393,12 +393,12 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                     <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i}
                                         className={`rounded-lg border px-3 py-1.5 text-left transition-colors ${detailIdx === i ? 'border-lilac bg-lilac/10' : 'border-adm-line-2 hover:border-lilac/60'}`}>
                                         <div className="text-sm text-text-light">{packageEn(o.label)}</div>
-                                        <div className="text-xs text-text-subtle tabular-nums">{fmtOptPrice(o)}</div>
+                                        <div className="text-[12.5px] text-text-subtle tabular-nums">{fmtOptPrice(o)}</div>
                                     </button>
                                 ))}
                             </div>
                         ) : opt ? (
-                            <div className="mt-2 text-xs text-text-subtle">{packageEn(opt.label)} · {fmtOptPrice(opt)}</div>
+                            <div className="mt-2 text-[12.5px] text-text-subtle">{packageEn(opt.label)} · {fmtOptPrice(opt)}</div>
                         ) : null}
                     </section>
 
@@ -407,7 +407,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         <section>
                             <div className="flex items-center justify-between mb-2">
                                 <div className={SECTION.replace(' mb-2', '')}>When</div>
-                                <label className="flex items-center gap-1.5 text-xs text-text-subtle cursor-pointer select-none">
+                                <label className="flex items-center gap-1.5 text-[12.5px] text-text-subtle cursor-pointer select-none">
                                     <input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} className="accent-lilac w-3.5 h-3.5" />
                                     Put on the calendar
                                 </label>
@@ -418,11 +418,11 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                     <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={`${FLD} w-28`} />
                                     <div className="relative">
                                         <input type="number" min="15" step="15" value={durationMin} onChange={(e) => setDurationMin(e.target.value)} aria-label="Minutes" className={`${FLD} w-24 pr-10`} />
-                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-text-subtle pointer-events-none">min</span>
+                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[12.5px] text-text-subtle pointer-events-none">min</span>
                                     </div>
                                 </div>
                             ) : (
-                                <div className="text-xs text-text-subtle">{payl ? 'No session time.' : 'Not on the calendar (e.g. a session already held).'}</div>
+                                <div className="text-[12.5px] text-text-subtle">{payl ? 'No session time.' : 'Not on the calendar (e.g. a session already held).'}</div>
                             )}
                         </section>
                     )}
@@ -441,15 +441,15 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                             </div>
                             <div className="ml-auto flex items-center gap-2">
                                 {showTip ? (
-                                    <span className="flex items-center gap-1.5 text-xs text-text-subtle">
+                                    <span className="flex items-center gap-1.5 text-[12.5px] text-text-subtle">
                                         tip
                                         <input type="number" min="0" step="any" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" autoFocus
                                             className="w-24 rounded-md border border-adm-line-2 bg-bg-dark px-2 py-1 text-sm text-text-light focus:border-lilac focus:outline-none" aria-label="Tip" />
                                     </span>
                                 ) : (
-                                    <button type="button" onClick={() => setShowTip(true)} className="text-xs text-lilac hover:underline">+ tip</button>
+                                    <button type="button" onClick={() => setShowTip(true)} className="text-[12.5px] text-lilac hover:underline">+ tip</button>
                                 )}
-                                <span className="text-base font-bold text-text-light tabular-nums whitespace-nowrap">{fmtAmt(total, currency)}</span>
+                                <span className="text-[18px] font-bold text-text-light tabular-nums whitespace-nowrap">{fmtAmt(total, currency)}</span>
                             </div>
                         </div>
                     </section>
@@ -457,8 +457,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {/* The rest is the same nearly every time: folded away, its values shown */}
                     <section>
                         <button type="button" onClick={() => setMore(!more)} className="w-full flex items-center justify-between gap-3 text-left">
-                            <span className="text-xs font-semibold uppercase tracking-wider text-text-subtle">More options</span>
-                            <span className="text-xs text-text-subtle truncate flex items-center gap-1">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">More options</span>
+                            <span className="text-[12.5px] text-text-subtle truncate flex items-center gap-1">
                                 {!more && <>Booked {orderDate === today ? 'today' : dayShort(orderDate)} · {STATUS_LABEL[status]}{question.trim() ? ' · note' : ''}</>}
                                 <ChevronRight size={14} className={`transition-transform ${more ? 'rotate-90' : ''}`} />
                             </span>
@@ -479,7 +479,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                         </select>
                                     </div>
                                 </div>
-                                <p className="-mt-1 text-[0.7rem] text-text-subtle">The day they booked: revenue is counted on it.</p>
+                                <p className="-mt-1 text-[12.5px] text-text-subtle">The day they booked: revenue is counted on it.</p>
                                 <div>
                                     <label className={LBL}>Notes</label>
                                     <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} placeholder="Their question, or notes…" className={FLD} />
@@ -560,7 +560,7 @@ const RestoreAt: React.FC<{ b: Booking; bookings: Booking[]; onDone: (msg: strin
                     {SLOT_TIMES.map((t) => <option key={t} value={t} disabled={!free(t)}>{t}{free(t) ? '' : ' · booked'}</option>)}
                 </select>
             </div>
-            {err && <p className="text-xs text-coral">{err}</p>}
+            {err && <p className="text-[12.5px] text-coral">{err}</p>}
             <Button onClick={restore} disabled={!date || !time || busy}>{busy ? 'Restoring…' : 'Move & restore'}</Button>
         </div>
     );
@@ -590,7 +590,7 @@ const STATUS_WORD: Partial<Record<Booking['status'], string>> = { pending: 'Pend
 
 // What the colours and styles mean, under the grid.
 const ScheduleKey: React.FC = () => (
-    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[0.7rem] text-text-subtle">
+    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[12.5px] text-text-subtle">
         {([['call', 'Call'], ['meetup', 'Meetup'], ['other', 'Readings & other']] as const).map(([k, label]) => (
             <span key={k} className={`svc-${k} inline-flex items-center gap-1.5`}><span className="svc-dot w-2.5 h-2.5 rounded-sm" />{label}</span>
         ))}
@@ -666,7 +666,7 @@ const DayTimeline: React.FC<{
                                 <button key={it.id} type="button" onClick={() => onBooking(b.id)} style={pos}
                                     className={`absolute rounded-md px-2 py-1 text-left overflow-hidden hover:ring-2 hover:ring-lilac/50 transition ${blockClass(b)} text-text-light`}>
                                     <div className="flex items-center gap-1.5 min-w-0">
-                                        <span className="text-xs font-semibold truncate">{b.status === 'done' ? '✓ ' : ''}{b.name || '—'}</span>
+                                        <span className="text-[12.5px] font-semibold truncate">{b.status === 'done' ? '✓ ' : ''}{b.name || '—'}</span>
                                         {/* a short session: everything on one line */}
                                         {tight && <span className="text-[0.7rem] text-text-subtle truncate tabular-nums">{span} · {serviceTitle(b)}</span>}
                                         {b.paymentStatus !== 'paid' && <span className="shrink-0 ml-auto text-[0.65rem] font-semibold text-coral-deep">Unpaid</span>}
@@ -689,7 +689,7 @@ const DayTimeline: React.FC<{
                             <button key={it.id} type="button" onClick={() => onEntry(e)} style={pos}
                                 title={`${span} · ${e.title} (your Google Calendar). Click to turn it into a booking.`}
                                 className={`absolute rounded-md px-2 py-1 text-left overflow-hidden transition ${session ? `svc-${serviceFromTitle(e.title)} blk-entry bg-surface-1 hover:ring-2 hover:ring-lilac/50` : 'blk-personal border border-black/10 opacity-60 hover:opacity-100'}`}>
-                                <div className="text-xs font-medium truncate text-text-light">{e.title}</div>
+                                <div className="text-[12.5px] font-medium truncate text-text-light">{e.title}</div>
                                 <div className="text-[0.7rem] truncate tabular-nums" style={session ? { color: 'rgb(var(--svc))' } : undefined}>
                                     {span}{session ? ' · not booked yet' : ''}
                                 </div>
@@ -756,7 +756,7 @@ const ExtraTime: React.FC<{
     const stepBtn = 'h-9 w-9 grid place-items-center rounded-lg border border-adm-line-2 text-text-light hover:bg-adm-hover-2 disabled:opacity-40 transition-colors';
     return (
         <Section title="Extra time" aside={!open && (
-            <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-[13px] font-semibold text-lilac hover:underline">
+            <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-lilac hover:underline">
                 <Plus size={14} /> Add extra time
             </button>
         )}>
@@ -768,7 +768,7 @@ const ExtraTime: React.FC<{
                     <PaymentPill paid={e.paymentStatus === 'paid'} onToggle={() => onToggle(e)} busy={payBusy === e.id} />
                 </div>
             ))}
-            {!open && !extras.length && <p className="text-[13px] text-text-subtle">None</p>}
+            {!open && !extras.length && <p className="text-[12.5px] text-text-subtle">None</p>}
             {open && (
                 <div className="rounded-xl border border-adm-line-2 p-3.5 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -780,7 +780,7 @@ const ExtraTime: React.FC<{
                         </span>
                     </div>
                     {b.time && (
-                        <p className="text-[13px] text-text-subtle">
+                        <p className="text-[12.5px] text-text-subtle">
                             {durLabel(booked)} → <span className="text-text-light font-semibold">{durLabel(booked + minutes)}</span> in all · ends {toHHMM(start + booked + minutes)} instead of {toHHMM(start + booked)}
                         </p>
                     )}
@@ -795,8 +795,8 @@ const ExtraTime: React.FC<{
                             </span>
                         </label>
                         {price !== null && Number(price) !== rated
-                            ? <button type="button" onClick={() => setPrice(null)} className="text-[12px] text-lilac hover:underline">Use the usual {fmtAmt(rated, 'IDR')}</button>
-                            : <span className="text-[12px] text-text-subtle">{fmtAmt(x.rate, 'IDR')} per {x.per === 60 ? 'hour' : `${x.per} min`}</span>}
+                            ? <button type="button" onClick={() => setPrice(null)} className="text-[12.5px] text-lilac hover:underline">Use the usual {fmtAmt(rated, 'IDR')}</button>
+                            : <span className="text-[12.5px] text-text-subtle">{fmtAmt(x.rate, 'IDR')} per {x.per === 60 ? 'hour' : `${x.per} min`}</span>}
                     </div>
                     <label className="flex items-center gap-2 text-sm text-text-light cursor-pointer select-none">
                         <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} className="accent-lilac w-4 h-4" />
@@ -807,12 +807,12 @@ const ExtraTime: React.FC<{
                         <button type="button" onClick={() => { setOpen(false); setPrice(null); setClash(false); }} className="px-3 py-2 text-sm text-text-subtle hover:text-text-light">Cancel</button>
                     </div>
                     {clash && (
-                        <div className="text-xs text-text-subtle space-y-1.5">
+                        <div className="text-[12.5px] text-text-subtle space-y-1.5">
                             <p>Another booking starts before {toHHMM(start + booked + minutes)}, so the session can't get that long on the calendar.</p>
                             <button type="button" onClick={() => add(true)} disabled={busy} className="text-lilac font-semibold hover:underline">Record the price only</button>
                         </div>
                     )}
-                    {err && <p className="text-xs text-coral">{err}</p>}
+                    {err && <p className="text-[12.5px] text-coral">{err}</p>}
                 </div>
             )}
             </div>
@@ -855,7 +855,7 @@ const EditDetails: React.FC<{ b: Booking; onSaved: (b: Booking) => void; onCance
                 <label className={LBL}>Price ({b.market === 'ID' ? 'Rp' : '$'})</label>
                 <input type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} className={FLD} />
             </div>
-            {err && <p className="text-xs text-coral">{err}</p>}
+            {err && <p className="text-[12.5px] text-coral">{err}</p>}
             <div className="flex justify-end gap-2">
                 <button type="button" onClick={onCancel} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
                 <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
@@ -887,8 +887,8 @@ const PrivateNote: React.FC<{ b: Booking; onSaved: (b: Booking) => void }> = ({ 
             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Anything to remember about this booking" aria-label="Private note" className={FLD} autoFocus={!b.adminNote} />
             {(dirty || err) && (
                 <div className="mt-1.5 flex items-center justify-end gap-3">
-                    {err && <span className="text-xs text-coral">{err}</span>}
-                    {dirty && <button type="button" onClick={() => { setNote(b.adminNote || ''); if (!b.adminNote) setOpen(false); }} className="text-xs text-text-subtle hover:text-text-light">Undo</button>}
+                    {err && <span className="text-[12.5px] text-coral">{err}</span>}
+                    {dirty && <button type="button" onClick={() => { setNote(b.adminNote || ''); if (!b.adminNote) setOpen(false); }} className="text-[12.5px] text-text-subtle hover:text-text-light">Undo</button>}
                     {dirty && <Button onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save note'}</Button>}
                 </div>
             )}
@@ -945,7 +945,7 @@ export const AskToPay: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
         + `&su=${encodeURIComponent('Your booking with Mayanov Tarot')}&body=${encodeURIComponent(paymentRequestText(b))}`;
     return (
         <a href={href} target="_blank" rel="noopener noreferrer" title={`Opens a Gmail draft to ${email} with the total`}
-            className={big ? 'w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac text-white px-4 py-3 text-[15px] font-semibold hover:bg-lilac/90 transition-colors'
+            className={big ? 'w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac text-white px-4 py-3 text-[14px] font-semibold hover:bg-lilac/90 transition-colors'
                 : SOFT_BTN}>
             <Mail size={big ? 16 : 14} />{big ? `Ask ${(b.name || '').trim().split(/\s+/)[0] || 'them'} to pay by email` : short ? 'Email' : 'Ask to pay'}
         </a>
@@ -1235,7 +1235,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                         <IconButton onClick={load} title="Refresh" aria-label="Refresh"><RefreshCcw size={16} className={loading ? 'animate-spin' : ''} /></IconButton>
-                        <button type="button" onClick={() => setShowAdd(true)} className="inline-flex items-center gap-2 rounded-xl bg-lilac text-white px-4 sm:px-5 py-3 text-[15px] font-semibold hover:bg-lilac/90 transition-colors">
+                        <button type="button" onClick={() => setShowAdd(true)} className="inline-flex items-center gap-2 rounded-xl bg-lilac text-white px-4 sm:px-5 py-3 text-[14px] font-semibold hover:bg-lilac/90 transition-colors">
                             <Plus size={17} /><span className="hidden sm:inline">New booking</span>
                         </button>
                     </div>
@@ -1430,13 +1430,13 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
                     <ScheduleKey />
                     {drag && (
-                        <p className="text-center text-lilac text-xs">Drop to move to {WEEKDAYS[drag.curDay]} {toHHMM(drag.curStart)}</p>
+                        <p className="text-center text-lilac text-[12.5px]">Drop to move to {WEEKDAYS[drag.curDay]} {toHHMM(drag.curStart)}</p>
                     )}
                     {calendarSessions.length === 0 && !loading && !error && (
                         <EmptyState art="moon" size="sm" title="No sessions booked yet" note="Calls and meetups show on the calendar once they're booked." />
                     )}
                     {cancelledBookings.some((b) => b.date && b.time) && (
-                        <p className="text-center text-text-subtle text-xs">Cancelled sessions leave the calendar and free their time. They're kept under Orders → Cancelled.</p>
+                        <p className="text-center text-text-subtle text-[12.5px]">Cancelled sessions leave the calendar and free their time. They're kept under Orders → Cancelled.</p>
                     )}
 
                 </div>
@@ -1561,8 +1561,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 ...(placed ? { top: ((mins(s.at) - startH * 60) / 60) * HOUR + 1, height: Math.max(26, (durOf(s) / 60) * HOUR - 3) } : {}),
                                 ...(s.b ? { background: `color-mix(in srgb, ${c} 16%, transparent)`, boxShadow: `inset 3px 0 0 ${c}` } : { borderColor: c }),
                             }}>
-                            <div className={`truncate text-[13.5px] font-semibold leading-snug ${s.e ? 'text-text-subtle' : 'text-text-light'} ${over ? 'line-through' : ''}`}>{s.b ? sessionTitle(s.b) : s.e!.title}</div>
-                            <div className="truncate text-[12px] leading-snug text-text-subtle">
+                            <div className={`truncate text-[14px] font-semibold leading-snug ${s.e ? 'text-text-subtle' : 'text-text-light'} ${over ? 'line-through' : ''}`}>{s.b ? sessionTitle(s.b) : s.e!.title}</div>
+                            <div className="truncate text-[12.5px] leading-snug text-text-subtle">
                                 {!placed && <span className="font-semibold text-text-light tabular-nums">{clock(s.at)}–{end} · </span>}
                                 {s.b ? <>{placed ? `${clock(s.at)}–${end}` : durLabel(durOf(s))}{s.b.paymentStatus !== 'paid' && <> · <span className="due-soon-text font-semibold">not paid</span></>}</>
                                     : <>only in your calendar · <button type="button" onClick={(ev) => { ev.stopPropagation(); setFromEntry(s.e!); }} className="font-semibold text-lilac hover:underline">make it a booking</button></>}
@@ -1580,7 +1580,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 return (
                     <div className="space-y-6">
                         {/* the day in one sentence, instead of a row of numbers */}
-                        <p className="text-[15px] text-text-subtle">
+                        <p className="text-[14px] text-text-subtle">
                             {jobs.length ? <><b className="text-text-light">{jobs.length} {jobs.length === 1 ? 'thing' : 'things'} to do</b>{lateCount > 0 && <>, <span className="due-late-text font-semibold">{lateCount} late</span></>}</> : <b className="text-text-light">Nothing to do</b>}
                             {' · '}{sessionsLeft ? `${sessionsLeft} ${sessionsLeft === 1 ? 'session' : 'sessions'} left today` : 'no more sessions today'}
                         </p>
@@ -1589,7 +1589,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             {/* LEFT: the calendar */}
                             <section aria-label="Your day" className="order-2 lg:order-1 min-w-0">
                                 {/* the heading sits above the panel, like To do's */}
-                                <h2 className="flex items-baseline gap-2 text-[15px] font-semibold text-text-light">Today
+                                <h2 className="flex items-baseline gap-2 text-[18px] font-semibold text-text-light">Today
                                     <span className="font-normal text-text-subtle">{parseISO(todayISO).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span></h2>
                                 <div className="mt-3 rounded-2xl bg-surface-1 p-4 sm:p-5">
                                 {todaySlots.length === 0 ? (() => {
@@ -1608,7 +1608,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 <div ref={todayFitRef} className="relative" style={{ height: (endH - startH) * HOUR }}>
                                     {Array.from({ length: endH - startH + 1 }, (_, i) => (
                                         <div key={i} className="absolute left-0 right-0 flex items-start" style={{ top: i * HOUR }}>
-                                            <span className="w-12 -mt-2 text-right pr-2 text-[11.5px] tabular-nums text-text-subtle">{String(startH + i).padStart(2, '0')}:00</span>
+                                            <span className="w-12 -mt-2 text-right pr-2 text-[12.5px] tabular-nums text-text-subtle">{String(startH + i).padStart(2, '0')}:00</span>
                                             <span className="flex-1 border-t border-adm-line" />
                                         </div>
                                     ))}
@@ -1626,8 +1626,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             {/* RIGHT: what's waiting on her, most urgent first */}
                             <section aria-label="To do" className="order-1 lg:order-2 min-w-0">
                                 <div className="flex items-baseline justify-between gap-3">
-                                    <h2 className="text-[15px] font-semibold text-text-light">To do</h2>
-                                    {totalCount > 0 && jobs.length > 0 && <span className="text-[13px] text-text-subtle tabular-nums"><b className="text-text-light">{doneCount} of {totalCount}</b> done today</span>}
+                                    <h2 className="text-[18px] font-semibold text-text-light">To do</h2>
+                                    {totalCount > 0 && jobs.length > 0 && <span className="text-[12.5px] text-text-subtle tabular-nums"><b className="text-text-light">{doneCount} of {totalCount}</b> done today</span>}
                                 </div>
                                 {totalCount > 0 && jobs.length > 0 && (
                                     <div className="mt-2 h-1.5 rounded-full bg-adm-hover-2 overflow-hidden" aria-hidden>
@@ -1646,8 +1646,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         <div className="flex items-center gap-3 px-4 pt-4 pb-2">
                                             <span className={`grid place-items-center w-8 h-8 shrink-0 rounded-full ${g.chip}`}>{g.icon}</span>
                                             <span className="min-w-0 flex-1">
-                                                <span className="flex items-center gap-2 text-[15px] font-semibold text-text-light">{g.label}
-                                                    <span className="rounded-full bg-adm-hover-2 px-2 py-px text-[12px] font-semibold tabular-nums text-text-subtle">{g.items.length}</span></span>
+                                                <span className="flex items-center gap-2 text-[14px] font-semibold text-text-light">{g.label}
+                                                    <span className="rounded-full bg-adm-hover-2 px-2 py-px text-[12.5px] font-semibold tabular-nums text-text-subtle">{g.items.length}</span></span>
                                                 <span className="block text-[12.5px] text-text-subtle">{g.hint}</span>
                                             </span>
                                         </div>
@@ -1664,12 +1664,12 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                             <Check size={13} strokeWidth={3} />
                                                         </button>
                                                         <span className="min-w-0 flex-1">
-                                                            <span className={`block text-[15px] font-semibold leading-snug group-hover:underline ${done ? 'line-through text-text-subtle' : 'text-text-light'}`}>{j.title}</span>
-                                                            <span className={`block text-[13px] leading-snug text-text-subtle ${done ? 'opacity-60' : ''}`}>{j.when}</span>
+                                                            <span className={`block text-[14px] font-semibold leading-snug group-hover:underline ${done ? 'line-through text-text-subtle' : 'text-text-light'}`}>{j.title}</span>
+                                                            <span className={`block text-[12.5px] leading-snug text-text-subtle ${done ? 'opacity-60' : ''}`}>{j.when}</span>
                                                         </span>
                                                         <span onClick={(ev) => ev.stopPropagation()} className="w-full sm:w-auto pl-9 sm:pl-0 flex items-center gap-1 shrink-0">
                                                             {done
-                                                                ? <span role="status" className="text-[13px] text-text-subtle">Marked {j.done} · <button type="button" onClick={() => undoTick(j.b.id)} className="font-semibold text-lilac hover:underline">Undo</button></span>
+                                                                ? <span role="status" className="text-[12.5px] text-text-subtle">Marked {j.done} · <button type="button" onClick={() => undoTick(j.b.id)} className="font-semibold text-lilac hover:underline">Undo</button></span>
                                                                 : j.actions}
                                                         </span>
                                                     </li>
@@ -1686,8 +1686,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         <div className="flex items-center gap-3 px-4 pt-4 pb-2">
                                             <span className="grid place-items-center w-8 h-8 shrink-0 rounded-full bg-sage/15 text-sage"><Check size={15} strokeWidth={2.5} /></span>
                                             <span className="min-w-0 flex-1">
-                                                <span className="flex items-center gap-2 text-[15px] font-semibold text-text-light">Done today
-                                                    <span className="rounded-full bg-adm-hover-2 px-2 py-px text-[12px] font-semibold tabular-nums text-text-subtle">{doneJobs.length}</span></span>
+                                                <span className="flex items-center gap-2 text-[14px] font-semibold text-text-light">Done today
+                                                    <span className="rounded-full bg-adm-hover-2 px-2 py-px text-[12.5px] font-semibold tabular-nums text-text-subtle">{doneJobs.length}</span></span>
                                                 <span className="block text-[12.5px] text-text-subtle">Sent and paid today, newest first</span>
                                             </span>
                                         </div>
@@ -1703,7 +1703,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                         <span className="block text-[12.5px] leading-snug text-text-subtle/70">{d.when}</span>
                                                     </span>
                                                     <button type="button" onClick={(ev) => { ev.stopPropagation(); reopen(d.b, d.sent); }} disabled={payBusy === d.b.id}
-                                                        className="shrink-0 h-8 px-2 rounded-lg text-[13px] text-text-subtle hover:text-lilac hover:bg-lilac/10 transition-colors disabled:opacity-50">Undo</button>
+                                                        className="shrink-0 h-8 px-2 rounded-lg text-[12.5px] text-text-subtle hover:text-lilac hover:bg-lilac/10 transition-colors disabled:opacity-50">Undo</button>
                                                 </li>
                                             ))}
                                         </ul>
@@ -1738,13 +1738,13 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const paid = b.paymentStatus === 'paid';
                 const cancelled = b.status === 'cancelled';
                 const hero = b.extraFor ? (
-                    <><div className="text-[22px] font-semibold tracking-[-0.01em] text-text-light">+{durLabel(b.extraMinutes || 0)}</div>
+                    <><div className="text-[18px] font-semibold tracking-[-0.01em] text-text-light">+{durLabel(b.extraMinutes || 0)}</div>
                         <div className="text-sm text-text-subtle">Added {fmtDate(b.createdAt)}</div></>
                 ) : timed ? (
-                    <><div className="text-[22px] font-semibold tracking-[-0.01em] text-text-light tabular-nums">{parseISO(b.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, {b.time}{endStr ? ` – ${endStr}` : ''}</div>
+                    <><div className="text-[18px] font-semibold tracking-[-0.01em] text-text-light tabular-nums">{parseISO(b.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, {b.time}{endStr ? ` – ${endStr}` : ''}</div>
                         <div className="text-sm text-text-subtle">{[rel, len, market].filter(Boolean).join(' · ')}</div></>
                 ) : (
-                    <><div className={`text-[22px] font-semibold tracking-[-0.01em] tabular-nums ${due ? due.cls : 'text-text-light'}`}>{due ? due.text.split(' · ')[0] : `Ordered ${fmtDate(b.createdAt)}`}</div>
+                    <><div className={`text-[18px] font-semibold tracking-[-0.01em] tabular-nums ${due ? due.cls : 'text-text-light'}`}>{due ? due.text.split(' · ')[0] : `Ordered ${fmtDate(b.createdAt)}`}</div>
                         <div className="text-sm text-text-subtle">{[due ? due.text.split(' · ').slice(1).join(' · ') : '', market].filter(Boolean).join(' · ')}</div></>
                 );
                 // where it stands, in three steps: booked, paid, then the session (or the reading sent)
@@ -1758,7 +1758,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const bar: Record<St, string> = { done: 'bg-sage', now: paid ? 'bg-lilac' : 'bg-amber-500', next: 'bg-adm-line-2' };
                 const reply = !timed && !b.extraFor ? replyLink(b) : null;
                 const first = nameOf(b, '').split(' ')[0] || 'them';
-                const bigBtn = 'w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-[15px] font-semibold transition-colors disabled:opacity-50';
+                const bigBtn = 'w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-[14px] font-semibold transition-colors disabled:opacity-50';
                 // the one thing to do next, as the main button
                 const next = cancelled || b.extraFor ? null : !paid ? (
                     <div className="space-y-2">
@@ -1800,8 +1800,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                             {steps.map((x) => (
                                                 <li key={x.label} className="min-w-0">
                                                     <span aria-hidden className={`block h-1 rounded-full ${bar[x.st]}`} />
-                                                    <span className={`block mt-1.5 text-[13px] font-semibold ${x.st === 'next' ? 'text-text-subtle' : x.st === 'now' && !paid ? 'due-soon-text' : 'text-text-light'}`}>{x.label}</span>
-                                                    <span className="block text-[12px] text-text-subtle truncate">{x.sub}</span>
+                                                    <span className={`block mt-1.5 text-[12.5px] font-semibold ${x.st === 'next' ? 'text-text-subtle' : x.st === 'now' && !paid ? 'due-soon-text' : 'text-text-light'}`}>{x.label}</span>
+                                                    <span className="block text-[12.5px] text-text-subtle truncate">{x.sub}</span>
                                                 </li>
                                             ))}
                                         </ol>
@@ -1824,7 +1824,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             {/* what they asked: for a reading, the work itself */}
                             {b.question && (
                                 <Section title="Their question">
-                                    <blockquote className="border-l-2 border-lilac/60 pl-3.5 font-serif italic text-[0.95rem] leading-relaxed text-text-light">“{b.question}”</blockquote>
+                                    <blockquote className="border-l-2 border-lilac/60 pl-3.5 font-serif italic text-[14px] leading-relaxed text-text-light">“{b.question}”</blockquote>
                                 </Section>
                             )}
 
@@ -1844,7 +1844,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     </KV>
                                 )}
                                 {b.inviteOnPay && !cancelled && !paid && (
-                                    <p className="mt-1 text-xs text-text-subtle">The calendar invite{b.serviceId === 'meetup' ? '' : ' and Meet link'} go out when you mark it paid.</p>
+                                    <p className="mt-1 text-[12.5px] text-text-subtle">The calendar invite{b.serviceId === 'meetup' ? '' : ' and Meet link'} go out when you mark it paid.</p>
                                 )}
                             </Section>
 
@@ -1864,7 +1864,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
                             {/* the booking's own record, and its status (to cancel or reopen it) */}
                             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 sm:px-6 py-3">
-                                <p className="text-[12px] text-text-subtle tabular-nums">
+                                <p className="text-[12.5px] text-text-subtle tabular-nums">
                                     {[b.ref && `Ref ${b.ref}`, `booked ${fmtDate(b.createdAt)}`, b.source === 'manual' ? 'added by hand' : 'on the website'].filter(Boolean).join(' · ')}
                                 </p>
                                 <StatusControl b={b} />
@@ -1919,14 +1919,14 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setSelectedId(b.id); }}
                             className={`${card} px-3.5 py-3 cursor-pointer hover:border-adm-line-3 transition-all ${cancelled ? 'opacity-75' : ''} ${ticked ? 'opacity-50' : ''}`}>
                             <div className="flex items-baseline justify-between gap-3">
-                                <span className="min-w-0 truncate text-[15px] font-semibold text-text-light">{nameOf(b)}</span>
-                                <span className="shrink-0 text-[13px] tabular-nums whitespace-nowrap">{tag}</span>
+                                <span className="min-w-0 truncate text-[14px] font-semibold text-text-light">{nameOf(b)}</span>
+                                <span className="shrink-0 text-[12.5px] tabular-nums whitespace-nowrap">{tag}</span>
                             </div>
-                            <div className="mt-1 flex items-center gap-2 text-[13px] text-text-subtle min-w-0">
+                            <div className="mt-1 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
                                 <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                                 <span className="truncate">{[service, detail].filter(Boolean).join(' · ')}</span>
                             </div>
-                            {note && <div className={`mt-0.5 text-[13px] ${lane === 'done' ? 'due-soon-text' : 'text-text-subtle'}`}>{note}</div>}
+                            {note && <div className={`mt-0.5 text-[12.5px] ${lane === 'done' ? 'due-soon-text' : 'text-text-subtle'}`}>{note}</div>}
                             {t && (
                                 <div className="mt-3 flex items-center gap-2" onClick={(ev) => ev.stopPropagation()}>
                                     {reply && (
@@ -1964,7 +1964,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             return (
                                 <section key={lane.id} aria-label={lane.label}
                                     className={`${orderView === lane.id ? 'flex' : 'hidden lg:flex'} flex-col rounded-2xl bg-adm-hover p-2.5 sm:p-3 min-w-0`}>
-                                    <h2 className="hidden lg:flex items-baseline gap-2 px-1.5 pt-0.5 pb-2.5 text-[15px] font-semibold text-text-light">
+                                    <h2 className="hidden lg:flex items-baseline gap-2 px-1.5 pt-0.5 pb-2.5 text-[18px] font-semibold text-text-light">
                                         {lane.label}
                                         <span className={`text-[14px] tabular-nums ${lane.id === 'active' && lane.list.length ? 'due-soon-text' : 'text-text-subtle font-medium'}`}>{lane.list.length}</span>
                                     </h2>

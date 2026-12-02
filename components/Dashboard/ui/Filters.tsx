@@ -44,7 +44,7 @@ export function ViewTabs<T extends string>({ value, options, onChange, label }: 
                 const on = o.id === value;
                 return (
                     <button key={o.id} type="button" role="tab" aria-selected={on} onClick={() => onChange(o.id)}
-                        className={`-mb-px border-b-2 py-2.5 text-[15px] whitespace-nowrap transition-colors ${on ? 'border-text-light font-semibold text-text-light' : 'border-transparent font-medium text-text-subtle hover:text-text-light'}`}>
+                        className={`-mb-px border-b-2 py-2.5 text-[14px] whitespace-nowrap transition-colors ${on ? 'border-text-light font-semibold text-text-light' : 'border-transparent font-medium text-text-subtle hover:text-text-light'}`}>
                         {o.label}
                         {o.count != null && o.count > 0 && (
                             <span className={`ml-1.5 font-semibold tabular-nums ${o.tone === 'due' ? 'due-soon-text' : 'text-text-subtle'}`}>{o.count}</span>
@@ -103,7 +103,7 @@ export const FilterMenu: React.FC<{
 
 /** a small grey heading inside a menu */
 export const MenuHead: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-    <div className="px-2.5 pt-2 pb-1 text-[12px] text-text-subtle">{children}</div>
+    <div className="px-2.5 pt-2 pb-1 text-[12.5px] text-text-subtle">{children}</div>
 );
 
 /** a line between groups in a menu */
@@ -115,7 +115,7 @@ export const MenuOption: React.FC<{ on: boolean; onPick: () => void; keepOpen?: 
     const close = useContext(CloseMenu);
     return (
         <button type="button" role="menuitemradio" aria-checked={on} onClick={() => { onPick(); if (!keepOpen) close(); }}
-            className={`w-full flex items-center justify-between gap-2 py-1.5 rounded-md text-left hover:bg-adm-hover ${sub ? 'pl-6 pr-2.5 text-[13.5px] text-text-subtle hover:text-text-light' : 'px-2.5 text-[14px] text-text-light'} ${dim && !on ? 'opacity-45' : ''} ${on ? 'font-semibold !text-text-light' : ''}`}>
+            className={`w-full flex items-center justify-between gap-2 py-1.5 rounded-md text-left hover:bg-adm-hover ${sub ? 'pl-6 pr-2.5 text-[14px] text-text-subtle hover:text-text-light' : 'px-2.5 text-[14px] text-text-light'} ${dim && !on ? 'opacity-45' : ''} ${on ? 'font-semibold !text-text-light' : ''}`}>
             {children}{on && <Check size={14} className="text-lilac shrink-0" />}
         </button>
     );
@@ -127,7 +127,7 @@ export const useCloseMenu = () => useContext(CloseMenu);
 /** a date picked inside a menu */
 export const MenuDate: React.FC<{ label: string } & React.InputHTMLAttributes<HTMLInputElement>> = ({ label, ...rest }) => (
     <label className="block">
-        <span className="block text-xs text-text-subtle mb-1">{label}</span>
+        <span className="block text-[12.5px] text-text-subtle mb-1">{label}</span>
         <input type="date" {...rest}
             className="w-full px-2.5 py-2 rounded-lg border border-adm-line-2 bg-bg-dark text-sm text-text-light focus:border-lilac focus:outline-none cursor-pointer" />
     </label>

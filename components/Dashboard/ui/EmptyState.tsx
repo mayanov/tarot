@@ -99,8 +99,8 @@ export const EmptyArt: React.FC<{ kind: EmptyKind; className?: string }> = ({ ki
 
 const SIZE = {
     sm: { pad: 'px-4 py-8', art: 'w-32', gap: 'mt-3', title: 'text-[14px]', note: 'text-[12.5px]' },
-    md: { pad: 'px-6 py-10', art: 'w-40 sm:w-44', gap: 'mt-4', title: 'text-[15.5px]', note: 'text-[13.5px]' },
-    lg: { pad: 'px-6 py-12 sm:py-16', art: 'w-48 sm:w-56', gap: 'mt-6', title: 'text-[17px]', note: 'text-[14px]' },
+    md: { pad: 'px-6 py-10', art: 'w-40 sm:w-44', gap: 'mt-4', title: 'text-[14px]', note: 'text-[14px]' },
+    lg: { pad: 'px-6 py-12 sm:py-16', art: 'w-48 sm:w-56', gap: 'mt-6', title: 'text-[18px]', note: 'text-[14px]' },
 };
 
 export const EmptyState: React.FC<{

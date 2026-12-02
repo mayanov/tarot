@@ -15,7 +15,7 @@ interface Props<T extends string> {
 }
 
 function Segmented<T extends string>({ value, options, onChange, size = 'md', className = '' }: Props<T>) {
-    const pad = size === 'sm' ? 'px-3 py-1 text-[12.5px]' : 'px-3.5 py-1.5 text-[13.5px]';
+    const pad = size === 'sm' ? 'px-3 py-1 text-[12.5px]' : 'px-3.5 py-1.5 text-[14px]';
     return (
         <div role="tablist" className={`inline-flex flex-wrap items-center gap-1.5 ${className}`}>
             {options.map((o) => {

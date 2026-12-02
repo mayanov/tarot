@@ -12,7 +12,7 @@ const VARIANT: Record<Variant, string> = {
     danger: 'bg-coral/15 text-coral-deep border border-coral/40 hover:bg-coral/25',
 };
 const SIZE: Record<Size, string> = {
-    sm: 'px-3 py-1.5 text-xs',
+    sm: 'px-3 py-1.5 text-[12.5px]',
     md: 'px-4 py-2 text-sm',
 };
 
@@ -32,7 +32,7 @@ const Button: React.FC<Props> = ({ variant = 'primary', size = 'md', className =
 
 // The one button a row gets (Reply on WhatsApp, Send by email, Ask to pay, Mark paid): a soft
 // accent fill, no border, so a list of them reads calm next to the page's one main button.
-export const SOFT_BTN = 'inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-[10px] bg-lilac/10 text-lilac text-[13px] font-semibold whitespace-nowrap hover:bg-lilac/20 transition-colors disabled:opacity-50';
+export const SOFT_BTN = 'inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-[10px] bg-lilac/10 text-lilac text-[12.5px] font-semibold whitespace-nowrap hover:bg-lilac/20 transition-colors disabled:opacity-50';
 
 // Circular icon-only button (the refresh control pattern).
 export const IconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = ({ className = '', children, ...rest }) => (

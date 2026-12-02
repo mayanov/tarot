@@ -222,7 +222,7 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
             <span className="text-sm font-semibold text-text-light">{k.label}</span>
             {at && <span className="text-[11px] text-text-subtle whitespace-nowrap">Sent {sentLabel(at).split(',')[0]}</span>}
           </span>
-          <span className="block text-xs leading-snug text-text-subtle mt-0.5">{k.hint}</span>
+          <span className="block text-[12.5px] leading-snug text-text-subtle mt-0.5">{k.hint}</span>
         </span>
       </button>
     );
@@ -231,7 +231,7 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
   const qrRetry = qrFailed && (
     <button type="button" title="Copy the QRIS picture, to paste it in the chat"
       onClick={(e) => { e.stopPropagation(); copyQris().then((ok) => { setQrFailed(!ok); onNote?.(ok ? 'QRIS copied: paste it in the chat.' : 'Couldn’t copy the QRIS on this browser.', ok ? 'ok' : 'err'); }); }}
-      className="inline-flex items-center px-2.5 py-1 rounded-md border border-adm-line-2 text-xs font-medium text-text-light hover:bg-adm-hover-2 whitespace-nowrap">Copy QRIS</button>
+      className="inline-flex items-center px-2.5 py-1 rounded-md border border-adm-line-2 text-[12.5px] font-medium text-text-light hover:bg-adm-hover-2 whitespace-nowrap">Copy QRIS</button>
   );
   if (direct === 'pay') {
     const asked = b.waPayAskSentAt ? `Asked ${sentLabel(b.waPayAskSentAt).split(',')[0]}` : '';
@@ -240,10 +240,10 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
       <span className="block">
         <button type="button" disabled={busy || paid} onClick={(e) => { e.stopPropagation(); send('pay'); }}
           title="Opens WhatsApp with the total, BCA and QRIS"
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac text-white px-4 py-3 text-[15px] font-semibold hover:bg-lilac/90 transition-colors disabled:opacity-50">
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac text-white px-4 py-3 text-[14px] font-semibold hover:bg-lilac/90 transition-colors disabled:opacity-50">
           <FaWhatsapp size={16} />{asked ? `Ask ${first} again` : `Ask ${first} to pay on WhatsApp`}
         </button>
-        {asked && <span className="block mt-1.5 text-center text-xs text-text-subtle">{asked}</span>}
+        {asked && <span className="block mt-1.5 text-center text-[12.5px] text-text-subtle">{asked}</span>}
         {qrRetry && <span className="mt-1.5 flex justify-center">{qrRetry}</span>}
       </span>
     );
@@ -251,7 +251,7 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
       <span className="inline-flex items-center gap-1.5">
         <button type="button" disabled={busy || paid} onClick={(e) => { e.stopPropagation(); send('pay'); }}
           title={asked ? `${asked} · click to ask again (opens WhatsApp with the total, BCA and QRIS)` : 'Opens WhatsApp with the total, BCA and QRIS'}
-          className={asked ? 'inline-flex items-center gap-1.5 h-9 px-2.5 rounded-[10px] text-[13px] whitespace-nowrap text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors disabled:opacity-50' : SOFT_BTN}>
+          className={asked ? 'inline-flex items-center gap-1.5 h-9 px-2.5 rounded-[10px] text-[14px] whitespace-nowrap text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors disabled:opacity-50' : SOFT_BTN}>
           <FaWhatsapp size={14} />
           {asked || (short ? 'WhatsApp' : 'Ask to pay')}
         </button>
@@ -264,7 +264,7 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
     <>
       <button ref={btnRef} type="button" onClick={open} onMouseDown={(e) => e.stopPropagation()} disabled={busy} aria-haspopup="menu" aria-expanded={!!menu}
         title={last ? `${last} · click to send a message` : 'Send a WhatsApp message: ask to pay, or the confirmation'}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs whitespace-nowrap transition-colors disabled:opacity-50 ${last ? 'text-text-subtle hover:text-text-light hover:bg-adm-hover-2' : 'border border-adm-line-2 text-text-light font-medium hover:bg-adm-hover-2'}`}>
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12.5px] whitespace-nowrap transition-colors disabled:opacity-50 ${last ? 'text-text-subtle hover:text-text-light hover:bg-adm-hover-2' : 'border border-adm-line-2 text-text-light font-medium hover:bg-adm-hover-2'}`}>
         <span className={last ? '' : 'text-[#1fae55]'}><FaWhatsapp size={13} /></span>
         {last || 'WhatsApp'}
         <ChevronDown size={12} className={`transition-transform ${menu ? 'rotate-180' : ''}`} />

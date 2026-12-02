@@ -100,13 +100,13 @@ const NotificationsView: React.FC<{
                                 <span className={`${fresh ? 'font-semibold' : 'font-medium'} text-text-light`}>{n.name}</span>
                                 <span className="text-text-subtle"> · {n.service}</span>
                             </span>
-                            <span className="shrink-0 flex items-center gap-1.5 text-[11.5px] text-text-subtle whitespace-nowrap">
+                            <span className="shrink-0 flex items-center gap-1.5 text-[12.5px] text-text-subtle whitespace-nowrap">
                                 {ago(n.at, now)}
                                 {fresh && <span aria-label="new" className="h-2 w-2 rounded-full bg-lilac" />}
                             </span>
                         </span>
-                        <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-                            <span className={`px-2 py-0.5 rounded-full text-[12px] font-semibold whitespace-nowrap ${TONE[n.tone].pill}`}>{n.status}</span>
+                        <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
+                            <span className={`px-2 py-0.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap ${TONE[n.tone].pill}`}>{n.status}</span>
                             {n.amount && <span className="font-semibold text-text-light tabular-nums">{n.amount}</span>}
                             {n.detail && <span className="text-text-subtle">{n.detail}</span>}
                         </span>
@@ -152,7 +152,7 @@ const NotificationsView: React.FC<{
                             <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-subtle">To do</h3>
                             {left > 0 && <span className="text-[11px] text-text-subtle">{left} left</span>}
                         </div>
-                        {err && <p className="mb-2 px-1 text-[12px] due-late-text">{err}</p>}
+                        {err && <p className="mb-2 px-1 text-[12.5px] due-late-text">{err}</p>}
                         {todos.length ? <ul className="divide-y divide-adm-line">{todos.map(card)}</ul> : (
                             <EmptyState art="done" size="sm" title="All caught up" note="Nothing to send, and no session in the next day." />
                         )}
@@ -164,7 +164,7 @@ const NotificationsView: React.FC<{
                             <EmptyState art="bell" size="sm" title="Nothing new" note="No bookings in the last two weeks." />
                         ) : days.map((d) => (
                             <div key={d.heading}>
-                                <p className="px-4 pt-4 pb-1 text-[12px] font-semibold text-text-subtle">{d.heading}</p>
+                                <p className="px-4 pt-4 pb-1 text-[12.5px] font-semibold text-text-subtle">{d.heading}</p>
                                 <ul className="divide-y divide-adm-line">{d.items.map(feedItem)}</ul>
                             </div>
                         ))}

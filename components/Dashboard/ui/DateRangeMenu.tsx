@@ -40,7 +40,7 @@ const DateQuick: React.FC<{ on: boolean; onPick: () => void; children: React.Rea
     const close = useCloseMenu();
     return (
         <button type="button" onClick={() => { onPick(); close(); }}
-            className={`flex-1 rounded-lg px-2 py-1.5 text-left text-[13px] whitespace-nowrap transition-colors ${on ? 'bg-adm-hover font-semibold text-text-light' : 'text-text-subtle hover:text-text-light hover:bg-adm-hover'}`}>
+            className={`flex-1 rounded-lg px-2 py-1.5 text-left text-[14px] whitespace-nowrap transition-colors ${on ? 'bg-adm-hover font-semibold text-text-light' : 'text-text-subtle hover:text-text-light hover:bg-adm-hover'}`}>
             {children}
         </button>
     );

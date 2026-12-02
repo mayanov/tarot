@@ -39,16 +39,16 @@ const TodoCard: React.FC<{
                 </button>
             ) : (
                 <span className="shrink-0 w-[42px] text-right leading-tight">
-                    <span className="block text-[10.5px] font-semibold uppercase tracking-wider text-text-subtle">{dayWord(t.at, now)}</span>
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-text-subtle">{dayWord(t.at, now)}</span>
                     <span className="block text-[14px] font-bold tabular-nums text-text-light">{clock(t.at)}</span>
                 </span>
             )}
             <span aria-hidden className="mt-[7px] shrink-0 w-2.5 h-2.5 rounded-full" style={{ background: colorFor(t.b.serviceId) }} />
             <span className="min-w-0 flex-1">
-                <span className={`block text-[15px] leading-snug font-semibold text-text-light ${done ? 'line-through' : ''}`}>
+                <span className={`block text-[14px] leading-snug font-semibold text-text-light ${done ? 'line-through' : ''}`}>
                     {fresh && !done && <span aria-label="new" className="inline-block align-middle mr-1.5 -mt-0.5 h-2 w-2 rounded-full bg-lilac" />}{t.title}
                 </span>
-                <span className="block text-[13px] leading-snug text-text-subtle mt-0.5">
+                <span className="block text-[12.5px] leading-snug text-text-subtle mt-0.5">
                     {t.detail} · <span className={unpaid && t.kind === 'reading' ? 'due-soon-text font-semibold' : TONE[t.tone]}>{done ? 'Done' : t.pill}</span>{badge && !done && <> · {badge}</>}
                 </span>
                 {!done && (footer || reply) && (
