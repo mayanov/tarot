@@ -719,7 +719,7 @@ app.post('/api/paypal/orders/:id/capture', async (req, res) => {
         }
         // (an order made before bookings were saved pending has no hold: it's booked here)
         // a retried request for an order already turned into a booking gets that booking back
-        const existing = (await bookingStore.getAllBookings()).find((b) => b.paypalOrderId === orderId);
+        const existing = await bookingStore.findByPayPalOrder(orderId);
         if (existing) return res.json(existing);
         const booking = await bookingStore.createBooking({
             serviceId: paypal.savedId(serviceId),
@@ -1152,6 +1152,24 @@ app.get('/api/admin/bookings', verifyToken, async (req, res) => {
     }
 });
 
+// who made an admin change (their sign-in), for the booking's change history
+const adminOf = (req) => String(req.user?.email || 'admin');
+
+// Admin: a booking's change history, oldest first: who changed what, when, from → to (by
+// the booking's id or its code; it follows the booking when it's moved to another time)
+app.get('/api/admin/bookings/:id/history', verifyToken, async (req, res) => {
+    const key = String(req.params.id || '').slice(0, 200);
+    if (!/^[A-Za-z0-9_:~.-]+$/.test(key)) return res.status(400).json({ error: 'Invalid booking' });
+    try {
+        const found = await bookingStore.getHistory(key);
+        if (!found) return res.status(404).json({ error: 'Not found' });
+        res.json(found);
+    } catch (e) {
+        console.error('booking history failed:', e);
+        res.status(500).json({ error: 'Failed to load history' });
+    }
+});
+
 // Admin: create a booking manually (e.g. orders taken over WhatsApp) so they
 // show up in the schedule, customer list and revenue report.
 app.post('/api/admin/bookings', verifyToken, async (req, res) => {
@@ -1215,7 +1233,7 @@ app.post('/api/admin/bookings', verifyToken, async (req, res) => {
             skipCalendar: !scheduled,
             // a session she already has on her Google Calendar: that entry becomes the booking's
             ...(linkEventId ? { linkEventId } : {}),
-        });
+        }, { by: adminOf(req) });
         res.status(201).json(booking);
     } catch (e) {
         if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
@@ -1256,7 +1274,7 @@ app.post('/api/admin/bookings/:id/extra', verifyToken, async (req, res) => {
         if (!keepTime) {
             session = await bookingStore.rescheduleBooking(b.id, {
                 date: b.date, time: b.time, durationMin: (b.durationMin || 30) + minutes,
-            }, { quiet: true });
+            }, { quiet: true, by: adminOf(req), action: 'extra time' });
         }
         const svc = String(b.serviceName || '').split(' · ')[0].trim() || b.serviceId;
         const extra = await bookingStore.createBooking({
@@ -1276,7 +1294,7 @@ app.post('/api/admin/bookings/:id/extra', verifyToken, async (req, res) => {
             extraFor: b.ref || b.id,
             extraMinutes: minutes,
             skipCalendar: true,
-        });
+        }, { by: adminOf(req) });
         res.status(201).json({ session, extra });
     } catch (e) {
         if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
@@ -1296,7 +1314,7 @@ app.post('/api/admin/bookings/:id/reschedule', verifyToken, async (req, res) => 
         const updated = await bookingStore.rescheduleBooking(req.params.id, {
             date, time,
             durationMin: Number.isFinite(+durationMin) ? Math.max(0, Math.min(600, Math.round(+durationMin))) : undefined,
-        });
+        }, { by: adminOf(req) });
         if (!updated) return res.status(404).json({ error: 'Not found' });
         // the customer hears about it (a global session with an email; once it's sent)
         if (before) await notices.notifyMoved(before, updated);
@@ -1325,7 +1343,7 @@ app.post('/api/admin/bookings/:id/payment', verifyToken, async (req, res) => {
         return res.status(400).json({ error: 'Invalid payment status' });
     }
     try {
-        const updated = await bookingStore.updatePayment(req.params.id, paymentStatus);
+        const updated = await bookingStore.updatePayment(req.params.id, paymentStatus, { by: adminOf(req) });
         if (!updated) return res.status(404).json({ error: 'Not found' });
         if (paymentStatus === 'paid' && emailOnMarkPaid(updated)) await emailPaid(updated);
         res.json(updated);
@@ -1403,7 +1421,7 @@ app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
             fields.price = b.market === 'ID' ? 'Rp ' + Math.round(amt) : '$' + amt;
             fields.amountDue = null;
         }
-        const updated = await bookingStore.updateDetails(req.params.id, fields);
+        const updated = await bookingStore.updateDetails(req.params.id, fields, { by: adminOf(req) });
         if (!updated) return res.status(404).json({ error: 'Not found' });
         res.json(updated);
     } catch (e) {
@@ -1432,7 +1450,7 @@ app.post('/api/admin/bookings/:id/status', verifyToken, async (req, res) => {
     }
     try {
         const before = status === 'cancelled' ? await bookingStore.getBooking(req.params.id) : null;
-        const updated = await bookingStore.updateStatus(req.params.id, status);
+        const updated = await bookingStore.updateStatus(req.params.id, status, { by: adminOf(req) });
         if (!updated) return res.status(404).json({ error: 'Not found' });
         if (before && before.status !== 'cancelled') await notices.notifyCancelled(before);
         res.json(updated);
@@ -1446,7 +1464,8 @@ app.post('/api/admin/bookings/:id/status', verifyToken, async (req, res) => {
 
 // Admin: the old tracker, brought in once (the dashboard's Import tracker page). The
 // browser reads the sheet and sends its rows in chunks; each becomes a finished order
-// (status done, no date or time), in a collection of its own (server/bookingStore.js), so
+// (status done, no date or time, source import) with the other bookings; every check that
+// acts on bookings leaves those out (bookingStore.fromTracker), so
 // no reminder, email, calendar entry or WhatsApp ever comes from it. A row's id comes from
 // its contents, so sending the same file twice adds nothing twice.
 const IMPORT_SERVICES = new Set(['chat', 'call', 'meetup', 'special', 'payl', 'event', 'tip', 'zodiac', 'other']);
@@ -1510,7 +1529,7 @@ app.get('/api/admin/import', verifyToken, async (req, res) => {
 });
 app.delete('/api/admin/import/:batchId', verifyToken, async (req, res) => {
     if (!/^[a-z0-9-]{6,40}$/i.test(req.params.batchId)) return res.status(400).json({ error: 'Invalid batch' });
-    try { res.json({ removed: await bookingStore.undoImport(req.params.batchId) }); } catch (e) {
+    try { res.json({ removed: await bookingStore.undoImport(req.params.batchId, { by: adminOf(req) }) }); } catch (e) {
         console.error('undo import failed:', e);
         res.status(500).json({ error: 'Undo failed' });
     }

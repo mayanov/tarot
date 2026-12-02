@@ -16,14 +16,19 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
 const FILE = path.join(DATA_DIR, 'bookings.json');
 const COLLECTION = 'bookings';
-// Past orders brought in from the old tracker (POST /api/admin/import) live in a collection
-// of their own, so none of the checks that query the bookings (reminders, the timed emails,
-// unpaid holds, sessions marked done, the calendar sync, free slots) ever sees them. They
-// are read once and kept in memory (getAllBookings), so the dashboard's list doesn't read
-// thousands of finished records again every minute. Their ids start with 'imp_'.
-const IMPORT_COLLECTION = 'importedBookings';
+// Past orders brought in from the old tracker (POST /api/admin/import) are saved with all
+// the other bookings, marked source 'import' (ids 'imp_…', and the import they came in with,
+// importBatch). Every check that acts on bookings (reminders, the timed emails, unpaid
+// holds, sessions marked done, the calendar sync, free slots) leaves those out: fromTracker.
+// (They used to be in a collection of their own, importedBookings: moved here once, below.)
+const OLD_IMPORT_COLLECTION = 'importedBookings';
 const IMPORTS_FILE = path.join(DATA_DIR, 'imports.json');
-export const isImported = (id) => String(id || '').startsWith('imp_');
+export const fromTracker = (b) => b?.source === 'import';
+// Every change to a booking (who, when, what from → to): one document each, in
+// bookingHistory, found by the booking's code (ref), which stays the same when the booking
+// moves to another time (its document id doesn't).
+const HISTORY = 'bookingHistory';
+const HISTORY_FILE = path.join(DATA_DIR, 'history.json');
 
 const slotId = (date, time) => `${date}_${time}`;
 // Stable, opaque public reference for a booking — random (not derived from date/time),
@@ -126,26 +131,110 @@ try {
 }
 if (!db) noDatabase('bookings', process.env.FIREBASE_SERVICE_ACCOUNT ? 'Firestore init failed' : 'FIREBASE_SERVICE_ACCOUNT not set');
 
-// a booking's document: an imported past order is in its own collection
-const docRef = (id) => db.collection(isImported(id) ? IMPORT_COLLECTION : COLLECTION).doc(id);
+const docRef = (id) => db.collection(COLLECTION).doc(id);
 
-// ---- the imported orders, kept in memory ----
-// One small document (counters/imports) changes whenever an imported order does: while
-// it's the same, the copy in memory is still right, so a list costs one read, not 2,000.
-let importCache = { v: null, rows: [] };
-const importsVersionRef = () => db.collection('counters').doc('imports');
-async function touchImports(id) {
-  if (!db || (id && !isImported(id))) return;
-  importCache = { v: null, rows: [] };
-  try { await importsVersionRef().set({ v: crypto.randomBytes(6).toString('hex') }); } catch (e) { console.error('[bookings] imports version failed:', e.message); }
+// ---- once: the old tracker's rows moved in with the other bookings ----
+// Copied, then the old copy deleted, in the same batch; a booking already saved under the
+// same id is never overwritten (that row stays where it was, and is reported). Runs once
+// (the 'once' document), on the first read after this version is deployed.
+const MERGE_FLAG = 'merge_imported_v1';
+let merging = null;
+function ensureMerged() {
+  if (!db) return Promise.resolve();
+  if (!merging) merging = mergeImported().catch((e) => { merging = null; console.error('[bookings] moving the imported rows failed (tried again next time):', e.message); });
+  return merging;
 }
-async function importedRows() {
-  const v = (await importsVersionRef().get()).data()?.v || 'none';
-  if (importCache.v !== v) {
-    const snap = await db.collection(IMPORT_COLLECTION).get();
-    importCache = { v, rows: snap.docs.map((d) => d.data()) };
+async function mergeImported() {
+  const flag = db.collection('once').doc(MERGE_FLAG);
+  if ((await flag.get()).exists) return;
+  const snap = await db.collection(OLD_IMPORT_COLLECTION).get();
+  let moved = 0;
+  const kept = [];
+  const CHUNK = 200; // (two writes each: the copy and the delete)
+  for (let i = 0; i < snap.docs.length; i += CHUNK) {
+    const docs = snap.docs.slice(i, i + CHUNK);
+    const there = await db.getAll(...docs.map((d) => docRef(d.id)));
+    const batch = db.batch();
+    docs.forEach((d, j) => {
+      if (there[j].exists) { kept.push(d.id); return; }
+      batch.create(docRef(d.id), { ...d.data(), source: 'import' });
+      batch.delete(d.ref);
+      moved++;
+    });
+    await batch.commit();
   }
-  return importCache.rows.map((r) => ({ ...r }));
+  try { await flag.create({ at: new Date().toISOString(), moved, kept }); } catch (e) { if (!(e.code === 6 || /already exists/i.test(e.message))) throw e; }
+  // (the old in-memory list's version number, no longer used)
+  try { await db.collection('counters').doc('imports').delete(); } catch { /* fine */ }
+  if (kept.length) console.error('[bookings] imported rows NOT moved (a booking has the same id):', kept.join(', '));
+  console.log(`[bookings] old tracker rows moved into bookings: ${moved}`);
+}
+
+// ---- change history ----
+// What's compared: the fields a person reads or changes (not the calendar's ids, sent-at
+// stamps and the like).
+const TRACKED = ['status', 'paymentStatus', 'paidAt', 'date', 'time', 'durationMin', 'serviceName', 'price', 'amount', 'currency',
+  'amountDue', 'deposit', 'name', 'contact', 'adminNote', 'cancelReason', 'eventDate', 'slotClash'];
+const blank = (v) => (v === undefined || v === '' ? null : v);
+const same = (x, y) => JSON.stringify(blank(x)) === JSON.stringify(blank(y));
+/** { field: { from, to } } for each tracked field that differs */
+export function diffOf(before, after) {
+  const changes = {};
+  for (const f of TRACKED) if (!same(before?.[f], after?.[f])) changes[f] = { from: blank(before?.[f]), to: blank(after?.[f]) };
+  return changes;
+}
+function readHistory() {
+  localOnly('bookings');
+  try { return JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf8') || '[]'); } catch { return []; }
+}
+async function writeHistory(entry) {
+  try {
+    if (db) { await db.collection(HISTORY).add(entry); return; }
+    ensure();
+    fs.writeFileSync(HISTORY_FILE, JSON.stringify([...readHistory(), entry], null, 2));
+  } catch (e) { console.error('[bookings] saving the change history failed:', entry.bookingId, e.message); }
+}
+/** notes a change (best effort: never stops the change itself). Nothing is noted when no
+ *  tracked field changed; `before` null: the booking was just made. */
+async function logChange(before, after, by, action) {
+  const b = after || before;
+  if (!b) return;
+  const changes = diffOf(before, after);
+  if (before && !Object.keys(changes).length) return;
+  await writeHistory({
+    at: new Date().toISOString(), by: String(by || 'system').slice(0, 120), action,
+    bookingId: b.id, bookingRef: b.ref || null, changes,
+    ...(before && after && before.id !== after.id ? { fromId: before.id } : {}),
+  });
+}
+// runs a change and notes what it did, read before and after
+async function logged(id, by, action, run) {
+  const before = await getBooking(id).catch(() => null);
+  const result = await run();
+  if (result && before) {
+    const after = (await getBooking(result.id || id).catch(() => null)) || result;
+    await logChange(before, after, by, action);
+  }
+  return result;
+}
+
+/** a booking's changes, oldest first: by its id or its code. null when neither is known. */
+export async function getHistory(idOrRef) {
+  const b = await getBooking(idOrRef);
+  const ref = b?.ref || idOrRef;
+  let rows;
+  if (db) {
+    const [byRef, byId] = await Promise.all([
+      db.collection(HISTORY).where('bookingRef', '==', ref).get(),
+      db.collection(HISTORY).where('bookingId', '==', idOrRef).get(),
+    ]);
+    rows = [...new Map([...byRef.docs, ...byId.docs].map((d) => [d.id, d.data()])).values()];
+  } else {
+    rows = readHistory().filter((e) => e.bookingRef === ref || e.bookingId === idOrRef);
+  }
+  if (!b && !rows.length) return null;
+  rows.sort((x, y) => (x.at || '').localeCompare(y.at || ''));
+  return { id: b?.id || null, ref: b?.ref || (rows[0]?.bookingRef ?? null), history: rows };
 }
 
 // ---- JSON fallback helpers ----
@@ -173,7 +262,7 @@ export async function dbTakenSlots(date) {
     rows = readAll().filter((b) => b.date === date);
   }
   const set = new Set();
-  rows.filter(blocksSlot)
+  rows.filter((b) => !fromTracker(b) && blocksSlot(b))
     .forEach((b) => footprintSlots(b).forEach((s) => set.add(s)));
   return set;
 }
@@ -205,7 +294,7 @@ async function onFreeTime({ date, wanted, ignoreId = null, targetId = null }, wr
       targetId ? t.get(docRef(targetId)) : Promise.resolve(null),
     ]);
     const taken = new Set(day.docs.map((d) => d.data())
-      .filter((b) => b.id !== ignoreId && blocksSlot(b))
+      .filter((b) => b.id !== ignoreId && !fromTracker(b) && blocksSlot(b))
       .flatMap((b) => footprintSlots(b)));
     if (wanted.some((x) => taken.has(x))) throw slotTaken();
     if (target?.exists && target.id !== ignoreId) {
@@ -235,9 +324,10 @@ export async function getTakenSlots(date) {
 // Availability is checked against our own store only (excluding this booking),
 // so the owner can freely rearrange even over their own calendar event.
 // opts.skipCalendar avoids pushing back to Google (used when the change CAME from Google).
-export async function rescheduleBooking(id, { date, time, durationMin }, opts = {}) {
-  const all = await getAllBookings();
-  const booking = all.find((b) => b.id === id);
+export const rescheduleBooking = (id, target, opts = {}) =>
+  logged(id, opts.by, opts.action || 'rescheduled', () => _rescheduleBooking(id, target, opts));
+async function _rescheduleBooking(id, { date, time, durationMin }, opts = {}) {
+  const booking = await getBooking(id);
   if (!booking) return null;
   if (!date || !time) { const e = new Error('BAD_TARGET'); e.code = 'BAD_TARGET'; throw e; }
 
@@ -269,7 +359,6 @@ export async function rescheduleBooking(id, { date, time, durationMin }, opts = 
     writeAll(list);
   }
 
-  await touchImports(booking.id);
   if (!opts.skipCalendar && updated.gcalEventId) {
     // If Google won't move its entry, the booking keeps the time chosen here and remembers
     // its calendar entry is behind (gcalStale): the calendar read-back then tries the move
@@ -322,7 +411,13 @@ async function keepAside(id) {
   }
 }
 
-export async function createBooking(input) {
+/** saves a new booking; `by`: who made it (an admin's email, 'customer' on the site) */
+export async function createBooking(input, { by = 'customer' } = {}) {
+  const booking = await _createBooking(input);
+  await logChange(null, booking, by, 'created');
+  return booking;
+}
+async function _createBooking(input) {
   // `skipCalendar` (admin manual records) and any overrides are pulled out;
   // the rest is stored as-is. createdAt/status may be supplied (manual back-dated
   // orders); otherwise they default to now / confirmed.
@@ -410,12 +505,12 @@ export async function createBooking(input) {
 // Returns the number of bookings changed.
 export async function reconcileWithCalendar() {
   if (!gcal.calendarStatus().enabled) return 0;
-  const all = await getAllBookings();
+  const all = await activeBookings();
   let changed = 0;
 
   // Only active bookings that carry an event id need checking — fetch their current
   // calendar state in PARALLEL (was sequential, one slow round-trip per booking).
-  const candidates = all.filter((b) => !isImported(b.id) && b.gcalEventId && (b.status === 'confirmed' || b.status === 'pending'));
+  const candidates = all.filter((b) => b.gcalEventId);
   const infos = await Promise.all(
     candidates.map((b) => gcal.eventInfo(b.gcalEventId).catch(() => ({ status: 'unknown' }))),
   );
@@ -425,7 +520,7 @@ export async function reconcileWithCalendar() {
     const info = infos[i];
     if (info.status === 'deleted') {
       // Deleting a timed session cancels it; async reminders are managed in admin.
-      if (b.date && b.time) { await updateStatus(b.id, 'cancelled'); changed++; }
+      if (b.date && b.time) { await updateStatus(b.id, 'cancelled', { by: 'calendar' }); changed++; }
     } else if (info.status === 'exists' && info.scheduled && b.date && b.time && b.gcalStale) {
       // moved here but Google didn't take it: the booking's time wins, try the calendar again
       try {
@@ -437,7 +532,7 @@ export async function reconcileWithCalendar() {
       const movedDur = dur && Math.abs(dur - (b.durationMin || 0)) >= 5;
       if (movedTime || movedDur) {
         try {
-          await rescheduleBooking(b.id, { date: info.date, time: info.time, durationMin: dur || b.durationMin }, { skipCalendar: true });
+          await rescheduleBooking(b.id, { date: info.date, time: info.time, durationMin: dur || b.durationMin }, { skipCalendar: true, by: 'calendar', action: 'moved on the calendar' });
           await gcal.alignRest(b.gcalEventId); // an invite's rest follows it
           changed++;
         } catch (e) { console.error('[bookings] reverse reschedule skipped:', e.message); }
@@ -448,9 +543,9 @@ export async function reconcileWithCalendar() {
   // done, or gone) so stale travel times don't keep slots blocked. Re-read only if
   // something changed; otherwise reuse the list we already have.
   try {
-    const fresh = changed > 0 ? await getAllBookings() : all;
+    const fresh = changed > 0 ? await activeBookings() : all;
     const activeIds = fresh
-      .filter((b) => (b.status === 'confirmed' || b.status === 'pending') && b.date && b.time)
+      .filter((b) => b.date && b.time)
       .map((b) => b.id);
     await gcal.sweepOrphanTransport(activeIds);
   } catch (e) { console.error('[bookings] transport sweep failed:', e.message); }
@@ -477,11 +572,19 @@ async function backfillRefs(rows) {
   return rows;
 }
 
+// the open ones (pending or confirmed), never the old tracker's: what the calendar sync checks
+async function activeBookings() {
+  const rows = db
+    ? (await db.collection(COLLECTION).where('status', 'in', ['pending', 'confirmed']).get()).docs.map((d) => d.data())
+    : readAll().filter((b) => b.status === 'pending' || b.status === 'confirmed');
+  return rows.filter((b) => !fromTracker(b));
+}
+
 export async function getAllBookings() {
   let rows;
   if (db) {
-    const [snap, imported] = await Promise.all([db.collection(COLLECTION).orderBy('createdAt', 'desc').get(), importedRows()]);
-    rows = [...snap.docs.map((d) => d.data()), ...imported].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    await ensureMerged();
+    rows = (await db.collection(COLLECTION).orderBy('createdAt', 'desc').get()).docs.map((d) => d.data());
   } else {
     rows = readAll().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
@@ -492,27 +595,26 @@ export async function getAllBookings() {
 // made, paid or with a session on/after that day, plus everything still open (pending or
 // confirmed) or not paid yet, whatever its age. Older finished ones stay out.
 export async function getBookingsSince(since) {
-  const live = (b) => b.status === 'pending' || b.status === 'confirmed'
-    || (b.paymentStatus !== 'paid' && b.status !== 'cancelled');
+  // (the old tracker's rows are all finished: only those in the range)
+  const live = (b) => !fromTracker(b) && (b.status === 'pending' || b.status === 'confirmed'
+    || (b.paymentStatus !== 'paid' && b.status !== 'cancelled'));
   const recent = (b) => (b.createdAt || '') >= since || (b.date || '') >= since || (b.paidAt || '') >= since;
   let rows;
   if (db) {
+    await ensureMerged();
     const c = db.collection(COLLECTION);
-    const [made, dated, paid, open, unpaid, imported] = await Promise.all([
+    const [made, dated, paid, open, unpaid] = await Promise.all([
       c.where('createdAt', '>=', since).get(),
       c.where('date', '>=', since).get(),
       c.where('paidAt', '>=', since).get(),
       c.where('status', 'in', ['pending', 'confirmed']).get(),
       c.where('paymentStatus', '==', 'unpaid').get(),
-      importedRows(),
     ]);
     const byId = new Map();
     [made, dated, paid, open, unpaid].forEach((snap) => snap.docs.forEach((d) => byId.set(d.id, d.data())));
     rows = [...byId.values()].filter((b) => recent(b) || live(b));
-    // (the old tracker's rows are all finished: only those in the range)
-    rows.push(...imported.filter((b) => (b.createdAt || '') >= since));
   } else {
-    rows = readAll().filter((b) => recent(b) || (!isImported(b.id) && live(b)));
+    rows = readAll().filter((b) => recent(b) || live(b));
   }
   rows.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   return backfillRefs(rows);
@@ -520,7 +622,9 @@ export async function getBookingsSince(since) {
 
 // Set a booking's payment status ('unpaid' | 'paid'). Reporting-only — no calendar side effects.
 // Marking a call / meetup / live session paid also sends its held-back invite (below).
-export async function updatePayment(id, paymentStatus) {
+export const updatePayment = (id, paymentStatus, { by } = {}) =>
+  logged(id, by, paymentStatus === 'paid' ? 'marked paid' : 'marked unpaid', () => _updatePayment(id, paymentStatus));
+async function _updatePayment(id, paymentStatus) {
   const ps = paymentStatus === 'paid' ? 'paid' : 'unpaid';
   let b;
   if (db) {
@@ -530,7 +634,6 @@ export async function updatePayment(id, paymentStatus) {
     // when it was first marked paid: an order's delivery clock starts there
     const paidAt = ps === 'paid' && !snap.data().paidAt ? { paidAt: new Date().toISOString() } : {};
     await ref.update({ paymentStatus: ps, ...paidAt });
-    await touchImports(id);
     b = { ...snap.data(), paymentStatus: ps, ...paidAt };
   } else {
     const all = readAll();
@@ -544,7 +647,7 @@ export async function updatePayment(id, paymentStatus) {
   // an order paid by hand: its calendar entry moves to when the reading is due, with its alert
   if (!b.holdOnly) await gcal.syncReading(b.gcalEventId, b);
   // a booking still in its payment step, marked paid by hand: confirmed like a paid one
-  if (b.holdOnly && await holdStillFree(b)) return confirmPaidHold(b, {});
+  if (b.holdOnly && await holdStillFree(b)) return _confirmPaidHold(b, {});
   // a global booking waits for its payment (confirmOnPay): paid → confirmed. A reading
   // cancelled for not being paid within the hour comes back once it's marked paid.
   const lateReading = b.status === 'cancelled' && b.cancelReason === 'unpaid' && !b.date;
@@ -587,7 +690,9 @@ async function sendHeldInvite(b) {
   return { ...b, ...fields };
 }
 
-export async function updateStatus(id, status) {
+export const updateStatus = (id, status, { by } = {}) =>
+  logged(id, by, status === 'cancelled' ? 'cancelled' : `status: ${status}`, () => _updateStatus(id, status));
+async function _updateStatus(id, status) {
   const current = db ? (await docRef(id).get()).data() : readAll().find((x) => x.id === id);
   if (current?.status === 'cancelled' && status !== 'cancelled') return restoreBooking(current, status);
   if (db) {
@@ -598,7 +703,6 @@ export async function updateStatus(id, status) {
     // when it was marked done (Today counts what's been done today); un-done clears it
     const doneAt = status === 'done' && prev.status !== 'done' ? new Date().toISOString() : status !== 'done' ? null : prev.doneAt ?? null;
     await ref.update({ status, doneAt });
-    await touchImports(id);
     // Cancelling frees the slot — remove the Google Calendar event(s) too.
     // (an entry she made herself and linked stays on her calendar: she removes it if she wants)
     if (status === 'cancelled') {
@@ -637,7 +741,6 @@ async function restoreBooking(b, status) {
   if (db && b.date && b.time) {
     // its time checked and taken back in one transaction
     await onFreeTime({ date: b.date, wanted: footprintSlots(b), ignoreId: b.id }, (t) => { t.update(docRef(b.id), fields); });
-    await touchImports(b.id);
   } else {
     if (b.date && b.time) {
       const taken = await dbTakenSlots(b.date); // (a cancelled booking isn't counted)
@@ -675,7 +778,6 @@ function withMoney(current, fields) {
 async function patch(id, fields) {
   if (db) {
     await docRef(id).update(fields);
-    await touchImports(id);
     return;
   }
   const all = readAll();
@@ -684,11 +786,13 @@ async function patch(id, fields) {
 }
 
 /** Admin edits: a booking's name, contact, price or private note (fields already checked) */
-export async function updateDetails(id, fields) {
+export async function updateDetails(id, fields, { by } = {}) {
   const current = await getBooking(id);
   if (!current) return null;
   await patch(id, withMoney(current, fields));
-  return getBooking(id);
+  const after = await getBooking(id);
+  await logChange(current, after, by, 'edited');
+  return after;
 }
 
 /** the booking a Midtrans payment belongs to (its hold), or null */
@@ -705,7 +809,10 @@ export const findByMayarInvoice = async (id) => (await findBy('mayarInvoiceId', 
 export const setMayarInvoice = (id, invoiceId, txId) => patch(id, { mayarInvoiceId: invoiceId, ...(txId ? { mayarTxId: txId } : {}) });
 /** a booking waiting for its online payment, moved on to a new try (a new order id, the
  *  details as given now); its hour to pay doesn't start again */
-export const updateHold = async (id, fields) => patch(id, withMoney(await getBooking(id), fields));
+export const updateHold = (id, fields) => logged(id, 'customer', 'payment tried again', async () => {
+  await patch(id, withMoney(await getBooking(id), fields));
+  return { id };
+});
 /** the booking (or hold) a PayPal order belongs to, or null */
 export const findByPayPalOrder = (orderId) => findBy('paypalOrderId', orderId);
 
@@ -736,7 +843,9 @@ export async function claimOnce(key) {
   return true;
 }
 
-export async function confirmPaidHold(booking, payment) {
+export const confirmPaidHold = (booking, payment) =>
+  logged(booking.id, 'system', 'paid online', () => _confirmPaidHold(booking, payment));
+async function _confirmPaidHold(booking, payment) {
   if (!booking.holdOnly) return booking;
   const fields = { status: 'confirmed', paymentStatus: 'paid', holdOnly: false, holdUntil: null, cancelReason: null, ...payment };
   // the other caller is confirming it right now: same result, without a second invite/message
@@ -773,7 +882,6 @@ async function stamp(id, field) {
     const ref = docRef(id);
     if (!(await ref.get()).exists) return null;
     await ref.update({ [field]: at });
-    await touchImports(id);
     return { id, [field]: at };
   }
   const all = readAll();
@@ -797,7 +905,10 @@ export const markPaidEmailSent = (id) => stamp(id, 'paidEmailSentAt');
  *  (these are left out of the dashboard; the customer usually just tries again) */
 export async function releaseHold(booking, reason = 'closed') {
   if (!booking.holdOnly || booking.status === 'cancelled') return;
-  await patch(booking.id, { status: 'cancelled', cancelReason: reason });
+  await logged(booking.id, 'system', 'payment window closed', async () => {
+    await patch(booking.id, { status: 'cancelled', cancelReason: reason });
+    return { id: booking.id };
+  });
 }
 
 /** Cancels every booking still unpaid an hour after it was made (its holdUntil).
@@ -805,13 +916,16 @@ export async function releaseHold(booking, reason = 'closed') {
 export async function expireUnpaid() {
   const rows = db
     ? (await db.collection(COLLECTION).where('status', 'in', ['pending', 'awaiting_payment']).get()).docs.map((d) => d.data())
-    : readAll().filter((b) => !isImported(b.id));
+    : readAll();
   let n = 0;
-  for (const b of rows.filter(unpaidExpired)) {
+  for (const b of rows.filter((x) => !fromTracker(x) && unpaidExpired(x))) {
     try {
-      // a booking that put a hold on the calendar (a live session on a payment link) loses it too
-      if (!b.holdOnly) await updateStatus(b.id, 'cancelled');
-      await patch(b.id, { status: 'cancelled', cancelReason: 'unpaid' });
+      await logged(b.id, 'system', 'not paid in time', async () => {
+        // a booking that put a hold on the calendar (a live session on a payment link) loses it too
+        if (!b.holdOnly) await _updateStatus(b.id, 'cancelled');
+        await patch(b.id, { status: 'cancelled', cancelReason: 'unpaid' });
+        return { id: b.id };
+      });
       n++;
     } catch (e) { console.error('[bookings] cancelling unpaid booking failed:', b.id, e.message); }
   }
@@ -836,11 +950,15 @@ export const sessionOver = (b, now = Date.now()) => b?.status === 'confirmed' &&
 export async function completePastSessions(now = Date.now()) {
   const rows = db
     ? (await db.collection(COLLECTION).where('status', '==', 'confirmed').get()).docs.map((d) => d.data())
-    : readAll().filter((b) => !isImported(b.id));
+    : readAll();
   let n = 0;
-  for (const b of rows.filter((x) => sessionOver(x, now))) {
+  for (const b of rows.filter((x) => !fromTracker(x) && sessionOver(x, now))) {
     // (patch, not updateStatus: nothing to change in the calendar, and no email goes out)
-    try { await patch(b.id, { status: 'done', autoDoneAt: new Date(now).toISOString() }); n++; } catch (e) { console.error('[bookings] marking session done failed:', b.id, e.message); }
+    try {
+      await patch(b.id, { status: 'done', autoDoneAt: new Date(now).toISOString() });
+      await logChange(b, { ...b, status: 'done' }, 'system', 'session over');
+      n++;
+    } catch (e) { console.error('[bookings] marking session done failed:', b.id, e.message); }
   }
   return n;
 }
@@ -861,9 +979,9 @@ export async function bookingsToWatch(now = Date.now()) {
       db.collection(COLLECTION).where('date', 'in', days).get(),
       db.collection(COLLECTION).where('createdAt', '>=', since).get(),
     ]);
-    rows = [...a.docs, ...b.docs].map((d) => d.data());
+    rows = [...a.docs, ...b.docs].map((d) => d.data()).filter((x) => !fromTracker(x));
   } else {
-    rows = readAll().filter((b) => !isImported(b.id) && (days.includes(b.date) || (b.createdAt || '') >= since));
+    rows = readAll().filter((b) => !fromTracker(b) && (days.includes(b.date) || (b.createdAt || '') >= since));
   }
   return [...new Map(rows.map((b) => [b.id, b])).values()];
 }
@@ -876,7 +994,7 @@ export async function releaseClaim(key) {
 
 /** one booking by id, or null */
 export async function getBooking(id) {
-  if (db) { const snap = await docRef(id).get(); return snap.exists ? snap.data() : null; }
+  if (db) { await ensureMerged(); const snap = await docRef(id).get(); return snap.exists ? snap.data() : null; }
   return readAll().find((b) => b.id === id) || null;
 }
 
@@ -897,6 +1015,7 @@ export async function importOrders(batchId, rows, { fileName = '' } = {}) {
   rows.forEach((r) => { if (typeof r.amount !== 'number') Object.assign(r, moneyFields(r)); });
   const letter = (r) => SERVICE_LETTER[r.serviceId] || 'X';
   if (db) {
+    await ensureMerged();
     const snaps = await db.getAll(...rows.map((r) => docRef(r.id)));
     const have = new Set(snaps.filter((s) => s.exists).map((s) => s.id));
     const fresh = rows.filter((r) => !have.has(r.id));
@@ -927,7 +1046,6 @@ export async function importOrders(batchId, rows, { fileName = '' } = {}) {
       count: (meta?.count || 0) + fresh.length,
       skipped: (meta?.skipped || 0) + (rows.length - fresh.length),
     });
-    await touchImports();
     return { added: fresh.length, skipped: rows.length - fresh.length };
   }
   const all = readAll();
@@ -952,23 +1070,29 @@ export async function listImports() {
 }
 
 /** takes one import back out: exactly the orders it added; returns how many */
-export async function undoImport(batchId) {
+export async function undoImport(batchId, { by } = {}) {
+  let removed;
   if (db) {
-    const snap = await db.collection(IMPORT_COLLECTION).where('importBatch', '==', batchId).get();
-    for (let i = 0; i < snap.docs.length; i += WRITE_CHUNK) {
+    await ensureMerged();
+    const snap = await db.collection(COLLECTION).where('importBatch', '==', batchId).get();
+    const docs = snap.docs.filter((d) => fromTracker(d.data())); // (only ever the tracker's rows)
+    for (let i = 0; i < docs.length; i += WRITE_CHUNK) {
       const batch = db.batch();
-      snap.docs.slice(i, i + WRITE_CHUNK).forEach((d) => batch.delete(d.ref));
+      docs.slice(i, i + WRITE_CHUNK).forEach((d) => batch.delete(d.ref));
       await batch.commit();
     }
     await db.collection('imports').doc(batchId).delete();
-    await touchImports();
-    return snap.docs.length;
+    removed = docs.length;
+  } else {
+    const all = readAll();
+    const keep = all.filter((b) => !(fromTracker(b) && b.importBatch === batchId));
+    writeAll(keep);
+    writeImports(readImports().filter((m) => m.id !== batchId));
+    removed = all.length - keep.length;
   }
-  const all = readAll();
-  const keep = all.filter((b) => !(isImported(b.id) && b.importBatch === batchId));
-  writeAll(keep);
-  writeImports(readImports().filter((m) => m.id !== batchId));
-  return all.length - keep.length;
+  // one note for the whole import taken out (not one per row)
+  await writeHistory({ at: new Date().toISOString(), by: String(by || 'system').slice(0, 120), action: 'import undone', bookingId: `import:${batchId}`, bookingRef: null, changes: {}, removed });
+  return removed;
 }
 
 // One-time: amount + currency on bookings saved before they existed, worked out from their
@@ -988,9 +1112,8 @@ export async function backfillMoney({ dryRun = true } = {}) {
     else report.noPrice++;
   };
   if (db) {
-    for (const coll of [COLLECTION, IMPORT_COLLECTION]) {
-      (await db.collection(coll).get()).docs.forEach((d) => look({ ...d.data(), id: d.id }, coll));
-    }
+    await ensureMerged();
+    (await db.collection(COLLECTION).get()).docs.forEach((d) => look({ ...d.data(), id: d.id }, COLLECTION));
   } else {
     readAll().forEach((b) => look(b, 'file'));
   }
@@ -1003,7 +1126,6 @@ export async function backfillMoney({ dryRun = true } = {}) {
       work.slice(i, i + WRITE_CHUNK).forEach((w) => batch.update(db.collection(w.where).doc(w.id), { amount: w.amount, currency: w.currency }));
       await batch.commit();
     }
-    await touchImports();
   } else {
     const all = readAll();
     const byId = new Map(work.map((w) => [w.id, w]));
