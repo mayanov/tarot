@@ -98,7 +98,7 @@ const TarotCard: React.FC<{ g: any; i: number; flipped: boolean; onFlip: () => v
                         <h3 className="letterpress-lg min-h-[2.24em] flex items-center justify-center font-elegant font-medium leading-[1.12] tracking-tight max-w-[12ch]" style={{ fontSize: cq(22.4) }}>{g.type}</h3>
                     </div>
                     <div className="flex flex-col items-center" style={{ gap: cq(4) }}>
-                        <span className="letterpress on-dark text-cream/55 tracking-[0.18em] uppercase leading-[1.5]" style={{ fontSize: cq(10.5) }}>{g.promo ? 'Promo' : isIndonesian ? 'Mulai dari' : 'From'}</span>
+                        <span className="letterpress on-dark text-cream/55 tracking-[0.18em] uppercase leading-[1.5]" style={{ fontSize: cq(10.5) }}>{g.promo ? (g.promoLabel || 'Promo') : isIndonesian ? 'Mulai dari' : 'From'}</span>
                         <span className="letterpress on-dark font-serif font-semibold whitespace-nowrap leading-[1.55]" style={{ fontSize: cq(g.promo ? 16.8 : 18) }}>{g.promo ? g.priceLabel : fromPrice(g)}</span>
                     </div>
                 </div>
@@ -783,9 +783,8 @@ const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
     const handleBookDeep = () => trackEvent('initiate_checkout', { item_name: '5-Card Reading', market: 'Global' }, 'InitiateCheckout', { content_name: '5-Card Reading', value: 20.00, currency: 'USD', content_category: 'Global Service' });
 
     // --- Handlers for Indonesia (IDR) ---
-    const handleNewYear = () => trackEvent('begin_checkout', { item_name: 'New Year Reading', market: 'ID' }, 'InitiateCheckout', { content_name: 'New Year Reading', value: 250000, currency: 'IDR', content_category: 'ID Service' });
-    const handleHappyBirthday = () => { trackWhatsApp('promo', 'ID'); trackEvent('begin_checkout', { item_name: promoTrackName(true), market: 'ID' }, 'InitiateCheckout', { content_name: promoTrackName(true), currency: 'IDR', content_category: 'ID Service' }); };
-    const handleHappyBirthdayGlobal = () => { trackWhatsApp('promo', 'Global'); trackEvent('begin_checkout', { item_name: promoTrackName(false), market: 'Global' }, 'InitiateCheckout', { content_name: promoTrackName(false), currency: 'USD', content_category: 'Global Service' }); };
+    const handleNewYear = () => trackEvent('begin_checkout', { item_name: 'New Year Reading 2027', market: 'ID' }, 'InitiateCheckout', { content_name: 'New Year Reading 2027', value: 250000, currency: 'IDR', content_category: 'ID Service' });
+    const handleOpeningPromo = () => { trackWhatsApp('promo', 'Global'); trackEvent('begin_checkout', { item_name: promoTrackName(false), market: 'Global' }, 'InitiateCheckout', { content_name: promoTrackName(false), currency: 'USD', content_category: 'Global Service' }); };
     const handleChat3Question = () => trackEvent('begin_checkout', { item_name: '3 Question Chat', market: 'ID' }, 'InitiateCheckout', { content_name: '3 Question Chat', value: 315000, currency: 'IDR', content_category: 'ID Service' });
     const handleChat1Question = () => trackEvent('begin_checkout', { item_name: '1 Question Chat', market: 'ID' }, 'InitiateCheckout', { content_name: '1 Question Chat', value: 140000, currency: 'IDR', content_category: 'ID Service' });
     const handleCall30Lynk = () => trackEvent('begin_checkout', { item_name: '30-Min Call', market: 'ID' }, 'InitiateCheckout', { content_name: '30-Min Call (Lynk)', value: 220000, currency: 'IDR', content_category: 'ID Service' });
@@ -798,21 +797,6 @@ const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
     const groups = isIndonesian
         ? [
             {
-                // Operation Happy Birthday — the "0" card (The Fool: a fresh start), in gold.
-                // Its button goes straight to WhatsApp instead of the booking form.
-                id: 'service-promo', theme: 4, numeral: '0', promo: true, type: 'Operation Happy Birthday',
-                blurb: 'Dalam rangka merayakan HUT Mayanov, jangan ketinggalan promo Pay As U Like!',
-                priceLabel: 'Bayar sesukamu',
-                points: ['1 pertanyaan, topik bebas', 'Dijawab lewat voice note', 'Langsung via WhatsApp'],
-                steps: ['Klik “Ambil Promo Ini” — chat WhatsApp terbuka dengan pesan siap kirim', 'Kirim 1 pertanyaanmu dan bayar sesukamu', 'Jawabanmu dikirim lewat voice note di WhatsApp'],
-                offers: [{ name: '1 Pertanyaan', price: 'Bayar sesukamu' }],
-                cta: {
-                    label: 'Ambil Promo Ini',
-                    href: `https://wa.me/6287786280310?text=${encodeURIComponent('Kak aku mau yang promo Operation Happy Birthday 2026 yang pay as u like untuk 1 pertanyaan yaah.')}`,
-                    onClick: handleHappyBirthday,
-                },
-            },
-            {
                 id: 'service-special', theme: 0, numeral: 'I', type: 'Edisi Spesial', tags: ['PDF', 'Musiman'], seasonal: true,
                 blurb: 'Bacaan tematik musiman, dikirim sebagai PDF.',
                 points: ['Gambaran umum sesuai momennya', 'Karier & keuangan, hingga percintaan', 'Saran strategis yang bisa dijalankan', 'PDF via WhatsApp, 2 hari kerja'],
@@ -820,9 +804,9 @@ const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
                 priceLabel: 'Rp 250K',
                 offers: [
                     {
-                        name: 'New Year Reading', price: 'Rp 250K',
+                        name: 'New Year Reading 2027', price: 'Rp 250K',
                         desc: 'Siap hadapi tahun depan dengan strategi matang.',
-                        features: 'General Overview · Harta, Tahta, Cinta · PDF via WhatsApp (2 hari kerja)',
+                        features: 'General Overview 2027 · Harta, Tahta, Cinta · PDF via WhatsApp (2 hari kerja)',
                         book: [{ href: 'https://forms.gle/xpMFUUhkyRW8FgY67', onClick: handleNewYear }],
                     },
                 ],
@@ -882,17 +866,17 @@ const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
         ]
         : [
             {
-                // Operation Happy Birthday — the "0" card, in gold; button opens WhatsApp
-                id: '', theme: 4, numeral: '0', promo: true, type: 'Operation Happy Birthday',
-                blurb: "To celebrate Mayanov's birthday, don't miss our Pay As U Like promo!",
+                // Grand Opening — the "0" card (The Fool: a fresh start), in gold; button opens WhatsApp
+                id: '', theme: 4, numeral: '0', promo: true, promoLabel: 'Opening Special', type: 'Grand Opening',
+                blurb: 'Mayanov is now open for readings worldwide! To celebrate, pay what you like for your first question.',
                 priceLabel: 'Pay as you like',
                 points: ['1 question, any topic', 'Answered by voice note', 'Straight on WhatsApp'],
-                steps: ['Tap “Claim This Promo” — WhatsApp opens with a ready-to-send message', 'Send your one question and pay what you like', 'Your answer arrives as a voice note on WhatsApp'],
+                steps: ['Tap “Claim Opening Promo” — WhatsApp opens with a ready-to-send message', 'Send your one question and pay what you like', 'Your answer arrives as a voice note on WhatsApp'],
                 offers: [{ name: '1 Question', price: 'Pay as you like' }],
                 cta: {
-                    label: 'Claim This Promo',
-                    href: `https://wa.me/6287786280310?text=${encodeURIComponent("Hi! I'd like the Operation Happy Birthday 2026 promo, pay as you like for 1 question.")}`,
-                    onClick: handleHappyBirthdayGlobal,
+                    label: 'Claim Opening Promo',
+                    href: `https://wa.me/6287786280310?text=${encodeURIComponent("Hi! I'd like the Grand Opening promo, pay as you like for 1 question.")}`,
+                    onClick: handleOpeningPromo,
                 },
             },
             {

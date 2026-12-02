@@ -201,12 +201,12 @@ const processReports = (reports: any[]) => {
     // live site) uses other names and has no card-open step, so mixing it in would
     // show Pesan clicks with nobody opening a card.
     const ID_SERVICES: [string, string, number][] = [
-        ['Promo · Operation Happy Birthday', 'Operation Happy Birthday', 0], ['Edisi Spesial', 'Edisi Spesial', 250000],
+        ['Edisi Spesial', 'Edisi Spesial', 250000],
         ['Konsultasi via Chat', 'Konsultasi via Chat', 140000], ['Panggilan Suara & Video', 'Panggilan Suara & Video', 220000],
         ['Sesi Tatap Muka', 'Sesi Tatap Muka', 450000],
     ];
     const GLOBAL_SERVICES: [string, string, number][] = [
-        ['Promo · Operation Happy Birthday (Global)', 'Operation Happy Birthday', 0],
+        ['Promo · Grand Opening (Global)', 'Grand Opening', 0],
         ['3-Card Spread', '3-Card Spread', 12], ['5-Card Deep', '5-Card Deep', 20],
     ];
 

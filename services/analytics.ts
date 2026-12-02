@@ -152,11 +152,10 @@ export const SERVICE_TRACK_NAME: Record<string, string> = {
     '5card': '5-Card Deep',
     live: 'Live Session',
 };
-// The birthday promo appears in both markets; the global one gets its own name.
-// Prefixed so it doesn't mix with the old pricelist (still on the live site),
-// which sends plain 'Operation Happy Birthday' without any card-open step.
+// The pay-as-you-like promo is global only now (Grand Opening); the Indonesian site has none.
+// Prefixed 'Promo · ' so it stays apart from the regular services in reports.
 export const promoTrackName = (isIndonesian: boolean) =>
-    isIndonesian ? 'Promo · Operation Happy Birthday' : 'Promo · Operation Happy Birthday (Global)';
+    isIndonesian ? 'Promo · Operation Happy Birthday' : 'Promo · Grand Opening (Global)';
 
 // Where bookings start: every "Book" button sends 'book_click' with its place, and the
 // first one pressed in a visit is remembered, so a finished booking can say where that
