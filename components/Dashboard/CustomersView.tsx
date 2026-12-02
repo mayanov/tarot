@@ -279,8 +279,8 @@ const CustomersView: React.FC = () => {
                 const Stat: React.FC<{ label: string; children: React.ReactNode; sub?: React.ReactNode }> = ({ label, children, sub }) => (
                     <div className="min-w-0 px-4 first:pl-0 last:pr-0">
                         <div className="text-[12.5px] text-text-subtle">{label}</div>
-                        <div className="mt-0.5 text-[20px] font-bold tracking-[-0.01em] text-text-light tabular-nums leading-snug truncate">{children}</div>
-                        {sub && <div className="text-[11px] leading-snug tabular-nums mt-0.5">{sub}</div>}
+                        <div className="mt-0.5 text-[18px] font-bold tracking-[-0.01em] text-text-light tabular-nums leading-snug truncate">{children}</div>
+                        {sub && <div className="text-[12.5px] leading-snug tabular-nums mt-0.5">{sub}</div>}
                     </div>
                 );
                 // Booking history: grouped by the month it was booked, each row with its booking
@@ -302,7 +302,7 @@ const CustomersView: React.FC = () => {
                 });
                 // one word: cancelled, not paid, or where it's at (paid is the norm, so it goes unsaid)
                 const standing = (b: Booking) => b.status === 'cancelled'
-                    ? { word: b.paymentStatus === 'paid' ? 'Cancelled · paid' : 'Cancelled', cls: 'due-late rounded-full px-2 py-0.5 -my-0.5 text-[12px] font-semibold' }
+                    ? { word: b.paymentStatus === 'paid' ? 'Cancelled · paid' : 'Cancelled', cls: 'due-late rounded-full px-2 py-0.5 -my-0.5 text-[12.5px] font-semibold' }
                     : b.paymentStatus !== 'paid' ? { word: 'Not paid', cls: 'due-soon-text font-semibold' }
                         : b.status === 'done' ? { word: 'Done', cls: 'text-text-subtle' }
                             : b.status === 'confirmed' ? { word: 'Confirmed', cls: 'text-sage font-medium' }
@@ -340,7 +340,7 @@ const CustomersView: React.FC = () => {
                         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden" data-lenis-prevent>
                         <div className="md:w-[32rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
                         {/* who they are and how to reach them */}
-                        <Section className="shrink-0 md:!px-7 md:!py-5 [&>div]:text-[15px] [&>div]:min-h-[2.6rem] [&>div>span:last-child]:font-medium" title="Details">
+                        <Section className="shrink-0 md:!px-7 md:!py-5 [&>div]:text-[14px] [&>div]:min-h-[2.5rem] [&>div>span:last-child]:font-medium" title="Details">
                             {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
                             {/* the number, and beside it the button that opens a chat */}
                             {selected.phone && <KV label="WhatsApp">
@@ -356,7 +356,7 @@ const CustomersView: React.FC = () => {
                             {selected.lastSeen && <KV label="Last booking"><span className="tabular-nums">{fmtDate(selected.lastSeen)}</span></KV>}
                             {/* different names on the same number or email: kept apart, shown here */}
                             {shared.length > 0 && (
-                                <p className="mt-2 text-xs text-text-subtle">
+                                <p className="mt-2 text-[12.5px] text-text-subtle">
                                     Same {shared.some((o) => o.contacts.some((t) => t.startsWith('p:') && selected.contacts.includes(t))) ? 'number' : 'email'} as{' '}
                                     {shared.map((o, i) => (
                                         <React.Fragment key={o.key}>{i > 0 && ', '}
@@ -375,7 +375,7 @@ const CustomersView: React.FC = () => {
                                     <span className="grid place-items-center w-9 h-9 shrink-0 rounded-lg bg-lilac/15 text-lilac"><CalendarDays size={16} /></span>
                                     <span className="min-w-0 flex-1">
                                         <span className="block text-sm font-medium text-text-light tabular-nums">{sessionWhen(next)}</span>
-                                        <span className="block text-xs text-text-subtle truncate">{serviceLabel(next)}</span>
+                                        <span className="block text-[12.5px] text-text-subtle truncate">{serviceLabel(next)}</span>
                                     </span>
                                     <ChevronRight size={16} className="shrink-0 text-text-subtle group-hover:text-lilac transition-colors" />
                                 </button>
@@ -404,7 +404,7 @@ const CustomersView: React.FC = () => {
                                 {months.map((m) => (
                                     <div key={m.key}>
                                         {/* the month stays at the top while its bookings scroll under it */}
-                                        <div className="sticky top-0 z-10 -mx-1 px-1 py-1 bg-surface-1 text-[12px] font-medium text-text-subtle">{m.label}</div>
+                                        <div className="sticky top-0 z-10 -mx-1 px-1 py-1 bg-surface-1 text-[12.5px] font-medium text-text-subtle">{m.label}</div>
                                         <ol className="divide-y divide-adm-line">
                                             {m.items.map((b) => {
                                                 const amt = amountForBooking(b);
@@ -420,19 +420,19 @@ const CustomersView: React.FC = () => {
                                                             {/* booked on: a small calendar stub */}
                                                             <span className={`w-10 shrink-0 rounded-md border text-center leading-none py-1 ${off ? 'border-dashed border-red-400/60 bg-red-500/[0.05]' : 'border-adm-line'}`} title="Booked on">
                                                                 <span className="block text-[14px] font-semibold tabular-nums text-text-light">{p ? p.n : '–'}</span>
-                                                                <span className="block mt-0.5 text-[9.5px] uppercase tracking-wider text-text-subtle">{p ? p.mon : ''}</span>
+                                                                <span className="block mt-0.5 text-[10px] uppercase tracking-wide text-text-subtle">{p ? p.mon : ''}</span>
                                                             </span>
                                                             <span className="min-w-0 flex-1">
                                                                 <span className="flex items-baseline justify-between gap-3">
-                                                                    <span className={`text-[13.5px] truncate ${off ? 'text-text-subtle' : 'text-text-light'}`}>{serviceLabel(b)}</span>
-                                                                    <span className={`text-[13.5px] tabular-nums whitespace-nowrap ${off ? 'text-text-subtle line-through decoration-1' : 'text-text-light'}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
+                                                                    <span className={`text-[14px] truncate ${off ? 'text-text-subtle' : 'text-text-light'}`}>{serviceLabel(b)}</span>
+                                                                    <span className={`text-[14px] tabular-nums whitespace-nowrap ${off ? 'text-text-subtle line-through decoration-1' : 'text-text-light'}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
                                                                 </span>
-                                                                <span className="mt-0.5 flex items-baseline justify-between gap-3 text-[12px]">
+                                                                <span className="mt-0.5 flex items-baseline justify-between gap-3 text-[12.5px]">
                                                                     <span className="text-text-subtle tabular-nums truncate">{second ? <>{second.label} <span className={off ? '' : 'text-text-light'}>{second.text}</span></> : null}</span>
                                                                     <span className={`whitespace-nowrap ${st.cls}`}>{st.word}</span>
                                                                 </span>
                                                                 {(b.question || b.adminNote) && (
-                                                                    <span className={`mt-1 block text-[12px] text-text-subtle line-clamp-2 ${b.question ? 'font-serif italic' : ''}`}>{b.question ? `“${b.question}”` : b.adminNote}</span>
+                                                                    <span className={`mt-1 block text-[12.5px] text-text-subtle line-clamp-2 ${b.question ? 'font-serif italic' : ''}`}>{b.question ? `“${b.question}”` : b.adminNote}</span>
                                                                 )}
                                                             </span>
                                                         </button>
