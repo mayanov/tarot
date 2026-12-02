@@ -4,6 +4,7 @@
 // otherwise falls back to the local admin_users.csv so dev works with zero setup.
 // On first use with an empty Firestore collection, it seeds from the bundled CSV so
 // existing admins keep their access. Doc id = email; field = passwordHash (scrypt).
+import { noDatabase, localOnly } from './dbGuard.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -33,6 +34,7 @@ try {
   console.error('[users] Firestore init failed, falling back to CSV:', e.message);
   db = null;
 }
+if (!db) noDatabase('users', process.env.FIREBASE_SERVICE_ACCOUNT ? 'Firestore init failed' : 'FIREBASE_SERVICE_ACCOUNT not set');
 
 // ---- CSV helpers (fallback store + seed source) ----
 function readCsv() {
@@ -44,6 +46,7 @@ function readCsv() {
     .filter((u) => u.email && u.passwordHash);
 }
 function writeCsv(users) {
+  localOnly('users');
   const lines = ['email,password_hash', ...users.map((u) => `${u.email},${u.passwordHash}`)];
   fs.writeFileSync(CSV_PATH, lines.join('\n'));
 }

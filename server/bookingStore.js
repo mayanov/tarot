@@ -4,6 +4,7 @@
 // otherwise falls back to a local JSON file so dev works with zero setup.
 // One document per slot (id = `${date}_${time}`) guarantees no double-booking.
 
+import { noDatabase, localOnly } from './dbGuard.js';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'node:crypto';
@@ -122,6 +123,7 @@ try {
   console.error('[bookings] Firestore init failed, falling back to JSON file:', e.message);
   db = null;
 }
+if (!db) noDatabase('bookings', process.env.FIREBASE_SERVICE_ACCOUNT ? 'Firestore init failed' : 'FIREBASE_SERVICE_ACCOUNT not set');
 
 // a booking's document: an imported past order is in its own collection
 const docRef = (id) => db.collection(isImported(id) ? IMPORT_COLLECTION : COLLECTION).doc(id);
@@ -147,6 +149,7 @@ async function importedRows() {
 
 // ---- JSON fallback helpers ----
 function ensure() {
+  localOnly('bookings');
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(FILE)) fs.writeFileSync(FILE, '[]');
 }
@@ -174,6 +177,48 @@ export async function dbTakenSlots(date) {
   return set;
 }
 
+const slotTaken = () => { const e = new Error('SLOT_TAKEN'); e.code = 'SLOT_TAKEN'; return e; };
+
+// Slots she's busy in on Google Calendar (checked before a booking is saved; the calendar
+// can't be part of a database transaction).
+async function calendarBusy(date) {
+  try { return new Set(await gcal.getBusySlots(date)); } catch (e) {
+    console.error('[bookings] calendar busy merge failed:', e.message);
+    return new Set();
+  }
+}
+
+// Taking time on a day, safely: the check that it's free and the save happen in ONE
+// Firestore transaction. Every one of them also writes that day's lock document
+// (dayLocks/{date}), so two at the same moment on the same day can't both pass the check:
+// Firestore makes the second start again, it then sees the first, and gets SLOT_TAKEN.
+// `ignoreId`: the booking itself (moved, restored or paid), not counted against itself.
+// `targetId`: the document it will be saved under; something old there (a cancelled or
+// expired booking) is kept aside under an id of its own, never an active one.
+async function onFreeTime({ date, wanted, ignoreId = null, targetId = null }, write) {
+  return db.runTransaction(async (t) => {
+    const lockRef = db.collection('dayLocks').doc(date);
+    const [, day, target] = await Promise.all([
+      t.get(lockRef),
+      t.get(db.collection(COLLECTION).where('date', '==', date)),
+      targetId ? t.get(docRef(targetId)) : Promise.resolve(null),
+    ]);
+    const taken = new Set(day.docs.map((d) => d.data())
+      .filter((b) => b.id !== ignoreId && blocksSlot(b))
+      .flatMap((b) => footprintSlots(b)));
+    if (wanted.some((x) => taken.has(x))) throw slotTaken();
+    if (target?.exists && target.id !== ignoreId) {
+      const old = target.data();
+      if (blocksSlot(old)) throw slotTaken(); // (never push an active booking aside)
+      const moved = asideOf(old, target.id);
+      t.set(docRef(moved.id), moved);
+      t.delete(target.ref);
+    }
+    t.set(lockRef, { at: new Date().toISOString() });
+    return write(t);
+  });
+}
+
 export async function getTakenSlots(date) {
   const set = await dbTakenSlots(date);
   // Two-way sync: also block slots the owner is busy in Google Calendar.
@@ -199,23 +244,25 @@ export async function rescheduleBooking(id, { date, time, durationMin }, opts = 
   const newId = slotId(date, time);
   const wanted = footprintAt(booking, time, dur);
 
-  // Availability from our store, minus this booking's current footprint.
-  const taken = await dbTakenSlots(date);
-  // (a cancelled booking holds nothing, so there's nothing of its own to take off)
-  if (booking.date === date && blocksSlot(booking)) footprintSlots(booking).forEach((s) => taken.delete(s));
-  if (wanted.some((s) => taken.has(s))) { const e = new Error('SLOT_TAKEN'); e.code = 'SLOT_TAKEN'; throw e; }
-
   const updated = { ...booking, id: newId, date, time, durationMin: dur };
-  if (newId !== booking.id) await keepAside(newId);
 
   if (db) {
-    if (newId !== booking.id) {
-      await docRef(newId).set(updated);
-      await docRef(booking.id).delete();
-    } else {
-      await docRef(newId).update({ date, time, durationMin: dur });
-    }
+    // checked (against every booking but itself) and moved in one transaction
+    await onFreeTime({ date, wanted, ignoreId: booking.id, targetId: newId }, (t) => {
+      if (newId !== booking.id) {
+        t.set(docRef(newId), updated);
+        t.delete(docRef(booking.id));
+      } else {
+        t.update(docRef(newId), { date, time, durationMin: dur });
+      }
+    });
   } else {
+    // Availability from our store, minus this booking's current footprint.
+    const taken = await dbTakenSlots(date);
+    // (a cancelled booking holds nothing, so there's nothing of its own to take off)
+    if (booking.date === date && blocksSlot(booking)) footprintSlots(booking).forEach((s) => taken.delete(s));
+    if (wanted.some((s) => taken.has(s))) throw slotTaken();
+    if (newId !== booking.id) await keepAside(newId);
     const list = readAll().filter((b) => b.id !== booking.id && b.id !== newId);
     list.push(updated);
     writeAll(list);
@@ -253,15 +300,17 @@ export async function rescheduleBooking(id, { date, time, durationMin }, opts = 
 // old cancelled booking had would overwrite it. The old one is kept instead, under an
 // id of its own, so cancelled bookings are never lost. (Only called once the time has
 // been checked free, so whatever is there no longer holds it.)
+const asideOf = (old, id) => ({
+  ...old,
+  id: `${id}~${crypto.randomBytes(3).toString('hex')}`,
+  // (an unpaid booking past its hour that hadn't been marked cancelled yet)
+  ...(old.status !== 'cancelled' ? { status: 'cancelled', cancelReason: old.cancelReason || 'unpaid' } : {}),
+});
+// (the local-file store's version; with Firestore this happens inside onFreeTime)
 async function keepAside(id) {
   const old = db ? (await docRef(id).get()).data() : readAll().find((b) => b.id === id);
   if (!old) return;
-  const moved = {
-    ...old,
-    id: `${id}~${crypto.randomBytes(3).toString('hex')}`,
-    // (an unpaid booking past its hour that hadn't been marked cancelled yet)
-    ...(old.status !== 'cancelled' ? { status: 'cancelled', cancelReason: old.cancelReason || 'unpaid' } : {}),
-  };
+  const moved = asideOf(old, id);
   if (db) {
     await docRef(moved.id).set(moved);
     await docRef(id).delete();
@@ -305,14 +354,16 @@ export async function createBooking(input) {
       if (dup.docs.some((d) => d.data().status !== 'cancelled')) { const err = new Error('LINKED'); err.code = 'LINKED'; throw err; }
     }
     if (hasSlot) {
-      // (a linked entry is itself busy on her calendar, so only bookings count then)
-      const taken = new Set(linkEventId ? await dbTakenSlots(data.date) : await getTakenSlots(data.date));
-      if (wanted.some((s) => taken.has(s))) {
-        const err = new Error('SLOT_TAKEN'); err.code = 'SLOT_TAKEN'; throw err;
+      // her Google Calendar first (a linked entry is itself busy there, so then it's skipped),
+      // then the bookings: checked and saved together, so two at once can't both get the time
+      if (!linkEventId) {
+        const busy = await calendarBusy(data.date);
+        if (wanted.some((s) => busy.has(s))) throw slotTaken();
       }
+      await onFreeTime({ date: data.date, wanted, targetId: id }, (t) => { t.set(ref, booking); });
+    } else {
+      await ref.set(booking);
     }
-    if (hasSlot) await keepAside(id);
-    await ref.set(booking);
     if (!skipCalendar) {
       const eventId = await gcal.createEvent(booking);
       if (eventId) { booking.gcalEventId = eventId; await ref.update({ gcalEventId: eventId }); }
@@ -549,12 +600,18 @@ export async function updateStatus(id, status) {
 // time is still free, so nothing is double-booked; then it's a normal booking again,
 // back on the calendar.
 async function restoreBooking(b, status) {
-  if (b.date && b.time) {
-    const taken = await dbTakenSlots(b.date); // (a cancelled booking isn't counted)
-    if (footprintSlots(b).some((s) => taken.has(s))) { const e = new Error('SLOT_TAKEN'); e.code = 'SLOT_TAKEN'; throw e; }
-  }
   const fields = { status, cancelReason: null, holdUntil: null, holdOnly: false };
-  await patch(b.id, fields);
+  if (db && b.date && b.time) {
+    // its time checked and taken back in one transaction
+    await onFreeTime({ date: b.date, wanted: footprintSlots(b), ignoreId: b.id }, (t) => { t.update(docRef(b.id), fields); });
+    await touchImports(b.id);
+  } else {
+    if (b.date && b.time) {
+      const taken = await dbTakenSlots(b.date); // (a cancelled booking isn't counted)
+      if (footprintSlots(b).some((s) => taken.has(s))) throw slotTaken();
+    }
+    await patch(b.id, fields);
+  }
   const restored = { ...b, ...fields };
   if (b.date && b.time && !b.gcalEventId) {
     try {
@@ -643,7 +700,21 @@ export async function confirmPaidHold(booking, payment) {
   const fields = { status: 'confirmed', paymentStatus: 'paid', holdOnly: false, holdUntil: null, cancelReason: null, ...payment };
   // the other caller is confirming it right now: same result, without a second invite/message
   if (!(await claimOnce(`confirm_${booking.id}_${booking.midtransOrderId || booking.xenditOrderId || booking.mayarOrderId || booking.paypalOrderId || ''}`))) return { ...booking, ...fields };
-  await patch(booking.id, fields);
+  if (db && booking.date && booking.time) {
+    // its time checked and confirmed in one transaction. The money has come in either way,
+    // so if someone else has the time by now (a payment landing long after its hour) it's
+    // still saved as paid, marked slotClash for her to sort out, never dropped.
+    try {
+      await onFreeTime({ date: booking.date, wanted: footprintSlots(booking), ignoreId: booking.id }, (t) => { t.update(docRef(booking.id), fields); });
+    } catch (e) {
+      if (e.code !== 'SLOT_TAKEN') throw e;
+      console.error('[bookings] PAID BUT ITS TIME IS TAKEN, saved with slotClash:', booking.id);
+      fields.slotClash = true;
+      await patch(booking.id, fields);
+    }
+  } else {
+    await patch(booking.id, fields);
+  }
   const confirmed = { ...booking, ...fields };
   try {
     const eventId = await gcal.createEvent(confirmed);
@@ -774,6 +845,7 @@ export async function getBooking(id) {
 // same file again adds nothing twice. Rows already there are skipped.
 const WRITE_CHUNK = 450; // a Firestore batch takes up to 500 writes
 function readImports() {
+  localOnly('bookings');
   try { return JSON.parse(fs.readFileSync(IMPORTS_FILE, 'utf8') || '[]'); } catch { return []; }
 }
 function writeImports(list) { ensure(); fs.writeFileSync(IMPORTS_FILE, JSON.stringify(list, null, 2)); }

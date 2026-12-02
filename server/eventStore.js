@@ -6,6 +6,7 @@
 // is read it's filled with the events that used to be hard-coded on the site
 // (eventsSeed.js), so nothing disappears when switching over.
 
+import { noDatabase, localOnly } from './dbGuard.js';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'node:crypto';
@@ -33,6 +34,7 @@ try {
   console.error('[events] Firestore init failed, falling back to JSON file:', e.message);
   db = null;
 }
+if (!db) noDatabase('events', process.env.FIREBASE_SERVICE_ACCOUNT ? 'Firestore init failed' : 'FIREBASE_SERVICE_ACCOUNT not set');
 
 // ---- validation ----
 const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -53,11 +55,12 @@ const seeded = () => SEED.map((e, i) => ({ id: newId(), ...e, order: i, createdA
 
 // ---- JSON fallback ----
 function readFile() {
+  localOnly('events');
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(FILE)) fs.writeFileSync(FILE, JSON.stringify(seeded(), null, 2));
   try { return JSON.parse(fs.readFileSync(FILE, 'utf8') || '[]'); } catch { return []; }
 }
-const writeFile = (list) => fs.writeFileSync(FILE, JSON.stringify(list, null, 2));
+const writeFile = (list) => localOnly('events') ?? fs.writeFileSync(FILE, JSON.stringify(list, null, 2));
 
 // ---- Firestore seed (once) ----
 // In a transaction, with fixed ids (seed-0 … seed-N), so two requests arriving at the

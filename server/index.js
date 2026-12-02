@@ -1,4 +1,5 @@
 
+import { storesDown } from './dbGuard.js';
 import express from 'express';
 import cors from 'cors';
 import { BetaAnalyticsDataClient } from '@google-analytics/data';
@@ -52,6 +53,14 @@ const jsonSmall = express.json();
 const jsonImport = express.json({ limit: '2mb' });
 app.use((req, res, next) => (req.path === '/api/admin/import' ? jsonImport : jsonSmall)(req, res, next));
 app.use(cookieParser());
+// On the hosted site with no database connection, nothing is read from or saved to the
+// local files (they'd vanish): every API call answers 503 until the connection is fixed.
+app.use('/api', (req, res, next) => {
+    const down = storesDown();
+    if (!down.length) return next();
+    console.error('[api] refused, database unavailable:', down.join(', '), req.method, req.path);
+    res.status(503).json({ error: 'Database unavailable' });
+});
 
 // Initialize Analytics Client
 let analyticsDataClient;

@@ -3,6 +3,7 @@
 // Same setup as eventStore: Firestore when FIREBASE_SERVICE_ACCOUNT is set,
 // otherwise a local JSON file so dev works with zero setup.
 
+import { noDatabase, localOnly } from './dbGuard.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -27,12 +28,14 @@ try {
   console.error('[settings] Firestore init failed, falling back to JSON file:', e.message);
   db = null;
 }
+if (!db) noDatabase('settings', process.env.FIREBASE_SERVICE_ACCOUNT ? 'Firestore init failed' : 'FIREBASE_SERVICE_ACCOUNT not set');
 
 async function read() {
   if (db) {
     const snap = await db.collection(DOC.collection).doc(DOC.doc).get();
     return snap.exists ? snap.data() : {};
   }
+  localOnly('settings');
   try { return JSON.parse(fs.readFileSync(FILE, 'utf8') || '{}'); } catch { return {}; }
 }
 
@@ -41,6 +44,7 @@ async function write(patch) {
     await db.collection(DOC.collection).doc(DOC.doc).set(patch, { merge: true });
     return;
   }
+  localOnly('settings');
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(FILE, JSON.stringify({ ...(await read()), ...patch }, null, 2));
 }
