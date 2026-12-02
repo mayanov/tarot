@@ -8,7 +8,7 @@ const SORT = { name: 'A–Z', spent: 'Top spenders', bookings: 'Most bookings', 
 import Dialog, { Section, KV } from './ui/Dialog';
 import { ShareBar } from './ui/ShareChart';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronRight, MessageSquareText } from 'lucide-react';
 import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
 import { amountForBooking, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle } from './lib/format';
@@ -284,7 +284,7 @@ const CustomersView: React.FC = () => {
                     </div>
                 );
                 // Booking history: grouped by the month it was booked, each row with its booking
-                // date (a small calendar stub), the service, the session's own date (or when a
+                // date (as plain text), the service, the session's own date (or when a
                 // reading was sent), the amount and one word for how it stands.
                 const jktDay = (iso?: string | null) => (iso && Number.isFinite(Date.parse(iso)) ? new Date(Date.parse(iso)).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) : '');
                 const dayParts = (day: string) => { const d = new Date(day + 'T00:00:00'); return { n: d.getDate(), mon: d.toLocaleDateString('en-US', { month: 'short' }), wk: d.toLocaleDateString('en-GB', { weekday: 'short' }) }; };
@@ -400,7 +400,7 @@ const CustomersView: React.FC = () => {
                         {/* everything they've booked, newest first */}
                         <Section title="Booking history"
                             className="flex-1 min-w-0 md:min-h-0 flex flex-col !pt-5 !pb-0 border-t border-adm-line md:border-t-0">
-                            <div className="flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pb-4 space-y-4" data-lenis-prevent>
+                            <div className="flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pb-4 space-y-3" data-lenis-prevent>
                                 {months.map((m) => (
                                     <div key={m.key}>
                                         {/* the month stays at the top while its bookings scroll under it */}
@@ -413,28 +413,31 @@ const CustomersView: React.FC = () => {
                                                 const second = secondDate(b);
                                                 const st = standing(b);
                                                 const off = b.status === 'cancelled';
+                                                // their question (or Mayanov's note) stays in the booking itself; here
+                                                // only an icon that shows it on pointing
+                                                const said = b.question ? `“${b.question}”` : b.adminNote || '';
                                                 return (
                                                     <li key={b.id}>
+                                                        {/* one line: booked on · service · amount · how it stands; a second
+                                                            only for a session's time or the day a reading was sent */}
                                                         <button type="button" onClick={() => setOpenBooking(b.id)}
-                                                            className="w-full flex items-start gap-3 rounded-lg px-2 py-2.5 -mx-2 text-left hover:bg-adm-hover transition-colors">
-                                                            {/* booked on: a small calendar stub */}
-                                                            <span className={`w-10 shrink-0 rounded-md border text-center leading-none py-1 ${off ? 'border-dashed border-red-400/60 bg-red-500/[0.05]' : 'border-adm-line'}`} title="Booked on">
-                                                                <span className="block text-[14px] font-semibold tabular-nums text-text-light">{p ? p.n : '–'}</span>
-                                                                <span className="block mt-0.5 text-[11px] uppercase tracking-wide text-text-subtle">{p ? p.mon : ''}</span>
-                                                            </span>
-                                                            <span className="min-w-0 flex-1">
-                                                                <span className="flex items-baseline justify-between gap-3">
-                                                                    <span className={`text-[14px] truncate ${off ? 'text-text-subtle' : 'text-text-light'}`}>{serviceLabel(b)}</span>
-                                                                    <span className={`text-[14px] tabular-nums whitespace-nowrap ${off ? 'text-text-subtle line-through decoration-1' : 'text-text-light'}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
-                                                                </span>
-                                                                <span className="mt-0.5 flex items-baseline justify-between gap-3 text-[12.5px]">
-                                                                    <span className="text-text-subtle tabular-nums truncate">{second ? <>{second.label} <span className={off ? '' : 'text-text-light'}>{second.text}</span></> : null}</span>
-                                                                    <span className={`whitespace-nowrap ${st.cls}`}>{st.word}</span>
-                                                                </span>
-                                                                {(b.question || b.adminNote) && (
-                                                                    <span className={`mt-1 block text-[12.5px] text-text-subtle line-clamp-2 ${b.question ? 'font-serif italic' : ''}`}>{b.question ? `“${b.question}”` : b.adminNote}</span>
+                                                            className="w-full grid grid-cols-[3.25rem_minmax(0,1fr)_auto_7.25rem] items-baseline gap-x-3 rounded-lg px-2 py-2 -mx-2 text-left hover:bg-adm-hover transition-colors">
+                                                            <span className="text-[12.5px] tabular-nums text-text-subtle whitespace-nowrap" title="Booked on">{p ? `${p.n} ${p.mon}` : '–'}</span>
+                                                            <span className="min-w-0 flex items-baseline gap-1.5">
+                                                                <span className={`text-[14px] truncate ${off ? 'text-text-subtle' : 'text-text-light'}`}>{serviceLabel(b)}</span>
+                                                                {said && (
+                                                                    <span className="shrink-0 self-center text-text-subtle" title={said}>
+                                                                        <MessageSquareText size={13} aria-hidden /><span className="sr-only">{b.question ? 'Their question: ' : 'Note: '}{said}</span>
+                                                                    </span>
                                                                 )}
                                                             </span>
+                                                            <span className={`text-[14px] tabular-nums whitespace-nowrap text-right ${off ? 'text-text-subtle line-through decoration-1' : 'text-text-light'}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
+                                                            <span className={`justify-self-end whitespace-nowrap text-[12.5px] ${st.cls}`}>{st.word}</span>
+                                                            {second && (
+                                                                <span className="col-start-2 col-span-3 mt-0.5 text-[12.5px] text-text-subtle tabular-nums truncate">
+                                                                    {second.label} <span className={off ? '' : 'text-text-light'}>{second.text}</span>
+                                                                </span>
+                                                            )}
                                                         </button>
                                                     </li>
                                                 );
