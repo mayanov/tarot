@@ -733,6 +733,7 @@ app.post('/api/paypal/orders/:id/capture', async (req, res) => {
             question: String(question || '').slice(0, 2000),
             market: 'Global',
             paymentStatus: 'paid',
+            amountDue: reading.value, // (what was charged)
             paymentMethod: paypal.SIMULATE ? 'PayPal (simulated)' : 'PayPal',
             paypalOrderId: orderId,
             paypalCaptureId: paid.captureId,
@@ -1404,6 +1405,18 @@ app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
     } catch (e) {
         console.error('edit booking failed:', e);
         res.status(500).json({ error: 'Failed to save' });
+    }
+});
+
+// Admin, one-time: amount + currency (numbers) on bookings saved before they existed,
+// from their price text. { dryRun: true } only counts (the default); { dryRun: false }
+// fills them in. Adds those two fields only; bookings that have them are skipped.
+app.post('/api/admin/backfill-money', verifyToken, async (req, res) => {
+    try {
+        res.json(await bookingStore.backfillMoney({ dryRun: req.body?.dryRun !== false }));
+    } catch (e) {
+        console.error('backfill money failed:', e);
+        res.status(500).json({ error: 'Backfill failed' });
     }
 });
 

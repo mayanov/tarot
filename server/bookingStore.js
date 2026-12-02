@@ -10,6 +10,7 @@ import path from 'path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'url';
 import * as gcal from './googleCalendar.js';
+import { moneyFrom, moneyFields } from './money.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
@@ -337,6 +338,8 @@ export async function createBooking(input) {
     : 'bk_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const booking = {
     ...data,
+    // its money as numbers too (amount + currency), from what it was given
+    ...(typeof data.amount === 'number' && data.currency ? {} : moneyFields(data)),
     id,
     ref: await nextRef(data),
     createdAt: data.createdAt || new Date().toISOString(),
@@ -632,6 +635,13 @@ async function findBy(field, value) {
   return readAll().find((b) => b[field] === value) || null;
 }
 
+// a change to the price (price text or what's charged online) updates amount + currency too
+function withMoney(current, fields) {
+  if (!current || !('price' in fields || 'amountDue' in fields)) return fields;
+  const m = moneyFrom({ ...current, ...fields });
+  return { ...fields, amount: m ? m.amount : null, currency: m ? m.currency : null };
+}
+
 async function patch(id, fields) {
   if (db) {
     await docRef(id).update(fields);
@@ -645,8 +655,9 @@ async function patch(id, fields) {
 
 /** Admin edits: a booking's name, contact, price or private note (fields already checked) */
 export async function updateDetails(id, fields) {
-  if (!(await getBooking(id))) return null;
-  await patch(id, fields);
+  const current = await getBooking(id);
+  if (!current) return null;
+  await patch(id, withMoney(current, fields));
   return getBooking(id);
 }
 
@@ -664,7 +675,7 @@ export const findByMayarInvoice = async (id) => (await findBy('mayarInvoiceId', 
 export const setMayarInvoice = (id, invoiceId, txId) => patch(id, { mayarInvoiceId: invoiceId, ...(txId ? { mayarTxId: txId } : {}) });
 /** a booking waiting for its online payment, moved on to a new try (a new order id, the
  *  details as given now); its hour to pay doesn't start again */
-export const updateHold = (id, fields) => patch(id, fields);
+export const updateHold = async (id, fields) => patch(id, withMoney(await getBooking(id), fields));
 /** the booking (or hold) a PayPal order belongs to, or null */
 export const findByPayPalOrder = (orderId) => findBy('paypalOrderId', orderId);
 
@@ -853,6 +864,7 @@ function writeImports(list) { ensure(); fs.writeFileSync(IMPORTS_FILE, JSON.stri
 /** saves a chunk of imported orders (each with its id); returns { added, skipped } */
 export async function importOrders(batchId, rows, { fileName = '' } = {}) {
   if (!rows.length) return { added: 0, skipped: 0 };
+  rows.forEach((r) => { if (typeof r.amount !== 'number') Object.assign(r, moneyFields(r)); });
   const letter = (r) => SERVICE_LETTER[r.serviceId] || 'X';
   if (db) {
     const snaps = await db.getAll(...rows.map((r) => docRef(r.id)));
@@ -927,4 +939,46 @@ export async function undoImport(batchId) {
   writeAll(keep);
   writeImports(readImports().filter((m) => m.id !== batchId));
   return all.length - keep.length;
+}
+
+// One-time: amount + currency on bookings saved before they existed, worked out from their
+// price / amountDue / service name. Only adds those two fields (never changes or removes
+// anything), skips any booking that has them already (so it can run again safely).
+// `dryRun`: only counts. Returns what it found.
+export async function backfillMoney({ dryRun = true } = {}) {
+  const report = { dryRun, total: 0, alreadyHad: 0, filled: 0, from: { amountDue: 0, price: 0, serviceName: 0 }, noPrice: 0, unparseable: [] };
+  const work = [];
+  const look = (b, where) => {
+    report.total++;
+    if (typeof b.amount === 'number' && b.currency) { report.alreadyHad++; return; }
+    const m = moneyFrom(b);
+    if (m) { report.from[m.from]++; work.push({ id: b.id, where, amount: m.amount, currency: m.currency }); return; }
+    const hasText = [b.price, b.amountDue].some((v) => v !== undefined && v !== null && String(v).trim() !== '');
+    if (hasText) report.unparseable.push({ id: b.id, ref: b.ref || '', price: b.price ?? null, amountDue: b.amountDue ?? null });
+    else report.noPrice++;
+  };
+  if (db) {
+    for (const coll of [COLLECTION, IMPORT_COLLECTION]) {
+      (await db.collection(coll).get()).docs.forEach((d) => look({ ...d.data(), id: d.id }, coll));
+    }
+  } else {
+    readAll().forEach((b) => look(b, 'file'));
+  }
+  report.filled = dryRun ? 0 : work.length;
+  report.wouldFill = work.length;
+  if (dryRun || !work.length) return report;
+  if (db) {
+    for (let i = 0; i < work.length; i += WRITE_CHUNK) {
+      const batch = db.batch();
+      work.slice(i, i + WRITE_CHUNK).forEach((w) => batch.update(db.collection(w.where).doc(w.id), { amount: w.amount, currency: w.currency }));
+      await batch.commit();
+    }
+    await touchImports();
+  } else {
+    const all = readAll();
+    const byId = new Map(work.map((w) => [w.id, w]));
+    all.forEach((b) => { const w = byId.get(b.id); if (w) { b.amount = w.amount; b.currency = w.currency; } });
+    writeAll(all);
+  }
+  return report;
 }

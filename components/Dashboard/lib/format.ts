@@ -37,6 +37,8 @@ export const parseAmount = (token: string | null): { amount: number; currency: C
 // What was charged when paid online (Midtrans: rupiah; PayPal: dollars, e.g. "45.00")
 // is exact, so it comes first; otherwise the price written in the service name.
 export const amountForBooking = (b: Booking): { amount: number; currency: Cur } | null => {
+    // saved as numbers (amount + currency); older bookings, from the text below
+    if (typeof b.amount === 'number' && Number.isFinite(b.amount) && (b.currency === 'IDR' || b.currency === 'USD')) return { amount: b.amount, currency: b.currency };
     const due = Number(b.amountDue);
     if (due > 0) return { amount: due, currency: b.market === 'ID' ? 'IDR' : 'USD' };
     const fallback = SERVICE_PRICE_FALLBACK[b.serviceId === 'call' && b.market === 'Global' ? 'live' : b.serviceId];

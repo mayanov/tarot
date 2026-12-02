@@ -52,6 +52,8 @@ export interface Booking extends BookingInput {
   /** the booking's calendar entry is one Mayanov made herself (linked, not created by the site) */
   gcalLinked?: boolean;
   price?: string; // explicit price token for manual orders (e.g. "Rp 300000", "$20")
+  amount?: number | null; // the price as a number (whole rupiah, or dollars with cents), with…
+  currency?: 'IDR' | 'USD' | null; // …its currency (older bookings: worked out from `price`)
   source?: string; // 'manual' for admin-entered orders (e.g. WhatsApp)
   importBatch?: string; // an order brought in from the old tracker (source 'import'): which import
   paymentStatus?: 'unpaid' | 'paid'; // reporting: whether the order has been paid
