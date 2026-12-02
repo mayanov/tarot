@@ -488,6 +488,36 @@ export async function getAllBookings() {
   return backfillRefs(rows);
 }
 
+// The bookings a screen needs from `since` ('YYYY-MM-DD') on, instead of all of them:
+// made, paid or with a session on/after that day, plus everything still open (pending or
+// confirmed) or not paid yet, whatever its age. Older finished ones stay out.
+export async function getBookingsSince(since) {
+  const live = (b) => b.status === 'pending' || b.status === 'confirmed'
+    || (b.paymentStatus !== 'paid' && b.status !== 'cancelled');
+  const recent = (b) => (b.createdAt || '') >= since || (b.date || '') >= since || (b.paidAt || '') >= since;
+  let rows;
+  if (db) {
+    const c = db.collection(COLLECTION);
+    const [made, dated, paid, open, unpaid, imported] = await Promise.all([
+      c.where('createdAt', '>=', since).get(),
+      c.where('date', '>=', since).get(),
+      c.where('paidAt', '>=', since).get(),
+      c.where('status', 'in', ['pending', 'confirmed']).get(),
+      c.where('paymentStatus', '==', 'unpaid').get(),
+      importedRows(),
+    ]);
+    const byId = new Map();
+    [made, dated, paid, open, unpaid].forEach((snap) => snap.docs.forEach((d) => byId.set(d.id, d.data())));
+    rows = [...byId.values()].filter((b) => recent(b) || live(b));
+    // (the old tracker's rows are all finished: only those in the range)
+    rows.push(...imported.filter((b) => (b.createdAt || '') >= since));
+  } else {
+    rows = readAll().filter((b) => recent(b) || (!isImported(b.id) && live(b)));
+  }
+  rows.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  return backfillRefs(rows);
+}
+
 // Set a booking's payment status ('unpaid' | 'paid'). Reporting-only — no calendar side effects.
 // Marking a call / meetup / live session paid also sends its held-back invite (below).
 export async function updatePayment(id, paymentStatus) {

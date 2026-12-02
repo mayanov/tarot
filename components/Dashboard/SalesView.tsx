@@ -45,14 +45,15 @@ const SalesView: React.FC = () => {
         setError('');
         try {
             const token = localStorage.getItem('authToken') || undefined;
-            setBookings(await getAllBookings(token));
+            // only the range picked (from its first day; All time loads everything)
+            setBookings(await getAllBookings(token, dateFrom ? { since: dateFrom } : {}));
         } catch (e) {
             setError('Failed to load orders.');
         } finally {
             setLoading(false);
         }
     };
-    useEffect(() => { load(); }, []);
+    useEffect(() => { load(); }, [dateFrom]); // eslint-disable-line react-hooks/exhaustive-deps
     // the background sync changed something (a move in Google Calendar, an unpaid booking
     // cancelled): load again, quietly
     const loadRef = useRef(load);

@@ -1141,7 +1141,11 @@ app.get('/api/admin/bookings', verifyToken, async (req, res) => {
         // (Google Calendar changes, unpaid bookings and missed emails: POST /api/admin/sync)
         // bookings being paid for show as pending/unpaid, and as cancelled if never paid;
         // a payment window the customer closed (they usually just try again) is left out
-        res.json((await bookingStore.getAllBookings()).filter((b) => !(b.holdOnly && b.status === 'cancelled' && b.cancelReason !== 'unpaid')));
+        // ?since=YYYY-MM-DD: only what a screen shows from that day on (and anything still
+        // open or unpaid); without it, everything (Customers, Money report)
+        const since = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.since || '')) ? String(req.query.since) : '';
+        const list = since ? await bookingStore.getBookingsSince(since) : await bookingStore.getAllBookings();
+        res.json(list.filter((b) => !(b.holdOnly && b.status === 'cancelled' && b.cancelReason !== 'unpaid')));
     } catch (e) {
         console.error('list bookings failed:', e);
         res.status(500).json({ error: 'Failed to load bookings' });

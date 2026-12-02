@@ -236,8 +236,14 @@ function createLocal(input: BookingInput): Booking {
 }
 
 // Admin — requires the admin JWT (same token the dashboard uses).
-export async function getAllBookings(token?: string): Promise<Booking[]> {
-  const res = await fetch(`${API_BASE}/api/admin/bookings`, {
+/** the day `n` days ago in Jakarta, 'YYYY-MM-DD' (what a screen loads from) */
+export const daysAgoISO = (n: number) => new Date(Date.now() - n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+
+/** the bookings; with `since` ('YYYY-MM-DD') only those made, paid or with a session from
+ *  that day on, plus anything still open or unpaid (without it: all of them) */
+export async function getAllBookings(token?: string, opts: { since?: string } = {}): Promise<Booking[]> {
+  const q = opts.since ? `?since=${encodeURIComponent(opts.since)}` : '';
+  const res = await fetch(`${API_BASE}/api/admin/bookings${q}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     credentials: 'include',
   });

@@ -9,7 +9,7 @@ import QuietDay from './ui/QuietDay';
 import Button, { IconButton, SOFT_BTN } from './ui/Button';
 import Card from './ui/Card';
 import { FilterBar, ViewTabs } from './ui/Filters';
-import { getAllBookings, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, addExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed } from '../../services/booking';
+import { getAllBookings, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, addExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed } from '../../services/booking';
 import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
@@ -1162,6 +1162,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [weekStart, setWeekStart] = useState<Date>(() => startOfWeek(new Date()));
+    // what's loaded: the last 90 days (and anything open or unpaid), further back as the
+    // Schedule goes there, or everything once Orders' "Load older" is pressed
+    const [since, setSince] = useState(() => daysAgoISO(90));
+    const [full, setFull] = useState(false);
     const [selectedId, setSelectedId] = useState<string | null>(openId || null);
     const [ticking, setTicking] = useState<Set<string>>(new Set()); // readings being ticked off on Orders
     // Today: a ticked to-do waits a few seconds (with Undo) before it's saved, because marking
@@ -1197,7 +1201,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
         setError('');
         try {
             const token = localStorage.getItem('authToken') || undefined;
-            setBookings(await getAllBookings(token));
+            // (one booking's popup for another screen: it may be an old one, so all of them)
+            setBookings(await getAllBookings(token, detailOnly || full ? {} : { since }));
         } catch (e) {
             if (e instanceof Error && e.message === 'HTTP_401') {
                 try { localStorage.removeItem('admin_session'); localStorage.removeItem('authToken'); } catch { /* ignore */ }
@@ -1216,7 +1221,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
         }
     };
 
-    useEffect(() => { load(); }, []);
+    useEffect(() => { load(); }, [since, full]); // eslint-disable-line react-hooks/exhaustive-deps
     // the background sync changed something (a move in Google Calendar, an unpaid booking
     // cancelled): load again, quietly
     const loadRef = useRef(load);
@@ -1234,7 +1239,12 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
             setCalEvents(await getCalendarEvents(toISO(ws), toISO(addDays(ws, 6)), token));
         } catch { setCalEvents([]); }
     };
-    useEffect(() => { if (!detailOnly) fetchEvents(weekStart); }, [weekStart]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        if (detailOnly) return;
+        fetchEvents(weekStart);
+        // a week further back than what's loaded: load from there
+        if (toISO(weekStart) < since) setSince(toISO(weekStart));
+    }, [weekStart]); // eslint-disable-line react-hooks/exhaustive-deps
     const fetchSoon = async () => {
         try {
             const t = new Date();
@@ -2204,6 +2214,13 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         <button type="button" onClick={() => setLaneAll((x) => ({ ...x, [lane.id]: !x[lane.id] }))}
                                             className="mt-2 py-2 text-[14px] font-medium text-lilac hover:underline">
                                             {all ? 'Show fewer' : `Show all ${lane.list.length}`}
+                                        </button>
+                                    )}
+                                    {/* (the last 90 days are loaded; older finished ones on request) */}
+                                    {lane.id !== 'active' && !full && (all || lane.list.length <= LANE_MAX) && (
+                                        <button type="button" onClick={() => { setLaneAll((x) => ({ ...x, [lane.id]: true })); setFull(true); }} disabled={loading}
+                                            className="mt-1 py-2 text-[14px] font-medium text-text-subtle hover:text-lilac hover:underline disabled:opacity-50">
+                                            {loading ? 'Loading…' : 'Load older'}
                                         </button>
                                     )}
                                 </section>

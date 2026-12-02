@@ -127,7 +127,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
     const loadNotes = React.useCallback(async () => {
         setNotesRefreshing(true);
         try {
-            setAllBookings(await getAllBookings(localStorage.getItem('authToken') || undefined));
+            // (the bell goes back 14 days; open and unpaid ones come whatever their age)
+            setAllBookings(await getAllBookings(localStorage.getItem('authToken') || undefined, { since: daysAgoISO(15) }));
         } catch { /* keep what we had; the next try is a minute away */ }
         setNotesNow(Date.now());
         setNotesLoading(false);
