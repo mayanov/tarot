@@ -330,6 +330,13 @@ export async function listImports(token?: string): Promise<ImportBatch[]> {
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
   return (await res.json()).imports || [];
 }
+/** one-time: amount + currency on older bookings, from their price text. dryRun only counts */
+export interface MoneyBackfill { dryRun: boolean; total: number; alreadyHad: number; filled: number; wouldFill: number; from: Record<string, number>; noPrice: number; unparseable: { id: string; ref: string; price: string | null; amountDue: string | number | null }[] }
+export async function backfillMoney(dryRun: boolean, token?: string): Promise<MoneyBackfill> {
+  const res = await fetch(`${API_BASE}/api/admin/backfill-money`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders(token) }, credentials: 'include', body: JSON.stringify({ dryRun }) });
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
+  return await res.json();
+}
 export async function undoImport(batchId: string, token?: string): Promise<number> {
   const res = await fetch(`${API_BASE}/api/admin/import/${encodeURIComponent(batchId)}`, { method: 'DELETE', headers: authHeaders(token), credentials: 'include' });
   if (!res.ok) throw new Error(`HTTP_${res.status}`);

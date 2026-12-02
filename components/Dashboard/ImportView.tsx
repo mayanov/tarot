@@ -6,7 +6,7 @@ import Dialog from './ui/Dialog';
 import { fmtIDR, fmtDate } from './lib/format';
 import { colorFor } from './lib/serviceColor';
 import { checkTracker, rowList, TrackerError, type TrackerCheck } from './lib/trackerImport';
-import { importTrackerRows, listImports, undoImport, BOOKINGS_CHANGED, type ImportBatch } from '../../services/booking';
+import { importTrackerRows, listImports, undoImport, backfillMoney, BOOKINGS_CHANGED, type ImportBatch, type MoneyBackfill } from '../../services/booking';
 
 // Import tracker: the old Google Sheet tracker brought in once. Three steps, the same as
 // the design: choose the file (nothing is sent), check what it holds (read here, in the
@@ -18,6 +18,46 @@ const token = () => localStorage.getItem('authToken') || undefined;
 const newBatchId = () => `imp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 const H2 = 'text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle';
+
+// One-time: older bookings get their price saved as a number too (amount + currency), so
+// reports stop reading it from text. Check first (only counts); Fill in appears only when
+// every price could be read. It adds those two fields and changes nothing else.
+const MoneyFields: React.FC = () => {
+    const [r, setR] = useState<MoneyBackfill | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState('');
+    const run = async (dryRun: boolean) => {
+        setBusy(true); setErr('');
+        try { setR(await backfillMoney(dryRun, token())); } catch { setErr('Could not run it. Try again.'); }
+        setBusy(false);
+    };
+    const n = (x: number) => x.toLocaleString('en-US');
+    return (
+        <section className="rounded-2xl bg-surface-1 p-4 sm:p-6">
+            <h2 className={H2}>Prices as numbers (once)</h2>
+            <p className="mt-2 text-[13px] leading-relaxed text-text-subtle">Older bookings keep their price as text. This saves it as a number too, so the reports read it directly. It only adds the number; nothing else changes.</p>
+            {r && (
+                <div className="mt-3 text-[14px] leading-relaxed text-text-light" aria-live="polite">
+                    {r.dryRun ? (
+                        <p>{n(r.total)} bookings: {n(r.alreadyHad)} done already, <b>{n(r.wouldFill)}</b> to fill in{r.noPrice ? `, ${n(r.noPrice)} with no price saved (left as they are)` : ''}{r.unparseable.length ? `, ${n(r.unparseable.length)} whose price can't be read` : ''}.</p>
+                    ) : <p className="text-sage font-semibold">Done: {n(r.filled)} bookings filled in.</p>}
+                    {r.unparseable.length > 0 && (
+                        <ul className="mt-2 text-[12.5px] text-text-subtle">
+                            {r.unparseable.slice(0, 20).map((u) => <li key={u.id}>{u.ref || u.id}: “{String(u.price ?? u.amountDue)}”</li>)}
+                        </ul>
+                    )}
+                </div>
+            )}
+            {err && <p className="mt-2 text-[13px] due-late-text">{err}</p>}
+            <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => run(true)}>{busy ? 'Checking…' : 'Check'}</Button>
+                {r?.dryRun && r.wouldFill > 0 && r.unparseable.length === 0 && (
+                    <Button size="sm" disabled={busy} onClick={() => run(false)}>Fill in {n(r.wouldFill)}</Button>
+                )}
+            </div>
+        </section>
+    );
+};
 
 const ImportView: React.FC<{ onCustomers?: () => void }> = ({ onCustomers }) => {
     const [past, setPast] = useState<ImportBatch[] | null>(null);
@@ -142,6 +182,8 @@ const ImportView: React.FC<{ onCustomers?: () => void }> = ({ onCustomers }) => 
                                 </ul>
                             )}
                 </section>
+
+                <MoneyFields />
             </div>
 
             {file && c && (
