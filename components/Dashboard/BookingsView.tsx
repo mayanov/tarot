@@ -13,6 +13,7 @@ import { getAllBookings, daysAgoISO, rescheduleBooking, getCalendarEvents, creat
 import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
+import BookingHistory from './BookingHistory';
 import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, birthOf } from './lib/format';
 import { StatusSelect, PaymentPill } from './lib/status';
 import { sameCustomer, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
@@ -2104,6 +2105,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 </p>
                                 <StatusControl b={b} />
                             </div>
+
+                            {/* what changed on it, who and when (the "Booking history" board) */}
+                            <BookingHistory key={b.id} b={b} />
                         </>)}
                     </Dialog>
                 );

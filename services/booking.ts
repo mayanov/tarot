@@ -91,6 +91,23 @@ export async function updateBookingDetails(
   return await res.json();
 }
 
+// Admin — a booking's change history, oldest first (GET /api/admin/bookings/:id/history).
+export interface HistoryEntry {
+  at: string;
+  by: string; // an admin's email, or 'system' | 'calendar' | 'customer'
+  action: string;
+  changes: Record<string, { from: unknown; to: unknown }>;
+}
+export async function getBookingHistory(id: string, token?: string): Promise<HistoryEntry[]> {
+  const res = await fetch(`${API_BASE}/api/admin/bookings/${encodeURIComponent(id)}/history`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: 'include',
+  });
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
+  return (await res.json()).history || [];
+}
+
 // Admin — manually record an order (e.g. taken over WhatsApp) so it appears in
 // the schedule, customer list and revenue report.
 export interface ManualBookingInput {
