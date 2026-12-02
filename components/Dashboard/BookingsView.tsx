@@ -33,6 +33,9 @@ const MANUAL_SERVICES: { id: string; name: string }[] = [
     { id: '5card', name: '5-Card Deep' },
     // any amount, typed in by hand (no packages)
     { id: 'payl', name: 'Pay as you like' },
+    // an event she reads at (a market, an office, a party): never booked on the site, only here;
+    // named by the event, any amount, who booked it as the customer, no time
+    { id: 'event', name: 'Event' },
 ];
 
 // Packages per service (from the public pricelist) — picking one prefills the price.
@@ -106,7 +109,7 @@ const LBL = "block text-[12.5px] font-medium text-text-subtle mb-1.5";
 // Sessions with a time of their own (they go on the calendar); readings and chats don't.
 const TIMED = new Set(['call', 'meetup', 'live']);
 const CHIP_NAME: Record<string, string> = {
-    chat: 'Chat', call: 'Call', meetup: 'Meetup', special: 'Special', '3card': '3-Card', '5card': '5-Card', live: 'Call', payl: 'Pay as you like',
+    chat: 'Chat', call: 'Call', meetup: 'Meetup', special: 'Special', '3card': '3-Card', '5card': '5-Card', live: 'Call', payl: 'Pay as you like', event: 'Event',
 };
 const chipCls = (on: boolean) =>
     `rounded-full border px-3 py-1.5 text-sm transition-colors ${on ? 'border-lilac bg-lilac text-white' : 'border-adm-line-2 text-text-light hover:border-lilac/60'}`;
@@ -160,6 +163,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const [statusSet, setStatusSet] = useState<'confirmed' | 'done' | 'pending' | null>(null);
     const [payment, setPayment] = useState<'paid' | 'unpaid'>('paid');
     const [question, setQuestion] = useState('');
+    const [eventName, setEventName] = useState('');
     const [more, setMore] = useState(false);
     const [schedule, setSchedule] = useState(Boolean(fromEntry) || TIMED.has(serviceId));
     const [date, setDate] = useState(fromEntry?.date || today);
@@ -215,7 +219,9 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
 
     // ── Service and package: the price comes from the package; Pay as you like is typed in.
     const opts = SERVICE_OPTIONS[serviceId] || [];
-    const payl = serviceId === 'payl';
+    const isEvent = serviceId === 'event';
+    // any amount, typed in: Pay as you like and an event
+    const payl = serviceId === 'payl' || isEvent;
     const opt: SvcOpt | undefined = payl
         ? { label: '', amount: Math.max(0, Number(customAmount) || 0), currency: customCur }
         : opts[detailIdx] || opts[0];
@@ -238,14 +244,16 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     }, [serviceId, detailIdx]);
 
     // ── When: for sessions; Pay as you like may have one too (off unless switched on).
-    const showWhen = !fromEntry && (TIMED.has(serviceId) || payl);
-    const sessionDate = fromEntry ? fromEntry.date : schedule ? date : '';
+    // (an event is recorded without a time: who booked it, which event, the amount)
+    const showWhen = !fromEntry && !isEvent && (TIMED.has(serviceId) || payl);
+    const sessionDate = fromEntry ? fromEntry.date : schedule && showWhen ? date : '';
     // a session already over is Done unless she says otherwise
-    const status = statusSet || (sessionDate && sessionDate < today ? 'done' : 'confirmed');
+    // (an event without a time is just its money, so it's done)
+    const status = statusSet || ((sessionDate && sessionDate < today) || (isEvent && !sessionDate) ? 'done' : 'confirmed');
     const STATUS_LABEL = { confirmed: 'Confirmed', done: 'Done', pending: 'Pending' } as const;
 
     const svcName = SERVICE_NAME[serviceId] || serviceId;
-    const pkg = !payl && opt && opts.length > 1 ? packageEn(opt.label) : '';
+    const pkg = isEvent ? eventName.trim() : !payl && opt && opts.length > 1 ? packageEn(opt.label) : '';
     const when = fromEntry ? `${dayShort(fromEntry.date)} ${fromEntry.time}` : schedule && showWhen ? `${dayShort(date)} ${time}` : '';
     const ready = Boolean(customerName) && baseAmount > 0;
 
@@ -260,7 +268,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
             const svc = MANUAL_SERVICES.find((s) => s.id === serviceId) || MANUAL_SERVICES[0];
             const detailLabel = opt?.label || '';
             // (the global call is saved as the English site names it, the Live Session)
-            const serviceName = serviceId === 'call' && currency === 'USD' ? 'Live Session'
+            const serviceName = isEvent ? (eventName.trim() ? `Event · ${eventName.trim().replace(/\s*·\s*/g, ', ')}` : 'Event')
+                : serviceId === 'call' && currency === 'USD' ? 'Live Session'
                 : detailLabel && detailLabel !== svc.name ? `${svc.name} · ${detailLabel}` : svc.name;
             // Tip is folded into the recorded amount so the revenue report reflects
             // what the client actually paid; it's also noted for reference.
@@ -375,6 +384,10 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                 </button>
                             ))}
                         </div>
+                        {isEvent && (
+                            <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100}
+                                placeholder="Which event, e.g. FOMO Market, Halloween at Ciputra" aria-label="Event name" className={`${FLD} mt-3`} />
+                        )}
                         {payl ? (
                             <div className="mt-3 flex items-center gap-2">
                                 <div className="inline-flex rounded-lg border border-adm-line-2 overflow-hidden shrink-0" role="group" aria-label="Currency">
@@ -384,7 +397,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                     ))}
                                 </div>
                                 <input type="number" min="0" step={customCur === 'USD' ? '0.01' : '1000'} inputMode="decimal" value={customAmount}
-                                    onChange={(e) => setCustomAmount(e.target.value)} placeholder={customCur === 'USD' ? 'Amount they pay, e.g. 30' : 'Amount they pay, e.g. 200000'}
+                                    onChange={(e) => setCustomAmount(e.target.value)} placeholder={customCur === 'USD' ? 'Amount they pay, e.g. 30' : isEvent ? 'Amount for the event, e.g. 1500000' : 'Amount they pay, e.g. 200000'}
                                     aria-label="Amount they pay" className={FLD} />
                             </div>
                         ) : opts.length > 1 ? (
