@@ -51,9 +51,9 @@ const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
     const handleNewYear = () => {
         trackEvent(
             'begin_checkout',
-            { item_name: 'New Year Reading 2026', market: 'ID' },
+            { item_name: 'New Year Reading 2027', market: 'ID' },
             'InitiateCheckout',
-            { content_name: 'New Year Reading 2026', value: 250000, currency: 'IDR', content_category: 'ID Service' }
+            { content_name: 'New Year Reading 2027', value: 250000, currency: 'IDR', content_category: 'ID Service' }
         );
     };
 
@@ -179,23 +179,23 @@ const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
                 {!isIndonesian ? (
                     /* --- GLOBAL (USD) LAYOUT --- */
                     <div className="space-y-10">
-                    {/* Operation Happy Birthday */}
+                    {/* Pay As You Like (Global) */}
                     <FadeIn className="max-w-md mx-auto">
                         <div className="group relative h-full">
                             <div className="absolute inset-0 bg-gradient-to-b from-teal-accent/20 to-transparent rounded-3xl blur-md opacity-0 group-hover:opacity-100 transition duration-500" />
                             <div className="relative bg-surface-1 border-2 border-teal-accent/50 flex flex-col h-full p-6 rounded-2xl hover:border-teal-accent transition duration-300 shadow-[0_0_20px_rgba(129,244,255,0.1)]">
                                 <div className="absolute top-0 right-0 bg-teal-accent text-[#05050A] font-bold px-3 py-1 text-xs rounded-bl-lg">PROMO</div>
                                 <div className="mb-4 pt-4 text-center">
-                                    <h3 className="text-xl font-bold text-white font-serif">Operation Happy Birthday</h3>
-                                    <p className="text-xs uppercase tracking-wider text-teal-accent font-bold mt-1">Birthday Special</p>
+                                    <h3 className="text-xl font-bold text-white font-serif">Grand Opening</h3>
+                                    <p className="text-xs uppercase tracking-wider text-teal-accent font-bold mt-1">Opening Special</p>
                                 </div>
                                 <div className="text-center mb-6">
                                     <div className="text-4xl font-extrabold text-teal-accent">Pay As You Like</div>
                                 </div>
-                                <p className="text-teal-accent/90 text-center text-sm font-bold mb-3">To celebrate Mayanov's birthday, don't miss our Pay As U Like promo!</p>
+                                <p className="text-teal-accent/90 text-center text-sm font-bold mb-3">Mayanov is now open for readings worldwide! To celebrate, pay what you like for your first question.</p>
                                 <p className="text-text-light text-center text-sm mb-6">Pay what you like and get <b>1 question</b>, answered with a voice note via WhatsApp.</p>
                                 <div className="mt-auto">
-                                    <a href={`https://wa.me/6287786280310?text=${encodeURIComponent("Hi! I'd like the Operation Happy Birthday 2026 promo, pay as you like for 1 question.")}`} target="_blank" rel="noopener noreferrer" onClick={handleHappyBirthdayGlobal} className={tealButtonClass}>Claim This Promo</a>
+                                    <a href={`https://wa.me/6287786280310?text=${encodeURIComponent("Hi! I'd like the Grand Opening promo, pay as you like for 1 question.")}`} target="_blank" rel="noopener noreferrer" onClick={handleHappyBirthdayGlobal} className={tealButtonClass}>Claim Opening Promo</a>
                                 </div>
                             </div>
                         </div>
@@ -308,7 +308,7 @@ const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
                                         <div className="relative bg-surface-1 border-2 border-gold-accent/50 flex flex-col h-full p-6 rounded-2xl hover:border-gold-accent transition duration-300 shadow-[0_0_20px_rgba(255,215,0,0.1)]">
                                             <div className="absolute top-0 right-0 bg-gold-accent text-[#05050A] font-bold px-3 py-1 text-xs rounded-bl-lg">LIMITED</div>
                                             <div className="mb-4 pt-4 text-center min-h-[80px] flex flex-col justify-end">
-                                                <h3 className="text-xl font-bold text-white font-serif">New Year Reading 2026</h3>
+                                                <h3 className="text-xl font-bold text-white font-serif">New Year Reading 2027</h3>
                                                 <p className="text-xs uppercase tracking-wider text-gold-accent font-bold mt-1">Seasonal Special</p>
                                             </div>
                                             <div className="text-center mb-6">
@@ -316,7 +316,7 @@ const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
                                             </div>
                                             <p className="text-text-light text-center text-sm mb-4">Siap hadapi tahun depan dengan strategi matang.</p>
                                             <ul className="space-y-2 mb-6 bg-white/5 p-4 rounded-xl flex-grow">
-                                                <li className="flex items-start text-sm text-gray-300"><CheckCircle2 className="w-4 h-4 text-gold-accent mr-2 shrink-0" /><span>General Overview 2026</span></li>
+                                                <li className="flex items-start text-sm text-gray-300"><CheckCircle2 className="w-4 h-4 text-gold-accent mr-2 shrink-0" /><span>General Overview 2027</span></li>
                                                 <li className="flex items-start text-sm text-gray-300"><CheckCircle2 className="w-4 h-4 text-gold-accent mr-2 shrink-0" /><span>Harta, Tahta, Cinta</span></li>
                                                 <li className="flex items-start text-sm text-gray-300"><CheckCircle2 className="w-4 h-4 text-gold-accent mr-2 shrink-0" /><span>Saran Strategis</span></li>
                                             </ul>
@@ -342,29 +342,7 @@ const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
                                 <div className="w-24 h-1 bg-gradient-to-r from-transparent via-lilac/50 to-transparent rounded-full"></div>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                {/* Operation Happy Birthday */}
-                                <FadeIn delay={100} className="h-full">
-                                    <div className="group relative h-full">
-                                        <div className="absolute inset-0 bg-gradient-to-b from-teal-accent/20 to-transparent rounded-3xl blur-md opacity-0 group-hover:opacity-100 transition duration-500" />
-                                        <div className="relative bg-surface-1 border-2 border-teal-accent/50 flex flex-col h-full p-6 rounded-2xl hover:border-teal-accent transition duration-300 shadow-[0_0_20px_rgba(129,244,255,0.1)]">
-                                            <div className="absolute top-0 right-0 bg-teal-accent text-[#05050A] font-bold px-3 py-1 text-xs rounded-bl-lg">PROMO</div>
-                                            <div className="mb-4 pt-4 text-center min-h-[80px] flex flex-col justify-end">
-                                                <h3 className="text-xl font-bold text-white font-serif">Operation Happy Birthday</h3>
-                                                <p className="text-xs uppercase tracking-wider text-teal-accent font-bold mt-1">Birthday Special</p>
-                                            </div>
-                                            <div className="text-center mb-6">
-                                                <div className="text-4xl font-extrabold text-teal-accent">Pay As You Like</div>
-                                            </div>
-                                            <p className="text-teal-accent/90 text-center text-sm font-bold mb-3">Dalam rangka merayakan HUT Mayanov, jangan ketinggalan promo Pay As U Like!</p>
-                                            <p className="text-text-light text-center text-sm mb-6 flex-grow">Bayar sesukamu, dapat <b>1 pertanyaan</b> yang dijawab melalui voice note via WhatsApp.</p>
-                                            <div className="mt-auto">
-                                                <a href={`https://wa.me/6287786280310?text=${encodeURIComponent('Kak aku mau yang promo Operation Happy Birthday 2026 yang pay as u like untuk 1 pertanyaan yaah.')}`} target="_blank" rel="noopener noreferrer" onClick={handleHappyBirthday} className={tealButtonClass}>Ambil Promo Ini</a>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </FadeIn>
-
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
                                 {/* 3 Question Chat */}
                                 <FadeIn delay={200} className="h-full">
                                     <div className="group relative h-full">
