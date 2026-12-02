@@ -206,7 +206,7 @@ const processReports = (reports: any[]) => {
         ['Sesi Tatap Muka', 'Sesi Tatap Muka', 450000],
     ];
     const GLOBAL_SERVICES: [string, string, number][] = [
-        ['Promo · Grand Opening (Global)', 'Grand Opening', 0],
+        ['Promo · Grand Opening (Global)', 'Grand Opening Special', 0],
         ['3-Card Spread', '3-Card Spread', 12], ['5-Card Deep', '5-Card Deep', 20],
     ];
 
