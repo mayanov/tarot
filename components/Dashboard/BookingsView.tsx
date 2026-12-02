@@ -111,6 +111,10 @@ const TIMED = new Set(['call', 'meetup', 'live']);
 const CHIP_NAME: Record<string, string> = {
     chat: 'Chat', call: 'Call', meetup: 'Meetup', special: 'Special', '3card': '3-Card', '5card': '5-Card', live: 'Call', payl: 'Pay as you like', event: 'Event',
 };
+// the Service dropdown's names
+const SERVICE_LONG: Record<string, string> = {
+    chat: 'Chat', call: 'Call', meetup: 'Meetup', special: 'Special Edition', '3card': '3-Card Spread', '5card': '5-Card Deep', payl: 'Pay as you like', event: 'Event',
+};
 const chipCls = (on: boolean) =>
     `rounded-full border px-3 py-1.5 text-sm transition-colors ${on ? 'border-lilac bg-lilac text-white' : 'border-adm-line-2 text-text-light hover:border-lilac/60'}`;
 const SECTION = 'text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle mb-2.5';
@@ -426,14 +430,12 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
 
                     {/* Service, then its package (or the amount, for Pay as you like) */}
                     <section>
-                        <div className={SECTION}>Service</div>
-                        <div className="flex flex-wrap gap-1.5">
-                            {MANUAL_SERVICES.map((s) => (
-                                <button key={s.id} type="button" onClick={() => pickService(s.id)} aria-pressed={serviceId === s.id} className={chipCls(serviceId === s.id)}>
-                                    {CHIP_NAME[s.id] || s.name}
-                                </button>
-                            ))}
-                        </div>
+                        <label htmlFor="add-service" className={EV_LBL}>Service</label>
+                        <select id="add-service" value={serviceId} onChange={(e) => pickService(e.target.value)} autoFocus={!serviceId}
+                            className={`${FLD} ${serviceId ? '' : 'text-text-subtle'}`}>
+                            {!serviceId && <option value="" disabled>Choose a service</option>}
+                            {MANUAL_SERVICES.map((s) => <option key={s.id} value={s.id} className="text-text-light">{SERVICE_LONG[s.id] || s.name}</option>)}
+                        </select>
                         {serviceId && !eventForm && (<>
                         {isEvent && (
                             <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100}
