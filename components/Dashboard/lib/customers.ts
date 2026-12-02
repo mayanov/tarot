@@ -43,7 +43,12 @@ export const groupBookings = (list: Booking[]): Booking[][] => {
     const add = (x: string) => { if (!parent.has(x)) parent.set(x, x); };
     const tokensOf = (b: Booking) => {
         const t = contactTokens(b).map((x) => `${x}|${firstNameKey(b.name)}`);
-        return t.length ? t : [`id:${b.id}`];
+        if (t.length) return t;
+        // an order from the old tracker with no number: the same full name is the same person
+        // (there was no other way to tell them apart there); 'No name' rows stay apart
+        const full = (b.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        if (b.source === 'import' && full && full !== 'no name') return [`n:${full}`];
+        return [`id:${b.id}`];
     };
     const toks = list.map(tokensOf);
     for (const t of toks) { t.forEach(add); for (let i = 1; i < t.length; i++) { const a = find(t[0]), b = find(t[i]); if (a !== b) parent.set(a, b); } }

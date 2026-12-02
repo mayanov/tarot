@@ -14,6 +14,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
 const FILE = path.join(DATA_DIR, 'bookings.json');
 const COLLECTION = 'bookings';
+// Past orders brought in from the old tracker (POST /api/admin/import) live in a collection
+// of their own, so none of the checks that query the bookings (reminders, the timed emails,
+// unpaid holds, sessions marked done, the calendar sync, free slots) ever sees them. They
+// are read once and kept in memory (getAllBookings), so the dashboard's list doesn't read
+// thousands of finished records again every minute. Their ids start with 'imp_'.
+const IMPORT_COLLECTION = 'importedBookings';
+const IMPORTS_FILE = path.join(DATA_DIR, 'imports.json');
+export const isImported = (id) => String(id || '').startsWith('imp_');
 
 const slotId = (date, time) => `${date}_${time}`;
 // Stable, opaque public reference for a booking — random (not derived from date/time),
@@ -23,7 +31,7 @@ const genRef = () => 'MYV-' + crypto.randomBytes(5).toString('hex').toUpperCase(
 // A booking's code: the service's letter and a running number, C-42 is the 42nd booking,
 // a call (M meetup, H chat, S special, T 3-card, F 5-card, L live). Short to say over
 // WhatsApp; numbers never repeat (the emails' send-once keys use the code).
-const SERVICE_LETTER = { call: 'C', meetup: 'M', chat: 'H', special: 'S', '3card': 'T', '5card': 'F', live: 'L', payl: 'P' };
+const SERVICE_LETTER = { call: 'C', meetup: 'M', chat: 'H', special: 'S', '3card': 'T', '5card': 'F', live: 'L', payl: 'P', other: 'O' };
 const REF_PATTERN = /^[A-Z]-(\d+)$/;
 async function nextRef(data) {
   try {
@@ -115,6 +123,28 @@ try {
   db = null;
 }
 
+// a booking's document: an imported past order is in its own collection
+const docRef = (id) => db.collection(isImported(id) ? IMPORT_COLLECTION : COLLECTION).doc(id);
+
+// ---- the imported orders, kept in memory ----
+// One small document (counters/imports) changes whenever an imported order does: while
+// it's the same, the copy in memory is still right, so a list costs one read, not 2,000.
+let importCache = { v: null, rows: [] };
+const importsVersionRef = () => db.collection('counters').doc('imports');
+async function touchImports(id) {
+  if (!db || (id && !isImported(id))) return;
+  importCache = { v: null, rows: [] };
+  try { await importsVersionRef().set({ v: crypto.randomBytes(6).toString('hex') }); } catch (e) { console.error('[bookings] imports version failed:', e.message); }
+}
+async function importedRows() {
+  const v = (await importsVersionRef().get()).data()?.v || 'none';
+  if (importCache.v !== v) {
+    const snap = await db.collection(IMPORT_COLLECTION).get();
+    importCache = { v, rows: snap.docs.map((d) => d.data()) };
+  }
+  return importCache.rows.map((r) => ({ ...r }));
+}
+
 // ---- JSON fallback helpers ----
 function ensure() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -180,10 +210,10 @@ export async function rescheduleBooking(id, { date, time, durationMin }, opts = 
 
   if (db) {
     if (newId !== booking.id) {
-      await db.collection(COLLECTION).doc(newId).set(updated);
-      await db.collection(COLLECTION).doc(booking.id).delete();
+      await docRef(newId).set(updated);
+      await docRef(booking.id).delete();
     } else {
-      await db.collection(COLLECTION).doc(newId).update({ date, time, durationMin: dur });
+      await docRef(newId).update({ date, time, durationMin: dur });
     }
   } else {
     const list = readAll().filter((b) => b.id !== booking.id && b.id !== newId);
@@ -191,6 +221,7 @@ export async function rescheduleBooking(id, { date, time, durationMin }, opts = 
     writeAll(list);
   }
 
+  await touchImports(booking.id);
   if (!opts.skipCalendar && updated.gcalEventId) {
     // If Google won't move its entry, the booking keeps the time chosen here and remembers
     // its calendar entry is behind (gcalStale): the calendar read-back then tries the move
@@ -207,7 +238,7 @@ export async function rescheduleBooking(id, { date, time, durationMin }, opts = 
       const transportIds = await gcal.createTransportEvents(updated);
       updated.gcalTransportIds = transportIds.length ? transportIds : null;
       if (db) {
-        await db.collection(COLLECTION).doc(newId).update({ gcalTransportIds: updated.gcalTransportIds });
+        await docRef(newId).update({ gcalTransportIds: updated.gcalTransportIds });
       } else {
         const list = readAll();
         const row = list.find((r) => r.id === newId);
@@ -223,7 +254,7 @@ export async function rescheduleBooking(id, { date, time, durationMin }, opts = 
 // id of its own, so cancelled bookings are never lost. (Only called once the time has
 // been checked free, so whatever is there no longer holds it.)
 async function keepAside(id) {
-  const old = db ? (await db.collection(COLLECTION).doc(id).get()).data() : readAll().find((b) => b.id === id);
+  const old = db ? (await docRef(id).get()).data() : readAll().find((b) => b.id === id);
   if (!old) return;
   const moved = {
     ...old,
@@ -232,8 +263,8 @@ async function keepAside(id) {
     ...(old.status !== 'cancelled' ? { status: 'cancelled', cancelReason: old.cancelReason || 'unpaid' } : {}),
   };
   if (db) {
-    await db.collection(COLLECTION).doc(moved.id).set(moved);
-    await db.collection(COLLECTION).doc(id).delete();
+    await docRef(moved.id).set(moved);
+    await docRef(id).delete();
   } else {
     const all = readAll().filter((b) => b.id !== id);
     all.push(moved);
@@ -268,7 +299,7 @@ export async function createBooking(input) {
   const wanted = hasSlot ? footprintAt(data, data.time, data.durationMin) : [];
 
   if (db) {
-    const ref = db.collection(COLLECTION).doc(id);
+    const ref = docRef(id);
     if (linkEventId) {
       const dup = await db.collection(COLLECTION).where('gcalEventId', '==', linkEventId).get();
       if (dup.docs.some((d) => d.data().status !== 'cancelled')) { const err = new Error('LINKED'); err.code = 'LINKED'; throw err; }
@@ -330,7 +361,7 @@ export async function reconcileWithCalendar() {
 
   // Only active bookings that carry an event id need checking — fetch their current
   // calendar state in PARALLEL (was sequential, one slow round-trip per booking).
-  const candidates = all.filter((b) => b.gcalEventId && (b.status === 'confirmed' || b.status === 'pending'));
+  const candidates = all.filter((b) => !isImported(b.id) && b.gcalEventId && (b.status === 'confirmed' || b.status === 'pending'));
   const infos = await Promise.all(
     candidates.map((b) => gcal.eventInfo(b.gcalEventId).catch(() => ({ status: 'unknown' }))),
   );
@@ -380,7 +411,7 @@ async function backfillRefs(rows) {
   try {
     if (db) {
       const batch = db.batch();
-      missing.forEach((r) => batch.update(db.collection(COLLECTION).doc(r.id), { ref: r.ref }));
+      missing.forEach((r) => batch.update(docRef(r.id), { ref: r.ref }));
       await batch.commit();
     } else {
       const all = readAll();
@@ -395,8 +426,8 @@ async function backfillRefs(rows) {
 export async function getAllBookings() {
   let rows;
   if (db) {
-    const snap = await db.collection(COLLECTION).orderBy('createdAt', 'desc').get();
-    rows = snap.docs.map((d) => d.data());
+    const [snap, imported] = await Promise.all([db.collection(COLLECTION).orderBy('createdAt', 'desc').get(), importedRows()]);
+    rows = [...snap.docs.map((d) => d.data()), ...imported].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   } else {
     rows = readAll().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
@@ -409,12 +440,13 @@ export async function updatePayment(id, paymentStatus) {
   const ps = paymentStatus === 'paid' ? 'paid' : 'unpaid';
   let b;
   if (db) {
-    const ref = db.collection(COLLECTION).doc(id);
+    const ref = docRef(id);
     const snap = await ref.get();
     if (!snap.exists) return null;
     // when it was first marked paid: an order's delivery clock starts there
     const paidAt = ps === 'paid' && !snap.data().paidAt ? { paidAt: new Date().toISOString() } : {};
     await ref.update({ paymentStatus: ps, ...paidAt });
+    await touchImports(id);
     b = { ...snap.data(), paymentStatus: ps, ...paidAt };
   } else {
     const all = readAll();
@@ -472,16 +504,17 @@ async function sendHeldInvite(b) {
 }
 
 export async function updateStatus(id, status) {
-  const current = db ? (await db.collection(COLLECTION).doc(id).get()).data() : readAll().find((x) => x.id === id);
+  const current = db ? (await docRef(id).get()).data() : readAll().find((x) => x.id === id);
   if (current?.status === 'cancelled' && status !== 'cancelled') return restoreBooking(current, status);
   if (db) {
-    const ref = db.collection(COLLECTION).doc(id);
+    const ref = docRef(id);
     const snap = await ref.get();
     if (!snap.exists) return null;
     const prev = snap.data();
     // when it was marked done (Today counts what's been done today); un-done clears it
     const doneAt = status === 'done' && prev.status !== 'done' ? new Date().toISOString() : status !== 'done' ? null : prev.doneAt ?? null;
     await ref.update({ status, doneAt });
+    await touchImports(id);
     // Cancelling frees the slot — remove the Google Calendar event(s) too.
     // (an entry she made herself and linked stays on her calendar: she removes it if she wants)
     if (status === 'cancelled') {
@@ -544,7 +577,8 @@ async function findBy(field, value) {
 
 async function patch(id, fields) {
   if (db) {
-    await db.collection(COLLECTION).doc(id).update(fields);
+    await docRef(id).update(fields);
+    await touchImports(id);
     return;
   }
   const all = readAll();
@@ -624,9 +658,10 @@ export async function confirmPaidHold(booking, payment) {
 async function stamp(id, field) {
   const at = new Date().toISOString();
   if (db) {
-    const ref = db.collection(COLLECTION).doc(id);
+    const ref = docRef(id);
     if (!(await ref.get()).exists) return null;
     await ref.update({ [field]: at });
+    await touchImports(id);
     return { id, [field]: at };
   }
   const all = readAll();
@@ -658,7 +693,7 @@ export async function releaseHold(booking, reason = 'closed') {
 export async function expireUnpaid() {
   const rows = db
     ? (await db.collection(COLLECTION).where('status', 'in', ['pending', 'awaiting_payment']).get()).docs.map((d) => d.data())
-    : readAll();
+    : readAll().filter((b) => !isImported(b.id));
   let n = 0;
   for (const b of rows.filter(unpaidExpired)) {
     try {
@@ -689,7 +724,7 @@ export const sessionOver = (b, now = Date.now()) => b?.status === 'confirmed' &&
 export async function completePastSessions(now = Date.now()) {
   const rows = db
     ? (await db.collection(COLLECTION).where('status', '==', 'confirmed').get()).docs.map((d) => d.data())
-    : readAll();
+    : readAll().filter((b) => !isImported(b.id));
   let n = 0;
   for (const b of rows.filter((x) => sessionOver(x, now))) {
     // (patch, not updateStatus: nothing to change in the calendar, and no email goes out)
@@ -716,7 +751,7 @@ export async function bookingsToWatch(now = Date.now()) {
     ]);
     rows = [...a.docs, ...b.docs].map((d) => d.data());
   } else {
-    rows = readAll().filter((b) => days.includes(b.date) || (b.createdAt || '') >= since);
+    rows = readAll().filter((b) => !isImported(b.id) && (days.includes(b.date) || (b.createdAt || '') >= since));
   }
   return [...new Map(rows.map((b) => [b.id, b])).values()];
 }
@@ -729,6 +764,95 @@ export async function releaseClaim(key) {
 
 /** one booking by id, or null */
 export async function getBooking(id) {
-  if (db) { const snap = await db.collection(COLLECTION).doc(id).get(); return snap.exists ? snap.data() : null; }
+  if (db) { const snap = await docRef(id).get(); return snap.exists ? snap.data() : null; }
   return readAll().find((b) => b.id === id) || null;
+}
+
+// ---- the old tracker, brought in once (POST /api/admin/import) ----
+// Past orders arrive as finished records: no calendar entry, no email, no WhatsApp. Each
+// row's id is worked out from its contents (by the server's caller), so uploading the
+// same file again adds nothing twice. Rows already there are skipped.
+const WRITE_CHUNK = 450; // a Firestore batch takes up to 500 writes
+function readImports() {
+  try { return JSON.parse(fs.readFileSync(IMPORTS_FILE, 'utf8') || '[]'); } catch { return []; }
+}
+function writeImports(list) { ensure(); fs.writeFileSync(IMPORTS_FILE, JSON.stringify(list, null, 2)); }
+
+/** saves a chunk of imported orders (each with its id); returns { added, skipped } */
+export async function importOrders(batchId, rows, { fileName = '' } = {}) {
+  if (!rows.length) return { added: 0, skipped: 0 };
+  const letter = (r) => SERVICE_LETTER[r.serviceId] || 'X';
+  if (db) {
+    const snaps = await db.getAll(...rows.map((r) => docRef(r.id)));
+    const have = new Set(snaps.filter((s) => s.exists).map((s) => s.id));
+    const fresh = rows.filter((r) => !have.has(r.id));
+    if (fresh.length) {
+      // one block of booking numbers for the whole chunk, in one transaction
+      const counter = db.collection('counters').doc('bookingRef');
+      const start = await db.runTransaction(async (t) => {
+        const snap = await t.get(counter);
+        const n = snap.exists ? snap.data().n || 0 : 0;
+        t.set(counter, { n: n + fresh.length });
+        return n + 1;
+      });
+      fresh.forEach((r, i) => { r.ref = `${letter(r)}-${start + i}`; });
+      for (let i = 0; i < fresh.length; i += WRITE_CHUNK) {
+        const batch = db.batch();
+        fresh.slice(i, i + WRITE_CHUNK).forEach((r) => batch.set(docRef(r.id), r));
+        await batch.commit();
+      }
+    }
+    // (an import that added nothing, the same file a second time, isn't listed)
+    if (!fresh.length) return { added: 0, skipped: rows.length };
+    const metaRef = db.collection('imports').doc(batchId);
+    const meta = (await metaRef.get()).data();
+    await metaRef.set({
+      id: batchId,
+      createdAt: meta?.createdAt || new Date().toISOString(),
+      fileName: meta?.fileName || String(fileName).slice(0, 160),
+      count: (meta?.count || 0) + fresh.length,
+      skipped: (meta?.skipped || 0) + (rows.length - fresh.length),
+    });
+    await touchImports();
+    return { added: fresh.length, skipped: rows.length - fresh.length };
+  }
+  const all = readAll();
+  const have = new Set(all.map((b) => b.id));
+  const fresh = rows.filter((r) => !have.has(r.id));
+  let n = all.reduce((max, b) => Math.max(max, Number((b.ref || '').match(REF_PATTERN)?.[1] || 0)), 0);
+  fresh.forEach((r) => { r.ref = `${letter(r)}-${++n}`; });
+  if (!fresh.length) return { added: 0, skipped: rows.length };
+  writeAll([...all, ...fresh]);
+  const list = readImports();
+  const meta = list.find((m) => m.id === batchId);
+  if (meta) { meta.count += fresh.length; meta.skipped = (meta.skipped || 0) + rows.length - fresh.length; }
+  else list.push({ id: batchId, createdAt: new Date().toISOString(), fileName: String(fileName).slice(0, 160), count: fresh.length, skipped: rows.length - fresh.length });
+  writeImports(list);
+  return { added: fresh.length, skipped: rows.length - fresh.length };
+}
+
+/** the imports made so far, newest first: { id, createdAt, fileName, count } */
+export async function listImports() {
+  const list = db ? (await db.collection('imports').get()).docs.map((d) => d.data()) : readImports();
+  return list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+}
+
+/** takes one import back out: exactly the orders it added; returns how many */
+export async function undoImport(batchId) {
+  if (db) {
+    const snap = await db.collection(IMPORT_COLLECTION).where('importBatch', '==', batchId).get();
+    for (let i = 0; i < snap.docs.length; i += WRITE_CHUNK) {
+      const batch = db.batch();
+      snap.docs.slice(i, i + WRITE_CHUNK).forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+    await db.collection('imports').doc(batchId).delete();
+    await touchImports();
+    return snap.docs.length;
+  }
+  const all = readAll();
+  const keep = all.filter((b) => !(isImported(b.id) && b.importBatch === batchId));
+  writeAll(keep);
+  writeImports(readImports().filter((m) => m.id !== batchId));
+  return all.length - keep.length;
 }

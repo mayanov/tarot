@@ -47,7 +47,10 @@ app.use(cors({
     methods: ['GET', 'POST', 'OPTIONS', 'DELETE'],
     allowedHeaders: ['Content-Type', 'x-api-key', 'Authorization', 'Authorization-Token']
 }));
-app.use(express.json());
+// (the old tracker's import sends its orders in chunks of up to 500: a bigger allowance there)
+const jsonSmall = express.json();
+const jsonImport = express.json({ limit: '2mb' });
+app.use((req, res, next) => (req.path === '/api/admin/import' ? jsonImport : jsonSmall)(req, res, next));
 app.use(cookieParser());
 
 // Initialize Analytics Client
@@ -1283,7 +1286,7 @@ app.post('/api/admin/bookings/:id/reschedule', verifyToken, async (req, res) => 
 // only for a recent booking made on the site: never for orders entered in the dashboard
 // or old, cancelled or finished ones being tidied up.
 function emailOnMarkPaid(b) {
-    if (b.source === 'manual' || b.holdOnly || ['cancelled', 'done'].includes(b.status)) return false;
+    if (b.source === 'manual' || b.source === 'import' || b.holdOnly || ['cancelled', 'done'].includes(b.status)) return false;
     if (Date.now() - new Date(b.createdAt || 0).getTime() > 30 * 86400000) return false;
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
     return !b.date || b.date >= today;
@@ -1400,6 +1403,78 @@ app.post('/api/admin/bookings/:id/status', verifyToken, async (req, res) => {
         if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
         console.error('update status failed:', e);
         res.status(500).json({ error: 'Failed to update status' });
+    }
+});
+
+// Admin: the old tracker, brought in once (the dashboard's Import tracker page). The
+// browser reads the sheet and sends its rows in chunks; each becomes a finished order
+// (status done, no date or time), in a collection of its own (server/bookingStore.js), so
+// no reminder, email, calendar entry or WhatsApp ever comes from it. A row's id comes from
+// its contents, so sending the same file twice adds nothing twice.
+const IMPORT_SERVICES = new Set(['chat', 'call', 'meetup', 'special', 'payl', 'other']);
+const IMPORT_MAX_ROWS = 500;
+const importId = (r) => 'imp_' + crypto.createHash('sha1')
+    .update([r.date, r.name, r.phone, r.serviceId, r.serviceName, r.amount, r.note, r.occ].join('|'))
+    .digest('hex').slice(0, 20);
+app.post('/api/admin/import', verifyToken, async (req, res) => {
+    const { batchId, rows, fileName } = req.body || {};
+    if (typeof batchId !== 'string' || !/^[a-z0-9-]{6,40}$/i.test(batchId)) return res.status(400).json({ error: 'Invalid batch' });
+    if (!Array.isArray(rows) || !rows.length || rows.length > IMPORT_MAX_ROWS) return res.status(400).json({ error: `Send 1 to ${IMPORT_MAX_ROWS} rows at a time` });
+    const orders = [];
+    for (const raw of rows) {
+        const r = {
+            date: String(raw?.date || ''),
+            name: String(raw?.name || '').trim().slice(0, 120) || 'No name',
+            phone: String(raw?.phone || '').replace(/[^\d+]/g, '').slice(0, 20),
+            serviceId: String(raw?.serviceId || ''),
+            serviceName: String(raw?.serviceName || '').trim().slice(0, 160),
+            amount: Math.round(Number(raw?.amount)),
+            note: String(raw?.note || '').trim().slice(0, 2000),
+            occ: Math.max(0, Math.round(Number(raw?.occ) || 0)),
+        };
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date) || !Number.isFinite(Date.parse(r.date))) return res.status(400).json({ error: `Row ${raw?.sheetRow ?? '?'}: invalid date` });
+        if (!IMPORT_SERVICES.has(r.serviceId) || !r.serviceName) return res.status(400).json({ error: `Row ${raw?.sheetRow ?? '?'}: invalid service` });
+        if (!Number.isFinite(r.amount) || r.amount < 0 || r.amount > 1_000_000_000) return res.status(400).json({ error: `Row ${raw?.sheetRow ?? '?'}: invalid price` });
+        const createdAt = `${r.date}T12:00:00.000Z`;
+        const paid = raw?.paid === true;
+        orders.push({
+            id: importId(r),
+            serviceId: r.serviceId,
+            serviceName: r.serviceName,
+            durationMin: 0,
+            name: r.name,
+            dob: '',
+            contact: r.phone ? `WA: ${r.phone}` : '',
+            question: r.note,
+            market: 'ID',
+            price: `Rp ${r.amount}`,
+            source: 'import',
+            importBatch: batchId,
+            sheetRow: Number.isFinite(+raw?.sheetRow) ? +raw.sheetRow : null,
+            status: 'done',
+            paymentStatus: paid ? 'paid' : 'unpaid',
+            ...(paid ? { paidAt: createdAt } : {}),
+            createdAt,
+        });
+    }
+    try {
+        res.json(await bookingStore.importOrders(batchId, orders, { fileName }));
+    } catch (e) {
+        console.error('import failed:', e);
+        res.status(500).json({ error: 'Import failed' });
+    }
+});
+app.get('/api/admin/import', verifyToken, async (req, res) => {
+    try { res.json({ imports: await bookingStore.listImports() }); } catch (e) {
+        console.error('list imports failed:', e);
+        res.status(500).json({ error: 'Failed to load imports' });
+    }
+});
+app.delete('/api/admin/import/:batchId', verifyToken, async (req, res) => {
+    if (!/^[a-z0-9-]{6,40}$/i.test(req.params.batchId)) return res.status(400).json({ error: 'Invalid batch' });
+    try { res.json({ removed: await bookingStore.undoImport(req.params.batchId) }); } catch (e) {
+        console.error('undo import failed:', e);
+        res.status(500).json({ error: 'Undo failed' });
     }
 });
 

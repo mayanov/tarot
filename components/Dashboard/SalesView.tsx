@@ -106,7 +106,7 @@ const SalesView: React.FC = () => {
         return orders.filter((b) => {
             if (serviceFilter !== 'all' && serviceGroup(b) !== serviceFilter) return false;
             if (subFilter !== 'all' && subServiceOf(b) !== subFilter) return false;
-            if (sourceFilter !== 'all' && (b.source === 'manual' ? 'manual' : 'booking') !== sourceFilter) return false;
+            if (sourceFilter !== 'all' && (b.source === 'manual' || b.source === 'import' ? 'manual' : 'booking') !== sourceFilter) return false;
             if (fromTs || toTs) {
                 const ts = b.createdAt ? new Date(b.createdAt).getTime() : NaN;
                 if (!Number.isFinite(ts)) return false;

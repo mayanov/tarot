@@ -1208,7 +1208,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     const unpaid = useMemo(() => {
         const t = toISO(new Date());
         return bookings
-            .filter((b) => b.paymentStatus !== 'paid' && b.status !== 'cancelled' && !(b.date && b.time && b.date < t && b.status === 'done'))
+            // (a past order from the old tracker still marked not paid isn't one to chase from here)
+            .filter((b) => b.paymentStatus !== 'paid' && b.status !== 'cancelled' && b.source !== 'import' && !(b.date && b.time && b.date < t && b.status === 'done'))
             .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
     }, [bookings]);
 
@@ -1865,7 +1866,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             {/* the booking's own record, and its status (to cancel or reopen it) */}
                             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 sm:px-6 py-3">
                                 <p className="text-[12.5px] text-text-subtle tabular-nums">
-                                    {[b.ref && `Ref ${b.ref}`, `booked ${fmtDate(b.createdAt)}`, b.source === 'manual' ? 'added by hand' : 'on the website'].filter(Boolean).join(' · ')}
+                                    {[b.ref && `Ref ${b.ref}`, `booked ${fmtDate(b.createdAt)}`, b.source === 'manual' ? 'added by hand' : b.source === 'import' ? 'from the old tracker' : 'on the website'].filter(Boolean).join(' · ')}
                                 </p>
                                 <StatusControl b={b} />
                             </div>

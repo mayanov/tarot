@@ -53,6 +53,7 @@ export interface Booking extends BookingInput {
   gcalLinked?: boolean;
   price?: string; // explicit price token for manual orders (e.g. "Rp 300000", "$20")
   source?: string; // 'manual' for admin-entered orders (e.g. WhatsApp)
+  importBatch?: string; // an order brought in from the old tracker (source 'import'): which import
   paymentStatus?: 'unpaid' | 'paid'; // reporting: whether the order has been paid
   amountDue?: number | string; // what a paid-online booking cost (Midtrans: rupiah; PayPal: "45.00" dollars)
   waConfirmSentAt?: string; // when the dashboard's WhatsApp confirmation was sent
@@ -292,4 +293,32 @@ export async function getCalendarEvents(start: string, end: string, token?: stri
   });
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
   return (await res.json()).events || [];
+}
+
+// Admin — the old tracker, brought in once (the Import tracker page). The rows go in chunks;
+// the server skips any it already has, so a second try never adds anything twice.
+export interface ImportBatch { id: string; createdAt: string; fileName?: string; count: number; skipped?: number }
+const authHeaders = (token?: string): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});
+export async function importTrackerRows(batchId: string, rows: unknown[], fileName: string, token?: string): Promise<{ added: number; skipped: number }> {
+  const res = await fetch(`${API_BASE}/api/admin/import`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    credentials: 'include',
+    body: JSON.stringify({ batchId, rows, fileName }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.error || `HTTP_${res.status}`);
+  }
+  return await res.json();
+}
+export async function listImports(token?: string): Promise<ImportBatch[]> {
+  const res = await fetch(`${API_BASE}/api/admin/import`, { headers: authHeaders(token), credentials: 'include' });
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
+  return (await res.json()).imports || [];
+}
+export async function undoImport(batchId: string, token?: string): Promise<number> {
+  const res = await fetch(`${API_BASE}/api/admin/import/${encodeURIComponent(batchId)}`, { method: 'DELETE', headers: authHeaders(token), credentials: 'include' });
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
+  return (await res.json()).removed || 0;
 }

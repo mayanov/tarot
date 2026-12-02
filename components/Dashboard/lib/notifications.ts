@@ -53,7 +53,8 @@ export function notesFrom(bookings: Booking[], now: number): Note[] {
     const out: Note[] = [];
     for (const b of bookings) {
         // extra time on a session isn't a booking of its own
-        if (b.extraFor || b.holdOnly) continue;
+        // (nor is a past order brought in from the old tracker: nothing to tell)
+        if (b.extraFor || b.holdOnly || b.source === 'import') continue;
         const created = Date.parse(b.createdAt || '') || 0;
         const fromSite = b.source !== 'manual';
         const paid = b.paymentStatus === 'paid';
@@ -140,7 +141,7 @@ export interface Todo {
 }
 // a paid reading or chat not sent yet, as a to do (null for anything else)
 export function readingTodo(b: Booking, now: number): Todo | null {
-    if (b.extraFor || b.holdOnly || b.status === 'cancelled' || b.status === 'done' || (b.date && b.time)) return null;
+    if (b.extraFor || b.holdOnly || b.source === 'import' || b.status === 'cancelled' || b.status === 'done' || (b.date && b.time)) return null;
     const c = orderClock(b);
     if (c.kind === 'unpaid') return null;
     const name = nameOf(b, 'someone');
@@ -177,7 +178,7 @@ export function todosFrom(bookings: Booking[], now: number): Todo[] {
     for (const b of bookings) {
         const r = readingTodo(b, now);
         if (r) { out.push(r); continue; }
-        if (b.extraFor || b.holdOnly || b.status === 'cancelled' || b.status === 'done' || !(b.date && b.time)) continue;
+        if (b.extraFor || b.holdOnly || b.source === 'import' || b.status === 'cancelled' || b.status === 'done' || !(b.date && b.time)) continue;
         // a session in the next day
         const start = startOf(b);
         if (start > now && start - now <= DAY) out.push({
