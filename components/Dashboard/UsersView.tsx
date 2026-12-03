@@ -152,8 +152,8 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                     if (password) await setAdminPassword(u.email, password);
                 }, password ? (mine ? 'Saved. Use the new password next time.' : `Saved. Tell ${name.trim() || who} the new password.`) : 'Saved');
                 return (
-                    <Dialog size="sm" onClose={close} title={u.name ? `Edit ${u.name}` : 'Edit admin'}
-                        subtitle={<span className="break-all">{u.email}{u.since ? ` · since ${sinceLabel(u.since)}` : ''}</span>}
+                    <Dialog size="sm" onClose={close} eyebrow={mine ? 'Your account' : 'Admin account'} title={<span className="break-all">{u.name || u.email}</span>} label={`Edit ${who}`}
+                        subtitle={<span className="break-all">{[u.name ? u.email : '', u.since ? `since ${sinceLabel(u.since)}` : ''].filter(Boolean).join(' · ') || undefined}</span>}
                         footer={confirmRemove ? (
                             <div className="w-full flex flex-wrap items-center justify-between gap-3">
                                 <span className="text-sm text-text-light">{who} can’t sign in any more.</span>
