@@ -103,6 +103,7 @@ const verifyToken = (req, res, next) => {
     try {
         const verified = jwt.verify(token, JWT_SECRET);
         req.user = verified;
+        userStore.touch(verified.email); // last active (at most every 10 minutes; never waited on)
         next();
     } catch (err) {
         res.status(401).json({ error: 'Invalid or Expired Token' });
@@ -129,6 +130,7 @@ app.post('/api/login', async (req, res) => {
 
         if (isValid) {
             await userStore.clearFailures(email);
+            userStore.touch(email);
             // Generate JWT
             const token = jwt.sign({ email }, JWT_SECRET, { expiresIn: '24h' });
 
@@ -162,7 +164,7 @@ app.post('/api/logout', (req, res) => {
 // Admin User Management (backed by userStore — Firestore in prod, CSV in dev)
 
 app.post('/api/users/add', verifyToken, async (req, res) => {
-    const { email, password } = req.body;
+    const { email, password, name } = req.body;
 
     if (!email || !password) {
         return res.status(400).json({ error: 'Email and password are required' });
@@ -172,7 +174,7 @@ app.post('/api/users/add', verifyToken, async (req, res) => {
     }
 
     try {
-        await userStore.addUser(email.trim(), password);
+        await userStore.addUser(email.trim(), password, typeof name === 'string' ? name : '');
         console.log(`[Server] New admin user added: ${email}`);
         res.json({ success: true });
     } catch (e) {
@@ -188,6 +190,30 @@ app.get('/api/users', verifyToken, async (req, res) => {
     } catch (e) {
         console.error('[Server] List Users Error:', e);
         res.status(500).json({ error: 'Failed to list users' });
+    }
+});
+
+// Every admin with name, since (added) and last active (last dashboard use).
+app.get('/api/users/details', verifyToken, async (req, res) => {
+    try {
+        res.json(await userStore.listUserDetails());
+    } catch (e) {
+        console.error('[Server] List User Details Error:', e);
+        res.status(500).json({ error: 'Failed to list users' });
+    }
+});
+
+// An admin's name (shown in Manage users and in booking history).
+app.post('/api/users/name', verifyToken, async (req, res) => {
+    const { email, name } = req.body || {};
+    if (!email || typeof email !== 'string' || typeof name !== 'string') return res.status(400).json({ error: 'Email and name are required' });
+    try {
+        await userStore.setName(email.trim(), name);
+        res.json({ success: true });
+    } catch (e) {
+        if (e.code === 'NOT_FOUND') return res.status(404).json({ error: 'User not found' });
+        console.error('[Server] Set Name Error:', e);
+        res.status(500).json({ error: 'Failed to save the name' });
     }
 });
 
@@ -1439,6 +1465,17 @@ app.post('/api/admin/backfill-money', verifyToken, async (req, res) => {
     } catch (e) {
         console.error('backfill money failed:', e);
         res.status(500).json({ error: 'Backfill failed' });
+    }
+});
+
+// Admin, one-time: bookings still saved as 'live' (the Live Session, the global call)
+// become a call with market Global; refs stay. { dryRun: true } only counts (the default).
+app.post('/api/admin/live-to-call', verifyToken, async (req, res) => {
+    try {
+        res.json(await bookingStore.liveToCall({ dryRun: req.body?.dryRun !== false, by: adminOf(req) }));
+    } catch (e) {
+        console.error('live to call failed:', e);
+        res.status(500).json({ error: 'Could not run it' });
     }
 });
 

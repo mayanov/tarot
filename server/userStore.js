@@ -88,11 +88,58 @@ export async function userCount() {
   return readCsv().length;
 }
 
-export async function addUser(email, password) {
+export async function addUser(email, password, name = '') {
   if (await getUser(email)) { const err = new Error('User already exists'); err.code = 'EXISTS'; throw err; }
   const passwordHash = hashPassword(password);
-  if (db) { await db.collection(COLLECTION).doc(email).set({ email, passwordHash }); return; }
+  const createdAt = new Date().toISOString();
+  name = cleanName(name);
+  if (db) { await db.collection(COLLECTION).doc(email).set({ email, passwordHash, createdAt, ...(name ? { name } : {}) }); return; }
   const users = readCsv(); users.push({ email, passwordHash }); writeCsv(users);
+  localMeta.set(email, { ...localMeta.get(email), createdAt, ...(name ? { name } : {}) });
+}
+
+// ---- Who each admin is: a name, since when, last active ----
+// name: set in Add an admin / Edit name. createdAt: saved when added; for admins added
+// before it existed, the account's own create time (Firestore keeps one per document).
+// lastActiveAt: any signed-in request (verifyToken), written at most every 10 minutes.
+// Locally (the CSV) these live in memory only.
+const localMeta = new Map();
+export const cleanName = (n) => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+
+/** every admin with their name, since and last active, oldest first */
+export async function listUserDetails() {
+  let rows;
+  if (db) {
+    await ensureSeeded();
+    const snap = await db.collection(COLLECTION).get();
+    rows = snap.docs.map((d) => {
+      const u = d.data();
+      return { email: d.id, name: u.name || '', since: u.createdAt || d.createTime?.toDate?.().toISOString() || null, lastActive: u.lastActiveAt || null };
+    });
+  } else {
+    rows = readCsv().map((u) => { const m = localMeta.get(u.email) || {}; return { email: u.email, name: m.name || '', since: m.createdAt || null, lastActive: m.lastActiveAt || null }; });
+  }
+  return rows.sort((a, b) => String(a.since || '').localeCompare(String(b.since || '')));
+}
+
+export async function setName(email, name) {
+  if (!(await getUser(email))) { const err = new Error('User not found'); err.code = 'NOT_FOUND'; throw err; }
+  name = cleanName(name);
+  if (db) { await db.collection(COLLECTION).doc(email).set({ name }, { merge: true }); return; }
+  localMeta.set(email, { ...localMeta.get(email), name });
+}
+
+// last active: kept per server instance so a busy dashboard writes once per 10 minutes
+export const ACTIVE_EVERY_MS = 10 * 60_000;
+const lastTouched = new Map();
+export async function touch(email, now = Date.now()) {
+  if (!email || now - (lastTouched.get(email) || 0) < ACTIVE_EVERY_MS) return;
+  lastTouched.set(email, now);
+  const lastActiveAt = new Date(now).toISOString();
+  try {
+    if (db) await db.collection(COLLECTION).doc(email).update({ lastActiveAt }); // update: never brings back a removed admin
+    else localMeta.set(email, { ...localMeta.get(email), lastActiveAt });
+  } catch { /* a removed admin or a hiccup: not worth failing the request for */ }
 }
 
 export async function setPassword(email, password) {

@@ -20,7 +20,7 @@ export const RULE_GROUPS: RuleGroup[] = [
             { head: 'Global bookings have 1 hour to pay', body: 'A Global booking (PayPal or a payment link) waits as Pending, its time held. Not paid within an hour of booking, it cancels itself and the time is free again.' },
             { head: 'Indonesian bookings wait for you', body: "An Indonesian booking never cancels itself. It stays Not paid until you mark it paid (or cancel it), so ask on WhatsApp and decide." },
             { head: 'Paid late still counts', body: 'A reading that was cancelled for not being paid comes back as soon as you mark it paid, with its due time counted from then.' },
-            { head: 'Paid confirms it', body: "Marking a Global booking paid confirms it. For a Call, Live Session or Meetup, that's also when the calendar invite (and Meet link) goes to the customer." },
+            { head: 'Paid confirms it', body: "Marking a Global booking paid confirms it. For a Call or Meetup, that's also when the calendar invite (and Meet link) goes to the customer." },
         ],
     },
     {
@@ -36,7 +36,7 @@ export const RULE_GROUPS: RuleGroup[] = [
         title: 'Sessions',
         rules: [
             { head: 'Bookable 11:00 to 19:30 (Jakarta)', body: 'Every 30 minutes, and a session must end by 20:00.' },
-            { head: 'Breathing room after Calls and Live Sessions', body: '15 minutes after each is kept free, so nothing can be booked straight after.' },
+            { head: 'Breathing room after Calls', body: '15 minutes after each is kept free, so nothing can be booked straight after.' },
             { head: 'Travel round a Meetup', body: '1 hour before and 30 minutes after are kept free for getting there and back.' },
             { head: 'Your Google Calendar counts', body: 'Anything that makes you busy in your calendar blocks those times on the site too.' },
             { head: 'Done by itself', body: 'A confirmed session is marked Done 30 minutes after it ends. A Pending one (not paid) is left for you to decide.' },
@@ -47,7 +47,7 @@ export const RULE_GROUPS: RuleGroup[] = [
         title: 'Emails that go out by themselves',
         rules: [
             { head: 'To you', body: 'When something is paid on the site, and when a reading is due soon and not sent yet.' },
-            { head: 'To Global customers', body: 'A reminder the day before a Live Session and an hour before (with the Meet link), and a note if you move or cancel their session.' },
+            { head: 'To Global customers', body: 'A reminder the day before a Call and an hour before (with the Meet link), and a note if you move or cancel their session.' },
             { head: 'Indonesian customers', body: 'Get nothing by email: they’re looked after on WhatsApp, with the buttons in each booking.' },
         ],
     },

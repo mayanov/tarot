@@ -14,6 +14,7 @@ import RevenueView from './RevenueView';
 import OrderRulesView from './OrderRulesView';
 import ImportView from './ImportView';
 import CustomersView from './CustomersView';
+import UsersView from './UsersView';
 import { OPEN_CUSTOMER } from './lib/nav';
 import NotificationsView from './NotificationsView';
 import Dialog, { FIELD, FIELD_LABEL } from './ui/Dialog';
@@ -287,140 +288,12 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
         html.style.fontSize = '90%';
         return () => { html.style.fontSize = prev; };
     }, []);
-    const [showAddUserModal, setShowAddUserModal] = useState(false); // New state for Add User Popup
-    const [userList, setUserList] = useState<string[]>([]);
-    const [isLoadingUsers, setIsLoadingUsers] = useState(false);
-    const [currentUserEmail, setCurrentUserEmail] = useState('');
-    const [newUserEmail, setNewUserEmail] = useState('');
-    const [newUserPassword, setNewUserPassword] = useState('');
-    const [resetUser, setResetUser] = useState<string | null>(null); // email whose password is being reset
-    const [resetPassword, setResetPassword] = useState('');
-    const [resetSaving, setResetSaving] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
     // Helper to show toast
     const showToast = (message: string, type: 'success' | 'error') => {
         setToast({ message, type });
         setTimeout(() => setToast(null), 3000);
-    };
-
-    // Fetch Users when switching to users view
-    useEffect(() => {
-        if (activeView === 'users') {
-            fetchUsers();
-            // Decode current user from token
-            const token = localStorage.getItem('authToken');
-            if (token) {
-                try {
-                    const payload = JSON.parse(atob(token.split('.')[1]));
-                    setCurrentUserEmail(payload.email);
-                } catch (e) {
-                    console.error("Failed to decode token");
-                }
-            }
-        }
-    }, [activeView]);
-
-    const fetchUsers = async () => {
-        setIsLoadingUsers(true);
-        try {
-            const token = localStorage.getItem('authToken');
-            const res = await fetch(`${API_BASE}/api/users`, {
-                cache: 'no-store',
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            if (res.ok) {
-                const users = await res.json();
-                setUserList(users);
-            }
-        } catch (e) {
-            console.error("Failed to fetch users");
-        } finally {
-            setIsLoadingUsers(false);
-        }
-    };
-
-    const handleDeleteUser = async (emailToDelete: string) => {
-        if (!confirm(`Are you sure you want to revoke access for ${emailToDelete}?`)) return;
-
-        try {
-            const token = localStorage.getItem('authToken');
-            const res = await fetch(`${API_BASE}/api/users`, {
-                method: 'DELETE',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({ email: emailToDelete })
-            });
-            const data = await res.json();
-            if (res.ok && data.success) {
-                showToast('User removed successfully.', 'success');
-                // Optimistic update
-                setUserList(prev => prev.filter(email => email !== emailToDelete));
-            } else {
-                showToast(data.error || 'Failed to remove user', 'error');
-            }
-        } catch (e) {
-            showToast('Network error on delete', 'error');
-        }
-    };
-
-    const handleAddUser = async (e: React.FormEvent) => {
-        e.preventDefault();
-        try {
-            const token = localStorage.getItem('authToken');
-            const res = await fetch(`${API_BASE}/api/users/add`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({ email: newUserEmail, password: newUserPassword })
-            });
-            const data = await res.json();
-            if (res.ok && data.success) {
-                showToast('User added successfully!', 'success');
-                setNewUserEmail('');
-                setNewUserPassword('');
-                fetchUsers();
-                setShowAddUserModal(false);
-            } else {
-                showToast(data.error || 'Failed to add user', 'error');
-            }
-        } catch (err) {
-            showToast('Network error occurred', 'error');
-        }
-    };
-
-    const handleResetPassword = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!resetUser) return;
-        if (resetPassword.length < 6) {
-            showToast('Password must be at least 6 characters', 'error');
-            return;
-        }
-        setResetSaving(true);
-        try {
-            const token = localStorage.getItem('authToken');
-            const res = await fetch(`${API_BASE}/api/users/reset-password`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                body: JSON.stringify({ email: resetUser, password: resetPassword })
-            });
-            const data = await res.json();
-            if (res.ok && data.success) {
-                showToast(`Password updated for ${resetUser}`, 'success');
-                setResetUser(null);
-                setResetPassword('');
-            } else {
-                showToast(data.error || 'Failed to reset password', 'error');
-            }
-        } catch (err) {
-            showToast('Network error occurred', 'error');
-        } finally {
-            setResetSaving(false);
-        }
     };
 
     // We do NOT return null here anymore, we render the skeleton structure
@@ -544,113 +417,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                 ) : activeView === 'customers' ? (
                     <CustomersView />
                 ) : activeView === 'users' ? (
-                    /* USER MANAGEMENT VIEW (Full Page) */
-                    <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8">
-                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
-                            <div>
-                                <h1 className="text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Manage users</h1>
-                            </div>
-                            <button
-                                onClick={() => setShowAddUserModal(true)}
-                                className="inline-flex items-center gap-2 rounded-xl bg-lilac text-white px-5 py-3 text-[14px] font-semibold hover:bg-lilac/90 transition-colors"
-                            >
-                                <Plus size={17} />
-                                <span>Add an admin</span>
-                            </button>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-8">
-                            {/* LIST SECTION */}
-                            <div className="space-y-4">
-                                <div className="bg-surface-1 rounded-2xl overflow-hidden">
-                                    <div className="px-5 py-3 border-b border-adm-line flex justify-between items-center">
-                                        <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle">Admins</h3>
-                                        <span className="text-[12.5px] text-text-subtle tabular-nums">{userList.length} {userList.length === 1 ? 'person' : 'people'}</span>
-                                    </div>
-
-                                    <div className="divide-y divide-adm-line">
-                                        {isLoadingUsers ? (
-                                            <div className="p-8 flex justify-center">
-                                                <RefreshCcw className="animate-spin text-lilac" size={24} />
-                                            </div>
-                                        ) : userList.length > 0 ? (
-                                            userList.map((u) => (
-                                                <div key={u} className="flex justify-between items-center px-5 py-3.5 hover:bg-adm-hover transition-colors group">
-                                                    <div className="flex items-center gap-3 min-w-0">
-                                                        <div className="w-9 h-9 shrink-0 rounded-full bg-lilac/12 flex items-center justify-center text-sm font-bold text-lilac">
-                                                            {u.charAt(0).toUpperCase()}
-                                                        </div>
-                                                        <div className="min-w-0">
-                                                            <p className="text-[14px] font-semibold text-text-light truncate">{u}</p>
-                                                            {u === currentUserEmail && <span className="text-[12.5px] text-text-subtle">you</span>}
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="flex items-center gap-1">
-                                                        <button
-                                                            onClick={() => { setResetUser(u); setResetPassword(''); }}
-                                                            className="p-2 text-text-subtle hover:text-lilac hover:bg-lilac/10 rounded-lg transition-all"
-                                                            title={u === currentUserEmail ? 'Change your password' : 'Reset password'}
-                                                        >
-                                                            <KeyRound size={18} />
-                                                        </button>
-                                                        {u !== currentUserEmail && (
-                                                            <button
-                                                                onClick={() => handleDeleteUser(u)}
-                                                                className="p-2 text-text-subtle hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-all"
-                                                                title="Revoke Access"
-                                                            >
-                                                                <Trash2 size={18} />
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            ))
-                                        ) : (
-                                            <EmptyState art="box" title="No admins yet" />
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* ADD USER */}
-                        {showAddUserModal && (
-                            <Dialog size="sm" onClose={() => setShowAddUserModal(false)}
-                                eyebrow="Manage users" title="Add an admin" subtitle="They can sign in to this dashboard with these"
-                                footer={<>
-                                    <button type="button" onClick={() => setShowAddUserModal(false)} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
-                                    <button type="submit" form="add-admin" className="px-5 py-2 rounded-full bg-lilac text-white text-sm font-semibold hover:bg-lilac-dark transition-colors">Add admin</button>
-                                </>}>
-                                <form id="add-admin" onSubmit={handleAddUser} className="px-5 sm:px-6 py-5 space-y-4">
-                                    <div>
-                                        <label htmlFor="add-admin-email" className={FIELD_LABEL}>Email</label>
-                                        <input id="add-admin-email" type="email" required autoFocus value={newUserEmail} onChange={(e) => setNewUserEmail(e.target.value)} className={FIELD} placeholder="name@example.com" />
-                                    </div>
-                                    <div>
-                                        <label htmlFor="add-admin-pw" className={FIELD_LABEL}>Password</label>
-                                        <input id="add-admin-pw" type="text" required value={newUserPassword} onChange={(e) => setNewUserPassword(e.target.value)} className={FIELD} placeholder="At least 6 characters" />
-                                    </div>
-                                </form>
-                            </Dialog>
-                        )}
-
-                        {/* RESET PASSWORD */}
-                        {resetUser && (
-                            <Dialog size="sm" onClose={() => { setResetUser(null); setResetPassword(''); }}
-                                eyebrow="Manage users" title={resetUser === currentUserEmail ? 'Change your password' : 'Reset password'}
-                                subtitle={<span className="break-all">{resetUser}</span>}
-                                footer={<>
-                                    <button type="button" onClick={() => { setResetUser(null); setResetPassword(''); }} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
-                                    <button type="submit" form="reset-pw" disabled={resetSaving} className="px-5 py-2 rounded-full bg-lilac text-white text-sm font-semibold hover:bg-lilac-dark transition-colors disabled:opacity-50">{resetSaving ? 'Saving…' : 'Save password'}</button>
-                                </>}>
-                                <form id="reset-pw" onSubmit={handleResetPassword} className="px-5 sm:px-6 py-5">
-                                    <label htmlFor="reset-pw-input" className={FIELD_LABEL}>New password</label>
-                                    <input id="reset-pw-input" type="text" required autoFocus value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} className={FIELD} placeholder="At least 6 characters" />
-                                </form>
-                            </Dialog>
-                        )}
-                    </div>
+                    <UsersView showToast={showToast} />
                 ) : isLoading ? (
                     <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8">
                         <LoaderCard />

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { getBookingHistory, Booking, HistoryEntry } from '../../services/booking';
+import { adminNames } from '../../services/adminUsers';
 
 // A booking's history, at the bottom of its popup (the "Booking history" board): one quiet
 // line with the last change; tapped, it unfolds right there, newest first, the last 3 and
@@ -17,8 +18,12 @@ const myEmail = (): string => {
     } catch { return ''; }
 };
 const isAdmin = (by: string) => by.includes('@') || by === 'admin';
+// the names set in Manage users (email → name); the start of the email until there is one
+let NAMES = new Map<string, string>();
 const adminName = (by: string, me: string) => {
     if (by.toLowerCase() === me) return 'you';
+    const named = NAMES.get(by.toLowerCase());
+    if (named) return named;
     const local = by.split('@')[0] || by;
     return local.charAt(0).toUpperCase() + local.slice(1);
 };
@@ -115,6 +120,10 @@ function describe(e: HistoryEntry, i: number): Row {
         case 'session over':
             title = 'Marked done (session over)';
             break;
+        case 'set as a call':
+            title = 'Now saved as a Call';
+            detail.push('Live Session → Call');
+            break;
         case 'payment tried again':
             title = 'Payment tried again';
             moneyLine();
@@ -144,6 +153,8 @@ export const BookingHistory: React.FC<{ b: Booking }> = ({ b }) => {
     const [open, setOpen] = useState(false);
     const [all, setAll] = useState(false);
     const me = useMemo(myEmail, []);
+    const [, setNamesRead] = useState(0);
+    useEffect(() => { let live = true; adminNames().then((m) => { NAMES = m; if (live) setNamesRead((n) => n + 1); }); return () => { live = false; }; }, []);
     // read again when the booking itself changes (an edit made in this popup)
     const version = JSON.stringify([b.id, b.status, b.paymentStatus, b.price, b.amount, b.date, b.time, b.durationMin, b.name, b.contact, b.adminNote, b.deposit]);
     useEffect(() => {

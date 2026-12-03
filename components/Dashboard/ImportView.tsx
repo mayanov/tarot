@@ -6,7 +6,7 @@ import Dialog from './ui/Dialog';
 import { fmtIDR, fmtDate } from './lib/format';
 import { colorFor } from './lib/serviceColor';
 import { checkTracker, rowList, TrackerError, type TrackerCheck } from './lib/trackerImport';
-import { importTrackerRows, listImports, undoImport, backfillMoney, BOOKINGS_CHANGED, type ImportBatch, type MoneyBackfill } from '../../services/booking';
+import { importTrackerRows, listImports, undoImport, backfillMoney, liveToCall, BOOKINGS_CHANGED, type ImportBatch, type MoneyBackfill, type LiveToCall } from '../../services/booking';
 
 // Import tracker: the old Google Sheet tracker brought in once. Three steps, the same as
 // the design: choose the file (nothing is sent), check what it holds (read here, in the
@@ -54,6 +54,47 @@ const MoneyFields: React.FC = () => {
                 {r?.dryRun && r.wouldFill > 0 && r.unparseable.length === 0 && (
                     <Button size="sm" disabled={busy} onClick={() => run(false)}>Fill in {n(r.wouldFill)}</Button>
                 )}
+            </div>
+        </section>
+    );
+};
+
+// One-time: the Live Session is the global call. Older bookings still saved as a Live
+// Session become a Call (Global), keeping their number (L-…) and the name the customer
+// booked under. Check first (only counts), then Change.
+const LiveAsCall: React.FC = () => {
+    const [r, setR] = useState<LiveToCall | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState('');
+    const run = async (dryRun: boolean) => {
+        setBusy(true); setErr('');
+        try {
+            setR(await liveToCall(dryRun, token()));
+            if (!dryRun) window.dispatchEvent(new Event(BOOKINGS_CHANGED));
+        } catch { setErr('Could not run it. Try again.'); }
+        setBusy(false);
+    };
+    return (
+        <section className="rounded-2xl bg-surface-1 p-4 sm:p-6">
+            <h2 className={H2}>Live Session → Call (once)</h2>
+            <p className="mt-2 text-[13px] leading-relaxed text-text-subtle">A Live Session is a Call for a Global customer. Older ones are still saved as a Live Session; this makes them Calls like the rest. Their numbers stay, and the website still says Live Session.</p>
+            {r && (
+                <div className="mt-3 text-[14px] leading-relaxed text-text-light" aria-live="polite">
+                    {r.dryRun
+                        ? (r.found ? <p><b>{r.found}</b> {r.found === 1 ? 'booking is' : 'bookings are'} still saved as a Live Session.</p> : <p className="text-sage font-semibold">Nothing to change: every one is a Call already.</p>)
+                        : <p className="text-sage font-semibold">Done: {r.changed} {r.changed === 1 ? 'booking is' : 'bookings are'} now a Call.</p>}
+                    {r.dryRun && r.sample.length > 0 && (
+                        <ul className="mt-2 text-[12.5px] text-text-subtle">
+                            {r.sample.map((b) => <li key={b.id}>{[b.ref || b.id, b.name, b.date].filter(Boolean).join(' · ')}</li>)}
+                            {r.found > r.sample.length && <li>and {r.found - r.sample.length} more</li>}
+                        </ul>
+                    )}
+                </div>
+            )}
+            {err && <p className="mt-2 text-[13px] due-late-text">{err}</p>}
+            <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => run(true)}>{busy ? 'Checking…' : 'Check'}</Button>
+                {r?.dryRun && r.found > 0 && <Button size="sm" disabled={busy} onClick={() => run(false)}>Change {r.found} to Call</Button>}
             </div>
         </section>
     );
@@ -184,6 +225,7 @@ const ImportView: React.FC<{ onCustomers?: () => void }> = ({ onCustomers }) => 
                 </section>
 
                 <MoneyFields />
+                <LiveAsCall />
             </div>
 
             {file && c && (
