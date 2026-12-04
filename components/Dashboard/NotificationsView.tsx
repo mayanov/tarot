@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import EmptyState from './ui/EmptyState';
-import { CheckCheck, Sparkles, Wallet, XCircle, RefreshCcw, X, Clock, AlertCircle, CalendarClock, CheckCircle2 } from 'lucide-react';
+import { CheckCheck, Sparkles, Wallet, XCircle, RefreshCcw, X, Clock, AlertCircle, CalendarClock, CheckCircle2, DatabaseBackup } from 'lucide-react';
 import BookingsView from './BookingsView';
 import TodoCard from './TodoCard';
 import { BOOKINGS_CHANGED, type Booking } from '../../services/booking';
@@ -39,17 +39,20 @@ const ago = (t: number, now: number) => {
     return clock(t);
 };
 
+/** the backup reminder (the "Backup" board): shown when the last one is two weeks old */
+export interface BackupNote { days: number | null; busy: boolean; onDownload: () => void }
+
 const NotificationsView: React.FC<{
     bookings: Booking[]; notes: Note[]; now: number; seenAt: number; loading: boolean; refreshing: boolean;
-    onRefresh: () => void; onMarkAll: () => void; onClose: () => void;
-}> = ({ bookings, notes, now, seenAt, loading, refreshing, onRefresh, onMarkAll, onClose }) => {
+    onRefresh: () => void; onMarkAll: () => void; onClose: () => void; backup?: BackupNote | null;
+}> = ({ bookings, notes, now, seenAt, loading, refreshing, onRefresh, onMarkAll, onClose, backup }) => {
     const [openId, setOpenId] = useState<string | null>(null);
     const [ticked, setTicked] = useState<Set<string>>(new Set()); // marked done, on its way out
     const [err, setErr] = useState('');
     const todos = useMemo(() => todosFrom(bookings, now), [bookings, now]);
     // a to do card is new when the reminder for it hasn't been seen yet
     const freshIds = useMemo(() => new Set(notes.filter((n) => REMINDER.includes(n.kind) && n.at > seenAt).map((n) => n.bookingId)), [notes, seenAt]);
-    const unread = notes.filter((n) => n.at > seenAt).length;
+    const unread = notes.filter((n) => n.at > seenAt).length + (backup ? 1 : 0);
     const days = useMemo(() => {
         const out: { heading: string; items: Note[] }[] = [];
         const inTodo = new Set(todos.map((t) => t.b.id));
@@ -146,6 +149,20 @@ const NotificationsView: React.FC<{
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto bg-bg-deep/60" data-lenis-prevent>
+                {/* one quiet line: time for a backup (gone once it's downloaded) */}
+                {backup && (
+                    <div className="flex items-center gap-3 px-4 py-3.5 bg-surface-1 border-b border-adm-line">
+                        <span className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-lilac bg-lilac/12"><DatabaseBackup size={16} /></span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block text-[14px] font-semibold text-text-light">Time for a backup</span>
+                            <span className="block text-[12.5px] text-text-subtle">{backup.days === null ? 'No backup yet' : `Last one ${backup.days === 1 ? 'yesterday' : `${backup.days} days ago`}`}</span>
+                        </span>
+                        <button type="button" onClick={backup.onDownload} disabled={backup.busy}
+                            className="shrink-0 px-3 py-1.5 rounded-lg text-[14px] font-semibold text-lilac hover:bg-lilac/10 transition-colors disabled:opacity-60">
+                            {backup.busy ? 'Preparing…' : 'Download'}
+                        </button>
+                    </div>
+                )}
                 {loading ? <p className="px-4 py-10 text-center text-sm text-text-subtle">Loading…</p> : <>
                     <section className="px-3 pt-4 pb-4">
                         <div className="px-1 pb-2.5 flex items-baseline justify-between">

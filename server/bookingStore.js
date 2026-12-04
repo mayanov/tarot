@@ -1175,3 +1175,20 @@ export async function liveToCall({ dryRun = true, by = 'admin' } = {}) {
   report.changed = found.length;
   return report;
 }
+
+// ---- the Backup page ----
+/** every change ever noted, oldest first (for the backup file) */
+export async function getAllHistory() {
+  const rows = db ? (await db.collection(HISTORY).get()).docs.map((d) => d.data()) : (() => { try { return readHistory(); } catch { return []; } })();
+  return rows.sort((x, y) => (x.at || '').localeCompare(y.at || ''));
+}
+/** how many bookings and noted changes there are (Firestore counts them without reading each) */
+export async function counts() {
+  if (db) {
+    const [b, h] = await Promise.all([db.collection(COLLECTION).count().get(), db.collection(HISTORY).count().get()]);
+    return { bookings: b.data().count, history: h.data().count };
+  }
+  let history = 0;
+  try { history = readHistory().length; } catch { /* none yet */ }
+  return { bookings: readAll().length, history };
+}

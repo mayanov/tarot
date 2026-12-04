@@ -3,7 +3,7 @@ import EmptyState from './ui/EmptyState';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
-import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell, BookOpen, FileUp } from 'lucide-react';
+import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell, BookOpen, FileUp, DatabaseBackup } from 'lucide-react';
 import { getMockAnalyticsData, DailyVisit, UserLocation, UserDevice, AnalyticsSummary, ServicePerformance, WhatsAppClicks, FormFunnels, Journey } from '../../services/mockAnalytics';
 import { FaWhatsapp } from 'react-icons/fa';
 import { initGoogleAPI, loginToGoogle, fetchGA4Data, resetAnalytics, undoAnalyticsReset } from '../../services/ga4';
@@ -15,6 +15,8 @@ import OrderRulesView from './OrderRulesView';
 import ImportView from './ImportView';
 import CustomersView from './CustomersView';
 import UsersView from './UsersView';
+import BackupView from './BackupView';
+import { backupStatus, backupDue, daysSince, download, BACKUP_DONE, type LastBackup } from '../../services/backup';
 import { OPEN_CUSTOMER } from './lib/nav';
 import NotificationsView from './NotificationsView';
 import Dialog, { FIELD, FIELD_LABEL } from './ui/Dialog';
@@ -36,7 +38,7 @@ interface AnalyticsDashboardProps {
 
 // Sidebar nav, grouped by purpose and ordered most-used first (day-to-day
 // operations → money → insights → admin). Data-driven so it stays tidy.
-type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events' | 'rules' | 'import';
+type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events' | 'rules' | 'import' | 'backup';
 // Grouped by the job each page is for, each group with its own colour (lib/sections):
 // the day's work first, then money, people, the website, admin. A hover hint says what
 // each page is for.
@@ -61,6 +63,7 @@ const NAV_GROUPS: { label: string; tone: Tone; items: { id: View; name: string; 
         { id: 'rules', name: 'Order rules', hint: 'What happens to bookings by itself', icon: BookOpen },
         { id: 'users', name: 'Manage users', hint: 'Who can sign in here', icon: Users },
         { id: 'import', name: 'Import tracker', hint: 'Bring in your old tracker, once', icon: FileUp },
+        { id: 'backup', name: 'Backup', hint: 'Your own copy of everything', icon: DatabaseBackup },
     ] },
 ];
 
@@ -142,6 +145,25 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
         return () => { window.clearInterval(t); window.removeEventListener(BOOKINGS_CHANGED, loadNotes); };
     }, [loadNotes]);
     const notes = React.useMemo(() => notesFrom(allBookings, notesNow), [allBookings, notesNow]);
+    // the backup reminder: one line in the bell when the last backup is two weeks old
+    const [lastBackup, setLastBackup] = useState<LastBackup | null | undefined>(undefined);
+    const [backupBusy, setBackupBusy] = useState(false);
+    useEffect(() => {
+        const read = () => backupStatus().then((s) => setLastBackup(s.last)).catch(() => { /* the next try is in 30 min */ });
+        read();
+        const t = window.setInterval(read, 30 * 60_000);
+        window.addEventListener(BACKUP_DONE, read);
+        return () => { window.clearInterval(t); window.removeEventListener(BACKUP_DONE, read); };
+    }, []);
+    const backupNote = lastBackup !== undefined && backupDue(lastBackup, notesNow) ? {
+        days: daysSince(lastBackup, notesNow), busy: backupBusy,
+        onDownload: async () => {
+            setBackupBusy(true);
+            try { await download('backup'); showToast('Backup downloaded. Keep it in Google Drive.', 'success'); }
+            catch (e) { showToast(e instanceof Error ? e.message : 'Download failed. Try again.', 'error'); }
+            setBackupBusy(false);
+        },
+    } : null;
     const [notesOpen, setNotesOpen] = useState(false);
     const onNotesPage = notesOpen;
     useEffect(() => {
@@ -160,7 +182,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
         markSeen(now);
         setSeenAt(now);
     }, [onNotesPage, notes]);
-    const unreadNotes = onNotesPage ? 0 : notes.filter((n) => n.at > seenAt).length;
+    const unreadNotes = onNotesPage ? 0 : notes.filter((n) => n.at > seenAt).length + (backupNote ? 1 : 0);
     const badge = unreadNotes > 9 ? '9+' : String(unreadNotes);
     // the menu's counts: readings to send (Today) and bookings not paid yet (Payments)
     const menuCounts = React.useMemo(() => {
@@ -392,7 +414,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                 <div className="fixed inset-0 z-[60] bg-black/20 lg:bg-transparent" onClick={() => setNotesOpen(false)} aria-hidden />
                 <div role="dialog" aria-label="Notifications"
                     className="fixed z-[61] inset-x-0 top-14 bottom-0 lg:inset-auto lg:top-3 lg:left-[15.5rem] lg:w-[420px] lg:max-h-[calc(100vh-1.5rem)] lg:h-[640px] bg-surface-1 lg:border lg:border-adm-line lg:rounded-2xl shadow-2xl overflow-hidden animate-[fade-up_0.2s_ease-out]">
-                    <NotificationsView bookings={allBookings} notes={notes} now={notesNow} seenAt={pageSeenAt} loading={notesLoading} refreshing={notesRefreshing}
+                    <NotificationsView backup={backupNote} bookings={allBookings} notes={notes} now={notesNow} seenAt={pageSeenAt} loading={notesLoading} refreshing={notesRefreshing}
                         onRefresh={loadNotes} onMarkAll={() => setPageSeenAt(Date.now())} onClose={() => setNotesOpen(false)} />
                 </div>
             </>}
@@ -418,6 +440,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     <CustomersView />
                 ) : activeView === 'users' ? (
                     <UsersView showToast={showToast} />
+                ) : activeView === 'backup' ? (
+                    <BackupView showToast={showToast} />
                 ) : isLoading ? (
                     <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8">
                         <LoaderCard />

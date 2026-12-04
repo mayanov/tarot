@@ -60,3 +60,17 @@ export async function setAnalyticsSince(date) {
   await write({ analyticsSince: date || null });
   return date || null;
 }
+
+// Backup (the admin's Backup page): every setting, as saved, for the backup file
+export async function getAll() {
+  return read();
+}
+// when the last backup was downloaded, and by whom: { at, by } or null
+export async function getLastBackup() {
+  return (await read()).lastBackup || null;
+}
+export async function setLastBackup(by) {
+  const lastBackup = { at: new Date().toISOString(), by: String(by || 'admin').slice(0, 120) };
+  await write({ lastBackup });
+  return lastBackup;
+}

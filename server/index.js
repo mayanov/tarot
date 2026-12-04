@@ -18,6 +18,7 @@ import * as xendit from './xendit.js';
 import * as mayar from './mayar.js';
 import * as mailer from './mailer.js';
 import * as notices from './notices.js';
+import { moneyFrom } from './money.js';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import cookieParser from 'cookie-parser';
@@ -1559,6 +1560,79 @@ app.post('/api/admin/import', verifyToken, async (req, res) => {
         res.status(500).json({ error: 'Import failed' });
     }
 });
+// Admin: Backup (the dashboard's Backup page). One file with everything to put the site
+// back if it ever had to be (bookings with the tracker's, their history, events, settings,
+// the admins' names and emails: never a password, its hash or a key), and the bookings
+// alone as a spreadsheet. Downloading the backup notes when and by whom, for the page and
+// the bell's two-week reminder. Nothing here changes a booking.
+app.get('/api/admin/backup/status', verifyToken, async (req, res) => {
+    try {
+        const last = await settingsStore.getLastBackup();
+        if (req.query.counts !== '1') return res.json({ last });
+        const [c, events, admins] = await Promise.all([bookingStore.counts(), eventStore.listEvents(), userStore.listUserDetails()]);
+        res.json({ last, counts: { ...c, events: events.length, admins: admins.length } });
+    } catch (e) {
+        console.error('backup status failed:', e);
+        res.status(500).json({ error: 'Failed to load' });
+    }
+});
+const jakartaDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+app.get('/api/admin/backup', verifyToken, async (req, res) => {
+    try {
+        const [bookings, history, events, settings, admins] = await Promise.all([
+            bookingStore.getAllBookings(), bookingStore.getAllHistory(), eventStore.listEvents(),
+            settingsStore.getAll(), userStore.listUserDetails(),
+        ]);
+        const { lastBackup: _l, ...keep } = settings || {};
+        const file = {
+            kind: 'mayanov-backup', version: 1, exportedAt: new Date().toISOString(), by: adminOf(req),
+            counts: { bookings: bookings.length, history: history.length, events: events.length, admins: admins.length },
+            bookings, history, events, settings: keep,
+            admins: admins.map((a) => ({ email: a.email, name: a.name || '', since: a.since || null })),
+        };
+        await settingsStore.setLastBackup(adminOf(req));
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="mayanov-backup-${jakartaDay()}.json"`);
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(JSON.stringify(file, null, 1));
+    } catch (e) {
+        console.error('backup failed:', e);
+        res.status(500).json({ error: 'Backup failed' });
+    }
+});
+// the bookings, one row each, for Google Sheets (a plain number for the amount, so it adds up)
+const csvCell = (v) => {
+    const s = v === null || v === undefined ? '' : String(v);
+    // (a leading = + - @ would be read as a formula by a spreadsheet)
+    const safe = /^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? `'${s}` : s;
+    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+const STATUS_WORD = { pending: 'Waiting', awaiting_payment: 'Waiting for payment', confirmed: 'Confirmed', done: 'Done', cancelled: 'Cancelled' };
+app.get('/api/admin/backup/bookings.csv', verifyToken, async (req, res) => {
+    try {
+        const rows = await bookingStore.getAllBookings();
+        const head = ['Ref', 'Booked on', 'Session date', 'Time', 'Name', 'Contact', 'Service', 'Market', 'Amount', 'Currency', 'Payment', 'Status', 'Came in by', 'Note'];
+        const day = (iso) => (iso ? String(iso).slice(0, 10) : '');
+        const lines = rows.map((b) => {
+            const m = moneyFrom(b);
+            return [
+                b.ref || '', day(b.createdAt), b.date || '', b.time || '', b.name || '', b.contact || b.email || '',
+                b.serviceName || b.serviceId || '', b.market || '', m ? m.amount : '', m ? m.currency : '',
+                b.paymentStatus === 'paid' ? 'Paid' : 'Not paid', STATUS_WORD[b.status] || b.status || '',
+                b.source === 'import' ? 'Old tracker' : b.source === 'manual' ? 'Added by hand' : 'Website',
+                String(b.question || '').replace(/\s+/g, ' ').slice(0, 500),
+            ].map(csvCell).join(',');
+        });
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="mayanov-bookings-${jakartaDay()}.csv"`);
+        res.setHeader('Cache-Control', 'no-store');
+        res.send('﻿' + [head.join(','), ...lines].join('\r\n'));
+    } catch (e) {
+        console.error('bookings csv failed:', e);
+        res.status(500).json({ error: 'Download failed' });
+    }
+});
+
 app.get('/api/admin/import', verifyToken, async (req, res) => {
     try { res.json({ imports: await bookingStore.listImports() }); } catch (e) {
         console.error('list imports failed:', e);
