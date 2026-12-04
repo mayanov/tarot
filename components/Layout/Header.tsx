@@ -105,7 +105,7 @@ const LINE_STEP = 60;
 // card (a short name for the phone chips); picking one opens the booking form on it.
 type MenuService = { id: string; name: string; short: string; price: string; mark: 'constellation' | 'star' | 'sparkle' | 'crescent' };
 const MENU_SERVICES_ID: MenuService[] = [
-  { id: 'special', name: 'Edisi Spesial', short: 'Edisi Spesial', price: 'Rp 250K', mark: 'constellation' },
+  { id: 'newyear', name: 'New Year Reading 2027', short: 'New Year Reading', price: 'Rp 250K', mark: 'constellation' },
   { id: 'chat', name: 'Konsultasi via Chat', short: 'Chat', price: 'Rp 140K', mark: 'star' },
   { id: 'call', name: 'Panggilan Suara & Video', short: 'Call / Video', price: 'Rp 220K', mark: 'sparkle' },
   { id: 'meetup', name: 'Sesi Tatap Muka', short: 'Tatap Muka', price: 'Rp 450K', mark: 'crescent' },
@@ -258,7 +258,7 @@ const Header: React.FC<HeaderProps> = ({ isIndonesian = false, onSwitchRegion, p
       name: isIndonesian ? 'Layanan' : 'Services',
       id: 'services',
       children: isIndonesian ? [
-        { name: 'Edisi Spesial', id: 'service-special' },
+        { name: 'New Year Reading', id: 'service-newyear' },
         { name: 'Chat', id: 'service-chat' },
         { name: 'Call/Video Call', id: 'service-call' },
         { name: 'Meetup', id: 'service-meetup' }

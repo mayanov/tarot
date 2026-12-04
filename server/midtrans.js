@@ -26,7 +26,7 @@ export const SERVICES = {
     chat: { name: 'Konsultasi via Chat', scheduled: false, packages: { '1 Pertanyaan': [140000, 0], '3 Pertanyaan': [315000, 0] } },
     call: { name: 'Panggilan Suara & Video', scheduled: true, packages: { '30 Menit': [220000, 30], '60 Menit': [360000, 60] } },
     meetup: { name: 'Sesi Tatap Muka', scheduled: true, packages: { '1 Jam': [450000, 60], '2 Jam': [810000, 120], '3 Jam': [1170000, 180] } },
-    special: { name: 'Edisi Spesial', scheduled: false, packages: { '': [250000, 0] } },
+    newyear: { name: 'New Year Reading 2027', scheduled: false, packages: { '': [250000, 0] } },
 };
 
 /** price and length for a service + package, or null if there's no such thing */

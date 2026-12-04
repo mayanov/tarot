@@ -147,7 +147,7 @@ const PAYPAL_IN_FORM = new Set(['3card', '5card', 'live']);
 // Each service wears its pricelist card's colour and mark, so the picker ties back to
 // the cards the visitor just saw.
 const SERVICE_LOOK: Record<string, { accent: string; mark: 'constellation' | 'star' | 'sparkle' | 'crescent' | 'sun' }> = {
-  special: { accent: '#22396F', mark: 'constellation' },
+  newyear: { accent: '#22396F', mark: 'constellation' },
   chat: { accent: '#39234E', mark: 'star' },
   call: { accent: '#CB3B5F', mark: 'sparkle' },
   meetup: { accent: '#F76949', mark: 'crescent' },
@@ -230,7 +230,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
         { id: 'chat', name: 'Konsultasi via Chat', meta: 'WhatsApp · per pertanyaan', desc: 'Tanya-jawab santai lewat WhatsApp, dijawab dalam bentuk teks. Fleksibel untuk pertanyaan spesifik.', scheduled: false, packages: ['1 Pertanyaan · Rp 140K', '3 Pertanyaan · Rp 315K'] },
         { id: 'call', name: 'Panggilan Suara & Video', meta: 'Real-time · pilih durasi', desc: 'Ngobrol langsung via suara atau video. Lebih interaktif, tanya sepuasnya selama durasi.', scheduled: true, packages: ['30 Menit · Rp 220K', '60 Menit · Rp 360K'] },
         { id: 'meetup', name: 'Sesi Tatap Muka', meta: 'Jakarta Selatan', desc: 'Ketemu langsung di Jakarta Selatan — pengalaman paling personal dan mendalam.', scheduled: true, packages: ['1 Jam · Rp 450K', '2 Jam · Rp 810K', '3 Jam · Rp 1,17JT'] },
-        { id: 'special', name: 'Edisi Spesial', meta: 'Bacaan tematik (PDF)', desc: 'Bacaan tematik khusus (mis. New Year Reading 2027), dikirim rapi dalam bentuk PDF.', scheduled: false, price: 'Rp 250K' },
+        { id: 'newyear', name: 'New Year Reading 2027', meta: 'Bacaan tahun baru (PDF)', desc: 'Siap hadapi tahun depan: gambaran 2027, karier, keuangan & cinta, dikirim rapi dalam bentuk PDF.', scheduled: false, price: 'Rp 250K' },
       ]
     : [
         { id: '3card', name: '3-Card Spread', meta: 'Email · within 24h', desc: 'A focused three-card reading for a clear question, delivered by email within 24 hours.', scheduled: false, price: '$12' },

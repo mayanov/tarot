@@ -714,7 +714,7 @@ const TarotFan: React.FC<{ groups: any[]; isIndonesian: boolean }> = ({ groups, 
 // works for both markets). Unmapped categories (e.g. Call, with 30/60 options) open
 // the booking modal on its service picker.
 const BOOKING_MAP: Record<string, string> = {
-    'Edisi Spesial': 'special',
+    'New Year Reading 2027': 'newyear',
     'Konsultasi via Chat': 'chat',
     'Panggilan Suara & Video': 'call',
     'Sesi Tatap Muka': 'meetup',
@@ -797,8 +797,8 @@ const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
     const groups = isIndonesian
         ? [
             {
-                id: 'service-special', theme: 0, numeral: 'I', type: 'Edisi Spesial', tags: ['PDF', 'Musiman'], seasonal: true,
-                blurb: 'Bacaan tematik musiman, dikirim sebagai PDF.',
+                id: 'service-newyear', theme: 0, numeral: 'I', type: 'New Year Reading 2027', tags: ['PDF', 'Musiman'], seasonal: true,
+                blurb: 'Bacaan tahun baru, dikirim sebagai PDF.',
                 points: ['Gambaran umum sesuai momennya', 'Karier & keuangan, hingga percintaan', 'Saran strategis yang bisa dijalankan', 'PDF via WhatsApp, 2 hari kerja'],
                 steps: ['Klik “Pesan Sesi”, isi nama, tanggal lahir & nomor WhatsApp', 'Bayar lewat QRIS atau transfer, lalu kirim buktinya via WhatsApp', 'Bacaanmu dikirim sebagai PDF via WhatsApp, maks. 2 hari kerja'],
                 priceLabel: 'Rp 250K',

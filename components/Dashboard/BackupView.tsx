@@ -38,53 +38,60 @@ const BackupView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     const days = daysSince(last);
     const by = last ? names.get(last.by.toLowerCase()) || last.by : '';
     const c = status?.counts;
-    const rows: [string, string][] = c ? [
-        ['Bookings and orders', n(c.bookings)],
-        ['Booking history', `${n(c.history)} change${c.history === 1 ? '' : 's'}`],
-        ['Events', n(c.events)],
-        ['Settings', 'included'],
-        ['Admins', 'names and emails, no passwords'],
+    // what a backup holds: big figure, what it is, a word on it
+    const tiles: [string, string, string][] = c ? [
+        [n(c.bookings), 'Bookings and orders', 'every one, with its payment'],
+        [n(c.history), 'Booking history', `change${c.history === 1 ? '' : 's'} noted`],
+        [n(c.events), 'Events', 'on the website'],
+        ['✓', 'Settings', 'included'],
+        [n(c.admins), 'Admins', 'names and emails, no passwords'],
     ] : [];
 
     return (
-        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8">
-            <div className="max-w-[40rem] rounded-2xl bg-surface-1 px-6 py-7 sm:px-9 sm:py-8">
+        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 pb-16">
+            <div>
                 <h1 className="text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Backup</h1>
-                <p className="mt-2 text-[15px] text-text-subtle">
+                <p className="mt-1 text-[15px] text-text-subtle">
                     {!status && !failed ? 'Last backup: …'
                         : failed ? 'Couldn’t load when the last backup was.'
                         : last ? <>Last backup: <b className="text-text-light font-semibold">{fmtDay(last.at)}</b> · {daysWord(days!)}{by && <> · by {by}</>}</>
                         : 'No backup yet.'}
                 </p>
+            </div>
 
-                <div className="mt-7 flex flex-col sm:flex-row gap-3">
+            <div className="grid gap-4 md:grid-cols-2">
+                <section className="rounded-2xl bg-surface-1 p-5 sm:p-6 flex flex-col">
+                    <h2 className="text-[18px] font-bold text-text-light">Download backup</h2>
+                    <p className="mt-1 flex-1 text-[14px] leading-relaxed text-text-subtle">One file with everything below. Keep it in Google Drive; the bell reminds you every two weeks.</p>
                     <button type="button" onClick={() => get('backup')} disabled={!!busy}
-                        className="rounded-xl bg-lilac text-white px-6 py-3.5 text-[15px] font-semibold hover:bg-lilac/90 transition-colors disabled:opacity-60">
+                        className="mt-5 self-start rounded-xl bg-lilac text-white px-6 py-3 text-[15px] font-semibold hover:bg-lilac/90 transition-colors disabled:opacity-60">
                         {busy === 'backup' ? 'Preparing…' : 'Download backup'}
                     </button>
+                </section>
+                <section className="rounded-2xl bg-surface-1 p-5 sm:p-6 flex flex-col">
+                    <h2 className="text-[18px] font-bold text-text-light">Bookings for Google Sheets</h2>
+                    <p className="mt-1 flex-1 text-[14px] leading-relaxed text-text-subtle">Just your bookings, one per row, to look through or sort in Google Sheets. Not a backup.</p>
                     <button type="button" onClick={() => get('sheet')} disabled={!!busy}
-                        className="rounded-xl border border-adm-line-2 bg-surface-1 px-5 py-3.5 text-[15px] font-semibold text-text-light hover:bg-adm-hover transition-colors disabled:opacity-60">
-                        {busy === 'sheet' ? 'Preparing…' : 'Bookings for Google Sheets'}
+                        className="mt-5 self-start rounded-xl border border-adm-line-2 bg-surface-1 px-5 py-3 text-[15px] font-semibold text-text-light hover:bg-adm-hover transition-colors disabled:opacity-60">
+                        {busy === 'sheet' ? 'Preparing…' : 'Download for Sheets'}
                     </button>
-                </div>
-                <p className="mt-3.5 text-[14px] leading-relaxed text-text-subtle">
-                    Backup: one file with everything, keep it in Google Drive. Google Sheets: just a list of your bookings to look through, not a backup.
-                </p>
-
-                <div className="mt-7 rounded-xl bg-adm-hover px-5 py-1.5">
-                    <div className="pt-2.5 pb-0.5 text-[14px] font-semibold text-text-subtle">What’s in it</div>
-                    {!c ? (failed ? <p className="py-3 text-sm text-text-subtle">—</p> : <div className="py-3"><InlineLoader /></div>) : (
-                        <dl className="divide-y divide-adm-line">
-                            {rows.map(([k, v]) => (
-                                <div key={k} className="flex items-baseline justify-between gap-4 py-2.5 text-[15px]">
-                                    <dt className="text-text-subtle">{k}</dt>
-                                    <dd className="text-right text-text-light tabular-nums">{v}</dd>
-                                </div>
-                            ))}
-                        </dl>
-                    )}
-                </div>
+                </section>
             </div>
+
+            <section className="rounded-2xl bg-surface-1 p-5 sm:p-6">
+                <h2 className="text-[18px] font-bold text-text-light">What’s in a backup</h2>
+                {!c ? (failed ? <p className="pt-3 text-sm text-text-subtle">—</p> : <div className="pt-4"><InlineLoader /></div>) : (
+                    <dl className="mt-4 grid gap-3 grid-cols-2 lg:grid-cols-5">
+                        {tiles.map(([v, k, sub]) => (
+                            <div key={k} className="rounded-xl bg-adm-hover px-4 py-3.5">
+                                <dd className="text-[26px] font-bold leading-none tabular-nums text-text-light">{v}</dd>
+                                <dt className="mt-2 text-[14px] font-semibold text-text-light">{k}</dt>
+                                <p className="text-[13px] text-text-subtle">{sub}</p>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+            </section>
         </div>
     );
 };

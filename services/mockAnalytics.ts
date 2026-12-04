@@ -119,7 +119,7 @@ export const getMockAnalyticsData = (startStr?: string, endStr?: string) => {
     // Mock service engagement (same services as the live pricelist)
     const topServicesID: ServicePerformance[] = [
         { name: 'Operation Happy Birthday', views: 64, clicks: 21, bookings: 0, revenuePotential: 0 },
-        { name: 'Edisi Spesial', views: 30, clicks: 6, bookings: 2, revenuePotential: 250000 * 6 },
+        { name: 'New Year Reading 2027', views: 30, clicks: 6, bookings: 2, revenuePotential: 250000 * 6 },
         { name: 'Konsultasi via Chat', views: 52, clicks: 14, bookings: 5, revenuePotential: 140000 * 14 },
         { name: 'Panggilan Suara & Video', views: 41, clicks: 9, bookings: 3, revenuePotential: 220000 * 9 },
         { name: 'Sesi Tatap Muka', views: 18, clicks: 3, bookings: 1, revenuePotential: 450000 * 3 },

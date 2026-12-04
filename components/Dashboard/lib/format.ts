@@ -2,12 +2,13 @@
 // These were previously copy-pasted into Sales/Customers/Revenue/Bookings; this is
 // the single source of truth so a pricing or date-format fix lands everywhere at once.
 import { Booking, type ServiceId } from '../../../services/booking';
+import { OFFERED_SERVICE_IDS } from '../../../shared/bookingFields.js';
 
 export type Cur = 'IDR' | 'USD';
 
 // Fallback prices for services whose stored serviceName carries no price token.
 export const SERVICE_PRICE_FALLBACK: Record<string, string> = {
-    special: 'Rp 250K', '3card': '$12', '5card': '$20', callGlobal: '$45',
+    newyear: 'Rp 250K', '3card': '$12', '5card': '$20', callGlobal: '$45',
 };
 
 // Pull the first money token out of a free-text string, e.g. "Rp 315.000" or "$20".
@@ -54,10 +55,12 @@ export const paymentParts = (b: Booking): PayPart[] => {
     if (!a) return [];
     const paid = b.paymentStatus === 'paid';
     const dp = b.deposit && b.deposit.amount > 0 && b.deposit.amount < a.amount ? b.deposit : null;
-    if (!dp) return [{ label: 'Price', amount: a.amount, currency: a.currency, day: b.createdAt || '', paid }];
+    const tip: PayPart[] = b.tip && b.tip > 0 ? [{ label: 'Tip', amount: b.tip, currency: a.currency, day: b.createdAt || '', paid }] : [];
+    if (!dp) return [{ label: 'Price', amount: a.amount, currency: a.currency, day: b.createdAt || '', paid }, ...tip];
     return [
         { label: 'DP', amount: dp.amount, currency: a.currency, day: dp.paidAt || b.createdAt || '', paid: true },
         { label: 'Pelunasan', amount: a.amount - dp.amount, currency: a.currency, day: paid ? b.paidAt || b.createdAt || '' : b.createdAt || '', paid },
+        ...tip,
     ];
 };
 /** what's been paid so far, and what's still owed */
@@ -81,7 +84,7 @@ export const matchesSearch = (needle: string, ...texts: (string | undefined | nu
 
 // A booking code in words, for the dashboard: "C-42" → "Call · booking no. 42"
 // (server/bookingStore.js nextRef). Older random codes → ''.
-const REF_SERVICE: Record<string, string> = { C: 'Call', M: 'Meetup', H: 'Chat', S: 'Special Edition', T: '3-Card', F: '5-Card', L: 'Call', P: 'Pay as you like', E: 'Event', G: 'Tip', Z: 'Monthly zodiac reading', O: 'Other' };
+const REF_SERVICE: Record<string, string> = { C: 'Call', M: 'Meetup', H: 'Chat', N: 'New Year Reading', S: 'New Year Reading', T: '3-Card', F: '5-Card', L: 'Call', P: 'Pay as you like', E: 'Event', G: 'Tip', Z: 'Monthly zodiac reading', O: 'Other' };
 export const refInWords = (ref?: string) => {
     const m = (ref || '').match(/^([A-Z])-(\d+)$/);
     return m ? `${REF_SERVICE[m[1]] || 'Booking'} · booking no. ${m[2]}` : '';
@@ -135,53 +138,31 @@ export const nameOf = (b: { name?: string }, fallback = '—') => {
 
 // Short admin names per service (the same ones the Revenue charts use).
 export const SERVICE_NAME: Record<ServiceId, string> = {
-    chat: 'Chat', call: 'Call', meetup: 'Meetup', special: 'Special Edition',
+    call: 'Call', chat: 'Chat', meetup: 'Meetup', newyear: 'New Year Reading',
     // (the website's Live Session is the global call: a Call with market Global)
     '3card': '3-Card Spread', '5card': '5-Card Deep',
     payl: 'Pay as you like',
-    // past orders from the old tracker that were none of the above (events, tips, …)
     // an event she reads at (added in the dashboard only)
     event: 'Event',
-    // from the old tracker: tips on their own, and the monthly zodiac readings
-    tip: 'Tip', zodiac: 'Monthly zodiac reading',
-    other: 'Other',
+    // only from the old tracker, until Sasa decides what they become
+    zodiac: 'Monthly zodiac reading', other: 'Other',
 };
 
 const isPricePart = (s: string) => /^(Rp|\$)\s?[\d.,]/i.test(s.trim());
 const nameParts = (b: Booking) => (b.serviceName || '').split(/\s+[·—]\s+/).map((p) => p.trim()).filter(Boolean);
 
-/** the service on its own: "Chat", "Call", "3-Card Spread" */
-// (a Special Edition is named by its reading alone, "New Year Reading": the words "Special
-// Edition" only head its group in tables and filters, see serviceGroup)
-export const serviceTitle = (b: Booking) => (b.serviceId === 'special' ? subServiceOf(b) : SERVICE_NAME[b.serviceId] || nameParts(b)[0] || b.serviceId || '—');
+/** the service on its own: "Chat", "Call", "New Year Reading", "3-Card Spread" */
+export const serviceTitle = (b: Booking) => SERVICE_NAME[b.serviceId] || nameParts(b)[0] || b.serviceId || '—';
 
-// For tables, a booking as a service and what was picked within it. Some services are
-// kinds of one: the written readings are Email, and Pay as you like and the Special
-// Edition's readings (the New Year PDF) are Special Edition. Everything else is its own
-// service, with its package or length as the sub-service.
-const SERVICE_GROUP: Record<string, string> = { '3card': 'Email', '5card': 'Email', payl: 'Special Edition', special: 'Special Edition' };
-/** the service a table's Service column shows: "Email", "Chat", "Call", "Special Edition" */
-export const serviceGroup = (b: Booking) => SERVICE_GROUP[b.serviceId] || serviceTitle(b);
-/** every service on offer as the Service column names them, each with the sub-services
-    known ahead of any order (a session's lengths only show up with its orders) */
-export const ALL_SERVICES: { name: string; subs: string[] }[] = (() => {
-    const map = new Map<string, string[]>();
-    Object.keys(SERVICE_NAME).forEach((id) => {
-        const g = SERVICE_GROUP[id] || SERVICE_NAME[id];
-        if (!map.has(g)) map.set(g, []);
-        if (SERVICE_GROUP[id]) map.get(g)!.push(id === 'special' ? 'New Year Reading' : SERVICE_NAME[id]);
-    });
-    return Array.from(map, ([name, subs]) => ({ name, subs }));
-})();
-/** what was picked within it, for the Sub-service column: "3-Card Spread", "Pay as you like",
-    "New Year Reading", "1 question", "30 min", or '' */
-export const subServiceOf = (b: Booking) => {
-    // the Special Edition PDF is named by its reading; bookings made on the site carry no
-    // reading name (there's one: the New Year Reading), so that's what it is unless one is given
-    // (a year on the end, "New Year Reading 2026", is dropped: it's the same reading every year)
-    if (b.serviceId === 'special') return (detailOf(b) || 'New Year Reading').replace(/\s+\d{4}$/, '');
-    return SERVICE_GROUP[b.serviceId] ? [serviceTitle(b), detailOf(b)].filter(Boolean).join(' · ') : detailOf(b);
-};
+// For tables, a booking as its service (each of the eight under its own name) and what was
+// picked within it: its package or length.
+/** the service a table's Service column shows: "Chat", "Call", "New Year Reading", … */
+export const serviceGroup = (b: Booking) => serviceTitle(b);
+/** the eight services on offer as the Service column names them (a session's lengths and a
+    chat's packages show up as sub-services with their orders) */
+export const ALL_SERVICES: { name: string; subs: string[] }[] = OFFERED_SERVICE_IDS.map((id) => ({ name: SERVICE_NAME[id], subs: [] }));
+/** what was picked within it, for the Sub-service column: "1 question", "30 min", or '' */
+export const subServiceOf = (b: Booking) => (b.serviceId === 'newyear' ? '' : detailOf(b));
 
 /** what was bought, short: a session by its length ("Call · 30 min", "Meetup · 1 h"),
     anything else as serviceLabel ("Chat · 1 question", "3-Card Spread") */
@@ -218,7 +199,7 @@ export const packageEn = (p: string) => p
 export const packageOf = (b: Booking) => nameParts(b).slice(1).filter((p) => !isPricePart(p)).map(packageEn).join(' · ');
 
 /** "Chat · 3 questions", "Meetup · 2 h", "Live Session" (the price lives in its own column) */
-export const serviceLabel = (b: Booking) => (b.serviceId === 'special' ? serviceTitle(b) : [serviceTitle(b), packageOf(b)].filter(Boolean).join(' · '));
+export const serviceLabel = (b: Booking) => (b.serviceId === 'newyear' ? serviceTitle(b) : [serviceTitle(b), packageOf(b)].filter(Boolean).join(' · '));
 
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
@@ -270,13 +251,13 @@ export const phoneOf = (contact?: string) => {
 };
 
 // ---- how long an order (no fixed time) has waited, against what the site promises ----
-// 3-Card / 5-Card: "within 24 hours" (Services, FAQ); Edisi Spesial: "2 hari kerja".
+// 3-Card / 5-Card: "within 24 hours" (Services, FAQ); New Year Reading: "2 hari kerja".
 // Chat has no stated deadline. The clock starts when it's paid (paidAt, or the order
 // time for one paid in the form).
 const PROMISE: Record<string, { hours?: number; workDays?: number }> = {
     '3card': { hours: 24 },
     '5card': { hours: 24 },
-    special: { workDays: 2 },
+    newyear: { workDays: 2 },
     chat: { hours: 6 }, // Mayanov's own target for a chat reply
 };
 /** how close to due an order turns amber: 2 hours for a chat (6 h in all), 6 for readings */

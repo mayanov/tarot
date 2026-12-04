@@ -144,7 +144,7 @@ export const trackPaymentIssue = (reason: PaymentIssue, method: 'PayPal' | 'Midt
 // clicks and finished bookings all use the same name, so the admin's Service
 // Engagement table can line them up). Keyed by the booking form's service id.
 export const SERVICE_TRACK_NAME: Record<string, string> = {
-    special: 'Edisi Spesial',
+    newyear: 'New Year Reading 2027',
     chat: 'Konsultasi via Chat',
     call: 'Panggilan Suara & Video',
     meetup: 'Sesi Tatap Muka',

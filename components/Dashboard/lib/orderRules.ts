@@ -27,7 +27,7 @@ export const RULE_GROUPS: RuleGroup[] = [
         title: 'When readings are due',
         rules: [
             { head: '3-Card and 5-Card: within 24 hours', body: 'Counted from when it was paid, as the site promises.' },
-            { head: 'Special Edition: 2 working days', body: 'Counted from when it was paid; Saturdays and Sundays (Jakarta) are skipped.' },
+            { head: 'New Year Reading: 2 working days', body: 'Counted from when it was paid; Saturdays and Sundays (Jakarta) are skipped.' },
             { head: 'Chat: within 6 hours', body: "Your own target (the site doesn't promise one)." },
             { head: 'You get a warning', body: 'An email and a calendar alert 5 hours before a reading is due (2 hours for a chat), if it isn’t marked sent yet. Orders turns it amber when it gets close.' },
         ],
@@ -88,7 +88,7 @@ export function bookingRules(b: Booking, now = Date.now()): string[] {
         else out.push('15 minutes after it are kept free.');
     }
     if (!timed && paid && b.status !== 'done') {
-        const rule = b.serviceId === 'special' ? '2 working days' : b.serviceId === 'chat' ? '6 hours' : '24 hours';
+        const rule = b.serviceId === 'newyear' ? '2 working days' : b.serviceId === 'chat' ? '6 hours' : '24 hours';
         out.push(`Due within ${rule} of payment; you get an email ${b.serviceId === 'chat' ? '2' : '5'} hours before.`);
     }
     return out;

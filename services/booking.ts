@@ -69,6 +69,7 @@ export interface Booking extends BookingInput {
   source?: Source; // 'manual': added in the admin (e.g. WhatsApp); 'import': the old tracker; none: the website
   importBatch?: string; // an order brought in from the old tracker (source 'import'): which import
   paymentStatus?: PaymentStatus; // reporting: whether the order has been paid
+  tip?: number; // a tip on top of the price, in the booking's currency (the old tracker's tips)
   amountDue?: number | string; // what a paid-online booking cost (Midtrans: rupiah; PayPal: "45.00" dollars)
   waConfirmSentAt?: string; // when the dashboard's WhatsApp confirmation was sent
   waPayAskSentAt?: string;  // when the dashboard's WhatsApp payment request was sent

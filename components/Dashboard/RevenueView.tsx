@@ -11,19 +11,12 @@ import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/bookin
 import { LoaderCard } from './ui/InlineLoader';
 import StatStrip from './ui/StatStrip';
 import { ShareBar, ShareDonut } from './ui/ShareChart';
-import { Cur as Currency, paymentParts, fmtMoney } from './lib/format';
+import { Cur as Currency, paymentParts, fmtMoney, SERVICE_NAME } from './lib/format';
 import { groupBookings } from './lib/customers';
 
 type Gran = 'day' | 'week';
-// the service a sub-service belongs to, for Most booked (the rest are services of their own)
-const SERVICE_OF: Record<string, string> = { '3card': 'email', '5card': 'email', payl: 'special', live: 'call' };
-const SERVICE_NAME_OF: Record<string, string> = { email: 'Email', special: 'Special Edition' };
-
-const SERVICE_LABEL: Record<string, string> = {
-    chat: 'Chat', call: 'Call', meetup: 'Meetup', special: 'New Year Reading (PDF)',
-    '3card': '3-Card Spread', '5card': '5-Card Deep', live: 'Call',
-    payl: 'Pay as you like', event: 'Event', tip: 'Tip', zodiac: 'Monthly zodiac reading', other: 'Other',
-};
+// each service under its own name (the same as everywhere in the admin)
+const SERVICE_LABEL: Record<string, string> = SERVICE_NAME;
 
 const toISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const parseISO = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
@@ -268,17 +261,16 @@ const RevenueView: React.FC = () => {
 
     // Most booked: each service by how many paid bookings it had in the range, both markets
     // together (a booking counts the same whatever it was paid in)
-    // by service, not sub-service (as Sales names them): 3-Card and 5-Card are both Email,
-    // Pay as you like and the New Year Reading both Special Edition, a Live Session a Call.
+    // by service (each of the eight on its own; a Live Session is a Call)
     // One per market: Indonesia (paid in rupiah) and Global (paid in dollars)
     const booked = reports.map((r) => {
         const by = new Map<string, number>();
-        r.earners.forEach((x) => { const g = SERVICE_OF[x.id] || x.id; by.set(g, (by.get(g) || 0) + x.count); });
+        r.earners.forEach((x) => by.set(x.id, (by.get(x.id) || 0) + x.count));
         const total = [...by.values()].reduce((a, b) => a + b, 0);
         return {
             market: r.currency === 'IDR' ? 'Indonesia' : 'Global',
             total,
-            rows: [...by].map(([id, count]) => ({ id, name: SERVICE_NAME_OF[id] || SERVICE_LABEL[id] || id, color: colorFor(id === 'email' ? '3card' : id), count, share: total ? count / total : 0 }))
+            rows: [...by].map(([id, count]) => ({ id, name: SERVICE_LABEL[id] || id, color: colorFor(id), count, share: total ? count / total : 0 }))
                 .sort((a, b) => b.count - a.count),
         };
     });

@@ -3,12 +3,15 @@
 // services/booking.ts). Firestore has no enum type, so they're saved as text; this list is
 // what keeps them to these values.
 
-/** what was booked. The website's "Live Session" is saved as a call with market Global */
+/** what was booked: the eight services (Sasa, 2026-12-04). The website's "Live Session" is
+ *  saved as a call with market Global. A tip isn't a service: it's `tip` on the booking */
 export const SERVICE_IDS = /** @type {const} */ ([
-  'chat', 'call', 'meetup', 'special', '3card', '5card', 'payl', 'event',
-  // from the old tracker only (never booked on the site or added in the admin)
-  'tip', 'zodiac', 'other',
+  'call', 'chat', 'meetup', 'newyear', '3card', '5card', 'payl', 'event',
+  // only from the old tracker, until Sasa decides what they become (never offered in the admin)
+  'zodiac', 'other',
 ]);
+/** the eight on offer (the admin's Add booking, reports) */
+export const OFFERED_SERVICE_IDS = /** @type {const} */ (['call', 'chat', 'meetup', 'newyear', '3card', '5card', 'payl', 'event']);
 export const STATUSES = /** @type {const} */ (['pending', 'confirmed', 'done', 'cancelled']);
 export const PAYMENT_STATUSES = /** @type {const} */ (['unpaid', 'paid']);
 export const CURRENCIES = /** @type {const} */ (['IDR', 'USD']);

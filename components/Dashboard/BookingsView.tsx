@@ -29,7 +29,7 @@ const MANUAL_SERVICES: { id: ServiceId; name: string }[] = [
     { id: 'chat', name: 'Konsultasi via Chat' },
     { id: 'call', name: 'Panggilan Suara & Video' },
     { id: 'meetup', name: 'Sesi Tatap Muka' },
-    { id: 'special', name: 'Edisi Spesial' },
+    { id: 'newyear', name: 'New Year Reading' },
     { id: '3card', name: '3-Card Spread' },
     { id: '5card', name: '5-Card Deep' },
     // any amount, typed in by hand (no packages)
@@ -62,7 +62,7 @@ const SERVICE_OPTIONS: Record<string, SvcOpt[]> = {
         { label: 'Tambahan 30 Menit', amount: 180000, currency: 'IDR', durationMin: 30 },
         { label: 'Tambahan 45 Menit', amount: 225000, currency: 'IDR', durationMin: 45 },
     ],
-    special: [{ label: 'New Year Reading', amount: 250000, currency: 'IDR' }],
+    newyear: [{ label: 'New Year Reading', amount: 250000, currency: 'IDR' }],
     '3card': [{ label: '3-Card Spread', amount: 12, currency: 'USD' }],
     '5card': [{ label: '5-Card Deep', amount: 20, currency: 'USD' }],
 };
@@ -113,11 +113,11 @@ const LBL = "block text-[12.5px] font-medium text-text-subtle mb-1.5";
 // Sessions with a time of their own (they go on the calendar); readings and chats don't.
 const TIMED = new Set(['call', 'meetup']);
 const CHIP_NAME: Record<string, string> = {
-    chat: 'Chat', call: 'Call', meetup: 'Meetup', special: 'Special', '3card': '3-Card', '5card': '5-Card', live: 'Call', payl: 'Pay as you like', event: 'Event',
+    chat: 'Chat', call: 'Call', meetup: 'Meetup', newyear: 'New Year', '3card': '3-Card', '5card': '5-Card', payl: 'Pay as you like', event: 'Event',
 };
 // the Service dropdown's names
 const SERVICE_LONG: Record<string, string> = {
-    chat: 'Chat', call: 'Call', meetup: 'Meetup', special: 'Special Edition', '3card': '3-Card Spread', '5card': '5-Card Deep', payl: 'Pay as you like', event: 'Event',
+    chat: 'Chat', call: 'Call', meetup: 'Meetup', newyear: 'New Year Reading', '3card': '3-Card Spread', '5card': '5-Card Deep', payl: 'Pay as you like', event: 'Event',
 };
 const chipCls = (on: boolean) =>
     `rounded-full border px-3 py-1.5 text-sm transition-colors ${on ? 'border-lilac bg-lilac text-white' : 'border-adm-line-2 text-text-light hover:border-lilac/60'}`;
@@ -2074,6 +2074,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     {method && <span className="text-text-subtle">· {method}</span>}
                                     {(paid || !next) && <PaymentPill paid={paid} onToggle={() => togglePaid(b)} busy={payBusy === b.id} />}
                                 </KV>
+                                {!!b.tip && b.tip > 0 && (
+                                    <KV label="Tip"><span className="tabular-nums font-semibold">{fmtMoney(b.tip, amountForBooking(b)?.currency || 'IDR')}</span></KV>
+                                )}
                                 {/* Indonesia is confirmed on WhatsApp, Global by email */}
                                 {paid && !cancelled && !b.extraFor && (b.market === 'ID' ? !!waNumberOf(b.contact) : !!email) && (
                                     <KV label="Confirmation">

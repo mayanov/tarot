@@ -90,7 +90,7 @@ const WHEN = {
   '5card': 'within 24 hours',
 };
 
-const ID_SERVICES = new Set(['chat', 'call', 'meetup', 'special']);
+const ID_SERVICES = new Set(['chat', 'call', 'meetup', 'newyear']);
 /** Indonesian bookings are followed up on WhatsApp, never by email */
 // (a call is Indonesian unless it's the global one, the Live Session: market Global)
 export const isIndonesian = (b) => b.market === 'ID' || (ID_SERVICES.has(b.serviceId) && !globalCall(b));

@@ -266,7 +266,7 @@ export async function alignRest(eventId) {
 
 // Create a calendar item for a booking. Returns the Google event id, or null.
 // - Scheduled bookings (date + time) -> a timed event that blocks the slot.
-// - Async bookings (chat/email/special, no time) -> an all-day reminder "task" on the
+// - Async bookings (chat/email/New Year Reading, no time) -> an all-day reminder "task" on the
 //   day it came in, marked free so it never blocks bookable slots.
 // An order with no fixed time (a reading, a chat). A paid reading with a promised time
 // (server/promise.js) is an entry at the moment it's due, alerting Mayanov's phone 5 hours

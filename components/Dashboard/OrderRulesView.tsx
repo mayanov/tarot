@@ -89,7 +89,7 @@ const Flow: React.FC = () => (
             <StepBox n={4} title="Done" sub={<>sessions: by itself, 30 min after<br />readings: when you mark it sent</>} kind="auto" className="lg:col-start-4 lg:row-start-1" />
             <div className="mt-4 lg:mt-[3.25rem] lg:col-start-3 lg:col-span-2 lg:row-start-2 grid gap-4 sm:grid-cols-2 lg:gap-6 content-start">
                 <Note title={<>Sessions <span className="font-medium text-text-subtle">· Call, Meetup</span></>}>The Meet link and email reminders go out by themselves.</Note>
-                <Note title="Readings">Send within 24 h (Special: 2 working days, Chat: 6 h). You get a heads-up 5 h before (Chat: 2 h).</Note>
+                <Note title="Readings">Send within 24 h (New Year Reading: 2 working days, Chat: 6 h). You get a heads-up 5 h before (Chat: 2 h).</Note>
             </div>
         </div>
 

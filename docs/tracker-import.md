@@ -21,12 +21,12 @@ The old tracker is the Google Sheet's "Master" tab, downloaded as CSV. It comes 
 | Meetup - 1st Hour | Meetup · Jam Pertama |
 | Meetup - Next hour, 2026 Meetup Next Hour | Meetup · Jam Berikutnya, at the price paid (the old Rp 300K, the 2026 Rp 360K) |
 | (2026) Extra Meetup - 30 / 45 mins | Meetup · Tambahan 30 / 45 Menit |
-| New Year Reading | New Year Reading (Special Edition) |
+| New Year Reading | New Year Reading (its own service) |
 
 ## "Others", read from the note
 
 - **Event:** a note with "event", "DP" or "pelunasan". It's named from the note, e.g. "Event · Grand Dafam". A deposit and its balance ("DP event X" and "pelunasan event X") come in as one order, on the deposit's day, with both amounts in the note.
-- **Tip:** a note that is only "tip". It's added to the same customer's order on the same day: the nearest row above, otherwise below. The tip goes into the amount, and the note says "Tip Rp X".
+- **Tip:** a note that is only "tip". A tip isn't a service: it goes on the same customer's order on the same day (the nearest row above, otherwise below) as that order's tip, kept apart from its price. The admin shows it in the booking and counts it in the Money report. A tip with no such order is held ("Tips with no order").
 - **chat bule $20, $20, 20$:** 5-Card Deep, Global (the English site).
 - **INT call 30 min:** Call · 30 Menit, Global (the same as a Live Session).
 - **chat 2 pertanyaan:** Chat · 2 Pertanyaan.

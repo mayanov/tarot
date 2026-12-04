@@ -7,10 +7,11 @@ export interface ImportRow {
     date: string;          // 'YYYY-MM-DD'
     name: string;
     phone: string;         // '+62812…' or ''
-    serviceId: string;     // chat | call | meetup | special | 5card | event | tip | other
+    serviceId: string;     // chat | call | meetup | newyear | 5card | event | zodiac | other ('tip' only until it's put on its order)
     market: 'ID' | 'Global'; // Global: an English-site customer (5-Card Deep, an international call)
     serviceName: string;   // as the admin stores it: 'Konsultasi via Chat · 1 Pertanyaan'
     amount: number;        // rupiah
+    tip?: number;          // a tip on top (rupiah): its own row in the sheet, put on this order
     paid: boolean;
     note: string;
     occ: number;           // how many identical rows came before it (keeps true twins apart)
@@ -86,7 +87,7 @@ const SERVICE_MAP: Record<string, Mapped> = {
     '2026 extra meetup - 30 mins': { id: 'meetup', name: `${MEET} · Tambahan 30 Menit` },
     'extra meetup - 45 mins': { id: 'meetup', name: `${MEET} · Tambahan 45 Menit` },
     '2026 extra meetup - 45 mins': { id: 'meetup', name: `${MEET} · Tambahan 45 Menit` },
-    'new year reading': { id: 'special', name: 'New Year Reading' },
+    'new year reading': { id: 'newyear', name: 'New Year Reading' },
     'operation happy birthday': { id: 'payl', name: '', hold: 'Birthday promo' },
 };
 /** how one sheet row's service comes in; `known` is false for a name the list above lacks */
@@ -117,7 +118,7 @@ export function mapService(sheetService: string, note: string): Mapped & { known
     if (k === 'event' || k === 'events') return { id: 'event', name: what(note) ? `Event · ${what(note)}` : 'Event', known: true };
     return { id: 'other', name: `Other · ${what(sheetService)}`, known: false };
 }
-export const IMPORT_GROUP: Record<string, string> = { call: 'Call', chat: 'Chat', meetup: 'Meetup', special: 'Special Edition', '5card': '5-Card Deep', payl: 'Pay as you like', event: 'Event', tip: 'Tip', zodiac: 'Monthly zodiac reading', other: 'Other' };
+export const IMPORT_GROUP: Record<string, string> = { call: 'Call', chat: 'Chat', meetup: 'Meetup', newyear: 'New Year Reading', '5card': '5-Card Deep', payl: 'Pay as you like', event: 'Event', zodiac: 'Monthly zodiac reading', other: 'Other' };
 
 // ---- the cells ----
 const MONTHS: Record<string, number> = {
@@ -270,7 +271,8 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
 
     const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
     const gone = new Set<ImportRow>();
-    // a tip: added to that customer's order the same day, the nearest row above, else below
+    // a tip isn't a service: it goes on that customer's order the same day (the nearest row
+    // above, else below) as its tip; one with no such order is held
     const tips: { sheetRow: number; into: number | null }[] = [];
     rows.forEach((t, i) => {
         if (t.serviceId !== 'tip') return;
@@ -278,9 +280,18 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
         let into: ImportRow | undefined;
         for (let j = i - 1; j >= 0 && !into; j--) if (same(rows[j])) into = rows[j];
         for (let j = i + 1; j < rows.length && !into; j++) if (same(rows[j])) into = rows[j];
-        if (!into) { tips.push({ sheetRow: t.sheetRow, into: null }); return; }
-        into.amount += t.amount;
-        into.note = [into.note, `Tip ${rp(t.amount)}`].filter(Boolean).join(' · ');
+        if (!into) {
+            const h = held.get('Tips with no order') || { label: 'Tips with no order', rows: [], amount: 0 };
+            h.rows.push(t.sheetRow); h.amount += t.amount;
+            held.set(h.label, h);
+            const m = t.date.slice(0, 7);
+            importedByMonth.set(m, (importedByMonth.get(m) || 0) - t.amount);
+            heldByMonth.set(m, (heldByMonth.get(m) || 0) + t.amount);
+            gone.add(t);
+            tips.push({ sheetRow: t.sheetRow, into: null });
+            return;
+        }
+        into.tip = (into.tip || 0) + t.amount;
         if (!t.paid) into.paid = false;
         gone.add(t);
         tips.push({ sheetRow: t.sheetRow, into: into.sheetRow });
@@ -311,7 +322,7 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
     const months = keys.map((k) => ({ key: k, label: monthLabel(k), sheet: sheetMonth.get(k)?.sum || 0, imported: importedByMonth.get(k) || 0, held: heldByMonth.get(k) || 0, rows: sheetMonth.get(k)?.rows || [] }));
 
     const svcMap = new Map<string, { count: number; amount: number }>();
-    rows.forEach((r) => { const v = svcMap.get(r.serviceId) || { count: 0, amount: 0 }; v.count++; v.amount += r.amount; svcMap.set(r.serviceId, v); });
+    rows.forEach((r) => { const v = svcMap.get(r.serviceId) || { count: 0, amount: 0 }; v.count++; v.amount += r.amount + (r.tip || 0); svcMap.set(r.serviceId, v); });
     const byService = [...svcMap].map(([id, v]) => ({ id, label: IMPORT_GROUP[id] || id, ...v })).sort((a, b) => b.count - a.count);
 
     // about how many people: one per phone number, and one per name for those without one
@@ -319,7 +330,7 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
 
     return {
         rows, skipped, emptyRows,
-        total: rows.reduce((s, r) => s + r.amount, 0),
+        total: rows.reduce((s, r) => s + r.amount + (r.tip || 0), 0),
         customers: people.size,
         byService, months, noName, notPaid, emptyPrice, bundleZero,
         unknown: [...unknown].map(([name, rs]) => ({ name, rows: rs })),

@@ -64,7 +64,7 @@ const orders = c.rows.map((raw) => {
     return {
         id: importId(r), serviceId: r.serviceId, serviceName: r.serviceName, durationMin: 0, name: r.name, dob: '',
         contact: r.phone ? `WA: ${r.phone}` : '', question: r.note, market: raw.market === 'Global' ? 'Global' : 'ID',
-        price: `Rp ${r.amount}`, source: 'import', importBatch: batchId, sheetRow: raw.sheetRow, status: 'done',
+        price: `Rp ${r.amount}`, ...(raw.tip ? { tip: Math.round(raw.tip) } : {}), source: 'import', importBatch: batchId, sheetRow: raw.sheetRow, status: 'done',
         paymentStatus: raw.paid ? 'paid' : 'unpaid', ...(raw.paid ? { paidAt: createdAt } : {}), createdAt,
     };
 });

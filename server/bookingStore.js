@@ -37,9 +37,9 @@ const slotId = (date, time) => `${date}_${time}`;
 const genRef = () => 'MYV-' + crypto.randomBytes(5).toString('hex').toUpperCase();
 
 // A booking's code: the service's letter and a running number, C-42 is the 42nd booking,
-// a call (M meetup, H chat, S special, T 3-card, F 5-card, L live). Short to say over
+// a call (M meetup, H chat, N New Year Reading, T 3-card, F 5-card; S and L on older ones). Short to say over
 // WhatsApp; numbers never repeat (the emails' send-once keys use the code).
-const SERVICE_LETTER = { call: 'C', meetup: 'M', chat: 'H', special: 'S', '3card': 'T', '5card': 'F', payl: 'P', event: 'E', tip: 'G', zodiac: 'Z', other: 'O' };
+const SERVICE_LETTER = { call: 'C', meetup: 'M', chat: 'H', newyear: 'N', '3card': 'T', '5card': 'F', payl: 'P', event: 'E', zodiac: 'Z', other: 'O' };
 const REF_PATTERN = /^[A-Z]-(\d+)$/;
 async function nextRef(data) {
   try {
@@ -119,7 +119,7 @@ try {
     const serviceAccount = JSON.parse(raw);
     if (!getApps().length) initializeApp({ credential: cert(serviceAccount) });
     db = getFirestore();
-    // Async bookings (chat/email/special) have no date/time — let Firestore skip
+    // Async bookings (chat/email/New Year Reading) have no date/time — let Firestore skip
     // undefined fields instead of throwing.
     db.settings({ ignoreUndefinedProperties: true });
     console.log('[bookings] Using Firestore');
@@ -174,7 +174,7 @@ async function mergeImported() {
 // ---- change history ----
 // What's compared: the fields a person reads or changes (not the calendar's ids, sent-at
 // stamps and the like).
-const TRACKED = ['status', 'paymentStatus', 'paidAt', 'date', 'time', 'durationMin', 'serviceName', 'price', 'amount', 'currency',
+const TRACKED = ['serviceId', 'status', 'paymentStatus', 'paidAt', 'date', 'time', 'durationMin', 'serviceName', 'price', 'amount', 'currency',
   'amountDue', 'deposit', 'name', 'contact', 'adminNote', 'cancelReason', 'eventDate', 'slotClash'];
 const blank = (v) => (v === undefined || v === '' ? null : v);
 const same = (x, y) => JSON.stringify(blank(x)) === JSON.stringify(blank(y));
@@ -427,7 +427,7 @@ async function _createBooking(input) {
   const { skipCalendar: skip = false, linkEventId, ...data } = input;
   const skipCalendar = skip || Boolean(linkEventId);
   if (linkEventId) { data.gcalEventId = linkEventId; data.gcalLinked = true; }
-  // Scheduled services reserve a unique slot; async ones (chat, email, special) don't.
+  // Scheduled services reserve a unique slot; async ones (chat, email, New Year Reading) don't.
   const hasSlot = Boolean(data.date && data.time);
   const id = hasSlot
     ? slotId(data.date, data.time)
