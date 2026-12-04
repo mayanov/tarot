@@ -163,7 +163,8 @@ const ImportView: React.FC<{ onCustomers?: () => void }> = ({ onCustomers }) => 
     };
 
     const c = file?.check;
-    const issues = c ? c.months.filter((m) => m.sheet !== m.imported || m.rows.length) : [];
+    // a month matches when what comes in plus what's on hold is the sheet's total
+    const issues = c ? c.months.filter((m) => m.sheet !== m.imported + m.held || m.rows.length) : [];
 
     return (
         <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8">
@@ -273,9 +274,29 @@ const ImportView: React.FC<{ onCustomers?: () => void }> = ({ onCustomers }) => 
                                         {c.emptyPrice.length > 0 && <li><b className="text-text-light">{c.emptyPrice.length} with no price</b> come in at Rp 0 (rows {rowList(c.emptyPrice)}).</li>}
                                         {c.unknown.map((u) => <li key={u.name}><b className="text-text-light">“{u.name}”</b> isn’t a service the admin knows, so its {u.rows.length} order{u.rows.length === 1 ? '' : 's'} come{u.rows.length === 1 ? 's' : ''} in as Other (rows {rowList(u.rows)}).</li>)}
                                         {c.skipped.length > 0 && <li className="text-coral-deep"><b>{c.skipped.length} row{c.skipped.length === 1 ? '' : 's'} left out</b>: {c.skipped.slice(0, 6).map((s) => `row ${s.sheetRow}, ${s.why}`).join('; ')}{c.skipped.length > 6 ? `; and ${c.skipped.length - 6} more` : ''}. Fix {c.skipped.length === 1 ? 'it' : 'them'} in the sheet and download it again to bring them in.</li>}
+                                        {c.tips.some((t) => t.into) && <li><b className="text-text-light">{c.tips.filter((t) => t.into).length} tip{c.tips.filter((t) => t.into).length === 1 ? '' : 's'}</b> added to that customer’s order the same day (rows {rowList(c.tips.filter((t) => t.into).map((t) => t.sheetRow))}).{c.tips.some((t) => !t.into) && ` ${c.tips.filter((t) => !t.into).length} with no order that day come in as a Tip.`}</li>}
+                                        {c.deposits.length > 0 && <li><b className="text-text-light">{c.deposits.length} event{c.deposits.length === 1 ? '' : 's'} paid in two</b> (DP, then pelunasan) come{c.deposits.length === 1 ? 's in as one' : ' in as one each'} (rows {c.deposits.map((d) => d.rows.join(' + ')).join(', ')}).</li>}
                                         <li>{c.emptyRows.toLocaleString('en-US')} empty rows skipped.</li>
                                     </ul>
                                 </section>
+                                {c.held.length > 0 && (
+                                    <section>
+                                        <h3 className={H2}>On hold, not imported</h3>
+                                        <p className="mt-1 text-[12.5px] text-text-subtle">Left out until you decide what they are. They stay in the sheet; nothing is lost.</p>
+                                        <ul className="mt-2 divide-y divide-adm-line">
+                                            {c.held.map((h) => (
+                                                <li key={h.label} className="py-2 text-[14px]">
+                                                    <div className="flex items-center gap-3">
+                                                        <span className="flex-1 text-text-light">{h.label}</span>
+                                                        <span className="tabular-nums text-text-subtle">{h.rows.length.toLocaleString('en-US')}</span>
+                                                        <span className="w-32 text-right tabular-nums text-text-light">{fmtIDR(h.amount)}</span>
+                                                    </div>
+                                                    <div className="text-[12px] text-text-subtle">rows {rowList(h.rows, 6)}</div>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </section>
+                                )}
                             </div>
                             <section>
                                 <h3 className={H2}>Month by month</h3>
@@ -286,12 +307,13 @@ const ImportView: React.FC<{ onCustomers?: () => void }> = ({ onCustomers }) => 
                                     <span className="py-1.5 text-right text-text-subtle">Imported</span>
                                     <span />
                                     {c.months.map((m) => {
-                                        const ok = m.sheet === m.imported && !m.rows.length;
+                                        const ok = m.sheet === m.imported + m.held && !m.rows.length;
                                         return (
                                             <React.Fragment key={m.key}>
                                                 <span className={`py-1.5 border-t border-adm-line ${ok ? 'text-text-light' : 'text-coral-deep font-semibold'}`}>
                                                     {m.label}
                                                     {!ok && m.rows.length > 0 && <span className="block text-[12px] font-normal">rows {rowList(m.rows, 6)}</span>}
+                                                    {m.held > 0 && <span className="block text-[12px] font-normal text-text-subtle">+ {fmtIDR(m.held)} on hold</span>}
                                                 </span>
                                                 <span className="py-1.5 border-t border-adm-line text-right tabular-nums text-text-subtle">{fmtIDR(m.sheet)}</span>
                                                 <span className={`py-1.5 border-t border-adm-line text-right tabular-nums ${ok ? 'text-text-light' : 'text-coral-deep font-semibold'}`}>{fmtIDR(m.imported)}</span>

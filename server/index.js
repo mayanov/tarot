@@ -1505,7 +1505,7 @@ app.post('/api/admin/bookings/:id/status', verifyToken, async (req, res) => {
 // acts on bookings leaves those out (bookingStore.fromTracker), so
 // no reminder, email, calendar entry or WhatsApp ever comes from it. A row's id comes from
 // its contents, so sending the same file twice adds nothing twice.
-const IMPORT_SERVICES = new Set(['chat', 'call', 'meetup', 'special', 'payl', 'event', 'tip', 'zodiac', 'other']);
+const IMPORT_SERVICES = new Set(['chat', 'call', 'meetup', 'special', '5card', 'payl', 'event', 'tip', 'zodiac', 'other']);
 const IMPORT_MAX_ROWS = 500;
 const importId = (r) => 'imp_' + crypto.createHash('sha1')
     .update([r.date, r.name, r.phone, r.serviceId, r.serviceName, r.amount, r.note, r.occ].join('|'))
@@ -1540,7 +1540,8 @@ app.post('/api/admin/import', verifyToken, async (req, res) => {
             dob: '',
             contact: r.phone ? `WA: ${r.phone}` : '',
             question: r.note,
-            market: 'ID',
+            // an English-site customer (5-Card Deep, an international call); the money stays in rupiah
+            market: raw?.market === 'Global' ? 'Global' : 'ID',
             price: `Rp ${r.amount}`,
             source: 'import',
             importBatch: batchId,

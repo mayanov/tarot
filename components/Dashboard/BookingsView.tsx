@@ -58,6 +58,9 @@ const SERVICE_OPTIONS: Record<string, SvcOpt[]> = {
     meetup: [
         { label: 'Jam Pertama', amount: 450000, currency: 'IDR', durationMin: 60 },
         { label: 'Jam Berikutnya (per jam)', amount: 360000, currency: 'IDR', durationMin: 60 },
+        // admin-only add-ons, like the call's Tambahan 15 Menit
+        { label: 'Tambahan 30 Menit', amount: 180000, currency: 'IDR', durationMin: 30 },
+        { label: 'Tambahan 45 Menit', amount: 225000, currency: 'IDR', durationMin: 45 },
     ],
     special: [{ label: 'New Year Reading', amount: 250000, currency: 'IDR' }],
     '3card': [{ label: '3-Card Spread', amount: 12, currency: 'USD' }],

@@ -7,7 +7,8 @@ export interface ImportRow {
     date: string;          // 'YYYY-MM-DD'
     name: string;
     phone: string;         // '+62812…' or ''
-    serviceId: string;     // chat | call | meetup | special | payl | other
+    serviceId: string;     // chat | call | meetup | special | 5card | event | tip | other
+    market: 'ID' | 'Global'; // Global: an English-site customer (5-Card Deep, an international call)
     serviceName: string;   // as the admin stores it: 'Konsultasi via Chat · 1 Pertanyaan'
     amount: number;        // rupiah
     paid: boolean;
@@ -16,7 +17,9 @@ export interface ImportRow {
     sheetService: string;  // the service as the sheet wrote it
 }
 export interface Skipped { sheetRow: number; why: string }
-export interface MonthCheck { key: string; label: string; sheet: number; imported: number; rows: number[] }
+export interface MonthCheck { key: string; label: string; sheet: number; imported: number; held: number; rows: number[] }
+/** rows kept out until Mayanov decides what they are (the sheet's money still adds up with them) */
+export interface Held { label: string; rows: number[]; amount: number }
 export interface TrackerCheck {
     rows: ImportRow[];
     skipped: Skipped[];
@@ -30,6 +33,9 @@ export interface TrackerCheck {
     emptyPrice: number[];
     bundleZero: number;
     unknown: { name: string; rows: number[] }[];
+    held: Held[];
+    tips: { sheetRow: number; into: number | null }[];   // into: the row the tip was added to
+    deposits: { rows: number[]; into: number }[];         // an event's DP and pelunasan, made one
 }
 
 // ---- CSV, read properly: quoted fields, commas and line breaks inside quotes ----
@@ -56,19 +62,23 @@ export function parseCsv(text: string): string[][] {
 // ---- the services: the sheet's names → how the admin stores them ----
 const CALL = 'Panggilan Suara & Video', CHAT = 'Konsultasi via Chat', MEET = 'Sesi Tatap Muka';
 const key = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
-const SERVICE_MAP: Record<string, { id: string; name: string }> = {
+type Mapped = { id: string; name: string; note?: string; hold?: string; market?: 'Global' };
+// meetup next hour: the old Rp 300K and the 2026 Rp 360K are both Jam Berikutnya, at the
+// price paid; held: not brought in until Mayanov says what it is (listed in the check)
+const SERVICE_MAP: Record<string, Mapped> = {
     'call - 30 mins': { id: 'call', name: `${CALL} · 30 Menit` },
-    'off hour call 30min': { id: 'call', name: `${CALL} · 30 Menit · Off hours` },
+    'off hour call 30min': { id: 'call', name: `${CALL} · 30 Menit`, note: 'off hours' },
     'call - 1 hour': { id: 'call', name: `${CALL} · 60 Menit` },
     'extra call - 15 minutes': { id: 'call', name: `${CALL} · Tambahan 15 Menit` },
-    'bundle call 30min purchase': { id: 'call', name: `${CALL} · Bundle 30 Menit · Purchase` },
-    'bundle call 30min usage': { id: 'call', name: `${CALL} · 30 Menit · From bundle` },
+    'bundle call 30min purchase': { id: 'call', name: '', hold: 'Bundle calls (bought)' },
+    'bundle call 30min usage': { id: 'call', name: '', hold: 'Bundle calls (used)' },
     'chat - 1 question': { id: 'chat', name: `${CHAT} · 1 Pertanyaan` },
-    'promo chat 1 question': { id: 'chat', name: `${CHAT} · 1 Pertanyaan · Promo` },
-    'promo disc 15rb chat 1 question': { id: 'chat', name: `${CHAT} · 1 Pertanyaan · Promo` },
+    // a promo: the same chat at the price paid
+    'promo chat 1 question': { id: 'chat', name: `${CHAT} · 1 Pertanyaan` },
+    'promo disc 15rb chat 1 question': { id: 'chat', name: `${CHAT} · 1 Pertanyaan` },
     'chat - 3 question': { id: 'chat', name: `${CHAT} · 3 Pertanyaan` },
-    'promo chat 3 question': { id: 'chat', name: `${CHAT} · 3 Pertanyaan · Promo` },
-    'promo disc 15rb chat 3 question': { id: 'chat', name: `${CHAT} · 3 Pertanyaan · Promo` },
+    'promo chat 3 question': { id: 'chat', name: `${CHAT} · 3 Pertanyaan` },
+    'promo disc 15rb chat 3 question': { id: 'chat', name: `${CHAT} · 3 Pertanyaan` },
     'meetup - 1st hour': { id: 'meetup', name: `${MEET} · Jam Pertama` },
     'meetup - next hour': { id: 'meetup', name: `${MEET} · Jam Berikutnya` },
     '2026 meetup next hour': { id: 'meetup', name: `${MEET} · Jam Berikutnya` },
@@ -76,34 +86,38 @@ const SERVICE_MAP: Record<string, { id: string; name: string }> = {
     '2026 extra meetup - 30 mins': { id: 'meetup', name: `${MEET} · Tambahan 30 Menit` },
     'extra meetup - 45 mins': { id: 'meetup', name: `${MEET} · Tambahan 45 Menit` },
     '2026 extra meetup - 45 mins': { id: 'meetup', name: `${MEET} · Tambahan 45 Menit` },
-    'new year reading': { id: 'special', name: 'Edisi Spesial · New Year Reading' },
-    'operation happy birthday': { id: 'payl', name: 'Pay as you like · Operation Happy Birthday' },
+    'new year reading': { id: 'special', name: 'New Year Reading' },
+    'operation happy birthday': { id: 'payl', name: '', hold: 'Birthday promo' },
 };
 /** how one sheet row's service comes in; `known` is false for a name the list above lacks */
-export function mapService(sheetService: string, note: string): { id: string; name: string; known: boolean } {
+export function mapService(sheetService: string, note: string): Mapped & { known: boolean } {
     const k = key(sheetService);
     if (SERVICE_MAP[k]) return { ...SERVICE_MAP[k], known: true };
     const what = (s: string) => s.replace(/\s*·\s*/g, ', ').trim().slice(0, 120);
     if (k === 'others' || k === 'other') {
         // an event (a market, an office, a party; its deposit and the rest paid after) → Event
         const n = note.trim();
+        if (!n) return { id: 'other', name: '', hold: 'Others with no note', known: true };
         if (/\bevent\b|\bDP\b|pelunasan/i.test(n)) {
-            // 'Event Grand Dafam' → 'Event · Grand Dafam' (the word isn't said twice)
-            const which = what(n.replace(/\bevent\b/i, ' ').replace(/\s+/g, ' '));
+            // 'Event Grand Dafam' → 'Event · Grand Dafam' (the word isn't said twice); a
+            // deposit and the rest paid ('DP event X', 'pelunasan event X') name one event
+            const which = what(n.replace(/\b(event|DP|pelunasan)\b/gi, ' ').replace(/\s+/g, ' '));
             return { id: 'event', name: which ? `Event · ${which}` : 'Event', known: true };
         }
         if (/^tips?$/i.test(n)) return { id: 'tip', name: 'Tip', known: true };
-        if (/zodiac/i.test(n)) return { id: 'zodiac', name: 'Monthly zodiac reading', known: true };
+        if (/zodiac/i.test(n)) return { id: 'zodiac', name: '', hold: 'Monthly zodiac', known: true };
+        if (/kurang\s*bayar/i.test(n)) return { id: 'other', name: '', hold: 'Kurang bayar', known: true };
         if (/chat\s*2\s*pertanyaan/i.test(n)) return { id: 'chat', name: `${CHAT} · 2 Pertanyaan`, known: true };
-        if (/chat\s*bule/i.test(n)) return { id: 'chat', name: `${CHAT} · International`, known: true };
+        // an English-site customer: 'chat bule $20', '20$' → 5-Card Deep
+        if (/chat\s*bule|^\$\s*20$|^20\s*\$$/i.test(n)) return { id: '5card', name: '5-Card Deep', market: 'Global', known: true };
         if (/^(additional|extra+)\b.*\b30\s*min/i.test(n)) return { id: 'meetup', name: `${MEET} · Tambahan 30 Menit`, known: true };
-        if (/^int(ernational)?\.?\s*call\s*30\s*min/i.test(n)) return { id: 'call', name: `${CALL} · 30 Menit · International`, known: true };
+        if (/^int(ernational)?\.?\s*call\s*30\s*min/i.test(n)) return { id: 'call', name: `${CALL} · 30 Menit`, market: 'Global', known: true };
         return { id: 'other', name: what(n) ? `Other · ${what(n)}` : 'Other', known: true };
     }
     if (k === 'event' || k === 'events') return { id: 'event', name: what(note) ? `Event · ${what(note)}` : 'Event', known: true };
     return { id: 'other', name: `Other · ${what(sheetService)}`, known: false };
 }
-export const IMPORT_GROUP: Record<string, string> = { call: 'Call', chat: 'Chat', meetup: 'Meetup', special: 'Special Edition', payl: 'Pay as you like', event: 'Event', tip: 'Tip', zodiac: 'Monthly zodiac reading', other: 'Other' };
+export const IMPORT_GROUP: Record<string, string> = { call: 'Call', chat: 'Chat', meetup: 'Meetup', special: 'Special Edition', '5card': '5-Card Deep', payl: 'Pay as you like', event: 'Event', tip: 'Tip', zodiac: 'Monthly zodiac reading', other: 'Other' };
 
 // ---- the cells ----
 const MONTHS: Record<string, number> = {
@@ -193,6 +207,8 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
     let emptyRows = 0;
     const noName: number[] = [], notPaid: number[] = [], emptyPrice: number[] = [];
     const unknown = new Map<string, number[]>();
+    const held = new Map<string, Held>();
+    const heldByMonth = new Map<string, number>();
     let bundleZero = 0;
 
     body.forEach((r, i) => {
@@ -219,6 +235,13 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
         if (!svc) return skip('no service');
         const note = cell(r, noteCol);
         const s = mapService(svc, note);
+        if (s.hold) {
+            const h = held.get(s.hold) || { label: s.hold, rows: [], amount: 0 };
+            h.rows.push(sheetRow); h.amount += price.amount;
+            held.set(s.hold, h);
+            heldByMonth.set(date.slice(0, 7), (heldByMonth.get(date.slice(0, 7)) || 0) + price.amount);
+            return;
+        }
         if (!s.known) { const k = svc.trim(); unknown.set(k, [...(unknown.get(k) || []), sheetRow]); }
         if (!name) noName.push(sheetRow);
         const paid = key(cell(r, payCol)) === 'paid';
@@ -226,7 +249,8 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
         if (price.empty) emptyPrice.push(sheetRow);
         if (key(svc) === 'bundle call 30min usage' && price.amount === 0) bundleZero++;
         const phone = normPhone(cell(r, phoneCol));
-        const id = [date, name || 'No name', phone, s.id, s.name, price.amount, note].join('|');
+        const fullNote = [note, s.note].filter(Boolean).join(' · ');
+        const id = [date, name || 'No name', phone, s.id, s.name, price.amount, fullNote].join('|');
         const occ = seen.get(id) || 0;
         seen.set(id, occ + 1);
         // a date in another month than the sheet's month column: listed under that month
@@ -236,13 +260,55 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
             there.rows.push(sheetRow);
             sheetMonth.set(date.slice(0, 7), there);
         }
-        rows.push({ sheetRow, date, name: name || 'No name', phone, serviceId: s.id, serviceName: s.name, amount: price.amount, paid, note, occ, sheetService: svc });
+        rows.push({ sheetRow, date, name: name || 'No name', phone, serviceId: s.id, serviceName: s.name, market: s.market || 'ID', amount: price.amount, paid, note: fullNote, occ, sheetService: svc });
     });
 
+    // the money per month, counted before tips and deposits are put together (so each
+    // still counts in the month the sheet has it)
     const importedByMonth = new Map<string, number>();
     rows.forEach((r) => importedByMonth.set(r.date.slice(0, 7), (importedByMonth.get(r.date.slice(0, 7)) || 0) + r.amount));
-    const keys = [...new Set([...sheetMonth.keys(), ...importedByMonth.keys()])].sort();
-    const months = keys.map((k) => ({ key: k, label: monthLabel(k), sheet: sheetMonth.get(k)?.sum || 0, imported: importedByMonth.get(k) || 0, rows: sheetMonth.get(k)?.rows || [] }));
+
+    const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
+    const gone = new Set<ImportRow>();
+    // a tip: added to that customer's order the same day, the nearest row above, else below
+    const tips: { sheetRow: number; into: number | null }[] = [];
+    rows.forEach((t, i) => {
+        if (t.serviceId !== 'tip') return;
+        const same = (r: ImportRow) => r !== t && !gone.has(r) && r.serviceId !== 'tip' && r.date === t.date && key(r.name) === key(t.name) && t.name !== 'No name';
+        let into: ImportRow | undefined;
+        for (let j = i - 1; j >= 0 && !into; j--) if (same(rows[j])) into = rows[j];
+        for (let j = i + 1; j < rows.length && !into; j++) if (same(rows[j])) into = rows[j];
+        if (!into) { tips.push({ sheetRow: t.sheetRow, into: null }); return; }
+        into.amount += t.amount;
+        into.note = [into.note, `Tip ${rp(t.amount)}`].filter(Boolean).join(' · ');
+        if (!t.paid) into.paid = false;
+        gone.add(t);
+        tips.push({ sheetRow: t.sheetRow, into: into.sheetRow });
+    });
+    // an event's deposit and the rest paid ('DP …' and 'pelunasan …'): one event, on the deposit's day
+    const deposits: { rows: number[]; into: number }[] = [];
+    rows.forEach((dp) => {
+        if (dp.serviceId !== 'event' || gone.has(dp) || !/\bDP\b/i.test(dp.note)) return;
+        const rest = rows.find((r) => r !== dp && !gone.has(r) && r.serviceId === 'event' && r.serviceName === dp.serviceName && /pelunasan/i.test(r.note));
+        if (!rest) return;
+        dp.note = `DP ${rp(dp.amount)} + pelunasan ${rp(rest.amount)}${rest.date !== dp.date ? ` (${rest.date})` : ''}`;
+        dp.amount += rest.amount;
+        dp.paid = dp.paid && rest.paid;
+        gone.add(rest);
+        deposits.push({ rows: [dp.sheetRow, rest.sheetRow], into: dp.sheetRow });
+    });
+    const kept = rows.filter((r) => !gone.has(r));
+    // (the same row twice in the sheet stays twice; worked out again after the merging)
+    const twins = new Map<string, number>();
+    kept.forEach((r) => {
+        const id = [r.date, r.name, r.phone, r.serviceId, r.serviceName, r.amount, r.note].join('|');
+        r.occ = twins.get(id) || 0;
+        twins.set(id, r.occ + 1);
+    });
+    rows.length = 0;
+    rows.push(...kept);
+    const keys = [...new Set([...sheetMonth.keys(), ...importedByMonth.keys(), ...heldByMonth.keys()])].sort();
+    const months = keys.map((k) => ({ key: k, label: monthLabel(k), sheet: sheetMonth.get(k)?.sum || 0, imported: importedByMonth.get(k) || 0, held: heldByMonth.get(k) || 0, rows: sheetMonth.get(k)?.rows || [] }));
 
     const svcMap = new Map<string, { count: number; amount: number }>();
     rows.forEach((r) => { const v = svcMap.get(r.serviceId) || { count: 0, amount: 0 }; v.count++; v.amount += r.amount; svcMap.set(r.serviceId, v); });
@@ -257,6 +323,8 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
         customers: people.size,
         byService, months, noName, notPaid, emptyPrice, bundleZero,
         unknown: [...unknown].map(([name, rs]) => ({ name, rows: rs })),
+        held: [...held.values()],
+        tips, deposits,
     };
 }
 
