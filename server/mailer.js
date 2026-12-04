@@ -94,8 +94,8 @@ const ID_SERVICES = new Set(['chat', 'call', 'meetup', 'special']);
 /** Indonesian bookings are followed up on WhatsApp, never by email */
 // (a call is Indonesian unless it's the global one, the Live Session: market Global)
 export const isIndonesian = (b) => b.market === 'ID' || (ID_SERVICES.has(b.serviceId) && !globalCall(b));
-/** the global call (sold as the Live Session): saved as 'live' before, now a call with market Global */
-export const globalCall = (b) => b.serviceId === 'live' || (b.serviceId === 'call' && b.market === 'Global');
+/** the global call (sold as the Live Session): saved as a call with market Global */
+export const globalCall = (b) => b.serviceId === 'call' && b.market === 'Global';
 
 // the session's day and time, in Jakarta time as booked
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

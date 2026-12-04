@@ -9,11 +9,12 @@
 //   node scripts/import-tracker.mjs write <file.csv> [batchId]  saves them, as one import
 //   node scripts/import-tracker.mjs undo  <batchId>             takes that import back out
 //
-// The database is the one in service-account.json (or FIREBASE_SERVICE_ACCOUNT). The CSV
+// The database: FIREBASE_SERVICE_ACCOUNT, else the key in ~/.mayanov/mayanov-tarot-key.json. The CSV
 // holds customer details: keep it outside the repo. Each row's id comes from its contents,
 // so running "write" twice adds nothing twice.
 
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -28,8 +29,8 @@ if (!['check', 'dry', 'write', 'undo'].includes(mode) || !arg) {
 
 const useDatabase = async () => {
     if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
-        const key = path.join(ROOT, 'service-account.json');
-        if (!fs.existsSync(key)) throw new Error('No service-account.json (or FIREBASE_SERVICE_ACCOUNT) for the database');
+        const key = path.join(os.homedir(), '.mayanov/mayanov-tarot-key.json');
+        if (!fs.existsSync(key)) throw new Error('No ~/.mayanov/mayanov-tarot-key.json (or FIREBASE_SERVICE_ACCOUNT) for the database');
         process.env.FIREBASE_SERVICE_ACCOUNT = fs.readFileSync(key, 'utf8');
     }
     const store = await import(pathToFileURL(path.join(ROOT, 'server/bookingStore.js')).href);

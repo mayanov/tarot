@@ -121,7 +121,7 @@ const emailOf = (booking) => ((booking?.contact || '').match(/Email:\s*([^\s@·]
 // Calls (Panggilan Online), Live Sessions and meetups (Sesi Tatap Muka) become a real
 // invite to the customer — calls with a Google Meet link — only possible when signed
 // in as the calendar's owner.
-const INVITE_SERVICES = new Set(['call', 'live', 'meetup']);
+const INVITE_SERVICES = new Set(['call', 'meetup']);
 // A booking still waiting for its payment (inviteOnPay) gets a plain event on Mayanov's
 // calendar instead, holding the time; the invite goes out once it's marked paid.
 const invites = (booking) => authMode === 'owner' && INVITE_SERVICES.has(booking?.serviceId) && Boolean(emailOf(booking)) && !booking?.inviteOnPay;

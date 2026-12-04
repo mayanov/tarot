@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'url';
 import * as gcal from './googleCalendar.js';
 import { moneyFrom, moneyFields } from './money.js';
+import { checkFields } from '../shared/bookingFields.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
@@ -38,7 +39,7 @@ const genRef = () => 'MYV-' + crypto.randomBytes(5).toString('hex').toUpperCase(
 // A booking's code: the service's letter and a running number, C-42 is the 42nd booking,
 // a call (M meetup, H chat, S special, T 3-card, F 5-card, L live). Short to say over
 // WhatsApp; numbers never repeat (the emails' send-once keys use the code).
-const SERVICE_LETTER = { call: 'C', meetup: 'M', chat: 'H', special: 'S', '3card': 'T', '5card': 'F', live: 'L', payl: 'P', event: 'E', tip: 'G', zodiac: 'Z', other: 'O' };
+const SERVICE_LETTER = { call: 'C', meetup: 'M', chat: 'H', special: 'S', '3card': 'T', '5card': 'F', payl: 'P', event: 'E', tip: 'G', zodiac: 'Z', other: 'O' };
 const REF_PATTERN = /^[A-Z]-(\d+)$/;
 async function nextRef(data) {
   try {
@@ -442,6 +443,8 @@ async function _createBooking(input) {
     paymentStatus: data.paymentStatus === 'paid' ? 'paid' : 'unpaid',
   };
 
+  checkFields(booking, { whole: true });
+
   // A scheduled booking blocks every 30-min slot it spans; reject if any overlap.
   const wanted = hasSlot ? footprintAt(data, data.time, data.durationMin) : [];
 
@@ -693,6 +696,7 @@ async function sendHeldInvite(b) {
 export const updateStatus = (id, status, { by } = {}) =>
   logged(id, by, status === 'cancelled' ? 'cancelled' : `status: ${status}`, () => _updateStatus(id, status));
 async function _updateStatus(id, status) {
+  checkFields({ status });
   const current = db ? (await docRef(id).get()).data() : readAll().find((x) => x.id === id);
   if (current?.status === 'cancelled' && status !== 'cancelled') return restoreBooking(current, status);
   if (db) {
@@ -776,6 +780,7 @@ function withMoney(current, fields) {
 }
 
 async function patch(id, fields) {
+  checkFields(fields);
   if (db) {
     await docRef(id).update(fields);
     return;
@@ -936,7 +941,7 @@ export async function expireUnpaid() {
 // and the calendar's colours don't wait for her to tick it. Only confirmed ones: a pending
 // session (not paid, not settled) is left for her to decide. Half an hour after its end,
 // in case it ran over (extra time she adds moves the end anyway).
-const SESSION_SERVICES = new Set(['call', 'meetup', 'live']);
+const SESSION_SERVICES = new Set(['call', 'meetup']);
 const DONE_AFTER_END_MS = 30 * 60_000;
 /** the Jakarta time a session ends, in ms (NaN without a date and time) */
 export const sessionEndOf = (b) => {
@@ -1012,7 +1017,7 @@ function writeImports(list) { ensure(); fs.writeFileSync(IMPORTS_FILE, JSON.stri
 /** saves a chunk of imported orders (each with its id); returns { added, skipped } */
 export async function importOrders(batchId, rows, { fileName = '' } = {}) {
   if (!rows.length) return { added: 0, skipped: 0 };
-  rows.forEach((r) => { if (typeof r.amount !== 'number') Object.assign(r, moneyFields(r)); });
+  rows.forEach((r) => { if (typeof r.amount !== 'number') Object.assign(r, moneyFields(r)); checkFields(r, { whole: true }); });
   const letter = (r) => SERVICE_LETTER[r.serviceId] || 'X';
   if (db) {
     await ensureMerged();
@@ -1132,47 +1137,6 @@ export async function backfillMoney({ dryRun = true } = {}) {
     all.forEach((b) => { const w = byId.get(b.id); if (w) { b.amount = w.amount; b.currency = w.currency; } });
     writeAll(all);
   }
-  return report;
-}
-
-// One-time: the Live Session is the global call. Bookings saved as 'live' before that
-// (new ones have been saved as 'call', market Global, for a while) become a call with
-// market Global. Their id and ref (L-…) stay, so links and change history keep working; the
-// name they were booked under (what the customer saw) stays too. Each one gets a line in
-// its change history. `dryRun`: only counts. Safe to run again (nothing left to change).
-export async function liveToCall({ dryRun = true, by = 'admin' } = {}) {
-  const found = [];
-  if (db) {
-    await ensureMerged();
-    (await db.collection(COLLECTION).where('serviceId', '==', 'live').get()).docs
-      .forEach((d) => found.push({ ...d.data(), id: d.id }));
-  } else {
-    readAll().filter((b) => b.serviceId === 'live').forEach((b) => found.push(b));
-  }
-  const report = {
-    dryRun, found: found.length, changed: 0,
-    sample: found.slice(0, 20).map((b) => ({ id: b.id, ref: b.ref || '', name: b.name || '', date: b.date || String(b.createdAt || '').slice(0, 10) })),
-  };
-  if (dryRun || !found.length) return report;
-  const fields = (b) => ({ serviceId: 'call', market: 'Global', ...(b.market && b.market !== 'Global' ? { marketWas: b.market } : {}) });
-  if (db) {
-    for (let i = 0; i < found.length; i += WRITE_CHUNK) {
-      const batch = db.batch();
-      found.slice(i, i + WRITE_CHUNK).forEach((b) => batch.update(docRef(b.id), fields(b)));
-      await batch.commit();
-    }
-  } else {
-    const ids = new Set(found.map((b) => b.id));
-    writeAll(readAll().map((b) => (ids.has(b.id) ? { ...b, ...fields(b) } : b)));
-  }
-  const at = new Date().toISOString();
-  for (const b of found) {
-    await writeHistory({
-      at, by: String(by).slice(0, 120), action: 'set as a call', bookingId: b.id, bookingRef: b.ref || null,
-      changes: { serviceId: { from: 'live', to: 'call' }, ...(b.market !== 'Global' ? { market: { from: b.market ?? null, to: 'Global' } } : {}) },
-    });
-  }
-  report.changed = found.length;
   return report;
 }
 

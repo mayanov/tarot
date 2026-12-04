@@ -60,7 +60,7 @@ export const RULE_GROUPS: RuleGroup[] = [
     },
 ];
 
-const SESSIONS = new Set(['call', 'live', 'meetup']);
+const SESSIONS = new Set(['call', 'meetup']);
 const jktTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
 
 /** the rules that apply to this booking right now, a short line each */

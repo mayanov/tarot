@@ -19,6 +19,7 @@ import * as mayar from './mayar.js';
 import * as mailer from './mailer.js';
 import * as notices from './notices.js';
 import { moneyFrom } from './money.js';
+import { STATUSES } from '../shared/bookingFields.js';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import cookieParser from 'cookie-parser';
@@ -525,6 +526,7 @@ app.get('/api/availability', async (req, res) => {
 
 // Calls, live sessions and meetups are sent a calendar invite (server/googleCalendar.js),
 // so their booking must carry an email ("Email: …" in the contact line the form builds).
+// ('live' is the website's id for the Live Session, before it's saved as a call)
 const INVITED_SERVICES = new Set(['call', 'live', 'meetup']);
 const missingEmail = (serviceId, contact) =>
     INVITED_SERVICES.has(String(serviceId)) && !/Email:\s*[^\s@·]+@[^\s@·]+\.[^\s@·]{2,}/.test(String(contact || ''));
@@ -573,6 +575,7 @@ app.post('/api/bookings', async (req, res) => {
         });
         res.status(201).json(booking);
     } catch (e) {
+        if (e.code === 'BAD_FIELD') return res.status(400).json({ error: e.message });
         if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
         console.error('Booking create failed:', e);
         res.status(500).json({ error: 'Failed to create booking' });
@@ -653,7 +656,8 @@ app.post('/api/paypal/orders', async (req, res) => {
                 skipCalendar: true,
             });
         } catch (e) {
-            if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
+            if (e.code === 'BAD_FIELD') return res.status(400).json({ error: e.message });
+        if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
             console.error('PayPal hold failed:', e);
             return res.status(500).json({ error: 'Failed to start booking' });
         }
@@ -1261,6 +1265,7 @@ app.post('/api/admin/bookings', verifyToken, async (req, res) => {
         }, { by: adminOf(req) });
         res.status(201).json(booking);
     } catch (e) {
+        if (e.code === 'BAD_FIELD') return res.status(400).json({ error: e.message });
         if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
         if (e.code === 'LINKED') return res.status(409).json({ error: 'LINKED' });
         console.error('manual booking create failed:', e);
@@ -1322,6 +1327,7 @@ app.post('/api/admin/bookings/:id/extra', verifyToken, async (req, res) => {
         }, { by: adminOf(req) });
         res.status(201).json({ session, extra });
     } catch (e) {
+        if (e.code === 'BAD_FIELD') return res.status(400).json({ error: e.message });
         if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
         console.error('extra time failed:', e);
         res.status(500).json({ error: 'Failed to add extra time' });
@@ -1345,6 +1351,7 @@ app.post('/api/admin/bookings/:id/reschedule', verifyToken, async (req, res) => 
         if (before) await notices.notifyMoved(before, updated);
         res.json(updated);
     } catch (e) {
+        if (e.code === 'BAD_FIELD') return res.status(400).json({ error: e.message });
         if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
         console.error('reschedule failed:', e);
         res.status(500).json({ error: 'Failed to reschedule' });
@@ -1458,7 +1465,7 @@ app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
 // Admin: update a booking's status (pending | confirmed | cancelled | done).
 app.post('/api/admin/bookings/:id/status', verifyToken, async (req, res) => {
     const { status } = req.body || {};
-    if (!['pending', 'confirmed', 'cancelled', 'done'].includes(status)) {
+    if (!STATUSES.includes(status)) {
         return res.status(400).json({ error: 'Invalid status' });
     }
     try {
@@ -1469,6 +1476,7 @@ app.post('/api/admin/bookings/:id/status', verifyToken, async (req, res) => {
         res.json(updated);
     } catch (e) {
         // bringing back a cancelled session whose time someone else has since booked
+        if (e.code === 'BAD_FIELD') return res.status(400).json({ error: e.message });
         if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
         console.error('update status failed:', e);
         res.status(500).json({ error: 'Failed to update status' });

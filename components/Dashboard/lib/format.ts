@@ -1,13 +1,13 @@
 // Shared formatting + price-parsing helpers for the admin dashboard.
 // These were previously copy-pasted into Sales/Customers/Revenue/Bookings; this is
 // the single source of truth so a pricing or date-format fix lands everywhere at once.
-import { Booking } from '../../../services/booking';
+import { Booking, type ServiceId } from '../../../services/booking';
 
 export type Cur = 'IDR' | 'USD';
 
 // Fallback prices for services whose stored serviceName carries no price token.
 export const SERVICE_PRICE_FALLBACK: Record<string, string> = {
-    special: 'Rp 250K', '3card': '$12', '5card': '$20', live: '$45',
+    special: 'Rp 250K', '3card': '$12', '5card': '$20', callGlobal: '$45',
 };
 
 // Pull the first money token out of a free-text string, e.g. "Rp 315.000" or "$20".
@@ -41,7 +41,7 @@ export const amountForBooking = (b: Booking): { amount: number; currency: Cur } 
     if (typeof b.amount === 'number' && Number.isFinite(b.amount) && (b.currency === 'IDR' || b.currency === 'USD')) return { amount: b.amount, currency: b.currency };
     const due = Number(b.amountDue);
     if (due > 0) return { amount: due, currency: b.market === 'ID' ? 'IDR' : 'USD' };
-    const fallback = SERVICE_PRICE_FALLBACK[b.serviceId === 'call' && b.market === 'Global' ? 'live' : b.serviceId];
+    const fallback = SERVICE_PRICE_FALLBACK[b.serviceId === 'call' && b.market === 'Global' ? 'callGlobal' : b.serviceId];
     return parseAmount(priceToken(b.price) || priceToken(b.serviceName) || fallback || null);
 };
 
@@ -134,11 +134,10 @@ export const nameOf = (b: { name?: string }, fallback = '—') => {
 // ---- one way to describe a booking, on every page ----
 
 // Short admin names per service (the same ones the Revenue charts use).
-export const SERVICE_NAME: Record<string, string> = {
+export const SERVICE_NAME: Record<ServiceId, string> = {
     chat: 'Chat', call: 'Call', meetup: 'Meetup', special: 'Special Edition',
-    // the Live Session is the global call: a Call like the Indonesian one (older bookings
-    // were saved as 'live'; new ones are 'call' with market Global)
-    '3card': '3-Card Spread', '5card': '5-Card Deep', live: 'Call',
+    // (the website's Live Session is the global call: a Call with market Global)
+    '3card': '3-Card Spread', '5card': '5-Card Deep',
     payl: 'Pay as you like',
     // past orders from the old tracker that were none of the above (events, tips, …)
     // an event she reads at (added in the dashboard only)
@@ -160,7 +159,7 @@ export const serviceTitle = (b: Booking) => (b.serviceId === 'special' ? subServ
 // kinds of one: the written readings are Email, and Pay as you like and the Special
 // Edition's readings (the New Year PDF) are Special Edition. Everything else is its own
 // service, with its package or length as the sub-service.
-const SERVICE_GROUP: Record<string, string> = { live: 'Call', '3card': 'Email', '5card': 'Email', payl: 'Special Edition', special: 'Special Edition' };
+const SERVICE_GROUP: Record<string, string> = { '3card': 'Email', '5card': 'Email', payl: 'Special Edition', special: 'Special Edition' };
 /** the service a table's Service column shows: "Email", "Chat", "Call", "Special Edition" */
 export const serviceGroup = (b: Booking) => SERVICE_GROUP[b.serviceId] || serviceTitle(b);
 /** every service on offer as the Service column names them, each with the sub-services
@@ -170,7 +169,7 @@ export const ALL_SERVICES: { name: string; subs: string[] }[] = (() => {
     Object.keys(SERVICE_NAME).forEach((id) => {
         const g = SERVICE_GROUP[id] || SERVICE_NAME[id];
         if (!map.has(g)) map.set(g, []);
-        if (SERVICE_GROUP[id] && id !== 'live') map.get(g)!.push(id === 'special' ? 'New Year Reading' : SERVICE_NAME[id]);
+        if (SERVICE_GROUP[id]) map.get(g)!.push(id === 'special' ? 'New Year Reading' : SERVICE_NAME[id]);
     });
     return Array.from(map, ([name, subs]) => ({ name, subs }));
 })();
@@ -181,7 +180,7 @@ export const subServiceOf = (b: Booking) => {
     // reading name (there's one: the New Year Reading), so that's what it is unless one is given
     // (a year on the end, "New Year Reading 2026", is dropped: it's the same reading every year)
     if (b.serviceId === 'special') return (detailOf(b) || 'New Year Reading').replace(/\s+\d{4}$/, '');
-    return SERVICE_GROUP[b.serviceId] && b.serviceId !== 'live' ? [serviceTitle(b), detailOf(b)].filter(Boolean).join(' · ') : detailOf(b);
+    return SERVICE_GROUP[b.serviceId] ? [serviceTitle(b), detailOf(b)].filter(Boolean).join(' · ') : detailOf(b);
 };
 
 /** what was bought, short: a session by its length ("Call · 30 min", "Meetup · 1 h"),

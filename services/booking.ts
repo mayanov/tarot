@@ -5,8 +5,19 @@
 // If the API is unreachable it falls back to localStorage so the UI still works,
 // but those bookings are local-only (a console warning is logged).
 
+import type { SERVICE_IDS, STATUSES, PAYMENT_STATUSES, CURRENCIES, MARKETS, SOURCES, CANCEL_REASONS } from '../shared/bookingFields.js';
+
+// The coded fields' values (one list, shared/bookingFields.js; the server refuses others)
+export type ServiceId = (typeof SERVICE_IDS)[number];
+export type BookingStatus = (typeof STATUSES)[number];
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+export type Currency = (typeof CURRENCIES)[number];
+export type Market = (typeof MARKETS)[number];
+export type Source = (typeof SOURCES)[number];
+export type CancelReason = (typeof CANCEL_REASONS)[number];
+
 export interface BookingInput {
-  serviceId: string;
+  serviceId: string; // the website form's id ('live' is saved as a call); a saved booking's is a ServiceId
   serviceName: string;
   date: string; // 'YYYY-MM-DD'
   time: string; // 'HH:mm'
@@ -15,7 +26,7 @@ export interface BookingInput {
   dob: string; // date of birth 'YYYY-MM-DD'
   contact: string;
   question: string;
-  market: 'ID' | 'Global';
+  market: Market;
 }
 
 // The 30-min grid slots a booking occupies, from its start time and duration.
@@ -44,19 +55,20 @@ export const slotNeed = (serviceId: string, start: string, durationMin: number):
 };
 
 export interface Booking extends BookingInput {
+  serviceId: ServiceId;
   id: string;
   ref?: string; // stable, opaque public reference (e.g. "MYV-3F9A2C7B1D")
   createdAt: string;
-  status: 'pending' | 'confirmed' | 'cancelled' | 'done';
+  status: BookingStatus;
   gcalEventId?: string;
   /** the booking's calendar entry is one Mayanov made herself (linked, not created by the site) */
   gcalLinked?: boolean;
   price?: string; // explicit price token for manual orders (e.g. "Rp 300000", "$20")
   amount?: number | null; // the price as a number (whole rupiah, or dollars with cents), with…
-  currency?: 'IDR' | 'USD' | null; // …its currency (older bookings: worked out from `price`)
-  source?: string; // 'manual' for admin-entered orders (e.g. WhatsApp)
+  currency?: Currency | null; // …its currency (older bookings: worked out from `price`)
+  source?: Source; // 'manual': added in the admin (e.g. WhatsApp); 'import': the old tracker; none: the website
   importBatch?: string; // an order brought in from the old tracker (source 'import'): which import
-  paymentStatus?: 'unpaid' | 'paid'; // reporting: whether the order has been paid
+  paymentStatus?: PaymentStatus; // reporting: whether the order has been paid
   amountDue?: number | string; // what a paid-online booking cost (Midtrans: rupiah; PayPal: "45.00" dollars)
   waConfirmSentAt?: string; // when the dashboard's WhatsApp confirmation was sent
   waPayAskSentAt?: string;  // when the dashboard's WhatsApp payment request was sent
@@ -66,7 +78,7 @@ export interface Booking extends BookingInput {
   gcalStale?: boolean | null; // moved here, but its Google Calendar entry still shows the old time
   doneAt?: string | null; // when it was marked done (a reading sent, a session held)
   paidAt?: string; // when it was first marked paid (an order's delivery clock starts there)
-  cancelReason?: 'unpaid' | 'closed' | 'failed' | null; // 'unpaid': not paid within the hour
+  cancelReason?: CancelReason | null; // 'unpaid': not paid within the hour
   autoDoneAt?: string | null; // a session marked done by itself, 30 min after it ended
   extraFor?: string; // extra time on a session (its ref): a record of its own, with its own price
   extraMinutes?: number;
@@ -243,6 +255,8 @@ function createLocal(input: BookingInput): Booking {
   }
   const booking: Booking = {
     ...input,
+    // as the server saves it: the Live Session is a call
+    serviceId: (input.serviceId === 'live' ? 'call' : input.serviceId) as ServiceId,
     id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `bk_${Date.now()}`,
     createdAt: new Date().toISOString(),
     status: 'confirmed',

@@ -9,7 +9,7 @@ import QuietDay from './ui/QuietDay';
 import Button, { IconButton, SOFT_BTN } from './ui/Button';
 import Card from './ui/Card';
 import { FilterBar, ViewTabs } from './ui/Filters';
-import { getAllBookings, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, addExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed } from '../../services/booking';
+import { getAllBookings, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, addExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed, type ServiceId } from '../../services/booking';
 import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
@@ -25,7 +25,7 @@ import { readingTodo, orderTodo, type Todo } from './lib/notifications';
 import { isSessionTitle, nameFromTitle, entryMinutes, serviceFromTitle, matchCustomers } from './lib/calendarEntry';
 
 // Services offered — id drives revenue colour/stacking; name is the display label.
-const MANUAL_SERVICES: { id: string; name: string }[] = [
+const MANUAL_SERVICES: { id: ServiceId; name: string }[] = [
     { id: 'chat', name: 'Konsultasi via Chat' },
     { id: 'call', name: 'Panggilan Suara & Video' },
     { id: 'meetup', name: 'Sesi Tatap Muka' },
@@ -111,7 +111,7 @@ const FLD = "w-full rounded-lg border border-adm-line-2 bg-bg-dark px-3 py-2 tex
 const LBL = "block text-[12.5px] font-medium text-text-subtle mb-1.5";
 
 // Sessions with a time of their own (they go on the calendar); readings and chats don't.
-const TIMED = new Set(['call', 'meetup', 'live']);
+const TIMED = new Set(['call', 'meetup']);
 const CHIP_NAME: Record<string, string> = {
     chat: 'Chat', call: 'Call', meetup: 'Meetup', special: 'Special', '3card': '3-Card', '5card': '5-Card', live: 'Call', payl: 'Pay as you like', event: 'Event',
 };
@@ -774,7 +774,7 @@ const dayLabel = (iso: string, todayISO: string) => {
 // (solid confirmed, striped pending, faded done, dashed: on her calendar, not booked yet).
 // a Live Session is the global call: a call, in the call's colour
 type SvcKey = 'call' | 'meetup' | 'other';
-const svcKey = (serviceId?: string): SvcKey => (serviceId === 'call' || serviceId === 'live' ? 'call' : serviceId === 'meetup' ? 'meetup' : 'other');
+const svcKey = (serviceId?: string): SvcKey => (serviceId === 'call' ? 'call' : serviceId === 'meetup' ? 'meetup' : 'other');
 const blockClass = (b: Booking) => `svc-${svcKey(b.serviceId)} blk blk-${b.status === 'pending' ? 'pending' : b.status === 'done' ? 'done' : 'confirmed'}`;
 const STATUS_WORD: Partial<Record<Booking['status'], string>> = { pending: 'Pending', done: 'Done ✓' };
 

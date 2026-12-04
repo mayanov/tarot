@@ -126,8 +126,7 @@ const CustomersView: React.FC = () => {
                 // "paid" is money that came in; an unpaid booking only counts as owed
                 // (an event's DP came in; its rest is owed until it's paid)
                 paymentParts(b).forEach((p) => { (p.paid ? c.paid : c.owed)[p.currency] += p.amount; });
-                // (a Live Session is the global call: one Call, not two)
-                const svc = b.serviceId === 'live' ? 'call' : b.serviceId;
+                const svc = b.serviceId;
                 if (!c.services.includes(svc)) c.services.push(svc);
             }
             c.markets.sort(); // 'Global' before 'ID' alphabetically; shown as ID first below

@@ -132,7 +132,7 @@ const RevenueView: React.FC = () => {
     // collected, and new against returning customers
     const report = (currency: Currency) => {
         const allRows: Row[] = paidRows.filter((r) => r.amt!.currency === currency)
-            .map((r) => ({ b: r.b, day: r.day, serviceId: r.b.serviceId === 'live' ? 'call' : r.b.serviceId, amount: r.amt!.amount }));
+            .map((r) => ({ b: r.b, day: r.day, serviceId: r.b.serviceId, amount: r.amt!.amount }));
         // services present, ordered by total revenue (stack order + legend)
         const tot = new Map<string, number>();
         allRows.forEach((r) => tot.set(r.serviceId, (tot.get(r.serviceId) || 0) + r.amount));
