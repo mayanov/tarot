@@ -7,8 +7,11 @@
  *  saved as a call with market Global. A tip isn't a service: it's `tip` on the booking */
 export const SERVICE_IDS = /** @type {const} */ ([
   'call', 'chat', 'meetup', 'newyear', '3card', '5card', 'payl', 'event',
-  // only from the old tracker, until Sasa decides what they become (never offered in the admin)
-  'zodiac', 'other',
+  // Monthly zodiac: a service of its own, but never booked on the website or added in the
+  // admin (only from the old tracker)
+  'zodiac',
+  // only from the old tracker, until Sasa decides what it becomes
+  'other',
 ]);
 /** the eight on offer (the admin's Add booking, reports) */
 export const OFFERED_SERVICE_IDS = /** @type {const} */ (['call', 'chat', 'meetup', 'newyear', '3card', '5card', 'payl', 'event']);

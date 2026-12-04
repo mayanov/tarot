@@ -84,7 +84,7 @@ export const matchesSearch = (needle: string, ...texts: (string | undefined | nu
 
 // A booking code in words, for the dashboard: "C-42" → "Call · booking no. 42"
 // (server/bookingStore.js nextRef). Older random codes → ''.
-const REF_SERVICE: Record<string, string> = { C: 'Call', M: 'Meetup', H: 'Chat', N: 'New Year Reading', S: 'New Year Reading', T: '3-Card', F: '5-Card', L: 'Call', P: 'Pay as you like', E: 'Event', G: 'Tip', Z: 'Monthly zodiac reading', O: 'Other' };
+const REF_SERVICE: Record<string, string> = { C: 'Call', M: 'Meetup', H: 'Chat', N: 'New Year Reading', S: 'New Year Reading', T: '3-Card', F: '5-Card', L: 'Call', P: 'Pay as you like', E: 'Event', G: 'Tip', Z: 'Monthly zodiac', O: 'Other' };
 export const refInWords = (ref?: string) => {
     const m = (ref || '').match(/^([A-Z])-(\d+)$/);
     return m ? `${REF_SERVICE[m[1]] || 'Booking'} · booking no. ${m[2]}` : '';
@@ -144,8 +144,10 @@ export const SERVICE_NAME: Record<ServiceId, string> = {
     payl: 'Pay as you like',
     // an event she reads at (added in the dashboard only)
     event: 'Event',
-    // only from the old tracker, until Sasa decides what they become
-    zodiac: 'Monthly zodiac reading', other: 'Other',
+    // its own service, only ever added from the old tracker (not bookable, not in Add booking)
+    zodiac: 'Monthly zodiac',
+    // only from the old tracker, until Sasa decides what it becomes
+    other: 'Other',
 };
 
 const isPricePart = (s: string) => /^(Rp|\$)\s?[\d.,]/i.test(s.trim());

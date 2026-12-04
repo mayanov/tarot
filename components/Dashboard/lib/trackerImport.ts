@@ -88,7 +88,7 @@ const SERVICE_MAP: Record<string, Mapped> = {
     'extra meetup - 45 mins': { id: 'meetup', name: `${MEET} · Tambahan 45 Menit` },
     '2026 extra meetup - 45 mins': { id: 'meetup', name: `${MEET} · Tambahan 45 Menit` },
     'new year reading': { id: 'newyear', name: 'New Year Reading' },
-    'operation happy birthday': { id: 'payl', name: '', hold: 'Birthday promo' },
+    'operation happy birthday': { id: 'payl', name: 'Pay as you like', note: 'Birthday promo' },
 };
 /** how one sheet row's service comes in; `known` is false for a name the list above lacks */
 export function mapService(sheetService: string, note: string): Mapped & { known: boolean } {
@@ -106,7 +106,7 @@ export function mapService(sheetService: string, note: string): Mapped & { known
             return { id: 'event', name: which ? `Event · ${which}` : 'Event', known: true };
         }
         if (/^tips?$/i.test(n)) return { id: 'tip', name: 'Tip', known: true };
-        if (/zodiac/i.test(n)) return { id: 'zodiac', name: '', hold: 'Monthly zodiac', known: true };
+        if (/zodiac/i.test(n)) return { id: 'zodiac', name: 'Monthly zodiac', known: true };
         if (/kurang\s*bayar/i.test(n)) return { id: 'other', name: '', hold: 'Kurang bayar', known: true };
         if (/chat\s*2\s*pertanyaan/i.test(n)) return { id: 'chat', name: `${CHAT} · 2 Pertanyaan`, known: true };
         // an English-site customer: 'chat bule $20', '20$' → 5-Card Deep
@@ -118,7 +118,7 @@ export function mapService(sheetService: string, note: string): Mapped & { known
     if (k === 'event' || k === 'events') return { id: 'event', name: what(note) ? `Event · ${what(note)}` : 'Event', known: true };
     return { id: 'other', name: `Other · ${what(sheetService)}`, known: false };
 }
-export const IMPORT_GROUP: Record<string, string> = { call: 'Call', chat: 'Chat', meetup: 'Meetup', newyear: 'New Year Reading', '5card': '5-Card Deep', payl: 'Pay as you like', event: 'Event', zodiac: 'Monthly zodiac reading', other: 'Other' };
+export const IMPORT_GROUP: Record<string, string> = { call: 'Call', chat: 'Chat', meetup: 'Meetup', newyear: 'New Year Reading', '5card': '5-Card Deep', payl: 'Pay as you like', event: 'Event', zodiac: 'Monthly zodiac', other: 'Other' };
 
 // ---- the cells ----
 const MONTHS: Record<string, number> = {
