@@ -12,6 +12,10 @@ export const HOSTED = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'pr
 export const TEST_MODE = process.env.TEST_MODE === '1';
 const REAL_PROJECT = 'mayanov-dashboard';
 if (TEST_MODE) {
+  // the test database's key sits beside the real one (FIREBASE_SERVICE_ACCOUNT stays as it
+  // is, for going live: remove TEST_MODE and the site is back on the real database)
+  if (process.env.FIREBASE_SERVICE_ACCOUNT_TEST) process.env.FIREBASE_SERVICE_ACCOUNT = process.env.FIREBASE_SERVICE_ACCOUNT_TEST;
+  else delete process.env.FIREBASE_SERVICE_ACCOUNT;
   let raw = process.env.FIREBASE_SERVICE_ACCOUNT || '';
   try {
     if (raw && !raw.trim().startsWith('{')) raw = Buffer.from(raw, 'base64').toString('utf8');
