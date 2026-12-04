@@ -19,7 +19,7 @@ if (!realPath || !testPath) {
 const realKey = JSON.parse(fs.readFileSync(realPath, 'utf8'));
 const testKey = JSON.parse(fs.readFileSync(testPath, 'utf8'));
 if (realKey.project_id === testKey.project_id) throw new Error('Both keys are the same project: the test database must be a different one');
-if (testKey.project_id === 'mayanov-dashboard') throw new Error('The second key is the real database');
+if (testKey.project_id === 'mayanov-tarot') throw new Error('The second key is the real database');
 
 const real = getFirestore(initializeApp({ credential: cert(realKey) }, 'real'));
 const test = getFirestore(initializeApp({ credential: cert(testKey) }, 'test'));

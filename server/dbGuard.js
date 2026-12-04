@@ -10,7 +10,7 @@ export const HOSTED = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'pr
 // database: given the real project's key by mistake, it has no database at all (503) rather
 // than touching real bookings. (A Firebase project id isn't a secret.)
 export const TEST_MODE = process.env.TEST_MODE === '1';
-const REAL_PROJECT = 'mayanov-dashboard';
+const REAL_PROJECT = 'mayanov-tarot'; // the one the site uses (FIREBASE_SERVICE_ACCOUNT on Vercel)
 if (TEST_MODE) {
   // the test database's key sits beside the real one (FIREBASE_SERVICE_ACCOUNT stays as it
   // is, for going live: remove TEST_MODE and the site is back on the real database)
