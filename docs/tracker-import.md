@@ -1,6 +1,6 @@
 # Old tracker import: the rules
 
-The old tracker is the Google Sheet's "Master" tab, downloaded as CSV. It comes into the bookings once, as finished past orders. The rules live in code in `components/Dashboard/lib/trackerImport.ts`, which the admin's Import tracker Check and `scripts/import-tracker.mjs` both use. This page says the same rules in words.
+The old tracker is the Google Sheet's "Master" tab, downloaded as CSV. It comes into the bookings once, as finished past orders. The rules live in code in `components/Dashboard/lib/trackerImport.ts`, which `scripts/import-tracker.mjs` uses (there's no admin page for it: Claude runs it on request). This page says the same rules in words.
 
 ## Each row
 
@@ -35,7 +35,7 @@ The old tracker is the Google Sheet's "Master" tab, downloaded as CSV. It comes 
 
 ## On hold (not imported yet)
 
-These are left out until decided. The Check lists them, and each month's total still adds up with them.
+These are left out until decided. `check` lists them, and each month's total still adds up with them.
 
 - Operation Happy Birthday (the birthday promo)
 - Bundle Call 30min Purchase and Usage (no longer sold)

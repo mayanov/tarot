@@ -1,8 +1,8 @@
 // The old tracker (the Google Sheet's "Master" tab, downloaded as CSV), brought into the
-// bookings once, from this machine. It uses the same rules as the admin's Import tracker
-// Check (components/Dashboard/lib/trackerImport.ts; written out in docs/tracker-import.md)
-// and saves each order the way POST /api/admin/import does: a finished past order, source
-// 'import', so no email, calendar entry, reminder or to-do ever comes from it.
+// bookings once, from this machine (on request; there's no admin page for it). The rules are
+// in components/Dashboard/lib/trackerImport.ts (written out in docs/tracker-import.md); each
+// order is saved as a finished past order, source 'import', so no email, calendar entry,
+// reminder or to-do ever comes from it.
 //
 //   node scripts/import-tracker.mjs check <file.csv>            what would come in (no database)
 //   node scripts/import-tracker.mjs dry   <file.csv>            + what the database has already (reads only)
@@ -43,14 +43,14 @@ if (mode === 'undo') {
     process.exit(0);
 }
 
-// the Check's rules, compiled from the admin's own file (so the two never drift apart)
+// the rules, compiled from the TypeScript file
 const out = path.join(ROOT, 'node_modules/.cache/tracker-import.mjs');
 await build({ entryPoints: [path.join(ROOT, 'components/Dashboard/lib/trackerImport.ts')], outfile: out, format: 'esm', bundle: true, logLevel: 'error' });
 const { checkTracker } = await import(pathToFileURL(out).href);
 const c = checkTracker(fs.readFileSync(arg, 'utf8'));
 if (c instanceof Error) throw c;
 
-// the order each row becomes: the same fields and the same id as POST /api/admin/import
+// the order each row becomes (its id comes from its contents, so nothing goes in twice)
 const importId = (r) => 'imp_' + crypto.createHash('sha1')
     .update([r.date, r.name, r.phone, r.serviceId, r.serviceName, r.amount, r.note, r.occ].join('|')).digest('hex').slice(0, 20);
 const batchId = givenBatch || `tracker-${new Date().toISOString().slice(0, 10)}-${crypto.randomBytes(3).toString('hex')}`;

@@ -1,6 +1,6 @@
-// The old tracker (the Google Sheet's "Master" tab, downloaded as CSV), read in the
-// browser for the Import tracker page: every row worked out into the order it becomes,
-// and what's worth knowing before anything is saved. Nothing here talks to the server.
+// The old tracker (the Google Sheet's "Master" tab, downloaded as CSV), read for
+// scripts/import-tracker.mjs: every row worked out into the order it becomes, and what's
+// worth knowing before anything is saved. Nothing here talks to the database.
 
 export interface ImportRow {
     sheetRow: number;      // the row number in the sheet (1 = its first line)

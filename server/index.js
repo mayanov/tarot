@@ -50,9 +50,7 @@ app.use(cors({
     allowedHeaders: ['Content-Type', 'x-api-key', 'Authorization', 'Authorization-Token']
 }));
 // (the old tracker's import sends its orders in chunks of up to 500: a bigger allowance there)
-const jsonSmall = express.json();
-const jsonImport = express.json({ limit: '2mb' });
-app.use((req, res, next) => (req.path === '/api/admin/import' ? jsonImport : jsonSmall)(req, res, next));
+app.use(express.json());
 app.use(cookieParser());
 // On the hosted site with no database connection, nothing is read from or saved to the
 // local files (they'd vanish): every API call answers 503 until the connection is fixed.
@@ -1457,29 +1455,6 @@ app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
     }
 });
 
-// Admin, one-time: amount + currency (numbers) on bookings saved before they existed,
-// from their price text. { dryRun: true } only counts (the default); { dryRun: false }
-// fills them in. Adds those two fields only; bookings that have them are skipped.
-app.post('/api/admin/backfill-money', verifyToken, async (req, res) => {
-    try {
-        res.json(await bookingStore.backfillMoney({ dryRun: req.body?.dryRun !== false }));
-    } catch (e) {
-        console.error('backfill money failed:', e);
-        res.status(500).json({ error: 'Backfill failed' });
-    }
-});
-
-// Admin, one-time: bookings still saved as 'live' (the Live Session, the global call)
-// become a call with market Global; refs stay. { dryRun: true } only counts (the default).
-app.post('/api/admin/live-to-call', verifyToken, async (req, res) => {
-    try {
-        res.json(await bookingStore.liveToCall({ dryRun: req.body?.dryRun !== false, by: adminOf(req) }));
-    } catch (e) {
-        console.error('live to call failed:', e);
-        res.status(500).json({ error: 'Could not run it' });
-    }
-});
-
 // Admin: update a booking's status (pending | confirmed | cancelled | done).
 app.post('/api/admin/bookings/:id/status', verifyToken, async (req, res) => {
     const { status } = req.body || {};
@@ -1500,66 +1475,6 @@ app.post('/api/admin/bookings/:id/status', verifyToken, async (req, res) => {
     }
 });
 
-// Admin: the old tracker, brought in once (the dashboard's Import tracker page). The
-// browser reads the sheet and sends its rows in chunks; each becomes a finished order
-// (status done, no date or time, source import) with the other bookings; every check that
-// acts on bookings leaves those out (bookingStore.fromTracker), so
-// no reminder, email, calendar entry or WhatsApp ever comes from it. A row's id comes from
-// its contents, so sending the same file twice adds nothing twice.
-const IMPORT_SERVICES = new Set(['chat', 'call', 'meetup', 'special', '5card', 'payl', 'event', 'tip', 'zodiac', 'other']);
-const IMPORT_MAX_ROWS = 500;
-const importId = (r) => 'imp_' + crypto.createHash('sha1')
-    .update([r.date, r.name, r.phone, r.serviceId, r.serviceName, r.amount, r.note, r.occ].join('|'))
-    .digest('hex').slice(0, 20);
-app.post('/api/admin/import', verifyToken, async (req, res) => {
-    const { batchId, rows, fileName } = req.body || {};
-    if (typeof batchId !== 'string' || !/^[a-z0-9-]{6,40}$/i.test(batchId)) return res.status(400).json({ error: 'Invalid batch' });
-    if (!Array.isArray(rows) || !rows.length || rows.length > IMPORT_MAX_ROWS) return res.status(400).json({ error: `Send 1 to ${IMPORT_MAX_ROWS} rows at a time` });
-    const orders = [];
-    for (const raw of rows) {
-        const r = {
-            date: String(raw?.date || ''),
-            name: String(raw?.name || '').trim().slice(0, 120) || 'No name',
-            phone: String(raw?.phone || '').replace(/[^\d+]/g, '').slice(0, 20),
-            serviceId: String(raw?.serviceId || ''),
-            serviceName: String(raw?.serviceName || '').trim().slice(0, 160),
-            amount: Math.round(Number(raw?.amount)),
-            note: String(raw?.note || '').trim().slice(0, 2000),
-            occ: Math.max(0, Math.round(Number(raw?.occ) || 0)),
-        };
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date) || !Number.isFinite(Date.parse(r.date))) return res.status(400).json({ error: `Row ${raw?.sheetRow ?? '?'}: invalid date` });
-        if (!IMPORT_SERVICES.has(r.serviceId) || !r.serviceName) return res.status(400).json({ error: `Row ${raw?.sheetRow ?? '?'}: invalid service` });
-        if (!Number.isFinite(r.amount) || r.amount < 0 || r.amount > 1_000_000_000) return res.status(400).json({ error: `Row ${raw?.sheetRow ?? '?'}: invalid price` });
-        const createdAt = `${r.date}T12:00:00.000Z`;
-        const paid = raw?.paid === true;
-        orders.push({
-            id: importId(r),
-            serviceId: r.serviceId,
-            serviceName: r.serviceName,
-            durationMin: 0,
-            name: r.name,
-            dob: '',
-            contact: r.phone ? `WA: ${r.phone}` : '',
-            question: r.note,
-            // an English-site customer (5-Card Deep, an international call); the money stays in rupiah
-            market: raw?.market === 'Global' ? 'Global' : 'ID',
-            price: `Rp ${r.amount}`,
-            source: 'import',
-            importBatch: batchId,
-            sheetRow: Number.isFinite(+raw?.sheetRow) ? +raw.sheetRow : null,
-            status: 'done',
-            paymentStatus: paid ? 'paid' : 'unpaid',
-            ...(paid ? { paidAt: createdAt } : {}),
-            createdAt,
-        });
-    }
-    try {
-        res.json(await bookingStore.importOrders(batchId, orders, { fileName }));
-    } catch (e) {
-        console.error('import failed:', e);
-        res.status(500).json({ error: 'Import failed' });
-    }
-});
 // Admin: Backup (the dashboard's Backup page). One file with everything to put the site
 // back if it ever had to be (bookings with the tracker's, their history, events, settings,
 // the admins' names and emails: never a password, its hash or a key), and the bookings
@@ -1630,20 +1545,6 @@ app.get('/api/admin/backup/bookings.csv', verifyToken, async (req, res) => {
     } catch (e) {
         console.error('bookings csv failed:', e);
         res.status(500).json({ error: 'Download failed' });
-    }
-});
-
-app.get('/api/admin/import', verifyToken, async (req, res) => {
-    try { res.json({ imports: await bookingStore.listImports() }); } catch (e) {
-        console.error('list imports failed:', e);
-        res.status(500).json({ error: 'Failed to load imports' });
-    }
-});
-app.delete('/api/admin/import/:batchId', verifyToken, async (req, res) => {
-    if (!/^[a-z0-9-]{6,40}$/i.test(req.params.batchId)) return res.status(400).json({ error: 'Invalid batch' });
-    try { res.json({ removed: await bookingStore.undoImport(req.params.batchId, { by: adminOf(req) }) }); } catch (e) {
-        console.error('undo import failed:', e);
-        res.status(500).json({ error: 'Undo failed' });
     }
 });
 

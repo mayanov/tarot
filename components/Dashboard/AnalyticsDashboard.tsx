@@ -3,7 +3,7 @@ import EmptyState from './ui/EmptyState';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
-import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell, BookOpen, FileUp, DatabaseBackup } from 'lucide-react';
+import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell, BookOpen, DatabaseBackup } from 'lucide-react';
 import { getMockAnalyticsData, DailyVisit, UserLocation, UserDevice, AnalyticsSummary, ServicePerformance, WhatsAppClicks, FormFunnels, Journey } from '../../services/mockAnalytics';
 import { FaWhatsapp } from 'react-icons/fa';
 import { initGoogleAPI, loginToGoogle, fetchGA4Data, resetAnalytics, undoAnalyticsReset } from '../../services/ga4';
@@ -12,7 +12,6 @@ import EventsView from './EventsView';
 import ServiceFunnel from './ServiceFunnel';
 import RevenueView from './RevenueView';
 import OrderRulesView from './OrderRulesView';
-import ImportView from './ImportView';
 import CustomersView from './CustomersView';
 import UsersView from './UsersView';
 import BackupView from './BackupView';
@@ -38,7 +37,7 @@ interface AnalyticsDashboardProps {
 
 // Sidebar nav, grouped by purpose and ordered most-used first (day-to-day
 // operations → money → insights → admin). Data-driven so it stays tidy.
-type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events' | 'rules' | 'import' | 'backup';
+type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events' | 'rules' | 'backup';
 // Grouped by the job each page is for, each group with its own colour (lib/sections):
 // the day's work first, then money, people, the website, admin. A hover hint says what
 // each page is for.
@@ -62,7 +61,6 @@ const NAV_GROUPS: { label: string; tone: Tone; items: { id: View; name: string; 
     { label: 'Admin', tone: 'admin', items: [
         { id: 'rules', name: 'Order rules', hint: 'What happens to bookings by itself', icon: BookOpen },
         { id: 'users', name: 'Manage users', hint: 'Who can sign in here', icon: Users },
-        { id: 'import', name: 'Import tracker', hint: 'Bring in your old tracker, once', icon: FileUp },
         { id: 'backup', name: 'Backup', hint: 'Your own copy of everything', icon: DatabaseBackup },
     ] },
 ];
@@ -436,8 +434,6 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     <RevenueView />
                 ) : activeView === 'rules' ? (
                     <OrderRulesView />
-                ) : activeView === 'import' ? (
-                    <ImportView onCustomers={() => setActiveView('customers')} />
                 ) : activeView === 'customers' ? (
                     <CustomersView />
                 ) : activeView === 'users' ? (
