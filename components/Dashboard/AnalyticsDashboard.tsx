@@ -343,7 +343,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
 
             {/* SIDEBAR — static on desktop, slide-in drawer on mobile */}
             <aside className={`fixed lg:static inset-y-0 left-0 z-50 w-72 lg:w-60 shrink-0 max-w-[82vw] bg-[var(--adm-nav)] text-[#E9E3F5] flex flex-col transition-transform duration-300 ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}>
-                <div className="px-5 pt-6 pb-5 flex items-center justify-between">
+                <div className="px-5 pt-5 pb-3 flex items-center justify-between">
                     <h2 className="text-[26px] leading-none font-serif font-bold text-white">Mayanov</h2>
                     <button onClick={() => setNotesOpen((v) => !v)} aria-label={unreadNotes ? `Notifications, ${unreadNotes} new` : 'Notifications'} aria-expanded={notesOpen}
                         className={`hidden lg:inline-flex relative p-2 -mr-2 rounded-lg transition-colors ${notesOpen ? 'text-white bg-white/15' : 'text-white/75 hover:text-white hover:bg-white/10'}`}>
@@ -359,10 +359,12 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
 
                 {/* the pages in their groups: each group named, with its own colour dot and a
                     hairline between groups; the page that's open is a white tab */}
-                <nav className="flex-1 px-3 pb-3 overflow-y-auto">
+                {/* (min-h-0 lets it scroll on its own on a short screen; data-lenis-prevent keeps the
+                    page's smooth scrolling from taking the wheel away from it) */}
+                <nav className="flex-1 min-h-0 px-3 pb-3 overflow-y-auto overscroll-contain" data-lenis-prevent>
                     {NAV_GROUPS.map((group, gi) => (
-                        <div key={group.label} role="group" aria-label={group.label} className={`space-y-0.5 ${gi ? 'mt-3 pt-3 border-t border-white/10' : ''}`}>
-                            <p className="px-3 pt-1 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">
+                        <div key={group.label} role="group" aria-label={group.label} className={`space-y-px ${gi ? 'mt-1.5 pt-1.5 border-t border-white/10' : ''}`}>
+                            <p className="px-3 pt-0.5 pb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">
                                 <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: NAV_DOT[group.tone] }} />
                                 {group.label}
                             </p>
@@ -377,7 +379,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                         onClick={() => { setActiveView(item.id); setSidebarOpen(false); }}
                                         aria-current={active ? 'page' : undefined}
                                         title={item.hint}
-                                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[14px] transition-colors ${active ? 'bg-white text-[#251B3A] font-semibold' : 'text-[#D9D1EA] hover:text-white hover:bg-white/10'}`}
+                                        className={`w-full flex items-center gap-3 px-3 py-1.5 rounded-[10px] text-[14px] transition-colors ${active ? 'bg-white text-[#251B3A] font-semibold' : 'text-[#D9D1EA] hover:text-white hover:bg-white/10'}`}
                                     >
                                         <Icon size={17} className={active ? 'text-[#4A3482]' : 'opacity-70'} />
                                         <span className="flex-1 text-left">{item.name}</span>
@@ -389,7 +391,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     ))}
                 </nav>
 
-                <div className="p-3 space-y-0.5">
+                <div className="shrink-0 px-3 pt-2 pb-3 space-y-0.5 border-t border-white/10">
                     <button
                         onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
                         className="w-full flex items-center gap-3 px-3 py-2 text-sm text-[#B5ABC9] hover:text-white hover:bg-white/10 rounded-[10px] transition-colors"
