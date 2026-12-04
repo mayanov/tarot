@@ -1,0 +1,56 @@
+# Old tracker import: the rules
+
+The old tracker is the Google Sheet's "Master" tab, downloaded as CSV. It comes into the bookings once, as finished past orders. The rules live in code in `components/Dashboard/lib/trackerImport.ts`, which the admin's Import tracker Check and `scripts/import-tracker.mjs` both use. This page says the same rules in words.
+
+## Each row
+
+- **Date:** the second "Month" column. The first one is the sheet's month label, used only to check each month's total.
+- **Paid:** "Paid" means paid. Anything else stays Not paid. Imported orders never show in to-dos, reminders or the unpaid count, and never cancel themselves.
+- **No name:** the order comes in as "No name".
+- **Empty lines:** skipped.
+
+## Services
+
+| In the sheet | Comes in as |
+|---|---|
+| Call - 30 Mins / Call - 1 Hour | Call · 30 Menit / 60 Menit |
+| Extra Call - 15 Minutes | Call · Tambahan 15 Menit |
+| Off Hour Call 30min | Call · 30 Menit, at the price paid, note "off hours" |
+| Chat - 1 / 3 Question | Chat · 1 / 3 Pertanyaan |
+| PROMO … chat 1 / 3 question | the same chat, at the price paid (no "Promo") |
+| Meetup - 1st Hour | Meetup · Jam Pertama |
+| Meetup - Next hour, 2026 Meetup Next Hour | Meetup · Jam Berikutnya, at the price paid (the old Rp 300K, the 2026 Rp 360K) |
+| (2026) Extra Meetup - 30 / 45 mins | Meetup · Tambahan 30 / 45 Menit |
+| New Year Reading | New Year Reading (Special Edition) |
+
+## "Others", read from the note
+
+- **Event:** a note with "event", "DP" or "pelunasan". It's named from the note, e.g. "Event · Grand Dafam". A deposit and its balance ("DP event X" and "pelunasan event X") come in as one order, on the deposit's day, with both amounts in the note.
+- **Tip:** a note that is only "tip". It's added to the same customer's order on the same day: the nearest row above, otherwise below. The tip goes into the amount, and the note says "Tip Rp X".
+- **chat bule $20, $20, 20$:** 5-Card Deep, Global (the English site).
+- **INT call 30 min:** Call · 30 Menit, Global (the same as a Live Session).
+- **chat 2 pertanyaan:** Chat · 2 Pertanyaan.
+- **additional / extra 30 min:** Meetup · Tambahan 30 Menit.
+- **Any other note:** Other, named from the note.
+
+## On hold (not imported yet)
+
+These are left out until decided. The Check lists them, and each month's total still adds up with them.
+
+- Operation Happy Birthday (the birthday promo)
+- Bundle Call 30min Purchase and Usage (no longer sold)
+- "Others" with no note
+- Monthly zodiac
+- Kurang bayar
+
+## Running it
+
+```
+node scripts/import-tracker.mjs check <file.csv>    # what comes in; no database
+node scripts/import-tracker.mjs dry <file.csv>      # also reads what the database has
+node scripts/import-tracker.mjs write <file.csv>    # saves, as one import (prints its id)
+node scripts/import-tracker.mjs undo <importId>     # takes that import back out
+```
+
+- Each order's id comes from its contents, so writing twice adds nothing twice.
+- Keep the CSV outside the repo: it holds customer details.
