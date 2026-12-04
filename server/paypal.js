@@ -1,3 +1,4 @@
+import { TEST_MODE } from './dbGuard.js';
 // PayPal Checkout (Orders v2) for the global readings and live sessions: the booking form shows
 // PayPal's buttons, the order is created and captured here (never trusting a price
 // from the browser), and only a completed capture becomes a booking — saved as paid.
@@ -30,7 +31,8 @@ const CURRENCY = 'USD';
 export const SIMULATE = process.env.PAYPAL_SIMULATE === '1' && !process.env.VERCEL;
 const simOrders = new Map(); // made-up order id → service
 
-export const configured = () => SIMULATE || Boolean(env('PAYPAL_CLIENT_ID') && env('PAYPAL_SECRET'));
+// (the test site takes sandbox keys only, never live ones)
+export const configured = () => SIMULATE || (Boolean(env('PAYPAL_CLIENT_ID') && env('PAYPAL_SECRET')) && !(TEST_MODE && LIVE));
 export const publicConfig = () => SIMULATE
     ? { simulate: true, clientId: 'simulated', env: 'sandbox', currency: CURRENCY }
     : { clientId: env('PAYPAL_CLIENT_ID'), env: LIVE ? 'live' : 'sandbox', currency: CURRENCY };

@@ -1,3 +1,4 @@
+import { TEST_MODE } from './dbGuard.js';
 // Mayar for the Indonesian bookings, used as a payment gateway only (no Mayar store
 // or profile page): the same steps as Xendit (server/xendit.js) — checkout holds the
 // slot and opens a Mayar payment request (QRIS, e-wallets, virtual accounts) on
@@ -19,7 +20,7 @@ const key = () => String(process.env.MAYAR_API_KEY || '').trim();
 export const testMode = () => String(process.env.MAYAR_ENV || '').trim().toLowerCase() === 'sandbox';
 const API = () => (testMode() ? 'https://api.mayar.io' : 'https://api.mayar.id');
 
-export const configured = () => Boolean(key());
+export const configured = () => Boolean(key()) && (!TEST_MODE || testMode()); // (test site: sandbox only)
 /** whether the Indonesian form pays with Mayar */
 export const active = () => configured() && (!process.env.ID_PAYMENTS || process.env.ID_PAYMENTS === 'mayar');
 

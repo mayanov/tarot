@@ -5,6 +5,24 @@
 // "Database unavailable" (server/index.js) and the file helpers refuse to run.
 export const HOSTED = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
 
+// TEST_MODE=1: the test site. Nothing goes out from it (no email, no Google Calendar, no real
+// payment: see mailer, googleCalendar and the payment files), and it never opens the real
+// database: given the real project's key by mistake, it has no database at all (503) rather
+// than touching real bookings. (A Firebase project id isn't a secret.)
+export const TEST_MODE = process.env.TEST_MODE === '1';
+const REAL_PROJECT = 'mayanov-dashboard';
+if (TEST_MODE) {
+  let raw = process.env.FIREBASE_SERVICE_ACCOUNT || '';
+  try {
+    if (raw && !raw.trim().startsWith('{')) raw = Buffer.from(raw, 'base64').toString('utf8');
+    const project = raw ? JSON.parse(raw).project_id : '';
+    if (project === REAL_PROJECT) {
+      delete process.env.FIREBASE_SERVICE_ACCOUNT;
+      console.error('[test] TEST_MODE is on but FIREBASE_SERVICE_ACCOUNT is the REAL database: not using it');
+    } else console.log(`[test] TEST_MODE on: database ${project || '(none)'}; email, calendar and real payments are off`);
+  } catch { delete process.env.FIREBASE_SERVICE_ACCOUNT; }
+}
+
 const down = new Set();
 
 /** a store has no database: on the hosted site it's marked down (and logged loudly) */

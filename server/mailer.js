@@ -9,6 +9,7 @@
 // looked after on WhatsApp.
 
 import { OAuth2Client } from 'google-auth-library';
+import { TEST_MODE } from './dbGuard.js';
 
 const FROM_NAME = 'Mayanov Tarot';
 const FROM = 'tarotreadingbymayanov@gmail.com';
@@ -16,6 +17,7 @@ const SITE = 'https://tarotreadingbymayanov.com';
 
 let client = null;
 function getClient() {
+  if (TEST_MODE) return null; // the test site never emails anyone
   if (client) return client;
   const { GOOGLE_OAUTH_CLIENT_ID: id, GOOGLE_OAUTH_CLIENT_SECRET: secret, GOOGLE_OAUTH_REFRESH_TOKEN: refresh } = process.env;
   if (!id || !secret || !refresh) return null;

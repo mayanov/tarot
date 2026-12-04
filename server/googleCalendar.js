@@ -14,6 +14,7 @@
 
 import { JWT, OAuth2Client } from 'google-auth-library';
 import { dueOf, ADMIN_URL, warnBeforeMs, promisedOnSite } from './promise.js';
+import { TEST_MODE } from './dbGuard.js';
 
 const CALENDAR_ID = process.env.GOOGLE_CALENDAR_ID || '';
 const TZ = process.env.BOOKING_TIMEZONE || 'Asia/Jakarta';
@@ -46,6 +47,7 @@ let authMode = null;
 
 function getClient() {
   if (jwtClient) return jwtClient;
+  if (TEST_MODE) disabledReason = 'the test site (TEST_MODE): calendar off';
   if (disabledReason) return null;
   const { GOOGLE_OAUTH_CLIENT_ID: oid, GOOGLE_OAUTH_CLIENT_SECRET: osecret, GOOGLE_OAUTH_REFRESH_TOKEN: orefresh } = process.env;
   if (oid && osecret && orefresh && CALENDAR_ID) {

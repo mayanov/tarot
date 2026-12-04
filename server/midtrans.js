@@ -9,6 +9,7 @@
 // form falls back to paying by QRIS/transfer and sending proof on WhatsApp.
 
 import crypto from 'node:crypto';
+import { TEST_MODE } from './dbGuard.js';
 
 const LIVE = process.env.MIDTRANS_ENV === 'production';
 const SNAP = LIVE ? 'https://app.midtrans.com' : 'https://app.sandbox.midtrans.com';
@@ -36,7 +37,7 @@ export function quote(serviceId, pkg = '') {
     return { name: pkg ? `${s.name} · ${pkg}` : s.name, amount: p[0], durationMin: p[1], scheduled: s.scheduled };
 }
 
-export const configured = () => Boolean(process.env.MIDTRANS_SERVER_KEY && process.env.MIDTRANS_CLIENT_KEY);
+export const configured = () => Boolean(process.env.MIDTRANS_SERVER_KEY && process.env.MIDTRANS_CLIENT_KEY) && !(TEST_MODE && LIVE); // (test site: sandbox only)
 export const publicConfig = () => ({ clientKey: process.env.MIDTRANS_CLIENT_KEY, snapJs: `${SNAP}/snap/snap.js` });
 
 const auth = () => `Basic ${Buffer.from(`${process.env.MIDTRANS_SERVER_KEY}:`).toString('base64')}`;

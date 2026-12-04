@@ -12,6 +12,7 @@
 
 import crypto from 'node:crypto';
 import * as mayar from './mayar.js';
+import { TEST_MODE } from './dbGuard.js';
 
 const API = 'https://api.xendit.co';
 
@@ -19,7 +20,7 @@ const API = 'https://api.xendit.co';
 // (bookingStore.PAY_WITHIN_MIN), so a late payment can't land on a freed slot.
 const PAY_WINDOW_MIN = 55;
 
-export const configured = () => Boolean(process.env.XENDIT_SECRET_KEY && process.env.XENDIT_CALLBACK_TOKEN);
+export const configured = () => Boolean(process.env.XENDIT_SECRET_KEY && process.env.XENDIT_CALLBACK_TOKEN) && (!TEST_MODE || testMode()); // (test site: test keys only)
 /** whether the Indonesian form pays with Xendit (rather than Midtrans) */
 export const active = () => configured() && (process.env.ID_PAYMENTS ? process.env.ID_PAYMENTS === 'xendit' : !mayar.configured());
 export const testMode = () => !String(process.env.XENDIT_SECRET_KEY || '').startsWith('xnd_production_');
