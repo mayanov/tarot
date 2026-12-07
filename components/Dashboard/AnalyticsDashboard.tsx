@@ -138,9 +138,14 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
     }, []);
     useEffect(() => {
         loadNotes();
-        const t = window.setInterval(loadNotes, 60_000);
+        // every minute, but only while the admin is on screen: a tab left open in the
+        // background (or several) doesn't ask the database anything; back on screen, it
+        // catches up at once
+        const tick = () => { if (!document.hidden) loadNotes(); };
+        const t = window.setInterval(tick, 60_000);
         window.addEventListener(BOOKINGS_CHANGED, loadNotes);
-        return () => { window.clearInterval(t); window.removeEventListener(BOOKINGS_CHANGED, loadNotes); };
+        document.addEventListener('visibilitychange', tick);
+        return () => { window.clearInterval(t); window.removeEventListener(BOOKINGS_CHANGED, loadNotes); document.removeEventListener('visibilitychange', tick); };
     }, [loadNotes]);
     const notes = React.useMemo(() => notesFrom(allBookings, notesNow), [allBookings, notesNow]);
     // the backup reminder: one line in the bell when the last backup is two weeks old

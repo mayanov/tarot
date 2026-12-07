@@ -346,7 +346,8 @@ export const BOOKINGS_CHANGED = 'mt:bookings-changed';
 // at most once a minute from this tab.
 let lastSync = 0;
 function syncInBackground(token?: string) {
-  if (Date.now() - lastSync < 60_000) return;
+  // (not from a tab in the background: the one on screen does it)
+  if (Date.now() - lastSync < 60_000 || (typeof document !== 'undefined' && document.hidden)) return;
   lastSync = Date.now();
   fetch(`${API_BASE}/api/admin/sync`, {
     method: 'POST',
