@@ -48,7 +48,10 @@ if (mode === 'undo') {
 const out = path.join(ROOT, 'node_modules/.cache/tracker-import.mjs');
 await build({ entryPoints: [path.join(ROOT, 'components/Dashboard/lib/trackerImport.ts')], outfile: out, format: 'esm', bundle: true, logLevel: 'error' });
 const { checkTracker } = await import(pathToFileURL(out).href);
-const c = checkTracker(fs.readFileSync(arg, 'utf8'));
+// how some customers' "Others" with no note come in (their names: kept outside the repo)
+const rulesFile = path.join(os.homedir(), '.mayanov/tracker-customers.json');
+const customers = fs.existsSync(rulesFile) ? JSON.parse(fs.readFileSync(rulesFile, 'utf8')) : {};
+const c = checkTracker(fs.readFileSync(arg, 'utf8'), customers);
 if (c instanceof Error) throw c;
 
 // the order each row becomes (its id comes from its contents, so nothing goes in twice)
@@ -79,6 +82,9 @@ console.log(`${orders.length} orders, ${rp(c.total)}, about ${c.customers} custo
 c.byService.forEach((s) => console.log(`  ${s.label}: ${s.count} · ${rp(s.amount)}`));
 if (c.bundles.length) console.log(`Call bundles (${c.bundles[0].size} calls each), calls used from each:\n` + c.bundles.map((b) =>
     `  row ${b.sheetRow} (${b.date}): ${b.used.length} of ${b.size}${b.used.length > b.size ? '  ← OVER' : ''}${b.before ? `, ${b.before} used before it was bought` : ''}`).join('\n'));
+if (c.worked.length) console.log(`No-note rows placed by their customer's rule (${c.worked.length}):\n` + c.worked.map((w) =>
+    `  row ${w.sheetRow} (${w.date}) ${rp(w.amount)} → ${w.service} ${rp(w.price)}${w.tip ? ` + tip ${rp(w.tip)}` : ''}`).join('\n'));
+if (c.flagged.length) console.log(`Left as Other (the rule can't place them): ${c.flagged.map((f) => `row ${f.sheetRow}: ${f.why}`).join('; ')}`);
 if (c.held.length) console.log('On hold, not imported:\n' + c.held.map((h) => `  ${h.label}: ${h.rows.length} · ${rp(h.amount)}`).join('\n'));
 const off = c.months.filter((m) => m.sheet !== m.imported + m.held || m.rows.length);
 console.log(off.length ? `Months that don't match the sheet: ${off.map((m) => m.label).join(', ')}` : 'Every month matches the sheet');

@@ -42,6 +42,8 @@ export interface TrackerCheck {
     held: Held[];
     tips: { sheetRow: number; into: number | null }[];   // into: the row the tip was added to
     bundles: BundleUse[];                                 // each Call bundle bought and its calls
+    worked: Worked[];                                     // no-note rows placed by their customer's rule
+    flagged: { sheetRow: number; why: string }[];         // …and those the rule couldn't place (stay Other)
     deposits: { rows: number[]; into: number }[];         // an event's DP and pelunasan, made one
 }
 
@@ -190,7 +192,23 @@ const monthLabel = (k: string) => {
 // ---- the whole file ----
 export class TrackerError extends Error {}
 
-export function checkTracker(text: string): TrackerError | TrackerCheck {
+/** how a customer's "Others" with no note come in (Mayanov's word, kept outside the repo
+ *  with the customers' names: ~/.mayanov/tracker-customers.json, keyed by name):
+ *  'closest': the service whose price is the nearest at or below the amount, the rest a tip;
+ *  a service id ('call60'): that service, the rest a tip */
+export type CustomerRule = 'closest' | keyof typeof PRICED;
+// the services and the prices the sheet used for them (the same 2024–2026), for the rules above
+const PRICED = {
+    chat1: { id: 'chat', name: `${CHAT} · 1 Pertanyaan`, price: 140_000 },
+    call30: { id: 'call', name: `${CALL} · 30 Menit`, price: 220_000 },
+    chat3: { id: 'chat', name: `${CHAT} · 3 Pertanyaan`, price: 315_000 },
+    call60: { id: 'call', name: `${CALL} · 60 Menit`, price: 360_000 },
+    meetup: { id: 'meetup', name: `${MEET} · Jam Pertama`, price: 450_000 },
+};
+/** a no-note row worked out by its customer's rule: what it was, and the rest as a tip */
+export interface Worked { sheetRow: number; date: string; amount: number; service: string; price: number; tip: number }
+
+export function checkTracker(text: string, customers: Record<string, CustomerRule> = {}): TrackerError | TrackerCheck {
     const grid = parseCsv(text);
     const headAt = grid.findIndex((r) => r.some((c) => key(c) === 'service'));
     if (headAt < 0) return new TrackerError('No “Service” column found. Is this the Master tab, downloaded as .csv?');
@@ -281,6 +299,23 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
     rows.forEach((r) => importedByMonth.set(r.date.slice(0, 7), (importedByMonth.get(r.date.slice(0, 7)) || 0) + r.amount));
 
     const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
+    // an "Others" with no note, for a customer Mayanov has a rule for: the service it was, and
+    // what's left over as its tip (a row the rule can't place stays Other, listed in `flagged`)
+    const worked: Worked[] = [], flagged: { sheetRow: number; why: string }[] = [];
+    const rules = new Map(Object.entries(customers).map(([n, r]) => [key(n), r]));
+    rows.forEach((r) => {
+        const rule = rules.get(key(r.name));
+        if (!rule || r.serviceId !== 'other' || r.note !== 'no note in the tracker') return;
+        const fits = Object.values(PRICED).filter((p) => p.price <= r.amount);
+        const svc = rule === 'closest'
+            ? fits.sort((a, b) => b.price - a.price)[0]
+            : PRICED[rule].price <= r.amount ? PRICED[rule] : undefined;
+        if (!svc) { flagged.push({ sheetRow: r.sheetRow, why: `${rp(r.amount)} is below ${rule === 'closest' ? 'every price' : `${PRICED[rule].name} (${rp(PRICED[rule].price)})`}` }); return; }
+        const tip = r.amount - svc.price;
+        Object.assign(r, { serviceId: svc.id, serviceName: svc.name, amount: svc.price, note: 'worked out from the price' });
+        if (tip) r.tip = (r.tip || 0) + tip;
+        worked.push({ sheetRow: r.sheetRow, date: r.date, amount: svc.price + tip, service: svc.name, price: svc.price, tip });
+    });
     const gone = new Set<ImportRow>();
     // a tip isn't a service: it goes on that customer's order the same day (the nearest row
     // above, else below) as its tip; one with no such order is held
@@ -391,7 +426,7 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
         byService, months, noName, notPaid, emptyPrice, bundleZero,
         unknown: [...unknown].map(([name, rs]) => ({ name, rows: rs })),
         held: [...held.values()],
-        tips, deposits, bundles,
+        tips, deposits, bundles, worked, flagged,
     };
 }
 
