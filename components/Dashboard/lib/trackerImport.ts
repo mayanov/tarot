@@ -319,7 +319,7 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
         deposits.push({ rows: [dp.sheetRow, rest.sheetRow], into: dp.sheetRow });
     });
     // a Call bundle's calls: one customer's calls from bundles, in the sheet's order, fill
-    // her bundles in the order bought, 11 each (the sheet's "dah terakhir" on row 1154 is
+    // that customer's bundles in the order bought, 11 each (the sheet's "dah terakhir" on row 1154 is
     // the 99th call: the last of the 9th bundle). A call can come a little before the next
     // bundle was paid for; `before` counts those
     const bundles: BundleUse[] = [];
