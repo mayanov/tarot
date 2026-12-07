@@ -1179,20 +1179,11 @@ app.get('/api/admin/bookings/changes', verifyToken, async (req, res) => {
     }
 });
 
-app.get('/api/admin/bookings', verifyToken, async (req, res) => {
-    try {
-        // (Google Calendar changes, unpaid bookings and missed emails: POST /api/admin/sync)
-        // bookings being paid for show as pending/unpaid, and as cancelled if never paid;
-        // a payment window the customer closed (they usually just try again) is left out
-        // ?since=YYYY-MM-DD: only what a screen shows from that day on (and anything still
-        // open or unpaid); without it, everything (Customers, Money report)
-        const since = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.since || '')) ? String(req.query.since) : '';
-        const list = since ? await bookingStore.getBookingsSince(since) : await bookingStore.getAllBookings();
-        res.json(list.filter((b) => !(b.holdOnly && b.status === 'cancelled' && b.cancelReason !== 'unpaid')));
-    } catch (e) {
-        console.error('list bookings failed:', e);
-        res.status(500).json({ error: 'Failed to load bookings' });
-    }
+// The old way the admin loaded bookings (all of them, on every screen and every minute):
+// retired, so an admin tab still open from before (old code in the browser) can't use up the
+// database's daily reads. It answers without reading anything; reloading the page fixes it.
+app.get('/api/admin/bookings', verifyToken, (req, res) => {
+    res.status(410).json({ error: 'The admin was updated: reload the page.' });
 });
 
 // who made an admin change (their sign-in), for the booking's change history
