@@ -64,14 +64,21 @@ const orders = c.rows.map((raw) => {
     return {
         id: importId(r), serviceId: r.serviceId, serviceName: r.serviceName, durationMin: 0, name: r.name, dob: '',
         contact: r.phone ? `WA: ${r.phone}` : '', question: r.note, market: raw.market === 'Global' ? 'Global' : 'ID',
-        price: `Rp ${r.amount}`, ...(raw.tip ? { tip: Math.round(raw.tip) } : {}), source: 'import', importBatch: batchId, sheetRow: raw.sheetRow, status: 'done',
+        price: `Rp ${r.amount}`, ...(raw.tip ? { tip: Math.round(raw.tip) } : {}),
+        ...(raw.bundleSize ? { bundleSize: raw.bundleSize } : {}), ...(raw.bundleOf ? { bundleOf: raw.bundleOf, bundleCall: raw.bundleCall } : {}), source: 'import', importBatch: batchId, sheetRow: raw.sheetRow, status: 'done',
         paymentStatus: raw.paid ? 'paid' : 'unpaid', ...(raw.paid ? { paidAt: createdAt } : {}), createdAt,
     };
 });
 
+// a call used from a Call bundle points at that bundle's order (bundleRef: its id)
+const idOfRow = new Map(orders.map((o) => [o.sheetRow, o.id]));
+orders.forEach((o) => { if (o.bundleOf) { o.bundleRef = idOfRow.get(o.bundleOf); delete o.bundleOf; } });
+
 const rp = (n) => `Rp ${n.toLocaleString('id-ID')}`;
 console.log(`${orders.length} orders, ${rp(c.total)}, about ${c.customers} customers`);
 c.byService.forEach((s) => console.log(`  ${s.label}: ${s.count} · ${rp(s.amount)}`));
+if (c.bundles.length) console.log(`Call bundles (${c.bundles[0].size} calls each), calls used from each:\n` + c.bundles.map((b) =>
+    `  row ${b.sheetRow} (${b.date}): ${b.used.length} of ${b.size}${b.used.length > b.size ? '  ← OVER' : ''}${b.before ? `, ${b.before} used before it was bought` : ''}`).join('\n'));
 if (c.held.length) console.log('On hold, not imported:\n' + c.held.map((h) => `  ${h.label}: ${h.rows.length} · ${rp(h.amount)}`).join('\n'));
 const off = c.months.filter((m) => m.sheet !== m.imported + m.held || m.rows.length);
 console.log(off.length ? `Months that don't match the sheet: ${off.map((m) => m.label).join(', ')}` : 'Every month matches the sheet');

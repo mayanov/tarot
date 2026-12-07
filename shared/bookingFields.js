@@ -10,6 +10,9 @@ export const SERVICE_IDS = /** @type {const} */ ([
   // Monthly zodiac: a service of its own, but never booked on the website or added in the
   // admin (only from the old tracker)
   'zodiac',
+  // Call bundle: 11 calls bought at once (no longer sold); only from the old tracker. The
+  // calls used from it are Calls at no charge, linked to it (bundleRef)
+  'bundle',
   // only from the old tracker, until Sasa decides what it becomes
   'other',
 ]);

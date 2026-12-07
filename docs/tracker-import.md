@@ -23,6 +23,12 @@ The old tracker is the Google Sheet's "Master" tab, downloaded as CSV. It comes 
 | (2026) Extra Meetup - 30 / 45 mins | Meetup · Tambahan 30 / 45 Menit |
 | New Year Reading | New Year Reading (its own service) |
 | Operation Happy Birthday | Pay as you like, at the price paid, noted "Birthday promo" |
+| Bundle Call 30min Purchase | Call bundle · 11 calls (its own service, only from the tracker; no longer sold), at the price paid |
+| Bundle Call 30min Usage | Call · 30 Menit at Rp 0, noted "From bundle", linked to its bundle (see below) |
+
+## Call bundles
+
+One bundle is 11 calls (Mayanov, 2026-12-07). A customer's calls from bundles, in the sheet's order, fill that customer's bundles in the order bought, 11 each: calls 1–11 are the first bundle, 12–22 the second, and so on. (The sheet's "dah terakhir" on row 1154 comes out as call 11 of 11.) A call can come a little before the next bundle was paid for; `check` says how many. Each call is saved with `bundleRef` (the bundle's booking id) and `bundleCall` (1–11), the bundle with `bundleSize` 11. In the admin, the bundle's booking shows "Calls used X of 11", and each call shows the bundle it came from. The bundle's money counts once, in the month it was bought, under Call bundle; its calls count as Calls at Rp 0. Calls beyond what the bundles hold would be held ("Bundle calls with no bundle left"); there are none.
 
 ## "Others", read from the note
 
@@ -39,7 +45,6 @@ The old tracker is the Google Sheet's "Master" tab, downloaded as CSV. It comes 
 
 These are left out until decided. `check` lists them, and each month's total still adds up with them.
 
-- Bundle Call 30min Purchase and Usage (no longer sold)
 - "Others" with no note
 - Kurang bayar
 

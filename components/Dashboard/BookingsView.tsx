@@ -2077,6 +2077,22 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 {!!b.tip && b.tip > 0 && (
                                     <KV label="Tip"><span className="tabular-nums font-semibold">{fmtMoney(b.tip, amountForBooking(b)?.currency || 'IDR')}</span></KV>
                                 )}
+                                {/* a Call bundle (from the old tracker): how many of its calls were used; a
+                                    call from one: which bundle it came from */}
+                                {!!b.bundleSize && (() => {
+                                    const used = bookings.filter((x) => x.bundleRef === b.id && x.status !== 'cancelled').length;
+                                    return <KV label="Calls used"><span className="tabular-nums font-semibold">{used} of {b.bundleSize}</span></KV>;
+                                })()}
+                                {!!b.bundleRef && (() => {
+                                    const from = bookings.find((x) => x.id === b.bundleRef);
+                                    return (
+                                        <KV label="From bundle">
+                                            {from ? <button type="button" onClick={() => setSelectedId(from.id)} className="text-lilac hover:underline">
+                                                {[from.ref, `bought ${fmtDate(from.createdAt)}`].filter(Boolean).join(' · ')}</button> : <span>a Call bundle</span>}
+                                            {!!b.bundleCall && <span className="text-text-subtle">· call {b.bundleCall} of {from?.bundleSize || 11}</span>}
+                                        </KV>
+                                    );
+                                })()}
                                 {/* Indonesia is confirmed on WhatsApp, Global by email */}
                                 {paid && !cancelled && !b.extraFor && (b.market === 'ID' ? !!waNumberOf(b.contact) : !!email) && (
                                     <KV label="Confirmation">

@@ -70,6 +70,9 @@ export interface Booking extends BookingInput {
   importBatch?: string; // an order brought in from the old tracker (source 'import'): which import
   paymentStatus?: PaymentStatus; // reporting: whether the order has been paid
   tip?: number; // a tip on top of the price, in the booking's currency (the old tracker's tips)
+  bundleSize?: number; // a Call bundle: how many calls it holds (11)
+  bundleRef?: string; // a call used from a Call bundle: that bundle's booking id…
+  bundleCall?: number; // …and which of its calls this was (1–11)
   amountDue?: number | string; // what a paid-online booking cost (Midtrans: rupiah; PayPal: "45.00" dollars)
   waConfirmSentAt?: string; // when the dashboard's WhatsApp confirmation was sent
   waPayAskSentAt?: string;  // when the dashboard's WhatsApp payment request was sent

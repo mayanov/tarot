@@ -7,16 +7,21 @@ export interface ImportRow {
     date: string;          // 'YYYY-MM-DD'
     name: string;
     phone: string;         // '+62812…' or ''
-    serviceId: string;     // chat | call | meetup | newyear | 5card | event | zodiac | other ('tip' only until it's put on its order)
+    serviceId: string;     // chat | call | meetup | newyear | 5card | event | zodiac | bundle | other ('tip' only until it's put on its order)
     market: 'ID' | 'Global'; // Global: an English-site customer (5-Card Deep, an international call)
     serviceName: string;   // as the admin stores it: 'Konsultasi via Chat · 1 Pertanyaan'
     amount: number;        // rupiah
     tip?: number;          // a tip on top (rupiah): its own row in the sheet, put on this order
+    bundleSize?: number;   // a Call bundle bought: how many calls it holds
+    bundleOf?: number;     // a call used from a bundle: the sheet row of the bundle it came from…
+    bundleCall?: number;   // …and which of its calls it was
     paid: boolean;
     note: string;
     occ: number;           // how many identical rows came before it (keeps true twins apart)
     sheetService: string;  // the service as the sheet wrote it
 }
+/** a Call bundle bought, and the calls used from it (`before`: used before it was bought) */
+export interface BundleUse { sheetRow: number; date: string; name: string; size: number; used: number[]; before: number }
 export interface Skipped { sheetRow: number; why: string }
 export interface MonthCheck { key: string; label: string; sheet: number; imported: number; held: number; rows: number[] }
 /** rows kept out until Mayanov decides what they are (the sheet's money still adds up with them) */
@@ -36,6 +41,7 @@ export interface TrackerCheck {
     unknown: { name: string; rows: number[] }[];
     held: Held[];
     tips: { sheetRow: number; into: number | null }[];   // into: the row the tip was added to
+    bundles: BundleUse[];                                 // each Call bundle bought and its calls
     deposits: { rows: number[]; into: number }[];         // an event's DP and pelunasan, made one
 }
 
@@ -61,6 +67,8 @@ export function parseCsv(text: string): string[][] {
 }
 
 // ---- the services: the sheet's names → how the admin stores them ----
+/** calls in one Call bundle (Sasa, 2026-12-07) */
+export const BUNDLE_SIZE = 11;
 const CALL = 'Panggilan Suara & Video', CHAT = 'Konsultasi via Chat', MEET = 'Sesi Tatap Muka';
 const key = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 type Mapped = { id: string; name: string; note?: string; hold?: string; market?: 'Global' };
@@ -71,8 +79,10 @@ const SERVICE_MAP: Record<string, Mapped> = {
     'off hour call 30min': { id: 'call', name: `${CALL} · 30 Menit`, note: 'off hours' },
     'call - 1 hour': { id: 'call', name: `${CALL} · 60 Menit` },
     'extra call - 15 minutes': { id: 'call', name: `${CALL} · Tambahan 15 Menit` },
-    'bundle call 30min purchase': { id: 'call', name: '', hold: 'Bundle calls (bought)' },
-    'bundle call 30min usage': { id: 'call', name: '', hold: 'Bundle calls (used)' },
+    // a Call bundle (11 calls, no longer sold) is its own service; each call used from it is
+    // a 30-min Call at Rp 0, linked to the bundle it came from (see BUNDLE_SIZE)
+    'bundle call 30min purchase': { id: 'bundle', name: `Call bundle · ${BUNDLE_SIZE} calls` },
+    'bundle call 30min usage': { id: 'call', name: `${CALL} · 30 Menit`, note: 'From bundle' },
     'chat - 1 question': { id: 'chat', name: `${CHAT} · 1 Pertanyaan` },
     // a promo: the same chat at the price paid
     'promo chat 1 question': { id: 'chat', name: `${CHAT} · 1 Pertanyaan` },
@@ -118,7 +128,7 @@ export function mapService(sheetService: string, note: string): Mapped & { known
     if (k === 'event' || k === 'events') return { id: 'event', name: what(note) ? `Event · ${what(note)}` : 'Event', known: true };
     return { id: 'other', name: `Other · ${what(sheetService)}`, known: false };
 }
-export const IMPORT_GROUP: Record<string, string> = { call: 'Call', chat: 'Chat', meetup: 'Meetup', newyear: 'New Year Reading', '5card': '5-Card Deep', payl: 'Pay as you like', event: 'Event', zodiac: 'Monthly zodiac', other: 'Other' };
+export const IMPORT_GROUP: Record<string, string> = { call: 'Call', chat: 'Chat', meetup: 'Meetup', newyear: 'New Year Reading', '5card': '5-Card Deep', payl: 'Pay as you like', event: 'Event', zodiac: 'Monthly zodiac', bundle: 'Call bundle', other: 'Other' };
 
 // ---- the cells ----
 const MONTHS: Record<string, number> = {
@@ -308,6 +318,44 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
         gone.add(rest);
         deposits.push({ rows: [dp.sheetRow, rest.sheetRow], into: dp.sheetRow });
     });
+    // a Call bundle's calls: one customer's calls from bundles, in the sheet's order, fill
+    // her bundles in the order bought, 11 each (the sheet's "dah terakhir" on row 1154 is
+    // the 99th call: the last of the 9th bundle). A call can come a little before the next
+    // bundle was paid for; `before` counts those
+    const bundles: BundleUse[] = [];
+    const byCustomer = new Map<string, { bought: ImportRow[]; used: ImportRow[] }>();
+    rows.forEach((r) => {
+        const isBuy = r.serviceId === 'bundle', isUse = key(r.sheetService) === 'bundle call 30min usage';
+        if (!isBuy && !isUse) return;
+        if (isBuy) r.bundleSize = BUNDLE_SIZE;
+        const c = byCustomer.get(key(r.name)) || { bought: [], used: [] };
+        (isBuy ? c.bought : c.used).push(r);
+        byCustomer.set(key(r.name), c);
+    });
+    byCustomer.forEach(({ bought, used }) => {
+        const list = bought.map((b) => ({ sheetRow: b.sheetRow, date: b.date, name: b.name, size: BUNDLE_SIZE, used: [] as number[], before: 0 }));
+        bundles.push(...list);
+        used.forEach((u, i) => {
+            const n = Math.floor(i / BUNDLE_SIZE);
+            const into = list[n];
+            if (!into) {
+                // more calls than the customer's bundles hold: kept out
+                const h = held.get('Bundle calls with no bundle left') || { label: 'Bundle calls with no bundle left', rows: [], amount: 0 };
+                h.rows.push(u.sheetRow); h.amount += u.amount;
+                held.set(h.label, h);
+                const m = u.date.slice(0, 7);
+                importedByMonth.set(m, (importedByMonth.get(m) || 0) - u.amount);
+                heldByMonth.set(m, (heldByMonth.get(m) || 0) + u.amount);
+                gone.add(u);
+                return;
+            }
+            u.bundleOf = into.sheetRow;
+            u.bundleCall = (i % BUNDLE_SIZE) + 1;
+            u.note = [u.note, `call ${u.bundleCall} of ${BUNDLE_SIZE}, bundle bought ${into.date}`].join(' · ');
+            into.used.push(u.sheetRow);
+            if (u.date < into.date) into.before++;
+        });
+    });
     const kept = rows.filter((r) => !gone.has(r));
     // (the same row twice in the sheet stays twice; worked out again after the merging)
     const twins = new Map<string, number>();
@@ -335,7 +383,7 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
         byService, months, noName, notPaid, emptyPrice, bundleZero,
         unknown: [...unknown].map(([name, rs]) => ({ name, rows: rs })),
         held: [...held.values()],
-        tips, deposits,
+        tips, deposits, bundles,
     };
 }
 

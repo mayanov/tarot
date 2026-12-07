@@ -39,7 +39,7 @@ const genRef = () => 'MYV-' + crypto.randomBytes(5).toString('hex').toUpperCase(
 // A booking's code: the service's letter and a running number, C-42 is the 42nd booking,
 // a call (M meetup, H chat, N New Year Reading, T 3-card, F 5-card; S and L on older ones). Short to say over
 // WhatsApp; numbers never repeat (the emails' send-once keys use the code).
-const SERVICE_LETTER = { call: 'C', meetup: 'M', chat: 'H', newyear: 'N', '3card': 'T', '5card': 'F', payl: 'P', event: 'E', zodiac: 'Z', other: 'O' };
+const SERVICE_LETTER = { call: 'C', meetup: 'M', chat: 'H', newyear: 'N', '3card': 'T', '5card': 'F', payl: 'P', event: 'E', zodiac: 'Z', bundle: 'B', other: 'O' };
 const REF_PATTERN = /^[A-Z]-(\d+)$/;
 async function nextRef(data) {
   try {
