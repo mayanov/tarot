@@ -50,8 +50,8 @@ await build({ entryPoints: [path.join(ROOT, 'components/Dashboard/lib/trackerImp
 const { checkTracker } = await import(pathToFileURL(out).href);
 // how some customers' "Others" with no note come in (their names: kept outside the repo)
 const rulesFile = path.join(os.homedir(), '.mayanov/tracker-customers.json');
-const customers = fs.existsSync(rulesFile) ? JSON.parse(fs.readFileSync(rulesFile, 'utf8')) : {};
-const c = checkTracker(fs.readFileSync(arg, 'utf8'), customers);
+const rules = fs.existsSync(rulesFile) ? JSON.parse(fs.readFileSync(rulesFile, 'utf8')) : {};
+const c = checkTracker(fs.readFileSync(arg, 'utf8'), rules);
 if (c instanceof Error) throw c;
 
 // the order each row becomes (its id comes from its contents, so nothing goes in twice)
@@ -84,7 +84,7 @@ if (c.bundles.length) console.log(`Call bundles (${c.bundles[0].size} calls each
     `  row ${b.sheetRow} (${b.date}): ${b.used.length} of ${b.size}${b.used.length > b.size ? '  ← OVER' : ''}${b.before ? `, ${b.before} used before it was bought` : ''}`).join('\n'));
 if (c.worked.length) console.log(`No-note rows placed by their customer's rule (${c.worked.length}):\n` + c.worked.map((w) =>
     `  row ${w.sheetRow} (${w.date}) ${rp(w.amount)} → ${w.service} ${rp(w.price)}${w.tip ? ` + tip ${rp(w.tip)}` : ''}`).join('\n'));
-if (c.flagged.length) console.log(`Left as Other (the rule can't place them): ${c.flagged.map((f) => `row ${f.sheetRow}: ${f.why}`).join('; ')}`);
+if (c.flagged.length) console.log(`To check: ${c.flagged.map((f) => `row ${f.sheetRow}: ${f.why}`).join('; ')}`);
 if (c.held.length) console.log('On hold, not imported:\n' + c.held.map((h) => `  ${h.label}: ${h.rows.length} · ${rp(h.amount)}`).join('\n'));
 const off = c.months.filter((m) => m.sheet !== m.imported + m.held || m.rows.length);
 console.log(off.length ? `Months that don't match the sheet: ${off.map((m) => m.label).join(', ')}` : 'Every month matches the sheet');
@@ -107,11 +107,11 @@ orders.forEach((o) => {
 });
 console.log(`Already in the database: ${there}; new: ${fresh.length}; changed since imported: ${changed.length}`
     + `${changed.length ? ` (rows ${changed.map((c) => c.o.sheetRow).join(', ')})` : ''}; imports so far: ${(await store.listImports()).map((m) => `${m.id} (${m.count})`).join(', ') || 'none'}`);
-changed.forEach(({ o, old }) => console.log(`  row ${o.sheetRow}: ${old.price} → ${o.price}; note "${old.question}" → "${o.question}"`));
+changed.forEach(({ o, old }) => console.log(`  row ${o.sheetRow}: ${old.serviceName} ${old.price}${old.tip ? ` + tip ${old.tip}` : ''} → ${o.serviceName} ${o.price}${o.tip ? ` + tip ${o.tip}` : ''}`));
 if (mode === 'dry') process.exit(0);
 
 for (const { o, old } of changed) {
-    await store.updateDetails(old.id, { price: o.price, question: o.question, ...(o.tip ? { tip: o.tip } : {}) }, { by: 'import script' });
+    await store.updateDetails(old.id, { serviceName: o.serviceName, price: o.price, question: o.question, ...(o.tip ? { tip: o.tip } : {}) }, { by: 'import script' });
 }
 let added = 0, skipped = 0;
 for (let i = 0; i < fresh.length; i += 500) {

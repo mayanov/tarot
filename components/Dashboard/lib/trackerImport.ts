@@ -220,7 +220,18 @@ const MEETUPS = (() => {
 /** a no-note row worked out by its customer's rule: what it was, and the rest as a tip */
 export interface Worked { sheetRow: number; date: string; amount: number; service: string; price: number; tip: number }
 
-export function checkTracker(text: string, customers: Record<string, CustomerRule> = {}): TrackerError | TrackerCheck {
+/** what one "Others" row was, by its sheet row (Mayanov, per row): 'tip' (a tip on the same
+ *  person's order that day), or 'extra:<what>' / 'extra+tip:<what>' (more time on that order:
+ *  all of it, or its usual price and the rest a tip) */
+export type RowRule = 'tip' | `extra:${string}` | `extra+tip:${string}`;
+// the usual price of more time (the sheet's own), by the service it's added to
+const EXTRA_PRICE: Record<string, Record<string, number>> = {
+    meetup: { 'Tambahan 30 Menit': 180_000, 'Tambahan 45 Menit': 225_000, 'Jam Berikutnya': 300_000, 'Tambahan 1,5 Jam': 480_000 },
+    call: { 'Tambahan 15 Menit': 110_000 },
+};
+export interface Rules { customers?: Record<string, CustomerRule>; rows?: Record<string, RowRule> }
+
+export function checkTracker(text: string, { customers = {}, rows: rowRules = {} }: Rules = {}): TrackerError | TrackerCheck {
     const grid = parseCsv(text);
     const headAt = grid.findIndex((r) => r.some((c) => key(c) === 'service'));
     if (headAt < 0) return new TrackerError('No “Service” column found. Is this the Master tab, downloaded as .csv?');
@@ -314,6 +325,14 @@ export function checkTracker(text: string, customers: Record<string, CustomerRul
     // an "Others" with no note, for a customer Mayanov has a rule for: the service it was, and
     // what's left over as its tip (a row the rule can't place stays Other, listed in `flagged`)
     const worked: Worked[] = [], flagged: { sheetRow: number; why: string }[] = [];
+    // a row Mayanov said what it was: a tip, or more time on the order just before it
+    rows.forEach((r) => {
+        const rule = rowRules[String(r.sheetRow)];
+        if (!rule) return;
+        if (rule === 'tip') { Object.assign(r, { serviceId: 'tip', serviceName: 'Tip', note: '' }); return; }
+        const [kind, what] = [rule.slice(0, rule.indexOf(':')), rule.slice(rule.indexOf(':') + 1)];
+        Object.assign(r, { serviceId: kind === 'extra+tip' ? 'extra+tip' : 'extra', serviceName: what, note: '' });
+    });
     const rules = new Map(Object.entries(customers).map(([n, r]) => [key(n), r]));
     rows.forEach((r) => {
         const rule = rules.get(key(r.name));
@@ -340,13 +359,14 @@ export function checkTracker(text: string, customers: Record<string, CustomerRul
     // above, else below) as its tip; one with no such order is held
     const tips: { sheetRow: number; into: number | null }[] = [];
     rows.forEach((t, i) => {
-        if (t.serviceId !== 'tip' && t.serviceId !== 'shortfall') return;
-        const same = (r: ImportRow) => r !== t && !gone.has(r) && r.serviceId !== 'tip' && r.serviceId !== 'shortfall' && r.date === t.date && key(r.name) === key(t.name) && t.name !== 'No name';
+        const merging = ['tip', 'shortfall', 'extra', 'extra+tip'];
+        if (!merging.includes(t.serviceId)) return;
+        const same = (r: ImportRow) => r !== t && !gone.has(r) && !merging.includes(r.serviceId) && r.date === t.date && key(r.name) === key(t.name) && t.name !== 'No name';
         let into: ImportRow | undefined;
         for (let j = i - 1; j >= 0 && !into; j--) if (same(rows[j])) into = rows[j];
         for (let j = i + 1; j < rows.length && !into; j++) if (same(rows[j])) into = rows[j];
         if (!into) {
-            const label = t.serviceId === 'tip' ? 'Tips with no order' : 'Kurang bayar with no order';
+            const label = t.serviceId === 'tip' ? 'Tips with no order' : t.serviceId === 'shortfall' ? 'Kurang bayar with no order' : 'More time with no order';
             const h = held.get(label) || { label, rows: [], amount: 0 };
             h.rows.push(t.sheetRow); h.amount += t.amount;
             held.set(h.label, h);
@@ -362,10 +382,21 @@ export function checkTracker(text: string, customers: Record<string, CustomerRul
         if (t.serviceId === 'shortfall') {
             into.amount += t.amount;
             into.note = [into.note, `kurang bayar ${rp(t.amount)} paid after`].filter(Boolean).join(' · ');
+        } else if (t.serviceId === 'extra' || t.serviceId === 'extra+tip') {
+            // more time: the same order, longer ('Sesi Tatap Muka · Jam Pertama + Tambahan 30 Menit')
+            const usual = EXTRA_PRICE[into.serviceId]?.[t.serviceName];
+            const price = t.serviceId === 'extra' ? t.amount : Math.min(usual ?? t.amount, t.amount);
+            if (t.serviceId === 'extra+tip' && usual === undefined) flagged.push({ sheetRow: t.sheetRow, why: `no usual price for ${t.serviceName}: all of it counted as the time, no tip` });
+            else if (t.serviceId === 'extra+tip' && usual! > t.amount) flagged.push({ sheetRow: t.sheetRow, why: `${rp(t.amount)} is below the usual ${rp(usual!)}: all of it counted as the time, no tip` });
+            else if (t.serviceId === 'extra' && usual !== t.amount) flagged.push({ sheetRow: t.sheetRow, why: `${t.serviceName} at ${rp(t.amount)} (the usual price ${usual ? rp(usual) : 'isn\'t in the sheet'}): saved at the price paid` });
+            into.serviceName = `${into.serviceName} + ${t.serviceName}`;
+            into.amount += price;
+            if (t.amount > price) into.tip = (into.tip || 0) + t.amount - price;
+            worked.push({ sheetRow: t.sheetRow, date: t.date, amount: t.amount, service: `${t.serviceName} on row ${into.sheetRow} → ${into.serviceName}`, price, tip: t.amount - price });
         } else into.tip = (into.tip || 0) + t.amount;
         if (!t.paid) into.paid = false;
         gone.add(t);
-        if (t.serviceId === 'shortfall') return;
+        if (t.serviceId !== 'tip') return;
         tips.push({ sheetRow: t.sheetRow, into: into.sheetRow });
     });
     // an event's deposit and the rest paid ('DP …' and 'pelunasan …'): one event, on the deposit's day
