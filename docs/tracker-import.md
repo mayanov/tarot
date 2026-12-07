@@ -42,8 +42,9 @@ One bundle is 11 calls (Mayanov, 2026-12-07). A customer's calls from bundles, i
 - **Any other note:** Other, named from the note.
 - **No note:** Other, noted "no note in the tracker" (Mayanov, 2026-12-07). For some customers Mayanov said what these were; their rules are kept outside the repo with their names, in `~/.mayanov/tracker-customers.json` (`{ "<name>": "closest" | "call60" | … }`):
   - `closest`: the service whose price is the nearest at or below the amount (Chat 1 question Rp 140,000, Call 30 min Rp 220,000, Chat 3 questions Rp 315,000, Call 1 hour Rp 360,000, Meetup first hour Rp 450,000: the sheet's prices 2024–2026); the rest is the order's tip.
-  - a service (`call60`, `chat1`, `call30`, `chat3`, `meetup`): that service, the rest its tip.
-  A row below the price stays Other; `check` lists it.
+    A meetup can be longer: the first hour plus next hours (Rp 300,000 each) and an extra 30 or 45 minutes (Rp 180,000 / Rp 225,000), the longest there is for the amount (e.g. Rp 750,000 = first hour + 1 next hour). These are the meetup prices until the 2026 ones (June 2026).
+  - a service (`call60`, `chat1`, `call30`, `chat3`, `meetup`): that service, the rest its tip. A row below that service's price is a tip on the customer's order before it (same day, like the tip rows).
+  A `closest` row below every price stays Other; `check` lists it.
 - **kurang bayar:** the rest of an order's price, paid after: added to the price of the same customer's order that day (the nearest row above, else below), noted "kurang bayar Rp … paid after". One with no such order is held.
 
 ## Importing again

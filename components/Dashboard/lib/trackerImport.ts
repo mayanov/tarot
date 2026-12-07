@@ -205,6 +205,18 @@ const PRICED = {
     call60: { id: 'call', name: `${CALL} · 60 Menit`, price: 360_000 },
     meetup: { id: 'meetup', name: `${MEET} · Jam Pertama`, price: 450_000 },
 };
+// a longer meetup: the first hour, then next hours (Rp 300,000 each) and an extra 30 or 45
+// minutes (Rp 180,000 / Rp 225,000): the sheet's meetup prices until the 2026 ones (June 2026)
+const MEETUPS = (() => {
+    const out: { id: string; name: string; price: number }[] = [];
+    for (let next = 0; next <= 6; next++) {
+        for (const [extra, add] of [['', 0], ['Tambahan 30 Menit', 180_000], ['Tambahan 45 Menit', 225_000]] as const) {
+            const parts = ['Jam Pertama', ...(next ? [`${next} Jam Berikutnya`] : []), ...(extra ? [extra] : [])];
+            out.push({ id: 'meetup', name: `${MEET} · ${parts.join(' + ')}`, price: 450_000 + next * 300_000 + add });
+        }
+    }
+    return out;
+})();
 /** a no-note row worked out by its customer's rule: what it was, and the rest as a tip */
 export interface Worked { sheetRow: number; date: string; amount: number; service: string; price: number; tip: number }
 
@@ -306,10 +318,17 @@ export function checkTracker(text: string, customers: Record<string, CustomerRul
     rows.forEach((r) => {
         const rule = rules.get(key(r.name));
         if (!rule || r.serviceId !== 'other' || r.note !== 'no note in the tracker') return;
-        const fits = Object.values(PRICED).filter((p) => p.price <= r.amount);
+        // (the longest meetup there is for the money, rather than the first hour and a big tip)
+        const fits = [...Object.values(PRICED), ...MEETUPS].filter((p) => p.price <= r.amount);
         const svc = rule === 'closest'
             ? fits.sort((a, b) => b.price - a.price)[0]
             : PRICED[rule].price <= r.amount ? PRICED[rule] : undefined;
+        // below the customer's set service: a tip on that customer's order before it (Mayanov)
+        if (!svc && rule !== 'closest') {
+            Object.assign(r, { serviceId: 'tip', serviceName: 'Tip', note: '' });
+            worked.push({ sheetRow: r.sheetRow, date: r.date, amount: r.amount, service: 'Tip on the order before it', price: 0, tip: r.amount });
+            return;
+        }
         if (!svc) { flagged.push({ sheetRow: r.sheetRow, why: `${rp(r.amount)} is below ${rule === 'closest' ? 'every price' : `${PRICED[rule].name} (${rp(PRICED[rule].price)})`}` }); return; }
         const tip = r.amount - svc.price;
         Object.assign(r, { serviceId: svc.id, serviceName: svc.name, amount: svc.price, note: 'worked out from the price' });
