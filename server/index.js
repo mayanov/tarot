@@ -1165,6 +1165,20 @@ app.post('/api/admin/sync', verifyToken, async (req, res) => {
     res.json({ changed });
 });
 
+// what changed since the admin's own copy (?after=its asOf): the bookings written since and
+// the ids deleted since, or all of them (reset) the first time or after a big change. The
+// admin keeps the bookings itself, so each screen reads a few documents instead of thousands
+app.get('/api/admin/bookings/changes', verifyToken, async (req, res) => {
+    try {
+        const after = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(String(req.query.after || '')) ? String(req.query.after) : '';
+        res.set('Cache-Control', 'no-store');
+        res.json(await bookingStore.bookingChanges(after));
+    } catch (e) {
+        console.error('booking changes failed:', e);
+        res.status(500).json({ error: 'Failed to load bookings' });
+    }
+});
+
 app.get('/api/admin/bookings', verifyToken, async (req, res) => {
     try {
         // (Google Calendar changes, unpaid bookings and missed emails: POST /api/admin/sync)

@@ -10,6 +10,7 @@ import Loader from './components/Layout/Loader';
 import { paintsMayStart } from './components/UI/introGate';
 import SectionTracker from './components/UI/SectionTracker';
 import { trackEvent, setUserProperties, trackPageView, trackWhatsApp } from './services/analytics';
+import { clearBookingsCopy } from './services/booking';
 import { initLenis, destroyLenis, initParallax, destroyParallax, smoothScrollTo, smoothScrollToId, touchScreen, cssScrollTimeline } from './components/UI/scroll';
 import MoonPhaseDivider from './components/UI/MoonPhaseDivider';
 import { tornBottom, paperCut, TornPaper } from './components/UI/PaperEdge';
@@ -398,6 +399,7 @@ function App() {
       }
       localStorage.removeItem('authToken');
       localStorage.removeItem('admin_session');
+      clearBookingsCopy();
       setIsAdminLoggedIn(false);
       // Optional: Reset other states if needed, but unmounting Dashboard does it.
     };

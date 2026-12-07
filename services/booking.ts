@@ -274,18 +274,69 @@ function createLocal(input: BookingInput): Booking {
 /** the day `n` days ago in Jakarta, 'YYYY-MM-DD' (what a screen loads from) */
 export const daysAgoISO = (n: number) => new Date(Date.now() - n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
 
-/** the bookings; with `since` ('YYYY-MM-DD') only those made, paid or with a session from
- *  that day on, plus anything still open or unpaid (without it: all of them) */
-export async function getAllBookings(token?: string, opts: { since?: string } = {}): Promise<Booking[]> {
-  const q = opts.since ? `?since=${encodeURIComponent(opts.since)}` : '';
-  const res = await fetch(`${API_BASE}/api/admin/bookings${q}`, {
+// The admin keeps its own copy of the bookings (in this browser, until signing out) and asks
+// the server only what changed since (GET /api/admin/bookings/changes): a few documents read
+// per screen instead of every booking, which the database's free daily reads can't afford
+// once the old tracker's 2,000+ orders are in. Screens ask at the same time share one ask.
+const CACHE_KEY = 'mt:bookings:v1';
+type Copy = { asOf: string; rows: Booking[] };
+let copy: Copy | null = null;
+let asking: Promise<Booking[]> | null = null;
+const readCopy = (): Copy | null => {
+  if (copy) return copy;
+  try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c?.asOf && Array.isArray(c.rows)) copy = c; } catch { /* none */ }
+  return copy;
+};
+const keepCopy = (c: Copy) => {
+  copy = c;
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch { /* too big for this browser: kept until the page closes */ }
+};
+/** forgets the admin's copy of the bookings (signing out) */
+export function clearBookingsCopy() {
+  copy = null;
+  try { localStorage.removeItem(CACHE_KEY); } catch { /* ignore */ }
+}
+
+async function freshBookings(token?: string): Promise<Booking[]> {
+  const had = readCopy();
+  const res = await fetch(`${API_BASE}/api/admin/bookings/changes${had ? `?after=${encodeURIComponent(had.asOf)}` : ''}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     credentials: 'include',
   });
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
-  const list = await res.json();
+  const r: { asOf: string; reset: boolean; bookings?: Booking[]; changed?: Booking[]; deleted?: string[] } = await res.json();
+  let rows: Booking[];
+  if (r.reset || !had) rows = r.bookings || [];
+  else {
+    const byId = new Map(had.rows.map((b) => [b.id, b]));
+    (r.deleted || []).forEach((id) => byId.delete(id));
+    (r.changed || []).forEach((b) => byId.set(b.id, b));
+    rows = [...byId.values()];
+  }
+  rows.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  keepCopy({ asOf: r.asOf, rows });
+  return rows;
+}
+
+/** the bookings; with `since` ('YYYY-MM-DD') only those made, paid or with a session from
+ *  that day on, plus anything still open or unpaid (without it: all of them) */
+export async function getAllBookings(token?: string, opts: { since?: string } = {}): Promise<Booking[]> {
+  if (!asking) asking = freshBookings(token).finally(() => { asking = null; });
+  const all = await asking;
   syncInBackground(token);
-  return list;
+  // bookings being paid for show as pending/unpaid, and as cancelled if never paid; a
+  // payment window the customer closed (they usually just try again) is left out
+  let list = all.filter((b) => !(b.holdOnly && b.status === 'cancelled' && b.cancelReason !== 'unpaid'));
+  const since = opts.since;
+  if (since) {
+    // the same as the server's getBookingsSince (the old tracker's rows are all finished)
+    const live = (b: Booking) => b.source !== 'import' && (b.status === 'pending' || b.status === 'confirmed'
+      || (b.paymentStatus !== 'paid' && b.status !== 'cancelled'));
+    const recent = (b: Booking) => (b.createdAt || '') >= since || (b.date || '') >= since || (b.paidAt || '') >= since;
+    list = list.filter((b) => recent(b) || live(b));
+  }
+  // (a copy for each screen: they may change what they're given)
+  return list.map((b) => ({ ...b }));
 }
 
 /** fired on window when the background sync changed bookings: the open screen loads them again */

@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { colorFor } from './lib/serviceColor';
 import { CalendarDays } from 'lucide-react';
 import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/booking';
+import { getAllBookings, clearBookingsCopy, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { LoaderCard } from './ui/InlineLoader';
 import StatStrip from './ui/StatStrip';
 import { ShareBar, ShareDonut } from './ui/ShareChart';
@@ -76,6 +76,7 @@ const RevenueView: React.FC = () => {
         } catch (e) {
             if (e instanceof Error && e.message === 'HTTP_401') {
                 try { localStorage.removeItem('admin_session'); localStorage.removeItem('authToken'); } catch { /* ignore */ }
+                clearBookingsCopy();
                 window.location.reload(); return;
             }
             setError('Could not load data. Make sure you are logged in and the server is reachable.');

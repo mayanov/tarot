@@ -25,6 +25,16 @@ const COLLECTION = 'bookings';
 const OLD_IMPORT_COLLECTION = 'importedBookings';
 const IMPORTS_FILE = path.join(DATA_DIR, 'imports.json');
 export const fromTracker = (b) => b?.source === 'import';
+// What changed since a time, so the admin keeps its own copy of the bookings and reads only
+// those (GET /api/admin/bookings/changes) instead of all of them on every screen: every
+// write to a booking stamps updatedAt; a booking deleted (moved to another id) leaves a
+// note in bookingDeletes; a change to many at once (an import taken back out) notes a reset
+// in meta/bookingsReset, and the admin then reads them all again.
+const DELETES = 'bookingDeletes';
+const nowIso = () => new Date().toISOString();
+const fresh_ = () => ({ updatedAt: nowIso() });
+const goneRef = (id) => db.collection(DELETES).doc(String(id).replace(/\//g, '_'));
+const gone_ = (id) => ({ id, deletedAt: nowIso() });
 // Every change to a booking (who, when, what from → to): one document each, in
 // bookingHistory, found by the booking's code (ref), which stays the same when the booking
 // moves to another time (its document id doesn't).
@@ -158,7 +168,7 @@ async function mergeImported() {
     const batch = db.batch();
     docs.forEach((d, j) => {
       if (there[j].exists) { kept.push(d.id); return; }
-      batch.create(docRef(d.id), { ...d.data(), source: 'import' });
+      batch.create(docRef(d.id), { ...d.data(), source: 'import', ...fresh_() });
       batch.delete(d.ref);
       moved++;
     });
@@ -302,8 +312,9 @@ async function onFreeTime({ date, wanted, ignoreId = null, targetId = null }, wr
       const old = target.data();
       if (blocksSlot(old)) throw slotTaken(); // (never push an active booking aside)
       const moved = asideOf(old, target.id);
-      t.set(docRef(moved.id), moved);
+      t.set(docRef(moved.id), { ...moved, ...fresh_() });
       t.delete(target.ref);
+      t.set(goneRef(target.id), gone_(target.id));
     }
     t.set(lockRef, { at: new Date().toISOString() });
     return write(t);
@@ -342,10 +353,11 @@ async function _rescheduleBooking(id, { date, time, durationMin }, opts = {}) {
     // checked (against every booking but itself) and moved in one transaction
     await onFreeTime({ date, wanted, ignoreId: booking.id, targetId: newId }, (t) => {
       if (newId !== booking.id) {
-        t.set(docRef(newId), updated);
+        t.set(docRef(newId), { ...updated, ...fresh_() });
         t.delete(docRef(booking.id));
+        t.set(goneRef(booking.id), gone_(booking.id));
       } else {
-        t.update(docRef(newId), { date, time, durationMin: dur });
+        t.update(docRef(newId), { date, time, durationMin: dur, ...fresh_() });
       }
     });
   } else {
@@ -376,7 +388,7 @@ async function _rescheduleBooking(id, { date, time, durationMin }, opts = {}) {
       const transportIds = await gcal.createTransportEvents(updated);
       updated.gcalTransportIds = transportIds.length ? transportIds : null;
       if (db) {
-        await docRef(newId).update({ gcalTransportIds: updated.gcalTransportIds });
+        await docRef(newId).update({ gcalTransportIds: updated.gcalTransportIds, ...fresh_() });
       } else {
         const list = readAll();
         const row = list.find((r) => r.id === newId);
@@ -403,8 +415,9 @@ async function keepAside(id) {
   if (!old) return;
   const moved = asideOf(old, id);
   if (db) {
-    await docRef(moved.id).set(moved);
+    await docRef(moved.id).set({ ...moved, ...fresh_() });
     await docRef(id).delete();
+    await goneRef(id).set(gone_(id));
   } else {
     const all = readAll().filter((b) => b.id !== id);
     all.push(moved);
@@ -461,15 +474,15 @@ async function _createBooking(input) {
         const busy = await calendarBusy(data.date);
         if (wanted.some((s) => busy.has(s))) throw slotTaken();
       }
-      await onFreeTime({ date: data.date, wanted, targetId: id }, (t) => { t.set(ref, booking); });
+      await onFreeTime({ date: data.date, wanted, targetId: id }, (t) => { t.set(ref, { ...booking, ...fresh_() }); });
     } else {
-      await ref.set(booking);
+      await ref.set({ ...booking, ...fresh_() });
     }
     if (!skipCalendar) {
       const eventId = await gcal.createEvent(booking);
-      if (eventId) { booking.gcalEventId = eventId; await ref.update({ gcalEventId: eventId }); }
+      if (eventId) { booking.gcalEventId = eventId; await ref.update({ gcalEventId: eventId, ...fresh_() }); }
       const transportIds = await gcal.createTransportEvents(booking);
-      if (transportIds.length) { booking.gcalTransportIds = transportIds; await ref.update({ gcalTransportIds: transportIds }); }
+      if (transportIds.length) { booking.gcalTransportIds = transportIds; await ref.update({ gcalTransportIds: transportIds, ...fresh_() }); }
     }
     return booking;
   }
@@ -563,7 +576,7 @@ async function backfillRefs(rows) {
   try {
     if (db) {
       const batch = db.batch();
-      missing.forEach((r) => batch.update(docRef(r.id), { ref: r.ref }));
+      missing.forEach((r) => batch.update(docRef(r.id), { ref: r.ref, ...fresh_() }));
       await batch.commit();
     } else {
       const all = readAll();
@@ -623,6 +636,33 @@ export async function getBookingsSince(since) {
   return backfillRefs(rows);
 }
 
+/**
+ * What changed since `after` (an asOf this gave before): the bookings written since and the
+ * ids deleted since, or `reset` when everything must be read again (also with no `after`:
+ * then `bookings` is all of them). `asOf` is a little before now, so a write still being
+ * saved while this reads is picked up next time (reading one twice does no harm).
+ */
+export async function bookingChanges(after) {
+  const asOf = new Date(Date.now() - 2 * 60_000).toISOString();
+  if (!db) return { asOf, reset: true, bookings: await getAllBookings() };
+  let reset = !after;
+  if (!reset) {
+    const r = await db.collection('meta').doc('bookingsReset').get();
+    reset = r.exists && (r.data().at || '') > after;
+  }
+  if (reset) return { asOf, reset: true, bookings: await getAllBookings() };
+  await ensureMerged();
+  const [changed, deleted] = await Promise.all([
+    db.collection(COLLECTION).where('updatedAt', '>', after).get(),
+    db.collection(DELETES).where('deletedAt', '>', after).get(),
+  ]);
+  return {
+    asOf, reset: false,
+    changed: await backfillRefs(changed.docs.map((d) => d.data())),
+    deleted: deleted.docs.map((d) => d.data().id),
+  };
+}
+
 // Set a booking's payment status ('unpaid' | 'paid'). Reporting-only — no calendar side effects.
 // Marking a call / meetup / live session paid also sends its held-back invite (below).
 export const updatePayment = (id, paymentStatus, { by } = {}) =>
@@ -636,7 +676,7 @@ async function _updatePayment(id, paymentStatus) {
     if (!snap.exists) return null;
     // when it was first marked paid: an order's delivery clock starts there
     const paidAt = ps === 'paid' && !snap.data().paidAt ? { paidAt: new Date().toISOString() } : {};
-    await ref.update({ paymentStatus: ps, ...paidAt });
+    await ref.update({ paymentStatus: ps, ...paidAt, ...fresh_() });
     b = { ...snap.data(), paymentStatus: ps, ...paidAt };
   } else {
     const all = readAll();
@@ -706,14 +746,14 @@ async function _updateStatus(id, status) {
     const prev = snap.data();
     // when it was marked done (Today counts what's been done today); un-done clears it
     const doneAt = status === 'done' && prev.status !== 'done' ? new Date().toISOString() : status !== 'done' ? null : prev.doneAt ?? null;
-    await ref.update({ status, doneAt });
+    await ref.update({ status, doneAt, ...fresh_() });
     // Cancelling frees the slot — remove the Google Calendar event(s) too.
     // (an entry she made herself and linked stays on her calendar: she removes it if she wants)
     if (status === 'cancelled') {
       if (prev.gcalEventId && !prev.gcalLinked) await gcal.deleteEvent(prev.gcalEventId);
       if (prev.gcalTransportIds?.length) await gcal.deleteEvents(prev.gcalTransportIds);
       await gcal.deleteTransportForBooking(id); // catch any not in the stored ids
-      await ref.update({ gcalEventId: prev.gcalLinked ? prev.gcalEventId : null, gcalTransportIds: null });
+      await ref.update({ gcalEventId: prev.gcalLinked ? prev.gcalEventId : null, gcalTransportIds: null, ...fresh_() });
     }
     if (status !== 'cancelled' && (status === 'done') !== (prev.status === 'done')) await gcal.syncReading(prev.gcalEventId, { ...prev, status });
     return { ...prev, status, doneAt };
@@ -744,7 +784,7 @@ async function restoreBooking(b, status) {
   const fields = { status, cancelReason: null, holdUntil: null, holdOnly: false };
   if (db && b.date && b.time) {
     // its time checked and taken back in one transaction
-    await onFreeTime({ date: b.date, wanted: footprintSlots(b), ignoreId: b.id }, (t) => { t.update(docRef(b.id), fields); });
+    await onFreeTime({ date: b.date, wanted: footprintSlots(b), ignoreId: b.id }, (t) => { t.update(docRef(b.id), { ...fields, ...fresh_() }); });
   } else {
     if (b.date && b.time) {
       const taken = await dbTakenSlots(b.date); // (a cancelled booking isn't counted)
@@ -782,7 +822,7 @@ function withMoney(current, fields) {
 async function patch(id, fields) {
   checkFields(fields);
   if (db) {
-    await docRef(id).update(fields);
+    await docRef(id).update({ ...fields, ...fresh_() });
     return;
   }
   const all = readAll();
@@ -860,7 +900,7 @@ async function _confirmPaidHold(booking, payment) {
     // so if someone else has the time by now (a payment landing long after its hour) it's
     // still saved as paid, marked slotClash for her to sort out, never dropped.
     try {
-      await onFreeTime({ date: booking.date, wanted: footprintSlots(booking), ignoreId: booking.id }, (t) => { t.update(docRef(booking.id), fields); });
+      await onFreeTime({ date: booking.date, wanted: footprintSlots(booking), ignoreId: booking.id }, (t) => { t.update(docRef(booking.id), { ...fields, ...fresh_() }); });
     } catch (e) {
       if (e.code !== 'SLOT_TAKEN') throw e;
       console.error('[bookings] PAID BUT ITS TIME IS TAKEN, saved with slotClash:', booking.id);
@@ -886,7 +926,7 @@ async function stamp(id, field) {
   if (db) {
     const ref = docRef(id);
     if (!(await ref.get()).exists) return null;
-    await ref.update({ [field]: at });
+    await ref.update({ [field]: at, updatedAt: at });
     return { id, [field]: at };
   }
   const all = readAll();
@@ -1036,7 +1076,7 @@ export async function importOrders(batchId, rows, { fileName = '' } = {}) {
       fresh.forEach((r, i) => { r.ref = `${letter(r)}-${start + i}`; });
       for (let i = 0; i < fresh.length; i += WRITE_CHUNK) {
         const batch = db.batch();
-        fresh.slice(i, i + WRITE_CHUNK).forEach((r) => batch.set(docRef(r.id), r));
+        fresh.slice(i, i + WRITE_CHUNK).forEach((r) => batch.set(docRef(r.id), { ...r, ...fresh_() }));
         await batch.commit();
       }
     }
@@ -1087,6 +1127,7 @@ export async function undoImport(batchId, { by } = {}) {
       await batch.commit();
     }
     await db.collection('imports').doc(batchId).delete();
+    await db.collection('meta').doc('bookingsReset').set({ at: nowIso(), why: `import ${batchId} undone` });
     removed = docs.length;
   } else {
     const all = readAll();
@@ -1128,7 +1169,7 @@ export async function backfillMoney({ dryRun = true } = {}) {
   if (db) {
     for (let i = 0; i < work.length; i += WRITE_CHUNK) {
       const batch = db.batch();
-      work.slice(i, i + WRITE_CHUNK).forEach((w) => batch.update(db.collection(w.where).doc(w.id), { amount: w.amount, currency: w.currency }));
+      work.slice(i, i + WRITE_CHUNK).forEach((w) => batch.update(db.collection(w.where).doc(w.id), { amount: w.amount, currency: w.currency, ...fresh_() }));
       await batch.commit();
     }
   } else {
