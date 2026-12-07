@@ -224,10 +224,16 @@ export interface Worked { sheetRow: number; date: string; amount: number; servic
  *  person's order that day), or 'extra:<what>' / 'extra+tip:<what>' (more time on that order:
  *  all of it, or its usual price and the rest a tip) */
 export type RowRule = 'tip' | `extra:${string}` | `extra+tip:${string}`;
-// the usual price of more time (the sheet's own), by the service it's added to
-const EXTRA_PRICE: Record<string, Record<string, number>> = {
-    meetup: { 'Tambahan 30 Menit': 180_000, 'Tambahan 45 Menit': 225_000, 'Jam Berikutnya': 300_000, 'Tambahan 1,5 Jam': 480_000 },
-    call: { 'Tambahan 15 Menit': 110_000 },
+// the usual price of more time, by the service it's added to and the day: a meetup hour was
+// Rp 300,000 and is Rp 360,000 since the 2026 prices (June 2026); less time is that hour's
+// share (30 min half of it) (Mayanov, 2026-12-07)
+const MEETUP_HOUR_2026_FROM = '2026-06-10';
+const extraPrice = (service: string, what: string, date: string): number | undefined => {
+    if (service === 'call') return what === 'Tambahan 15 Menit' ? 110_000 : undefined;
+    if (service !== 'meetup') return undefined;
+    const hour = date >= MEETUP_HOUR_2026_FROM ? 360_000 : 300_000;
+    const hours: Record<string, number> = { 'Tambahan 30 Menit': 0.5, 'Tambahan 45 Menit': 0.75, 'Jam Berikutnya': 1, 'Tambahan 1,5 Jam': 1.5 };
+    return hours[what] !== undefined ? Math.round(hour * hours[what]) : undefined;
 };
 export interface Rules { customers?: Record<string, CustomerRule>; rows?: Record<string, RowRule> }
 
@@ -384,7 +390,7 @@ export function checkTracker(text: string, { customers = {}, rows: rowRules = {}
             into.note = [into.note, `kurang bayar ${rp(t.amount)} paid after`].filter(Boolean).join(' · ');
         } else if (t.serviceId === 'extra' || t.serviceId === 'extra+tip') {
             // more time: the same order, longer ('Sesi Tatap Muka · Jam Pertama + Tambahan 30 Menit')
-            const usual = EXTRA_PRICE[into.serviceId]?.[t.serviceName];
+            const usual = extraPrice(into.serviceId, t.serviceName, t.date);
             const price = t.serviceId === 'extra' ? t.amount : Math.min(usual ?? t.amount, t.amount);
             if (t.serviceId === 'extra+tip' && usual === undefined) flagged.push({ sheetRow: t.sheetRow, why: `no usual price for ${t.serviceName}: all of it counted as the time, no tip` });
             else if (t.serviceId === 'extra+tip' && usual! > t.amount) flagged.push({ sheetRow: t.sheetRow, why: `${rp(t.amount)} is below the usual ${rp(usual!)}: all of it counted as the time, no tip` });
