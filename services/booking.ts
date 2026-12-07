@@ -279,22 +279,30 @@ export const daysAgoISO = (n: number) => new Date(Date.now() - n * 86_400_000).t
 // per screen instead of every booking, which the database's free daily reads can't afford
 // once the old tracker's 2,000+ orders are in. Screens ask at the same time share one ask.
 const CACHE_KEY = 'mt:bookings:v1';
-type Copy = { asOf: string; rows: Booking[] };
+type Copy = { asOf: string; rows: Booking[]; savedAt?: number };
 let copy: Copy | null = null;
 let asking: Promise<Booking[]> | null = null;
+// (the saved copy is read again only when another tab saved a newer one: its time is kept apart)
+const AT_KEY = 'mt:bookings:at';
 const readCopy = (): Copy | null => {
-  if (copy) return copy;
-  try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c?.asOf && Array.isArray(c.rows)) copy = c; } catch { /* none */ }
+  try {
+    const at = Number(localStorage.getItem(AT_KEY) || 0);
+    if (!copy || at > (copy.savedAt || 0)) {
+      const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      if (c?.asOf && Array.isArray(c.rows)) copy = c;
+    }
+  } catch { /* none */ }
   return copy;
 };
 const keepCopy = (c: Copy) => {
   copy = c;
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch { /* too big for this browser: kept until the page closes */ }
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); localStorage.setItem(AT_KEY, String(c.savedAt || 0)); }
+  catch { /* too big for this browser: kept until the page closes */ }
 };
 /** forgets the admin's copy of the bookings (signing out) */
 export function clearBookingsCopy() {
   copy = null;
-  try { localStorage.removeItem(CACHE_KEY); } catch { /* ignore */ }
+  try { localStorage.removeItem(CACHE_KEY); localStorage.removeItem(AT_KEY); } catch { /* ignore */ }
 }
 
 async function freshBookings(token?: string): Promise<Booking[]> {
@@ -314,15 +322,21 @@ async function freshBookings(token?: string): Promise<Booking[]> {
     rows = [...byId.values()];
   }
   rows.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-  keepCopy({ asOf: r.asOf, rows });
+  keepCopy({ asOf: r.asOf, rows, savedAt: Date.now() });
   return rows;
 }
 
 /** the bookings; with `since` ('YYYY-MM-DD') only those made, paid or with a session from
  *  that day on, plus anything still open or unpaid (without it: all of them) */
-export async function getAllBookings(token?: string, opts: { since?: string } = {}): Promise<Booking[]> {
-  if (!asking) asking = freshBookings(token).finally(() => { asking = null; });
-  const all = await asking;
+export async function getAllBookings(token?: string, opts: { since?: string; maxAgeMs?: number } = {}): Promise<Booking[]> {
+  // (`maxAgeMs`: a copy another admin tab got that recently will do: one asks, all of them use it)
+  let all: Booking[];
+  const had = readCopy();
+  if (opts.maxAgeMs && had?.savedAt && Date.now() - had.savedAt < opts.maxAgeMs) all = had.rows;
+  else {
+    if (!asking) asking = freshBookings(token).finally(() => { asking = null; });
+    all = await asking;
+  }
   syncInBackground(token);
   // bookings being paid for show as pending/unpaid, and as cancelled if never paid; a
   // payment window the customer closed (they usually just try again) is left out
@@ -341,6 +355,9 @@ export async function getAllBookings(token?: string, opts: { since?: string } = 
 
 /** fired on window when the background sync changed bookings: the open screen loads them again */
 export const BOOKINGS_CHANGED = 'mt:bookings-changed';
+/** the database's free reads used today (about), from the housekeeping; null until known */
+export let dbReads: { used: number; limit: number } | null = null;
+export const READS_CHANGED = 'mt:reads-changed';
 // The server's housekeeping (Google Calendar changes read back, unpaid bookings past their
 // hour cancelled, missed emails sent) runs after the list has loaded rather than before it,
 // at most once a minute from this tab.
@@ -355,7 +372,10 @@ function syncInBackground(token?: string) {
     credentials: 'include',
   })
     .then((r) => (r.ok ? r.json() : null))
-    .then((d) => { if (d?.changed > 0) window.dispatchEvent(new Event(BOOKINGS_CHANGED)); })
+    .then((d) => {
+      if (typeof d?.reads === 'number') { dbReads = { used: d.reads, limit: d.readsLimit || 50_000 }; window.dispatchEvent(new Event(READS_CHANGED)); }
+      if (d?.changed > 0) window.dispatchEvent(new Event(BOOKINGS_CHANGED));
+    })
     .catch(() => { /* the next load tries again */ });
 }
 

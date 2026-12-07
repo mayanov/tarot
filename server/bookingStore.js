@@ -132,6 +132,8 @@ try {
     // Async bookings (chat/email/New Year Reading) have no date/time — let Firestore skip
     // undefined fields instead of throwing.
     db.settings({ ignoreUndefinedProperties: true });
+    // every database read counted, for the admin's daily-reads warning (server/readMeter.js)
+    (await import('./readMeter.js')).installReadMeter();
     console.log('[bookings] Using Firestore');
   } else {
     console.log('[bookings] FIREBASE_SERVICE_ACCOUNT not set — using local JSON file store');

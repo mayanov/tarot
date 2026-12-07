@@ -454,7 +454,7 @@ app.get('/api/events', async (req, res) => {
     try {
         // The public site may use a ~1 min cached copy; the admin dashboard asks with
         // ?fresh=… and must always get the live list (no browser or CDN cache).
-        res.set('Cache-Control', req.query.fresh ? 'no-store' : 'public, max-age=60');
+        res.set('Cache-Control', req.query.fresh ? 'no-store' : 'public, max-age=60, s-maxage=60');
         res.json({ events: await eventStore.listEvents() });
     } catch (e) {
         console.error('events list failed:', e);
@@ -517,6 +517,9 @@ app.get('/api/availability', async (req, res) => {
         return res.status(400).json({ error: 'Invalid date' });
     }
     try {
+        // shared for 30 s by every visitor looking at the same day (one database read for
+        // them all); a booking still checks the time is free when it's made
+        res.set('Cache-Control', 'public, max-age=0, s-maxage=30');
         res.json({ date, taken: await bookingStore.getTakenSlots(date) });
     } catch (e) {
         console.error('availability failed:', e);
@@ -1162,7 +1165,9 @@ app.post('/api/admin/sync', verifyToken, async (req, res) => {
         lastChecksAt = Date.now();
         await notices.runChecks().catch((e) => console.error('checks failed:', e.message));
     }
-    res.json({ changed });
+    // how many of the day's free database reads are used (about), for the admin's warning
+    const reads = process.env.FIREBASE_SERVICE_ACCOUNT ? await (await import('./readMeter.js')).readsToday() : null;
+    res.json({ changed, reads, readsLimit: 50_000 });
 });
 
 // what changed since the admin's own copy (?after=its asOf): the bookings written since and

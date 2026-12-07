@@ -45,14 +45,15 @@ export interface BackupNote { days: number | null; busy: boolean; onDownload: ()
 const NotificationsView: React.FC<{
     bookings: Booking[]; notes: Note[]; now: number; seenAt: number; loading: boolean; refreshing: boolean;
     onRefresh: () => void; onMarkAll: () => void; onClose: () => void; backup?: BackupNote | null;
-}> = ({ bookings, notes, now, seenAt, loading, refreshing, onRefresh, onMarkAll, onClose, backup }) => {
+    reads?: { used: number; limit: number } | null;
+}> = ({ bookings, notes, now, seenAt, loading, refreshing, onRefresh, onMarkAll, onClose, backup, reads }) => {
     const [openId, setOpenId] = useState<string | null>(null);
     const [ticked, setTicked] = useState<Set<string>>(new Set()); // marked done, on its way out
     const [err, setErr] = useState('');
     const todos = useMemo(() => todosFrom(bookings, now), [bookings, now]);
     // a to do card is new when the reminder for it hasn't been seen yet
     const freshIds = useMemo(() => new Set(notes.filter((n) => REMINDER.includes(n.kind) && n.at > seenAt).map((n) => n.bookingId)), [notes, seenAt]);
-    const unread = notes.filter((n) => n.at > seenAt).length + (backup ? 1 : 0);
+    const unread = notes.filter((n) => n.at > seenAt).length + (backup ? 1 : 0) + (reads ? 1 : 0);
     const days = useMemo(() => {
         const out: { heading: string; items: Note[] }[] = [];
         const inTodo = new Set(todos.map((t) => t.b.id));
@@ -149,6 +150,18 @@ const NotificationsView: React.FC<{
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto bg-bg-deep/60" data-lenis-prevent>
+                {/* the database's free reads for today running low (they start again at 15:00) */}
+                {reads && (
+                    <div className="flex items-center gap-3 px-4 py-3.5 bg-surface-1 border-b border-adm-line">
+                        <span className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-amber-600 bg-amber-500/12"><DatabaseBackup size={16} /></span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block text-[14px] font-semibold text-text-light">Database: {Math.round((reads.used / reads.limit) * 100)}% of today's free reads used</span>
+                            <span className="block text-[12.5px] text-text-subtle">
+                                {reads.used >= reads.limit * 0.8 ? 'The admin now checks every 5 minutes instead of every minute. ' : ''}Close admin tabs you don't need. It starts again at 15:00.
+                            </span>
+                        </span>
+                    </div>
+                )}
                 {/* one quiet line: time for a backup (gone once it's downloaded) */}
                 {backup && (
                     <div className="flex items-center gap-3 px-4 py-3.5 bg-surface-1 border-b border-adm-line">

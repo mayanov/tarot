@@ -20,7 +20,7 @@ import { OPEN_CUSTOMER } from './lib/nav';
 import NotificationsView from './NotificationsView';
 import Dialog, { FIELD, FIELD_LABEL } from './ui/Dialog';
 import { notesFrom, lastSeen, markSeen, readingTodo } from './lib/notifications';
-import { getAllBookings, BOOKINGS_CHANGED, type Booking } from '../../services/booking';
+import { getAllBookings, BOOKINGS_CHANGED, READS_CHANGED, dbReads, type Booking } from '../../services/booking';
 import SalesView from './SalesView';
 import { FilterBar, ViewTabs, FilterMenu, MenuHead, MenuOption } from './ui/Filters';
 import DateRangeMenu, { daysAgoISO, todayISO, quickRangeOf } from './ui/DateRangeMenu';
@@ -130,7 +130,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
         setNotesRefreshing(true);
         try {
             // (the bell goes back 14 days; open and unpaid ones come whatever their age)
-            setAllBookings(await getAllBookings(localStorage.getItem('authToken') || undefined, { since: daysAgoISO(15) }));
+            // (a copy another admin tab got in the last 50 s will do)
+            setAllBookings(await getAllBookings(localStorage.getItem('authToken') || undefined, { since: daysAgoISO(15), maxAgeMs: 50_000 }));
         } catch { /* keep what we had; the next try is a minute away */ }
         setNotesNow(Date.now());
         setNotesLoading(false);
@@ -141,7 +142,15 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
         // every minute, but only while the admin is on screen: a tab left open in the
         // background (or several) doesn't ask the database anything; back on screen, it
         // catches up at once
-        const tick = () => { if (!document.hidden) loadNotes(); };
+        // near the end of the day's free database reads (80%), only every 5 minutes
+        let last = 0;
+        const tick = () => {
+            if (document.hidden) return;
+            const slow = dbReads && dbReads.used >= dbReads.limit * 0.8;
+            if (slow && Date.now() - last < 5 * 60_000) return;
+            last = Date.now();
+            loadNotes();
+        };
         const t = window.setInterval(tick, 60_000);
         window.addEventListener(BOOKINGS_CHANGED, loadNotes);
         document.addEventListener('visibilitychange', tick);
@@ -158,6 +167,14 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
         window.addEventListener(BACKUP_DONE, read);
         return () => { window.clearInterval(t); window.removeEventListener(BACKUP_DONE, read); };
     }, []);
+    // the database's free reads for today (about): a line in the bell from 60%
+    const [reads, setReads] = useState(dbReads);
+    useEffect(() => {
+        const on = () => setReads(dbReads);
+        window.addEventListener(READS_CHANGED, on);
+        return () => window.removeEventListener(READS_CHANGED, on);
+    }, []);
+    const readsNote = reads && reads.used >= reads.limit * 0.6 ? { used: reads.used, limit: reads.limit } : null;
     const backupNote = lastBackup !== undefined && backupDue(lastBackup, notesNow) ? {
         days: daysSince(lastBackup, notesNow), busy: backupBusy,
         onDownload: async () => {
@@ -185,7 +202,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
         markSeen(now);
         setSeenAt(now);
     }, [onNotesPage, notes]);
-    const unreadNotes = onNotesPage ? 0 : notes.filter((n) => n.at > seenAt).length + (backupNote ? 1 : 0);
+    const unreadNotes = onNotesPage ? 0 : notes.filter((n) => n.at > seenAt).length + (backupNote ? 1 : 0) + (readsNote ? 1 : 0);
     const badge = unreadNotes > 9 ? '9+' : String(unreadNotes);
     // the menu's counts: readings to send (Today) and bookings not paid yet (Payments)
     const menuCounts = React.useMemo(() => {
@@ -419,7 +436,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                 <div className="fixed inset-0 z-[60] bg-black/20 lg:bg-transparent" onClick={() => setNotesOpen(false)} aria-hidden />
                 <div role="dialog" aria-label="Notifications"
                     className="fixed z-[61] inset-x-0 top-14 bottom-0 lg:inset-auto lg:top-3 lg:left-[15.5rem] lg:w-[420px] lg:max-h-[calc(100vh-1.5rem)] lg:h-[640px] bg-surface-1 lg:border lg:border-adm-line lg:rounded-2xl shadow-2xl overflow-hidden animate-[fade-up_0.2s_ease-out]">
-                    <NotificationsView backup={backupNote} bookings={allBookings} notes={notes} now={notesNow} seenAt={pageSeenAt} loading={notesLoading} refreshing={notesRefreshing}
+                    <NotificationsView backup={backupNote} reads={readsNote} bookings={allBookings} notes={notes} now={notesNow} seenAt={pageSeenAt} loading={notesLoading} refreshing={notesRefreshing}
                         onRefresh={loadNotes} onMarkAll={() => setPageSeenAt(Date.now())} onClose={() => setNotesOpen(false)} />
                 </div>
             </>}
