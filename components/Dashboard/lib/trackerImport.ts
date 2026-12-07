@@ -108,7 +108,7 @@ export function mapService(sheetService: string, note: string): Mapped & { known
     if (k === 'others' || k === 'other') {
         // an event (a market, an office, a party; its deposit and the rest paid after) → Event
         const n = note.trim();
-        if (!n) return { id: 'other', name: '', hold: 'Others with no note', known: true };
+        if (!n) return { id: 'other', name: 'Other', note: 'no note in the tracker', known: true };
         if (/\bevent\b|\bDP\b|pelunasan/i.test(n)) {
             // 'Event Grand Dafam' → 'Event · Grand Dafam' (the word isn't said twice); a
             // deposit and the rest paid ('DP event X', 'pelunasan event X') name one event
@@ -117,7 +117,8 @@ export function mapService(sheetService: string, note: string): Mapped & { known
         }
         if (/^tips?$/i.test(n)) return { id: 'tip', name: 'Tip', known: true };
         if (/zodiac/i.test(n)) return { id: 'zodiac', name: 'Monthly zodiac', known: true };
-        if (/kurang\s*bayar/i.test(n)) return { id: 'other', name: '', hold: 'Kurang bayar', known: true };
+        // the rest of an order's price, paid after: added to that order (see below)
+        if (/kurang\s*bayar/i.test(n)) return { id: 'shortfall', name: 'Kurang bayar', known: true };
         if (/chat\s*2\s*pertanyaan/i.test(n)) return { id: 'chat', name: `${CHAT} · 2 Pertanyaan`, known: true };
         // an English-site customer: 'chat bule $20', '20$' → 5-Card Deep
         if (/chat\s*bule|^\$\s*20$|^20\s*\$$/i.test(n)) return { id: '5card', name: '5-Card Deep', market: 'Global', known: true };
@@ -285,25 +286,32 @@ export function checkTracker(text: string): TrackerError | TrackerCheck {
     // above, else below) as its tip; one with no such order is held
     const tips: { sheetRow: number; into: number | null }[] = [];
     rows.forEach((t, i) => {
-        if (t.serviceId !== 'tip') return;
-        const same = (r: ImportRow) => r !== t && !gone.has(r) && r.serviceId !== 'tip' && r.date === t.date && key(r.name) === key(t.name) && t.name !== 'No name';
+        if (t.serviceId !== 'tip' && t.serviceId !== 'shortfall') return;
+        const same = (r: ImportRow) => r !== t && !gone.has(r) && r.serviceId !== 'tip' && r.serviceId !== 'shortfall' && r.date === t.date && key(r.name) === key(t.name) && t.name !== 'No name';
         let into: ImportRow | undefined;
         for (let j = i - 1; j >= 0 && !into; j--) if (same(rows[j])) into = rows[j];
         for (let j = i + 1; j < rows.length && !into; j++) if (same(rows[j])) into = rows[j];
         if (!into) {
-            const h = held.get('Tips with no order') || { label: 'Tips with no order', rows: [], amount: 0 };
+            const label = t.serviceId === 'tip' ? 'Tips with no order' : 'Kurang bayar with no order';
+            const h = held.get(label) || { label, rows: [], amount: 0 };
             h.rows.push(t.sheetRow); h.amount += t.amount;
             held.set(h.label, h);
             const m = t.date.slice(0, 7);
             importedByMonth.set(m, (importedByMonth.get(m) || 0) - t.amount);
             heldByMonth.set(m, (heldByMonth.get(m) || 0) + t.amount);
             gone.add(t);
-            tips.push({ sheetRow: t.sheetRow, into: null });
+            if (t.serviceId === 'tip') tips.push({ sheetRow: t.sheetRow, into: null });
             return;
         }
-        into.tip = (into.tip || 0) + t.amount;
+        // kurang bayar: the rest of that order's price, so it goes on its price (the money stays
+        // in the same month); a tip stays apart from the price
+        if (t.serviceId === 'shortfall') {
+            into.amount += t.amount;
+            into.note = [into.note, `kurang bayar ${rp(t.amount)} paid after`].filter(Boolean).join(' · ');
+        } else into.tip = (into.tip || 0) + t.amount;
         if (!t.paid) into.paid = false;
         gone.add(t);
+        if (t.serviceId === 'shortfall') return;
         tips.push({ sheetRow: t.sheetRow, into: into.sheetRow });
     });
     // an event's deposit and the rest paid ('DP …' and 'pelunasan …'): one event, on the deposit's day

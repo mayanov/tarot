@@ -86,19 +86,33 @@ if (c.skipped.length) console.log(`Left out: ${c.skipped.map((s) => `row ${s.she
 if (mode === 'check') process.exit(0);
 
 const { store, db } = await useDatabase();
+// what an earlier import brought in, by sheet row: the same order is left alone; a row whose
+// order the rules have changed since (e.g. a kurang bayar added to its price) is updated in
+// place, never added twice
+const before = new Map((await db.collection('bookings').where('source', '==', 'import').get()).docs
+    .map((d) => [d.data().sheetRow, { id: d.id, ...d.data() }]));
+const fresh = [], changed = [];
 let there = 0;
-for (let i = 0; i < orders.length; i += 300) {
-    const snaps = await db.getAll(...orders.slice(i, i + 300).map((o) => db.collection('bookings').doc(o.id)));
-    there += snaps.filter((s) => s.exists).length;
-}
-console.log(`Already in the database: ${there} of these; imports so far: ${(await store.listImports()).map((m) => `${m.id} (${m.count})`).join(', ') || 'none'}`);
+orders.forEach((o) => {
+    const old = before.get(o.sheetRow);
+    if (!old) fresh.push(o);
+    else if (old.id === o.id) there++;
+    else changed.push({ o, old });
+});
+console.log(`Already in the database: ${there}; new: ${fresh.length}; changed since imported: ${changed.length}`
+    + `${changed.length ? ` (rows ${changed.map((c) => c.o.sheetRow).join(', ')})` : ''}; imports so far: ${(await store.listImports()).map((m) => `${m.id} (${m.count})`).join(', ') || 'none'}`);
+changed.forEach(({ o, old }) => console.log(`  row ${o.sheetRow}: ${old.price} → ${o.price}; note "${old.question}" → "${o.question}"`));
 if (mode === 'dry') process.exit(0);
 
+for (const { o, old } of changed) {
+    await store.updateDetails(old.id, { price: o.price, question: o.question, ...(o.tip ? { tip: o.tip } : {}) }, { by: 'import script' });
+}
 let added = 0, skipped = 0;
-for (let i = 0; i < orders.length; i += 500) {
-    const r = await store.importOrders(batchId, orders.slice(i, i + 500), { fileName: path.basename(arg) });
+for (let i = 0; i < fresh.length; i += 500) {
+    const r = await store.importOrders(batchId, fresh.slice(i, i + 500), { fileName: path.basename(arg) });
     added += r.added; skipped += r.skipped;
 }
+if (changed.length) console.log(`Updated ${changed.length} orders imported before`);
 const back = await db.collection('bookings').where('importBatch', '==', batchId).get();
 console.log(`Import ${batchId}: ${added} added, ${skipped} already there; read back ${back.size} orders, ${rp(back.docs.reduce((s, d) => s + (d.data().amount || 0), 0))}`);
 console.log(`To take it back out: node scripts/import-tracker.mjs undo ${batchId}`);

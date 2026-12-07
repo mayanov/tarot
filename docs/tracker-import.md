@@ -40,13 +40,12 @@ One bundle is 11 calls (Mayanov, 2026-12-07). A customer's calls from bundles, i
 - **chat 2 pertanyaan:** Chat · 2 Pertanyaan.
 - **additional / extra 30 min:** Meetup · Tambahan 30 Menit.
 - **Any other note:** Other, named from the note.
+- **No note:** Other, noted "no note in the tracker" (Mayanov, 2026-12-07).
+- **kurang bayar:** the rest of an order's price, paid after: added to the price of the same customer's order that day (the nearest row above, else below), noted "kurang bayar Rp … paid after". One with no such order is held.
 
-## On hold (not imported yet)
+## Importing again
 
-These are left out until decided. `check` lists them, and each month's total still adds up with them.
-
-- "Others" with no note
-- Kurang bayar
+Each order's id comes from its contents. An order already imported (by its sheet row) is left alone; a row whose order the rules have changed since is updated in place (price, note), never added twice. `dry` lists both.
 
 ## Running it
 
