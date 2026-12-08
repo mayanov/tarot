@@ -102,7 +102,10 @@ let there = 0;
 orders.forEach((o) => {
     const old = before.get(o.sheetRow);
     if (!old) fresh.push(o);
-    else if (old.id === o.id) there++;
+    // the same if what an update would change is the same (an order updated before keeps
+    // its first id; a tip from a later row doesn't change the id)
+    else if (old.serviceName === o.serviceName && old.price === o.price && (old.question || '') === (o.question || '')
+        && (old.tip || 0) === (o.tip || 0)) there++;
     else changed.push({ o, old });
 });
 console.log(`Already in the database: ${there}; new: ${fresh.length}; changed since imported: ${changed.length}`
