@@ -19,6 +19,7 @@ import * as mayar from './mayar.js';
 import * as mailer from './mailer.js';
 import * as notices from './notices.js';
 import { moneyFrom } from './money.js';
+import * as newYearWriter from './newYearWriter.js';
 import { STATUSES } from '../shared/bookingFields.js';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
@@ -1146,6 +1147,21 @@ app.get('/api/admin/calendar/events', verifyToken, async (req, res) => {
 let lastReconcileAt = 0;
 let lastChecksAt = 0;
 const RECONCILE_THROTTLE_MS = 3 * 60 * 1000;
+
+// New Year Reading maker: Sasa's 8 short points -> 8 full paragraphs (Cloudflare Workers AI).
+// Reads and saves nothing in the database.
+app.post('/api/admin/new-year-reading/write', verifyToken, async (req, res) => {
+    const points = Array.isArray(req.body?.points) ? req.body.points.slice(0, 8).map((p) => String(p || '').slice(0, 1500)) : [];
+    if (points.length !== 8 || points.some((p) => !p.trim())) return res.status(400).json({ error: 'All 8 parts need a point.' });
+    if (!newYearWriter.isSetUp()) return res.status(503).json({ error: 'The Cloudflare key isn\u2019t set up yet (CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN on Vercel).' });
+    try {
+        res.json({ text: await newYearWriter.writeReading(points) });
+    } catch (err) {
+        console.error('[new-year-reading] write failed:', err.message);
+        const limit = err.status === 429 || /neuron|limit|quota/i.test(err.message);
+        res.status(502).json({ error: limit ? 'Today\u2019s free writing allowance is used up. It resets at 07:00 Jakarta time.' : 'The writing didn\u2019t work this time. Try again in a minute.' });
+    }
+});
 
 // Admin: list all bookings (JWT-protected, same auth as the dashboard).
 // Admin: the housekeeping that used to hold up the bookings list (it took ~5 s): read back
