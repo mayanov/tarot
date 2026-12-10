@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import * as bookingStore from './bookingStore.js';
 import * as eventStore from './eventStore.js';
 import * as settingsStore from './settingsStore.js';
+import * as paperStore from './paperStore.js';
 import * as userStore from './userStore.js';
 import * as gcal from './googleCalendar.js';
 import * as paypal from './paypal.js';
@@ -1163,6 +1164,26 @@ app.post('/api/admin/new-year-reading/write', verifyToken, async (req, res) => {
     }
 });
 
+// Quotes & invoices (Money > Quotes & invoices): the list and the bank details (2 reads),
+// save one (it gets its number here), remove one, and set the bank details. The PDF itself
+// is made in the browser.
+app.get('/api/admin/papers', verifyToken, async (req, res) => {
+    try { res.json(await paperStore.getAll()); }
+    catch (e) { console.error('[papers] list failed:', e.message); res.status(500).json({ error: 'Couldn\u2019t load the papers.' }); }
+});
+app.post('/api/admin/papers', verifyToken, async (req, res) => {
+    try { res.json({ paper: await paperStore.save(req.body || {}, req.user?.email) }); }
+    catch (e) { console.error('[papers] save failed:', e.message); res.status(500).json({ error: 'Couldn\u2019t save it. Try again.' }); }
+});
+app.delete('/api/admin/papers/:id', verifyToken, async (req, res) => {
+    try { await paperStore.remove(String(req.params.id)); res.json({ ok: true }); }
+    catch (e) { console.error('[papers] remove failed:', e.message); res.status(500).json({ error: 'Couldn\u2019t remove it. Try again.' }); }
+});
+app.post('/api/admin/papers/bank', verifyToken, async (req, res) => {
+    try { res.json({ bank: await paperStore.setBank(req.body || {}) }); }
+    catch (e) { console.error('[papers] bank failed:', e.message); res.status(500).json({ error: 'Couldn\u2019t save the bank details.' }); }
+});
+
 // Admin: list all bookings (JWT-protected, same auth as the dashboard).
 // Admin: the housekeeping that used to hold up the bookings list (it took ~5 s): read back
 // changes made in Google Calendar, cancel bookings left unpaid past their hour, mark
@@ -1524,15 +1545,15 @@ app.get('/api/admin/backup/status', verifyToken, async (req, res) => {
 const jakartaDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
 app.get('/api/admin/backup', verifyToken, async (req, res) => {
     try {
-        const [bookings, history, events, settings, admins] = await Promise.all([
+        const [bookings, history, events, settings, admins, papers] = await Promise.all([
             bookingStore.getAllBookings(), bookingStore.getAllHistory(), eventStore.listEvents(),
-            settingsStore.getAll(), userStore.listUserDetails(),
+            settingsStore.getAll(), userStore.listUserDetails(), paperStore.getAll().then((p) => p.papers),
         ]);
         const { lastBackup: _l, ...keep } = settings || {};
         const file = {
             kind: 'mayanov-backup', version: 1, exportedAt: new Date().toISOString(), by: adminOf(req),
-            counts: { bookings: bookings.length, history: history.length, events: events.length, admins: admins.length },
-            bookings, history, events, settings: keep,
+            counts: { bookings: bookings.length, history: history.length, events: events.length, admins: admins.length, papers: papers.length },
+            bookings, history, events, settings: keep, papers,
             admins: admins.map((a) => ({ email: a.email, name: a.name || '', since: a.since || null })),
         };
         await settingsStore.setLastBackup(adminOf(req));

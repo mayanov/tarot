@@ -1,0 +1,254 @@
+// Quotes & invoices: the papers made in the admin (Money > Quotes & invoices).
+// The page is the quotation template Sasa approved (A4, paper and watercolour, logo,
+// contacts, notes, signature) as a picture (public/papers/a4.jpg, made from the template
+// with its title, number label and bank details taken off), with everything else drawn on
+// top here at the template's own places, then bound into a one-page PDF in the browser.
+// The bank details come from the database (never in this public code).
+
+import { makePdf } from './newYearReading';
+
+const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || '';
+
+export type PaperType = 'quotation' | 'invoice';
+export type PaperService = 'event' | 'call' | 'meetup' | 'chat' | 'newyear' | '3card' | '5card' | 'payl';
+export type PaperCurrency = 'IDR' | 'USD';
+export interface PaperItem { service: string; qty: string; price: number }
+export interface Paper {
+    id?: string;
+    no?: string;
+    type: PaperType;
+    service: PaperService;
+    currency: PaperCurrency;
+    issued: string; // 'YYYY-MM-DD'
+    client: { name: string; contact: string; event: string };
+    sessionDay: string; // 'YYYY-MM-DD' or ''
+    sessionTime: string; // '18:00 - 20:00'
+    items: PaperItem[];
+    paid: number; // an invoice: already paid (DP)
+    payBy: string; // an invoice: pay by this day
+    bookingId?: string;
+    fromId?: string; // an invoice made from this quotation
+    createdAt?: string;
+    updatedAt?: string;
+}
+export interface Bank { name: string; account: string; holder: string }
+
+// the same letters as the booking codes
+export const SERVICES: { id: PaperService; label: string; letter: string }[] = [
+    { id: 'event', label: 'Event', letter: 'E' },
+    { id: 'call', label: 'Call', letter: 'C' },
+    { id: 'meetup', label: 'Meetup', letter: 'M' },
+    { id: 'chat', label: 'Chat', letter: 'H' },
+    { id: 'newyear', label: 'New Year Reading', letter: 'N' },
+    { id: '3card', label: '3-Card Spread', letter: 'T' },
+    { id: '5card', label: '5-Card Deep', letter: 'F' },
+    { id: 'payl', label: 'Pay as you like', letter: 'P' },
+];
+const TAKEN_BEFORE = ['quotation:E-311226-1', 'quotation:E-010127-1'];
+
+export const todayJkt = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+
+export const qtyNumber = (q: string) => {
+    const m = /[\d]+(?:[.,]\d+)?/.exec(q || '');
+    return m ? Number(m[0].replace(',', '.')) : 1;
+};
+export const lineTotal = (it: PaperItem) => qtyNumber(it.qty) * (it.price || 0);
+export const totalOf = (p: Paper) => p.items.reduce((t, it) => t + lineTotal(it), 0);
+export const owedOf = (p: Paper) => Math.max(0, totalOf(p) - (p.type === 'invoice' ? p.paid || 0 : 0));
+
+export const money = (v: number, c: PaperCurrency) => (c === 'IDR'
+    ? `Rp ${new Intl.NumberFormat('id-ID').format(Math.round(v))}`
+    : `$${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(v)}`);
+
+/** "1 Jan 2027" */
+export const longDay = (iso: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return '';
+    const [y, m, d] = iso.split('-').map(Number);
+    return `${d} ${new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short' })} ${y}`;
+};
+export const sessionText = (p: Paper) => [longDay(p.sessionDay), p.sessionTime.trim()].filter(Boolean).join(', ');
+
+const prefixOf = (p: Paper) => {
+    const day = p.sessionDay || p.issued || todayJkt();
+    const [y, m, d] = day.split('-');
+    return `${SERVICES.find((s) => s.id === p.service)?.letter || 'E'}-${d}${m}${y.slice(2)}`;
+};
+/** the number it will get when saved (the server gives the final one, by the same rule) */
+export const numberFor = (p: Paper, all: Paper[]) => {
+    const prefix = prefixOf(p);
+    const old = p.id ? all.find((x) => x.id === p.id) : undefined;
+    if (old?.no && old.type === p.type && old.no.startsWith(`${prefix}-`)) return old.no;
+    if (!old && p.type === 'invoice' && p.fromId) {
+        const q = all.find((x) => x.id === p.fromId);
+        if (q?.no?.startsWith(`${prefix}-`) && !all.some((x) => x.type === 'invoice' && x.no === q.no)) return q.no;
+    }
+    const taken = new Set([...TAKEN_BEFORE, ...all.filter((x) => x.id !== p.id).map((x) => `${x.type}:${x.no}`)]);
+    let n = 1;
+    while (taken.has(`${p.type}:${prefix}-${n}`)) n++;
+    return `${prefix}-${n}`;
+};
+
+export const blankPaper = (type: PaperType = 'quotation'): Paper => ({
+    type, service: 'event', currency: 'IDR', issued: todayJkt(),
+    client: { name: '', contact: '', event: '' }, sessionDay: '', sessionTime: '',
+    items: [{ service: '', qty: '1', price: 0 }], paid: 0, payBy: '',
+});
+
+// ---- the server ------------------------------------------------------------------------
+
+const call = async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
+    const res = await fetch(`${API_BASE}/api/admin/papers${path}`, {
+        ...init, credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('authToken') || ''}` },
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'That didn’t work. Try again.');
+    return body as T;
+};
+export const loadPapers = () => call<{ papers: Paper[]; bank: Bank | null }>('');
+export const savePaper = (p: Paper) => call<{ paper: Paper }>('', { method: 'POST', body: JSON.stringify(p) }).then((r) => r.paper);
+export const removePaper = (id: string) => call<{ ok: true }>(`/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const saveBank = (b: Bank) => call<{ bank: Bank }>('/bank', { method: 'POST', body: JSON.stringify(b) }).then((r) => r.bank);
+
+// ---- drawing ---------------------------------------------------------------------------
+
+const PT_W = 595.276, PT_H = 841.89, K = 200 / 72; // A4 in points, drawn at 200 dpi
+const INK = '#221D3C', TITLE = '#39234E', LABEL = '#85788F', SOFT = '#646074';
+const ALEGREYA = 'PP Alegreya', SWITZER = 'PP Switzer';
+
+let ready: Promise<HTMLImageElement> | null = null;
+function load() {
+    if (!ready) {
+        ready = (async () => {
+            const faces = [
+                new FontFace(ALEGREYA, 'url(/fonts/alegreya-latin.woff2)', { weight: '400 900' }),
+                new FontFace(ALEGREYA, 'url(/fonts/alegreya-italic-latin.woff2)', { weight: '400 900', style: 'italic' }),
+                new FontFace(SWITZER, 'url(/fonts/switzer-400.woff2)', { weight: '400' }),
+                new FontFace(SWITZER, 'url(/fonts/switzer-600.woff2)', { weight: '600' }),
+            ];
+            await Promise.all(faces.map(async (f) => { await f.load(); document.fonts.add(f); }));
+            return new Promise<HTMLImageElement>((ok, fail) => {
+                const i = new Image();
+                i.onload = () => ok(i);
+                i.onerror = () => fail(new Error('Couldn’t load the paper picture.'));
+                i.src = '/papers/a4.jpg';
+            });
+        })();
+        ready.catch(() => { ready = null; });
+    }
+    return ready;
+}
+
+// the template's fields, as placed in its PDF (points, from the bottom left)
+type Box = [number, number, number, number];
+const BOX: Record<string, Box> = {
+    no: [51, 618, 289, 638], date: [312, 618, 544, 638],
+    name: [51, 505, 289, 524], contact: [312, 505, 544, 524],
+    event: [51, 459, 289, 479], session: [312, 459, 544, 479],
+    total: [391, 164, 544, 193],
+};
+const ROW_Y: [number, number][] = [[347, 366], [313, 332], [279, 298]];
+const COLS = { service: [51, 329], qty: [340, 380], price: [391, 462], amount: [473, 544] };
+
+type Align = 'left' | 'center' | 'right';
+function fit(ctx: CanvasRenderingContext2D, text: string, font: (s: number) => string, size: number, width: number) {
+    let s = size;
+    ctx.font = font(s);
+    while (s > 6 && ctx.measureText(text).width > width) { s -= 0.5; ctx.font = font(s); }
+    return s;
+}
+function field(ctx: CanvasRenderingContext2D, text: string, x1: number, x2: number, y1: number, y2: number, align: Align = 'left', size = 10, bold = false) {
+    if (!text) return;
+    const font = (s: number) => `${bold ? 600 : 400} ${s}px "${SWITZER}"`;
+    const s = fit(ctx, text, font, size, x2 - x1 - 4);
+    const base = PT_H - (y1 + (y2 - y1 - s) / 2 + s * 0.22);
+    ctx.fillStyle = INK;
+    ctx.textAlign = align;
+    ctx.fillText(text, align === 'center' ? (x1 + x2) / 2 : align === 'right' ? x2 - 2 : x1 + 2, base);
+    ctx.textAlign = 'left';
+}
+/** small capitals spaced out like the template's labels, the same width "QUOTATION NO." has */
+function label(ctx: CanvasRenderingContext2D, text: string, x: number, base: number, color = LABEL) {
+    ctx.font = `600 7px "${SWITZER}"`;
+    const track = Math.max(0, (56.9 - ctx.measureText('QUOTATION NO.').width) / 12);
+    ctx.fillStyle = color;
+    let at = x;
+    for (const ch of text) { ctx.fillText(ch, at, base); at += ctx.measureText(ch).width + track; }
+}
+
+/** the page, drawn (1654 x 2339 px) */
+export async function drawPaper(p: Paper, no: string, bank: Bank | null): Promise<HTMLCanvasElement> {
+    const bg = await load();
+    const c = document.createElement('canvas');
+    c.width = Math.round(PT_W * K); c.height = Math.round(PT_H * K);
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(bg, 0, 0, c.width, c.height);
+    ctx.scale(K, K);
+    ctx.textBaseline = 'alphabetic';
+
+    // title, as big as the template's "Quotation" (164.5 pt wide, its top at 128.9 pt)
+    ctx.font = `italic 400 50px "${ALEGREYA}"`;
+    const size = 50 * 164.5 / ctx.measureText('Quotation').width;
+    ctx.font = `italic 400 ${size}px "${ALEGREYA}"`;
+    const top = ctx.measureText('Quotation').actualBoundingBoxAscent;
+    ctx.fillStyle = TITLE;
+    ctx.fillText(p.type === 'invoice' ? 'Invoice' : 'Quotation', 50.4, 128.9 + top);
+    label(ctx, p.type === 'invoice' ? 'INVOICE NO.' : 'QUOTATION NO.', 51.1, 200.3);
+
+    const f = (k: string, text: string) => { const b = BOX[k]; field(ctx, text, b[0], b[2], b[1], b[3]); };
+    f('no', no);
+    f('date', longDay(p.issued));
+    f('name', p.client.name);
+    f('contact', p.client.contact);
+    f('event', p.client.event);
+    f('session', sessionText(p));
+
+    p.items.slice(0, 3).forEach((it, i) => {
+        if (!it.service && !it.price) return;
+        const [y1, y2] = ROW_Y[i];
+        field(ctx, it.service, COLS.service[0], COLS.service[1], y1, y2);
+        field(ctx, it.qty, COLS.qty[0], COLS.qty[1], y1, y2, 'center');
+        field(ctx, money(it.price || 0, p.currency), COLS.price[0], COLS.price[1], y1, y2, 'right');
+        field(ctx, money(lineTotal(it), p.currency), COLS.amount[0], COLS.amount[1], y1, y2, 'right');
+    });
+    const t = BOX.total;
+    field(ctx, money(totalOf(p), p.currency), t[0], t[2], t[1], t[3], 'right', 18, true);
+
+    // pay to: the bank, from the admin's settings
+    if (bank?.account) {
+        ctx.fillStyle = INK;
+        ctx.font = `400 16.5px "${ALEGREYA}"`;
+        ctx.fillText(`${bank.name} ${bank.account}`.trim(), 51.5, 667.1);
+        ctx.fillStyle = SOFT;
+        ctx.font = `400 9px "${SWITZER}"`;
+        ctx.fillText(bank.holder, 51.5, 681.5);
+    }
+
+    // an invoice: what's been paid, what's left, and by when
+    if (p.type === 'invoice') {
+        const paid = p.paid || 0;
+        ctx.textAlign = 'right';
+        if (paid > 0) {
+            ctx.fillStyle = SOFT;
+            ctx.font = `400 9px "${SWITZER}"`;
+            ctx.fillText(`Already paid   ${money(paid, p.currency)}`, 542, 693);
+            ctx.fillStyle = INK;
+            ctx.font = `600 10.5px "${SWITZER}"`;
+            ctx.fillText(`Still to pay   ${money(owedOf(p), p.currency)}`, 542, 707);
+        }
+        ctx.textAlign = 'left';
+        if (p.payBy) {
+            ctx.fillStyle = SOFT;
+            ctx.font = `400 9px "${SWITZER}"`;
+            ctx.fillText(`Please pay by ${longDay(p.payBy)}`, 51.5, bank?.account ? 695 : 667);
+        }
+    }
+    return c;
+}
+
+/** the PDF (one A4 page) */
+export async function paperPdf(p: Paper, no: string, bank: Bank | null) {
+    return makePdf([await drawPaper(p, no, bank)], { w: PT_W, h: PT_H });
+}
+export const fileName = (p: Paper, no: string) =>
+    `${p.type === 'invoice' ? 'Invoice' : 'Quotation'} ${no}${p.client.name ? ` ${p.client.name.replace(/[\\/:*?"<>|]/g, '')}` : ''}.pdf`;

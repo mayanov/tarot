@@ -3,7 +3,7 @@ import EmptyState from './ui/EmptyState';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
-import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell, BookOpen, DatabaseBackup, ScrollText } from 'lucide-react';
+import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell, BookOpen, DatabaseBackup, ScrollText, FileText } from 'lucide-react';
 import { getMockAnalyticsData, DailyVisit, UserLocation, UserDevice, AnalyticsSummary, ServicePerformance, WhatsAppClicks, FormFunnels, Journey } from '../../services/mockAnalytics';
 import { FaWhatsapp } from 'react-icons/fa';
 import { initGoogleAPI, loginToGoogle, fetchGA4Data, resetAnalytics, undoAnalyticsReset } from '../../services/ga4';
@@ -16,6 +16,7 @@ import CustomersView from './CustomersView';
 import UsersView from './UsersView';
 import BackupView from './BackupView';
 import NewYearReadingView from './NewYearReadingView';
+import PapersView from './PapersView';
 import { backupStatus, backupDue, daysSince, download, BACKUP_DONE, type LastBackup } from '../../services/backup';
 import { OPEN_CUSTOMER } from './lib/nav';
 import NotificationsView from './NotificationsView';
@@ -38,7 +39,7 @@ interface AnalyticsDashboardProps {
 
 // Sidebar nav, grouped by purpose and ordered most-used first (day-to-day
 // operations → money → insights → admin). Data-driven so it stays tidy.
-type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events' | 'rules' | 'backup' | 'newyear';
+type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events' | 'rules' | 'backup' | 'newyear' | 'papers';
 // Grouped by the job each page is for, each group with its own colour (lib/sections):
 // the day's work first, then money, people, the website, admin. A hover hint says what
 // each page is for.
@@ -51,6 +52,7 @@ const NAV_GROUPS: { label: string; tone: Tone; items: { id: View; name: string; 
     ] },
     { label: 'Money', tone: 'money', items: [
         { id: 'sales', name: 'Sales', hint: 'Mark payments as they come in', icon: Receipt },
+        { id: 'papers', name: 'Quotes & invoices', hint: 'Make a quotation or invoice PDF', icon: FileText },
         { id: 'revenue', name: 'Money report', hint: 'How much came in, and is it growing?', icon: Wallet },
     ] },
     { label: 'People', tone: 'people', items: [
@@ -466,6 +468,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     <BackupView showToast={showToast} />
                 ) : activeView === 'newyear' ? (
                     <NewYearReadingView showToast={showToast} />
+                ) : activeView === 'papers' ? (
+                    <PapersView showToast={showToast} />
                 ) : isLoading ? (
                     <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8">
                         <LoaderCard />

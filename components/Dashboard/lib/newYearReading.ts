@@ -238,7 +238,8 @@ export async function drawPages(r: Reading): Promise<HTMLCanvasElement[]> {
 const jpeg = (c: HTMLCanvasElement) => new Promise<Uint8Array>((ok, fail) =>
     c.toBlob((b) => (b ? b.arrayBuffer().then((a) => ok(new Uint8Array(a))) : fail(new Error('Couldn’t make the page picture'))), 'image/jpeg', 0.86));
 
-export async function makePdf(pages: HTMLCanvasElement[]): Promise<Blob> {
+/** the pages as a PDF, each page one JPEG filling a page of `size` points (default: the reading's) */
+export async function makePdf(pages: HTMLCanvasElement[], size: { w: number; h: number } = { w: 810, h: 1440 }): Promise<Blob> {
     const jpgs = await Promise.all(pages.map(jpeg));
     const enc = new TextEncoder();
     const chunks: Uint8Array[] = [];
@@ -246,7 +247,7 @@ export async function makePdf(pages: HTMLCanvasElement[]): Promise<Blob> {
     let len = 0;
     const put = (x: string | Uint8Array) => { const b = typeof x === 'string' ? enc.encode(x) : x; chunks.push(b); len += b.length; };
     const obj = (n: number) => { offsets[n] = len; put(`${n} 0 obj\n`); };
-    const PW = 810, PH = 1440;
+    const PW = size.w, PH = size.h;
     const n = pages.length;
     // 1 catalog, 2 pages, then per page: page, contents, image
     put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
