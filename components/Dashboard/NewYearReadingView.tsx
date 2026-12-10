@@ -1,54 +1,87 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { parseMessage, writeOut, drawPages, makePdf, PART_NAMES, YEAR } from './lib/newYearReading';
+import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Check } from 'lucide-react';
+import PageHeader from './ui/PageHeader';
+import Card from './ui/Card';
+import Button from './ui/Button';
+import { parseMessage, writeOut, drawPages, makePdf, YEAR } from './lib/newYearReading';
 
-// New Year reading (the "New Year Reading maker" board): one page, three steps.
-// 1 the points (same message Sasa used to send: Name, then 1-8) -> Write it out,
-// 2 the written text (editable), 3 the cards photo; the pages preview beside them and
-// Download PDF. Nothing is saved on the server: the two boxes are kept in this browser
-// until "Start a new reading", the photo only while the page is open.
+// New Year reading: the client's name, then the 8 parts, each one a labelled row (the part's
+// title, your short points, and, once written, the paragraph you can still change). The pages
+// preview beside it and Download PDF binds them. Nothing is saved on the server: the name,
+// points and text stay in this browser until "Start a new reading", the photo only while the
+// page is open. Pasting a whole message (Name, then 1-8) into any box fills every box.
 
-const KEEP = 'mt:new-year-reading';
-const BOX = 'w-full rounded-xl border border-adm-line-2 bg-surface-1 px-4 py-3 text-[15px] leading-relaxed text-text-light focus:border-lilac focus:outline-none';
-const STEP = 'font-[Alegreya,serif] text-[26px] font-bold text-lilac leading-none';
-const EXAMPLE = `Name: \n1. \n2. \n3. \n4. \n5. \n6. \n7. \n8. `;
+const KEEP = 'mt:new-year-reading:v2';
+const OLD_KEEP = 'mt:new-year-reading';
+const EMPTY8 = () => Array.from({ length: 8 }, () => '');
 
-const kept = (): { points: string; text: string } => {
-    try { return { points: '', text: '', ...JSON.parse(localStorage.getItem(KEEP) || '{}') }; } catch { return { points: '', text: '' }; }
+const GROUPS: { title: string; parts: { label: string; hint: string }[] }[] = [
+    { title: 'Looking back & ahead', parts: [
+        { label: `Greatest lesson of ${YEAR - 1}`, hint: 'e.g. The Tower: letting go of old plans' },
+        { label: `What ${YEAR} looks like`, hint: 'e.g. The Star: healing, hope, a fresh start' },
+    ] },
+    { title: 'Love', parts: [
+        { label: 'What to expect', hint: 'e.g. 2 of Cups: a warm connection' },
+        { label: 'Advice', hint: 'e.g. 4 of Swords: rest first, don’t force it' },
+    ] },
+    { title: 'Career', parts: [
+        { label: 'What to expect', hint: 'e.g. 8 of Pentacles: steady growth' },
+        { label: 'Advice', hint: 'e.g. Page of Wands: try something new' },
+    ] },
+    { title: 'Money', parts: [
+        { label: 'Opportunities', hint: 'e.g. Ace of Pentacles: a new income' },
+        { label: 'Watch out for', hint: 'e.g. 5 of Pentacles: impulse spending' },
+    ] },
+];
+
+interface Kept { name: string; points: string[]; texts: string[] }
+const kept = (): Kept => {
+    try {
+        const v2 = localStorage.getItem(KEEP);
+        if (v2) { const k = JSON.parse(v2); return { name: k.name || '', points: k.points || EMPTY8(), texts: k.texts || EMPTY8() }; }
+        // the first version kept two big boxes of text: read them once
+        const old = JSON.parse(localStorage.getItem(OLD_KEEP) || '{}');
+        const p = parseMessage(old.points || ''), t = parseMessage(old.text || '');
+        return { name: p.name, points: p.parts, texts: t.parts };
+    } catch { return { name: '', points: EMPTY8(), texts: EMPTY8() }; }
 };
 
+const INPUT = 'w-full rounded-lg border border-adm-line-2 bg-white/60 px-3 py-2 text-[15px] leading-relaxed text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none';
+const words = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+
 const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success' | 'error') => void }> = ({ showToast }) => {
-    const [points, setPoints] = useState(() => kept().points || EXAMPLE);
-    const [text, setText] = useState(() => kept().text);
+    const first = useMemo(kept, []);
+    const [name, setName] = useState(first.name);
+    const [points, setPoints] = useState<string[]>(first.points);
+    const [texts, setTexts] = useState<string[]>(first.texts);
     const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
-    const [photoName, setPhotoName] = useState('');
     const [writing, setWriting] = useState(false);
     const [pages, setPages] = useState<HTMLCanvasElement[]>([]);
     const [page, setPage] = useState(0);
     const [busy, setBusy] = useState(false);
+    const [manual, setManual] = useState(false);
     const previewRef = useRef<HTMLDivElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
 
-    useEffect(() => { localStorage.setItem(KEEP, JSON.stringify({ points, text })); }, [points, text]);
+    useEffect(() => { localStorage.setItem(KEEP, JSON.stringify({ name, points, texts })); }, [name, points, texts]);
 
-    const p = useMemo(() => parseMessage(points), [points]);
-    const t = useMemo(() => parseMessage(text), [text]);
-    const missingPoints = p.parts.map((x, i) => (x ? 0 : i + 1)).filter(Boolean);
-    const missingText = t.parts.map((x, i) => (x ? 0 : i + 1)).filter(Boolean);
-    const canWrite = !missingPoints.length && !writing;
-    const canDownload = !!p.name && !missingText.length && !busy;
+    const pointsDone = points.filter((x) => x.trim()).length;
+    const textsDone = texts.filter((x) => x.trim()).length;
+    const written = textsDone > 0 || manual;
+    const canWrite = pointsDone === 8 && !writing;
+    const canDownload = !!name.trim() && textsDone === 8 && !busy;
 
     // redraw the preview a moment after typing stops
     useEffect(() => {
-        if (!text.trim()) { setPages([]); return; }
+        if (!name.trim() && !written) { setPages([]); return; }
         let off = false;
         const id = window.setTimeout(() => {
-            drawPages({ name: p.name || ' ', texts: t.parts.map((x) => x || ' '), photo })
+            drawPages({ name: name.trim() || ' ', texts: texts.map((x) => x.trim() || ' '), photo })
                 .then((c) => { if (!off) setPages(c); })
                 .catch(() => { /* the preview tries again on the next change */ });
         }, 500);
         return () => { off = true; window.clearTimeout(id); };
-    }, [p.name, t, photo, text]);
+    }, [name, texts, photo, written]);
 
     // show the chosen page
     useEffect(() => {
@@ -59,11 +92,24 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
         if (c) { c.className = 'w-full h-auto block'; box.appendChild(c); }
     }, [pages, page]);
 
+    const setAt = (set: React.Dispatch<React.SetStateAction<string[]>>, i: number, v: string) =>
+        set((a) => a.map((x, k) => (k === i ? v : x)));
+
+    // a whole message pasted into any box fills all of them
+    const onPaste = (e: React.ClipboardEvent) => {
+        const parsed = parseMessage(e.clipboardData.getData('text'));
+        if (parsed.parts.filter(Boolean).length < 2) return;
+        e.preventDefault();
+        if (parsed.name) setName(parsed.name);
+        setPoints(parsed.parts);
+        showToast('Your message is filled in.', 'success');
+    };
+
     const write = async () => {
-        if (text.trim() && !window.confirm('Write it out again? The text in box 2 will be replaced.')) return;
+        if (written && !window.confirm('Write all 8 again? The paragraphs below will be replaced.')) return;
         setWriting(true);
         try {
-            setText(await writeOut(p.parts));
+            setTexts(parseMessage(await writeOut(points)).parts);
             setPage(1);
         } catch (e) { showToast(e instanceof Error ? e.message : 'The writing didn’t work. Try again.', 'error'); }
         setWriting(false);
@@ -71,20 +117,18 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
 
     const choosePhoto = (f: File | undefined) => {
         if (!f) return;
-        const url = URL.createObjectURL(f);
         const i = new Image();
-        i.onload = () => { setPhoto(i); setPhotoName(f.name); setPage(5); };
+        i.onload = () => { setPhoto(i); setPage(5); };
         i.onerror = () => showToast('That photo couldn’t be opened. Try a JPG or PNG.', 'error');
-        i.src = url;
+        i.src = URL.createObjectURL(f);
     };
 
     const download = async () => {
         setBusy(true);
         try {
-            const c = await drawPages({ name: p.name, texts: t.parts, photo });
-            const blob = await makePdf(c);
-            const url = URL.createObjectURL(blob);
-            const a = Object.assign(document.createElement('a'), { href: url, download: `${p.name} New Year ${YEAR} Reading.pdf` });
+            const c = await drawPages({ name: name.trim(), texts, photo });
+            const url = URL.createObjectURL(await makePdf(c));
+            const a = Object.assign(document.createElement('a'), { href: url, download: `${name.trim()} New Year ${YEAR} Reading.pdf` });
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -94,76 +138,117 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
     };
 
     const startOver = () => {
-        if (!window.confirm('Start a new reading? Both boxes and the photo will be cleared.')) return;
-        setPoints(EXAMPLE); setText(''); setPhoto(null); setPhotoName(''); setPage(0);
+        if (!window.confirm('Start a new reading? The name, points, text and photo will be cleared.')) return;
+        setName(''); setPoints(EMPTY8()); setTexts(EMPTY8()); setManual(false); setPhoto(null); setPage(0);
         if (fileRef.current) fileRef.current.value = '';
     };
 
-    const Step: React.FC<{ n: number; title: string; sub?: string }> = ({ n, title, sub }) => (
-        <div className="flex items-baseline gap-3">
-            <span className={STEP}>{n}</span>
-            <div><h2 className="text-[18px] font-bold text-text-light">{title}</h2>{sub && <p className="text-[14px] text-text-subtle">{sub}</p>}</div>
-        </div>
-    );
+    const writeHint = writing ? 'Writing all 8 paragraphs, about 20 seconds…'
+        : pointsDone < 8 ? `${pointsDone} of 8 filled in`
+        : written ? 'Your edits below are kept unless you write again.' : 'All 8 filled in. Ready to write.';
 
     return (
         <div className="pt-20 lg:pt-8 p-4 md:px-8 pb-16">
-            <div className="flex items-end justify-between gap-4">
-                <h1 className="text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">New Year reading</h1>
-                <button type="button" onClick={startOver} className="text-[14px] font-semibold text-lilac hover:underline">Start a new reading</button>
-            </div>
+            <PageHeader title="New Year reading" note="Type the client’s name and your points for each part. Tip: paste your whole message (Name, then 1 to 8) into any box and it fills them all.">
+                <Button variant="ghost" onClick={startOver}>Start a new reading</Button>
+            </PageHeader>
 
-            <div className="mt-6 flex flex-col xl:flex-row gap-8">
-                <div className="flex-1 min-w-0 space-y-4">
-                    <Step n={1} title="Your points" sub="Same as your message: Name, then 1 to 8." />
-                    <textarea value={points} onChange={(e) => setPoints(e.target.value)} rows={10} spellCheck={false}
-                        aria-label="Your points" className={BOX} />
-                    <div className="flex flex-wrap items-center gap-3">
-                        <button type="button" onClick={write} disabled={!canWrite}
-                            className="rounded-xl bg-lilac text-white px-6 py-3 text-[15px] font-semibold hover:bg-lilac/90 transition-colors disabled:opacity-50">
-                            {writing ? 'Writing…' : 'Write it out'}
-                        </button>
-                        <span className="text-[14px] text-text-subtle">
-                            {writing ? 'About 20 seconds' : !p.name ? 'Add the name on the first line' : missingPoints.length ? `Still empty: ${missingPoints.join(', ')}` : 'About 20 seconds'}
-                        </span>
-                    </div>
+            <div className="mt-6 flex flex-col xl:flex-row gap-8 items-start">
+                <div className="flex-1 min-w-0 w-full space-y-5">
+                    <Card className="p-5">
+                        <label htmlFor="nyr-name" className="block text-[13px] font-semibold uppercase tracking-wide text-text-subtle">Client’s name</label>
+                        <input id="nyr-name" value={name} onChange={(e) => setName(e.target.value)} onPaste={onPaste} onFocus={() => setPage(0)}
+                            placeholder="As it should show on the cover" className={`${INPUT} mt-2 text-[18px] font-semibold`} />
+                        <p className="mt-2 text-[13px] text-text-subtle">Tip: paste your whole message (Name, then 1 to 8) into any box and every box fills in.</p>
+                    </Card>
 
-                    <div className="pt-4"><Step n={2} title="The written text" sub="Appears here by itself. Change any word you like." /></div>
-                    <textarea value={text} onChange={(e) => setText(e.target.value)} rows={14}
-                        aria-label="The written text" placeholder="The full text will appear here." className={BOX} />
-                    {text.trim() && missingText.length > 0 && (
-                        <p className="text-[14px] text-[#A8452F]">Missing in the text: {missingText.map((n) => `${n} (${PART_NAMES[n - 1]})`).join(', ')}</p>
-                    )}
+                    {GROUPS.map((g, gi) => (
+                        <Card key={g.title} className="p-5">
+                            <div className="flex items-baseline justify-between gap-3">
+                                <h2 className="font-[Alegreya,serif] text-[22px] font-bold text-lilac">{g.title}</h2>
+                                <span className="text-[12.5px] text-text-subtle">Page {gi + 2}</span>
+                            </div>
+                            <div className="mt-2 divide-y divide-adm-line-2">
+                                {g.parts.map((part, pi) => {
+                                    const i = gi * 2 + pi;
+                                    return (
+                                        <div key={i} className="py-4 first:pt-2 last:pb-0" onFocus={() => setPage(gi + 1)}>
+                                            <div className="flex items-center gap-2">
+                                                {points[i].trim()
+                                                    ? <Check size={15} className="text-lilac shrink-0" aria-hidden />
+                                                    : <span className="h-[15px] w-[15px] shrink-0 rounded-full border border-adm-line-3" aria-hidden />}
+                                                <label htmlFor={`nyr-p${i}`} className="text-[15px] font-semibold text-text-light">{part.label}</label>
+                                            </div>
+                                            <textarea id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} onPaste={onPaste}
+                                                rows={2} placeholder={part.hint} className={`${INPUT} mt-2 resize-y`} />
+                                            {written && (
+                                                <div className="mt-3">
+                                                    <div className="flex items-center justify-between text-[12.5px] text-text-subtle">
+                                                        <label htmlFor={`nyr-t${i}`}>Written paragraph</label>
+                                                        <span className={words(texts[i]) > 100 ? 'text-[#A8452F]' : ''}>{texts[i].trim() ? `${words(texts[i])} words` : 'Empty'}</span>
+                                                    </div>
+                                                    <textarea id={`nyr-t${i}`} value={texts[i]} onChange={(e) => setAt(setTexts, i, e.target.value)}
+                                                        rows={5} placeholder="Write this paragraph here."
+                                                        className={`${INPUT} mt-1 resize-y bg-lilac/[0.04] ${texts[i].trim() ? '' : 'border-[#A8452F]/50'}`} />
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </Card>
+                    ))}
 
-                    <div className="pt-4"><Step n={3} title="Cards photo" /></div>
-                    <div className="flex items-center gap-4">
-                        {photo && <img src={photo.src} alt="" className="h-14 w-20 rounded-lg object-cover" />}
-                        <button type="button" onClick={() => fileRef.current?.click()} className="text-[15px] font-semibold text-lilac hover:underline">
-                            {photo ? 'Change photo' : 'Choose photo'}
-                        </button>
-                        {photoName && <span className="text-[14px] text-text-subtle truncate">{photoName}</span>}
-                        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
+                    <div className="flex flex-wrap items-center gap-4">
+                        <Button onClick={write} disabled={!canWrite} className="px-6 py-3 text-[15px]">
+                            <Sparkles size={17} />{writing ? 'Writing…' : written ? 'Write all 8 again' : 'Write it out'}
+                        </Button>
+                        <span className="text-[14px] text-text-subtle">{writeHint}</span>
+                        {!written && !writing && (
+                            <button type="button" onClick={() => setManual(true)} className="text-[14px] text-lilac hover:underline">
+                                or write them yourself
+                            </button>
+                        )}
                     </div>
                 </div>
 
-                <div className="xl:w-[340px] flex-none flex flex-col items-center gap-3 xl:pt-12">
-                    <div className="relative w-[300px] aspect-[9/16] rounded overflow-hidden bg-adm-hover shadow-[0_10px_30px_rgba(37,27,58,0.22)]">
-                        {/* the page itself goes in here (a canvas, put in by hand) */}
-                        <div ref={previewRef} role="img" aria-label={`Preview, page ${page + 1} of 6`} className="absolute inset-0" />
-                        {!pages.length && <span className="absolute inset-0 flex items-center justify-center px-8 text-center text-[14px] text-text-subtle">The pages show here once there’s text.</span>}
-                    </div>
-                    <div className="flex items-center gap-2 text-[14px] text-text-subtle">
-                        <button type="button" aria-label="Previous page" onClick={() => setPage((k) => Math.max(0, k - 1))} disabled={page === 0}
-                            className="p-2 rounded-lg hover:bg-adm-hover disabled:opacity-30"><ChevronLeft size={18} /></button>
-                        <span>Page {page + 1} of 6</span>
-                        <button type="button" aria-label="Next page" onClick={() => setPage((k) => Math.min(5, k + 1))} disabled={page === 5}
-                            className="p-2 rounded-lg hover:bg-adm-hover disabled:opacity-30"><ChevronRight size={18} /></button>
-                    </div>
-                    <button type="button" onClick={download} disabled={!canDownload}
-                        className="w-[300px] rounded-xl bg-lilac text-white px-6 py-3 text-[15px] font-semibold hover:bg-lilac/90 transition-colors disabled:opacity-50">
-                        {busy ? 'Making the PDF…' : 'Download PDF'}
-                    </button>
-                    {!photo && text.trim() && <p className="text-[13px] text-text-subtle">No cards photo yet: the last page will be without it.</p>}
+                <div className="w-full xl:w-[340px] flex-none xl:sticky xl:top-8">
+                    <Card className="p-5 flex flex-col items-center gap-3">
+                        <div className="relative w-[280px] aspect-[9/16] rounded overflow-hidden bg-adm-hover shadow-[0_10px_30px_rgba(37,27,58,0.22)]">
+                            {/* the page itself goes in here (a canvas, put in by hand) */}
+                            <div ref={previewRef} role="img" aria-label={`Preview, page ${page + 1} of 6`} className="absolute inset-0" />
+                            {!pages.length && <span className="absolute inset-0 flex items-center justify-center px-8 text-center text-[14px] text-text-subtle">Type the name to see the pages here.</span>}
+                        </div>
+                        <div className="flex items-center gap-2 text-[14px] text-text-subtle">
+                            <button type="button" aria-label="Previous page" onClick={() => setPage((k) => Math.max(0, k - 1))} disabled={page === 0}
+                                className="p-2 rounded-lg hover:bg-adm-hover disabled:opacity-30"><ChevronLeft size={18} /></button>
+                            <span>Page {page + 1} of 6</span>
+                            <button type="button" aria-label="Next page" onClick={() => setPage((k) => Math.min(5, k + 1))} disabled={page === 5}
+                                className="p-2 rounded-lg hover:bg-adm-hover disabled:opacity-30"><ChevronRight size={18} /></button>
+                        </div>
+
+                        <div className="w-full flex items-center gap-3 border-t border-adm-line-2 pt-3">
+                            {photo
+                                ? <img src={photo.src} alt="Cards photo" className="h-12 w-12 rounded-md object-cover" />
+                                : <span className="h-12 w-12 rounded-md bg-adm-hover flex items-center justify-center text-text-subtle"><ImagePlus size={18} /></span>}
+                            <div className="min-w-0">
+                                <div className="text-[14px] font-semibold text-text-light">Cards photo</div>
+                                <button type="button" onClick={() => fileRef.current?.click()} className="text-[13px] text-lilac hover:underline">
+                                    {photo ? 'Change photo' : 'Add photo (last page)'}
+                                </button>
+                            </div>
+                            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
+                        </div>
+
+                        <Button onClick={download} disabled={!canDownload} className="w-full py-3 text-[15px]">
+                            <Download size={17} />{busy ? 'Making the PDF…' : 'Download PDF'}
+                        </Button>
+                        <p className="text-[13px] text-text-subtle text-center">
+                            {!name.trim() ? 'Add the client’s name first.'
+                                : textsDone < 8 ? `${textsDone} of 8 paragraphs written.`
+                                : photo ? 'Ready.' : 'Ready. No cards photo yet, so the last page will be without it.'}
+                        </p>
+                    </Card>
                 </div>
             </div>
         </div>
