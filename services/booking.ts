@@ -84,8 +84,10 @@ export interface Booking extends BookingInput {
   paidAt?: string; // when it was first marked paid (an order's delivery clock starts there)
   cancelReason?: CancelReason | null; // 'unpaid': not paid within the hour
   autoDoneAt?: string | null; // a session marked done by itself, 30 min after it ended
-  extraFor?: string; // extra time on a session (its ref): a record of its own, with its own price
+  extraFor?: string; // (before Dec 2026) extra time on a session (its ref): a record of its own
   extraMinutes?: number;
+  extras?: { minutes: number; amount: number; paid: boolean; at: string; by?: string }[]; // extra time added to this order
+  owed?: number; // an order paid already: its extra time not paid yet (rupiah)
   holdOnly?: boolean; // a slot held while it's paid for online, not a booking yet
   holdUntil?: string | null; // when an unpaid one is let go
   adminNote?: string; // a private note only the dashboard shows
@@ -166,7 +168,7 @@ export async function createManualBooking(input: ManualBookingInput, token?: str
 // Admin — a call or meetup ran longer: `units` of its add-on (call 15 min, meetup 1 h).
 // `keepTime`: only the money is recorded (the time after it is booked).
 /** a call or meetup that ran longer: `minutes` more, at `amount` rupiah */
-export async function addExtraTime(id: string, extra: { minutes: number; amount: number; paid: boolean; keepTime: boolean }, token?: string): Promise<{ session: Booking; extra: Booking }> {
+export async function addExtraTime(id: string, extra: { minutes: number; amount: number; paid: boolean; keepTime: boolean }, token?: string): Promise<{ session: Booking }> {
   const res = await fetch(`${API_BASE}/api/admin/bookings/${encodeURIComponent(id)}/extra`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -174,6 +176,17 @@ export async function addExtraTime(id: string, extra: { minutes: number; amount:
     body: JSON.stringify(extra),
   });
   if (res.status === 409) throw new Error('SLOT_TAKEN');
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
+  return await res.json();
+}
+
+/** the extra time an order still owed is paid now */
+export async function payExtraTime(id: string, token?: string): Promise<Booking> {
+  const res = await fetch(`${API_BASE}/api/admin/bookings/${encodeURIComponent(id)}/extra/paid`, {
+    method: 'POST',
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    credentials: 'include',
+  });
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
   return await res.json();
 }

@@ -1283,20 +1283,22 @@ app.post('/api/admin/bookings', verifyToken, async (req, res) => {
     }
 });
 
-// Admin: a call or meetup that ran longer than booked. The extra time is its own small
-// record (extraFor: the session's ref), with its own price and Paid switch, so Sales,
-// Revenue and Customers count it like any order; the session itself gets longer, here and
+// Admin: a call or meetup that ran longer than booked. The extra time is part of the same
+// order: its price goes up by the extra, its name says what was added, and each extension
+// is kept on it (extras), so they can still be counted. The session gets longer, here and
 // on the calendar (without Google emailing the guest), unless `keepTime` (the time after it
-// is booked: only the money is recorded). Any length in its steps (a meetup by the half
-// hour, a call by 15 minutes); the price is the rate for that time unless one is given.
+// is booked: only the money is recorded). Paid already and the extra not paid yet: the
+// order shows it as still owed (owed) until it's marked paid. Any length in its steps (a
+// meetup by the half hour, a call by 15 minutes); the price is the rate for that time
+// unless one is given. In rupiah: a Global (dollar) booking's price is edited instead.
 const EXTRA_TIME = {
     call: { minutes: 15, amount: 110000, step: 15 },
     meetup: { minutes: 60, amount: 360000, step: 30 },
 };
-// 'Tambahan 1 jam 30 menit'
+// 'Tambahan 1 Jam 30 Menit'
 const extraLabel = (min) => {
     const h = Math.floor(min / 60), m = min % 60;
-    return `Tambahan ${[h ? `${h} jam` : '', m ? `${m} menit` : ''].filter(Boolean).join(' ')}`;
+    return `Tambahan ${[h ? `${h} Jam` : '', m ? `${m} Menit` : ''].filter(Boolean).join(' ')}`;
 };
 app.post('/api/admin/bookings/:id/extra', verifyToken, async (req, res) => {
     const { units: rawUnits, minutes: rawMinutes, amount: rawAmount, paid, keepTime } = req.body || {};
@@ -1305,6 +1307,7 @@ app.post('/api/admin/bookings/:id/extra', verifyToken, async (req, res) => {
         if (!b) return res.status(404).json({ error: 'Not found' });
         const x = EXTRA_TIME[b.serviceId];
         if (!x || !b.date || !b.time || b.status === 'cancelled') return res.status(400).json({ error: 'Not a session that can run longer' });
+        if (b.currency && b.currency !== 'IDR') return res.status(400).json({ error: 'GLOBAL' });
         // how long: in minutes (or, as before, a number of the service's add-ons)
         const minutes = rawMinutes !== undefined ? Math.round(Number(rawMinutes)) : x.minutes * Math.round(Number(rawUnits) || 1);
         if (!Number.isFinite(minutes) || minutes < x.step || minutes > 480 || minutes % x.step) return res.status(400).json({ error: 'Invalid amount of time' });
@@ -1316,31 +1319,24 @@ app.post('/api/admin/bookings/:id/extra', verifyToken, async (req, res) => {
                 date: b.date, time: b.time, durationMin: (b.durationMin || 30) + minutes,
             }, { quiet: true, by: adminOf(req), action: 'extra time' });
         }
-        const svc = String(b.serviceName || '').split(' · ')[0].trim() || b.serviceId;
-        const extra = await bookingStore.createBooking({
-            serviceId: b.serviceId,
-            serviceName: `${svc} · ${extraLabel(minutes)}`,
-            name: b.name || '',
-            dob: '',
-            contact: b.contact || '',
-            question: `Extra time for the session on ${b.date} ${b.time}`,
-            market: 'ID',
-            price: `Rp ${amount}`,
-            source: 'manual',
-            status: 'done',
-            paymentStatus: paid ? 'paid' : 'unpaid',
-            // revenue lands on the session's day
-            createdAt: `${b.date}T12:00:00.000Z`,
-            extraFor: b.ref || b.id,
-            extraMinutes: minutes,
-            skipCalendar: true,
-        }, { by: adminOf(req) });
-        res.status(201).json({ session, extra });
+        session = await bookingStore.addExtraToOrder(session.id, { minutes, amount, label: extraLabel(minutes), paid: !!paid }, { by: adminOf(req) });
+        res.status(201).json({ session });
     } catch (e) {
         if (e.code === 'BAD_FIELD') return res.status(400).json({ error: e.message });
         if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
         console.error('extra time failed:', e);
         res.status(500).json({ error: 'Failed to add extra time' });
+    }
+});
+// Admin: what an order still owed for its extra time is paid now
+app.post('/api/admin/bookings/:id/extra/paid', verifyToken, async (req, res) => {
+    try {
+        const session = await bookingStore.payExtras(req.params.id, { by: adminOf(req) });
+        if (!session) return res.status(404).json({ error: 'Not found' });
+        res.json(session);
+    } catch (e) {
+        console.error('extra time paid failed:', e);
+        res.status(500).json({ error: 'Failed to save' });
     }
 });
 

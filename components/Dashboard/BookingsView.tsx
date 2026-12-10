@@ -9,7 +9,7 @@ import QuietDay from './ui/QuietDay';
 import Button, { IconButton, SOFT_BTN } from './ui/Button';
 import Card from './ui/Card';
 import { FilterBar, ViewTabs } from './ui/Filters';
-import { getAllBookings, clearBookingsCopy, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, addExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed, type ServiceId } from '../../services/booking';
+import { getAllBookings, clearBookingsCopy, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, addExtraTime, payExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed, type ServiceId } from '../../services/booking';
 import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
@@ -901,9 +901,10 @@ const DayTimeline: React.FC<{
 
 // A call or meetup that ran longer: pick how much longer (a meetup by the half hour, a
 // call by 15 minutes), see when it now ends, and the price for that time (which can be
-// changed). It's a small record of its own with its own Paid switch (so it counts in
-// Payments and the Money report), and the session gets longer here and on the calendar.
-// If the time after it is booked, only the money can be recorded.
+// changed). It's part of the same order: its price goes up, its name says what was added,
+// and the session gets longer here and on the calendar. An order paid already shows the
+// extra as still to pay until it's marked paid. If the time after it is booked, only the
+// money can be recorded. (Extra time saved as orders of their own before is still listed.)
 const EXTRA: Record<string, { rate: number; per: number; step: number }> = {
     call: { rate: 110000, per: 15, step: 15 },   // Rp 110.000 per 15 minutes
     meetup: { rate: 360000, per: 60, step: 30 }, // Rp 360.000 per hour
@@ -917,11 +918,18 @@ const ExtraTime: React.FC<{
     b: Booking; extras: Booking[]; onDone: (msg: string) => void;
     onToggle: (x: Booking) => void; payBusy: string | null;
 }> = ({ b, extras, onDone, onToggle, payBusy }) => {
+    // (extras: the separate extra-time orders made before it became part of the order)
+    const added = b.extras || [];
+    const owed = b.owed || 0;
+    const [owedBusy, setOwedBusy] = useState(false);
     const x = EXTRA[b.serviceId];
     const [open, setOpen] = useState(false);
     const [minutes, setMinutes] = useState(x?.step === 30 ? 60 : 15);
     const [price, setPrice] = useState<string | null>(null); // null: the rate for the time
-    const [paid, setPaid] = useState(b.paymentStatus === 'paid'); // usually paid together with the session
+    // (an order already paid: the extra is owed until it's paid; an unpaid order: it's
+    // simply part of what's to pay)
+    const orderPaid = b.paymentStatus === 'paid';
+    const [paid, setPaid] = useState(false);
     const [busy, setBusy] = useState(false);
     const [clash, setClash] = useState(false);
     const [err, setErr] = useState('');
@@ -936,7 +944,8 @@ const ExtraTime: React.FC<{
         try {
             const { session } = await addExtraTime(b.id, { minutes, amount, paid, keepTime }, localStorage.getItem('authToken') || undefined);
             const end = session.durationMin ? toHHMM(toMin(session.time) + session.durationMin) : '';
-            onDone(keepTime ? `+${durLabel(minutes)} recorded (the time stays as it was).` : `+${durLabel(minutes)} added. The session now ends at ${end}.`);
+            onDone((keepTime ? `+${durLabel(minutes)} added to the order (the time stays as it was).` : `+${durLabel(minutes)} added. The session now ends at ${end}.`)
+                + (orderPaid && !paid ? ` ${fmtAmt(amount, 'IDR')} still to pay.` : ''));
             setClash(false); setOpen(false); setPrice(null);
         } catch (e) {
             if (e instanceof Error && e.message === 'SLOT_TAKEN') setClash(true);
@@ -951,6 +960,24 @@ const ExtraTime: React.FC<{
             </button>
         )}>
             <div className="space-y-2.5">
+            {added.map((e, i) => (
+                <div key={`${e.at}-${i}`} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="text-text-light">+{durLabel(e.minutes)}
+                        <span className="ml-2 text-text-subtle tabular-nums">{fmtAmt(e.amount, 'IDR')}</span></span>
+                    <span className="text-[12.5px] text-text-subtle">{e.paid ? 'Paid' : 'Not paid yet'}</span>
+                </div>
+            ))}
+            {owed > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="font-semibold text-coral tabular-nums">{fmtAmt(owed, 'IDR')} still to pay</span>
+                    <button type="button" disabled={owedBusy} onClick={async () => {
+                        setOwedBusy(true);
+                        try { await payExtraTime(b.id, localStorage.getItem('authToken') || undefined); onDone('Extra time marked paid.'); }
+                        catch { setErr('Could not save it. Try again.'); }
+                        finally { setOwedBusy(false); }
+                    }} className="text-[12.5px] font-semibold text-lilac hover:underline disabled:opacity-50">{owedBusy ? 'Saving…' : 'Mark paid'}</button>
+                </div>
+            )}
             {extras.map((e) => (
                 <div key={e.id} className="flex items-center justify-between gap-2 text-sm">
                     <span className="text-text-light">{e.extraMinutes ? `+${durLabel(e.extraMinutes)}` : 'Extra time'}
@@ -958,7 +985,7 @@ const ExtraTime: React.FC<{
                     <PaymentPill paid={e.paymentStatus === 'paid'} onToggle={() => onToggle(e)} busy={payBusy === e.id} />
                 </div>
             ))}
-            {!open && !extras.length && <p className="text-[12.5px] text-text-subtle">None</p>}
+            {!open && !extras.length && !added.length && <p className="text-[12.5px] text-text-subtle">None</p>}
             {open && (
                 <div className="rounded-xl border border-adm-line-2 p-3.5 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -988,10 +1015,14 @@ const ExtraTime: React.FC<{
                             ? <button type="button" onClick={() => setPrice(null)} className="text-[12.5px] text-lilac hover:underline">Use the usual {fmtAmt(rated, 'IDR')}</button>
                             : <span className="text-[12.5px] text-text-subtle">{fmtAmt(x.rate, 'IDR')} per {x.per === 60 ? 'hour' : `${x.per} min`}</span>}
                     </div>
-                    <label className="flex items-center gap-2 text-sm text-text-light cursor-pointer select-none">
-                        <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} className="accent-lilac w-4 h-4" />
-                        Paid already
-                    </label>
+                    {orderPaid ? (
+                        <label className="flex items-center gap-2 text-sm text-text-light cursor-pointer select-none">
+                            <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} className="accent-lilac w-4 h-4" />
+                            The extra is paid already
+                        </label>
+                    ) : (
+                        <p className="text-[12.5px] text-text-subtle">Added to the order's price (not paid yet).</p>
+                    )}
                     <div className="flex flex-wrap items-center gap-2">
                         <Button onClick={() => add(false)} disabled={busy}>{busy ? 'Adding…' : `Add +${durLabel(minutes)} · ${fmtAmt(amount, 'IDR')}`}</Button>
                         <button type="button" onClick={() => { setOpen(false); setPrice(null); setClash(false); }} className="px-3 py-2 text-sm text-text-subtle hover:text-text-light">Cancel</button>
@@ -2001,7 +2032,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         hero={isEv ? undefined : hero}
                         actions={!editing && <DialogIconButton label="Edit name, contact or price" onClick={() => setEditing(true)}><Pencil size={16} /></DialogIconButton>}>
                         {editing ? (
-                            <EditDetails key={b.id} b={b} onCancel={() => setEditing(false)}
+                            <EditDetails key={`edit-${b.id}`} b={b} onCancel={() => setEditing(false)}
                                 onSaved={(u) => { replaceBooking(u); setEditing(false); flash('Saved.', 'ok'); }} />
                         ) : (<>
                             {/* where it stands, and the one thing to do next */}
@@ -2107,19 +2138,19 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 )}
                             </Section>}
 
-                            {timed && !cancelled && EXTRA[b.serviceId] && (
-                                <ExtraTime key={b.id} b={b} extras={bookings.filter((x) => x.extraFor && x.extraFor === (b.ref || b.id))}
+                            {timed && !cancelled && EXTRA[b.serviceId] && (!b.currency || b.currency === 'IDR') && (
+                                <ExtraTime key={`extra-${b.id}`} b={b} extras={bookings.filter((x) => x.extraFor && x.extraFor === (b.ref || b.id))}
                                     onDone={(msg) => { flash(msg, 'ok'); load(); }} onToggle={togglePaid} payBusy={payBusy} />
                             )}
 
                             {cancelled && timed && (
                                 <Section title="Bring it back">
-                                    <RestoreAt key={b.id} b={b} bookings={bookings}
+                                    <RestoreAt key={`restore-${b.id}`} b={b} bookings={bookings}
                                         onDone={(msg) => { setSelectedId(null); flash(msg, 'ok'); load(); }} />
                                 </Section>
                             )}
 
-                            <PrivateNote key={b.id} b={b} onSaved={(u) => { replaceBooking(u); flash('Note saved.', 'ok'); }} />
+                            <PrivateNote key={`note-${b.id}`} b={b} onSaved={(u) => { replaceBooking(u); flash('Note saved.', 'ok'); }} />
 
                             {/* the booking's own record, and its status (to cancel or reopen it) */}
                             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 sm:px-6 py-3">
@@ -2130,7 +2161,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             </div>
 
                             {/* what changed on it, who and when (the "Booking history" board) */}
-                            <BookingHistory key={b.id} b={b} />
+                            <BookingHistory key={`history-${b.id}`} b={b} />
                         </>)}
                     </Dialog>
                 );

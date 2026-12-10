@@ -187,7 +187,7 @@ async function mergeImported() {
 // What's compared: the fields a person reads or changes (not the calendar's ids, sent-at
 // stamps and the like).
 const TRACKED = ['serviceId', 'status', 'paymentStatus', 'paidAt', 'date', 'time', 'durationMin', 'serviceName', 'price', 'amount', 'currency',
-  'amountDue', 'deposit', 'name', 'contact', 'adminNote', 'cancelReason', 'eventDate', 'slotClash'];
+  'amountDue', 'owed', 'deposit', 'name', 'contact', 'adminNote', 'cancelReason', 'eventDate', 'slotClash'];
 const blank = (v) => (v === undefined || v === '' ? null : v);
 const same = (x, y) => JSON.stringify(blank(x)) === JSON.stringify(blank(y));
 /** { field: { from, to } } for each tracked field that differs */
@@ -678,14 +678,17 @@ async function _updatePayment(id, paymentStatus) {
     if (!snap.exists) return null;
     // when it was first marked paid: an order's delivery clock starts there
     const paidAt = ps === 'paid' && !snap.data().paidAt ? { paidAt: new Date().toISOString() } : {};
-    await ref.update({ paymentStatus: ps, ...paidAt, ...fresh_() });
-    b = { ...snap.data(), paymentStatus: ps, ...paidAt };
+    // (marked paid: its extra time too)
+    const extrasPaid = ps === 'paid' && snap.data().owed ? { owed: 0, extras: (snap.data().extras || []).map((x) => ({ ...x, paid: true })) } : {};
+    await ref.update({ paymentStatus: ps, ...paidAt, ...extrasPaid, ...fresh_() });
+    b = { ...snap.data(), paymentStatus: ps, ...paidAt, ...extrasPaid };
   } else {
     const all = readAll();
     b = all.find((x) => x.id === id);
     if (!b) return null;
     b.paymentStatus = ps;
     if (ps === 'paid' && !b.paidAt) b.paidAt = new Date().toISOString();
+    if (ps === 'paid' && b.owed) { b.owed = 0; b.extras = (b.extras || []).map((x) => ({ ...x, paid: true })); }
     writeAll(all);
   }
   if (ps !== 'paid') return b;
@@ -839,6 +842,42 @@ export async function updateDetails(id, fields, { by } = {}) {
   await patch(id, withMoney(current, fields));
   const after = await getBooking(id);
   await logChange(current, after, by, 'edited');
+  return after;
+}
+
+// Extra time on a call or meetup is part of the same order (not an order of its own): its
+// price goes up by the extra, its name says what was added ("… + Tambahan 30 Menit") and
+// each extension is kept in `extras` ({ minutes, amount, paid, at, by }), so they can still
+// be counted. An order already paid whose extra isn't paid yet owes it: `owed` (rupiah),
+// until the extra is marked paid (payExtras) or the whole order is marked paid again.
+/** adds `minutes` at `amount` to the order (its length is changed separately) */
+export async function addExtraToOrder(id, { minutes, amount, label, paid }, { by } = {}) {
+  const current = await getBooking(id);
+  if (!current) return null;
+  const now = moneyFrom(current);
+  const total = (now ? now.amount : 0) + amount;
+  const wasPaid = current.paymentStatus === 'paid';
+  const extra = { minutes, amount, paid: !wasPaid || paid, at: new Date().toISOString(), ...(by ? { by } : {}) };
+  const fields = {
+    serviceName: `${current.serviceName || ''} + ${label}`.trim().slice(0, 300),
+    price: `Rp ${total}`,
+    amountDue: null, // (what was charged online is no longer the whole price)
+    extras: [...(current.extras || []), extra],
+    ...(wasPaid && !paid ? { owed: (current.owed || 0) + amount } : {}),
+  };
+  await patch(id, withMoney(current, fields));
+  const after = await getBooking(id);
+  await logChange(current, after, by, `extra time +${minutes} min`);
+  return after;
+}
+
+/** what an order still owed for its extra time is paid now */
+export async function payExtras(id, { by } = {}) {
+  const current = await getBooking(id);
+  if (!current) return null;
+  await patch(id, { owed: 0, extras: (current.extras || []).map((x) => ({ ...x, paid: true })) });
+  const after = await getBooking(id);
+  await logChange(current, after, by, 'extra time paid');
   return after;
 }
 
