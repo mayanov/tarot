@@ -4,7 +4,8 @@
 //
 // A paper's number: the service's letter, the session day (DDMMYY) and a count for that
 // letter and day, from 1 (E-311226-1), the rule used since the first quotation. Quotations
-// and invoices count apart; an invoice made from a quotation keeps its number.
+// invoices and receipts count apart; an invoice made from a quotation (a receipt made from an
+// invoice) keeps its number.
 
 import { noDatabase, localOnly } from './dbGuard.js';
 import fs from 'fs';
@@ -41,7 +42,7 @@ const fixedBank = () => BANK;
 const TAKEN_BEFORE = ['quotation:E-311226-1', 'quotation:E-010127-1'];
 
 export const LETTERS = { event: 'E', call: 'C', meetup: 'M', chat: 'H', newyear: 'N', '3card': 'T', '5card': 'F', payl: 'P' };
-const TYPES = ['quotation', 'invoice'];
+const TYPES = ['quotation', 'invoice', 'receipt'];
 
 const str = (v, max = 200) => String(v ?? '').slice(0, max).trim();
 const num = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0; };
@@ -81,8 +82,9 @@ function clean(p) {
     sessionDay: isDay(p?.sessionDay) ? p.sessionDay : '',
     sessionTime: str(p?.sessionTime, 40),
     items,
-    paid: type === 'invoice' ? num(p?.paid) : 0,
+    paid: type === 'quotation' ? 0 : num(p?.paid),
     payBy: type === 'invoice' && isDay(p?.payBy) ? p.payBy : '',
+    ...(type === 'receipt' ? { paidBefore: num(p?.paidBefore), paidOn: isDay(p?.paidOn) ? p.paidOn : '', method: str(p?.method, 60) } : {}),
     bookingId: str(p?.bookingId, 80),
     fromId: str(p?.fromId, 40),
   };
@@ -112,10 +114,10 @@ export async function save(input, by) {
     const prefix = prefixOf(c);
     let no;
     if (old && old.type === c.type && old.no.startsWith(`${prefix}-`)) no = old.no;
-    else if (!old && c.type === 'invoice' && c.fromId) {
-      // an invoice made from a quotation keeps the quotation's number, if it's still free
+    else if (!old && c.type !== 'quotation' && c.fromId) {
+      // an invoice made from a quotation (a receipt from an invoice) keeps its number, if it's still free
       const q = list.find((x) => x.id === c.fromId);
-      no = q && q.no.startsWith(`${prefix}-`) && !list.some((x) => x.type === 'invoice' && x.no === q.no) ? q.no : nextNo(list, c.type, prefix);
+      no = q && q.no.startsWith(`${prefix}-`) && !list.some((x) => x.type === c.type && x.no === q.no) ? q.no : nextNo(list, c.type, prefix);
     } else no = nextNo(list.filter((x) => x.id !== id), c.type, prefix);
     const paper = { ...c, id: old?.id || crypto.randomBytes(6).toString('hex'), no, createdAt: old?.createdAt || now, updatedAt: now, by: str(by, 120) };
     const out = old ? list.map((x, i) => (i === at ? paper : x)) : [paper, ...list];

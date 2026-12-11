@@ -9,7 +9,7 @@ import { makePdf } from './newYearReading';
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || '';
 
-export type PaperType = 'quotation' | 'invoice';
+export type PaperType = 'quotation' | 'invoice' | 'receipt';
 export type PaperService = 'event' | 'call' | 'meetup' | 'chat' | 'newyear' | '3card' | '5card' | 'payl';
 export type PaperCurrency = 'IDR' | 'USD';
 export interface PaperItem { service: string; qty: string; price: number }
@@ -24,10 +24,13 @@ export interface Paper {
     sessionDay: string; // 'YYYY-MM-DD' or ''
     sessionTime: string; // '18:00 - 20:00'
     items: PaperItem[];
-    paid: number; // an invoice: already paid (DP)
+    paid: number; // an invoice: already paid (DP); a receipt: the amount received (0: what's left of the total)
     payBy: string; // an invoice: pay by this day
+    paidBefore?: number; // a receipt: paid earlier (the invoice's DP)
+    paidOn?: string; // a receipt: the day it was paid
+    method?: string; // a receipt: how (Transfer BCA, QRIS…)
     bookingId?: string;
-    fromId?: string; // an invoice made from this quotation
+    fromId?: string; // made from this paper (an invoice from a quotation, a receipt from an invoice)
     createdAt?: string;
     updatedAt?: string;
 }
@@ -54,7 +57,12 @@ export const qtyNumber = (q: string) => {
 };
 export const lineTotal = (it: PaperItem) => qtyNumber(it.qty) * (it.price || 0);
 export const totalOf = (p: Paper) => p.items.reduce((t, it) => t + lineTotal(it), 0);
-export const owedOf = (p: Paper) => Math.max(0, totalOf(p) - (p.type === 'invoice' ? p.paid || 0 : 0));
+/** a receipt: the amount received (if not typed, what's left of the total) */
+export const receivedOf = (p: Paper) => (p.type === 'receipt' ? p.paid || Math.max(0, totalOf(p) - (p.paidBefore || 0)) : 0);
+export const owedOf = (p: Paper) => Math.max(0, totalOf(p) - (p.type === 'invoice' ? p.paid || 0 : p.type === 'receipt' ? (p.paidBefore || 0) + receivedOf(p) : 0));
+
+export const TYPE_WORD: Record<PaperType, string> = { quotation: 'Quotation', invoice: 'Invoice', receipt: 'Receipt' };
+export const TYPE_COLOR: Record<PaperType, string> = { quotation: '#D9A15B', invoice: '#6B3FA0', receipt: '#3E9E6B' };
 
 export const money = (v: number, c: PaperCurrency) => (c === 'IDR'
     ? `Rp ${new Intl.NumberFormat('id-ID').format(Math.round(v))}`
@@ -78,9 +86,9 @@ export const numberFor = (p: Paper, all: Paper[]) => {
     const prefix = prefixOf(p);
     const old = p.id ? all.find((x) => x.id === p.id) : undefined;
     if (old?.no && old.type === p.type && old.no.startsWith(`${prefix}-`)) return old.no;
-    if (!old && p.type === 'invoice' && p.fromId) {
+    if (!old && p.type !== 'quotation' && p.fromId) {
         const q = all.find((x) => x.id === p.fromId);
-        if (q?.no?.startsWith(`${prefix}-`) && !all.some((x) => x.type === 'invoice' && x.no === q.no)) return q.no;
+        if (q?.no?.startsWith(`${prefix}-`) && !all.some((x) => x.type === p.type && x.no === q.no)) return q.no;
     }
     const taken = new Set([...TAKEN_BEFORE, ...all.filter((x) => x.id !== p.id).map((x) => `${x.type}:${x.no}`)]);
     let n = 1;
@@ -92,6 +100,7 @@ export const blankPaper = (type: PaperType = 'quotation'): Paper => ({
     type, service: 'event', currency: 'IDR', issued: todayJkt(),
     client: { name: '', contact: '', event: '' }, sessionDay: '', sessionTime: '',
     items: [{ service: '', qty: '1', price: 0 }], paid: 0, payBy: '',
+    ...(type === 'receipt' ? { paidBefore: 0, paidOn: todayJkt(), method: '' } : {}),
 });
 
 // ---- the server ------------------------------------------------------------------------
@@ -191,8 +200,8 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null): Promis
     ctx.font = `italic 400 ${size}px "${ALEGREYA}"`;
     const top = ctx.measureText('Quotation').actualBoundingBoxAscent;
     ctx.fillStyle = TITLE;
-    ctx.fillText(p.type === 'invoice' ? 'Invoice' : 'Quotation', 50.4, 128.9 + top);
-    label(ctx, p.type === 'invoice' ? 'INVOICE NO.' : 'QUOTATION NO.', 51.1, 200.3);
+    ctx.fillText(TYPE_WORD[p.type], 50.4, 128.9 + top);
+    label(ctx, `${TYPE_WORD[p.type].toUpperCase()} NO.`, 51.1, 200.3);
 
     const f = (k: string, text: string) => { const b = BOX[k]; field(ctx, text, b[0], b[2], b[1], b[3]); };
     f('no', no);
@@ -211,9 +220,11 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null): Promis
         field(ctx, money(lineTotal(it), p.currency), COLS.amount[0], COLS.amount[1], y1, y2, 'right');
     });
     const t = BOX.total;
-    field(ctx, money(totalOf(p), p.currency), t[0], t[2], t[1], t[3], 'right', 18, true);
+    field(ctx, money(p.type === 'receipt' ? receivedOf(p) : totalOf(p), p.currency), t[0], t[2], t[1], t[3], 'right', 18, true);
 
-    // pay to: the bank, from the admin's settings
+    if (p.type === 'receipt') { drawReceipt(ctx, bg, p); return c; }
+
+    // pay to: the bank (fixed, from the server)
     if (bank?.account) {
         ctx.fillStyle = INK;
         ctx.font = `400 16.5px "${ALEGREYA}"`;
@@ -245,9 +256,52 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null): Promis
     return c;
 }
 
+/** a receipt's payment part: "Received with thanks", when and how, what the order came to, and a soft PAID */
+function drawReceipt(ctx: CanvasRenderingContext2D, bg: HTMLImageElement, p: Paper) {
+    // the template's "PAY TO" label, covered with a clean bit of paper from the same row
+    const [sx, sy, w, h] = [150, 630, 60, 20];
+    ctx.drawImage(bg, sx * K, sy * K, w * K, h * K, 46, sy, w, h);
+    label(ctx, 'RECEIVED', 51.1, 642.6);
+    ctx.fillStyle = INK;
+    ctx.font = `400 16.5px "${ALEGREYA}"`;
+    ctx.fillText('Received with thanks', 51.5, 667.1);
+    ctx.fillStyle = SOFT;
+    ctx.font = `400 9px "${SWITZER}"`;
+    ctx.fillText([p.paidOn ? `Paid on ${longDay(p.paidOn)}` : '', (p.method || '').trim()].filter(Boolean).join(' \u00b7 '), 51.5, 681.5);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = SOFT;
+    ctx.font = `400 9px "${SWITZER}"`;
+    ctx.fillText(`Order total   ${money(totalOf(p), p.currency)}`, 542, 693);
+    if (p.paidBefore) ctx.fillText(`Paid before   ${money(p.paidBefore, p.currency)}`, 542, 705);
+    const left = owedOf(p);
+    if (left > 0) {
+        ctx.fillStyle = INK;
+        ctx.font = `600 10.5px "${SWITZER}"`;
+        ctx.fillText(`Still to pay   ${money(left, p.currency)}`, 542, p.paidBefore ? 718 : 707);
+    }
+    ctx.textAlign = 'left';
+
+    // the stamp, between the words and the total
+    ctx.save();
+    ctx.translate(318, 668);
+    ctx.rotate(-0.14);
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = '#6B3FA0';
+    ctx.strokeStyle = '#6B3FA0';
+    ctx.font = `italic 400 28px "${ALEGREYA}"`;
+    const wd = ctx.measureText('PAID').width;
+    ctx.fillText('PAID', -wd / 2, 9);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(-wd / 2 - 10, -17, wd + 20, 34, 6);
+    ctx.stroke();
+    ctx.restore();
+}
+
 /** the PDF (one A4 page) */
 export async function paperPdf(p: Paper, no: string, bank: Bank | null) {
     return makePdf([await drawPaper(p, no, bank)], { w: PT_W, h: PT_H });
 }
 export const fileName = (p: Paper, no: string) =>
-    `${p.type === 'invoice' ? 'Invoice' : 'Quotation'} ${no}${p.client.name ? ` ${p.client.name.replace(/[\\/:*?"<>|]/g, '')}` : ''}.pdf`;
+    `${TYPE_WORD[p.type]} ${no}${p.client.name ? ` ${p.client.name.replace(/[\\/:*?"<>|]/g, '')}` : ''}.pdf`;

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronDown, Download, Plus, X } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import Card from './ui/Card';
 import Button from './ui/Button';
@@ -7,14 +7,15 @@ import Segmented from './ui/Segmented';
 import { getAllBookings, type Booking } from '../../services/booking';
 import { amountForBooking, matchesSearch, nameOf, serviceLabel, serviceTitle, fmtDate } from './lib/format';
 import {
-    type Paper, type Bank, type PaperType, type PaperService, SERVICES, blankPaper, numberFor, totalOf, owedOf, lineTotal,
-    money, longDay, loadPapers, savePaper, removePaper, drawPaper, paperPdf, fileName,
+    type Paper, type Bank, type PaperType, type PaperService, SERVICES, TYPE_WORD, TYPE_COLOR, blankPaper, numberFor, totalOf, owedOf,
+    receivedOf, lineTotal, money, longDay, todayJkt, loadPapers, savePaper, removePaper, drawPaper, paperPdf, fileName,
 } from './lib/papers';
 
-// Quotes & invoices (Money): one paper at a time, its boxes on the left and the page beside
-// them, the way it will print. Download PDF saves it (it gets its number then) and makes the
-// file here in the browser. Under the boxes, the ones made lately: open one again, or make
-// the invoice for a quotation. What's being typed stays in this browser until "Start a new one".
+// Quotes & invoices (Money): the page opens on the list of papers made (quotations, invoices,
+// receipts). New opens an empty one; a row opens that one. The editor has the boxes on the
+// left and the page beside them, the way it will print; Download PDF saves it (it gets its
+// number then) and makes the file here in the browser. From a quotation, Make invoice; from an
+// invoice, Make receipt (bukti bayar). A new one being typed stays in this browser until it's saved.
 
 const KEEP = 'mt:paper-draft:v1';
 const INPUT = 'w-full rounded-lg border border-adm-line-2 bg-white/60 px-3 py-2 text-[15px] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none';
@@ -27,6 +28,8 @@ const kept = (): Paper => {
 };
 const digits = (s: string) => Number(s.replace(/[^\d]/g, '')) || 0;
 const plain = (n: number) => (n ? new Intl.NumberFormat('id-ID').format(n) : '');
+const amountIn = (v: string, c: Paper['currency']) => (c === 'IDR' ? digits(v) : Number(v.replace(/[^\d.]/g, '')) || 0);
+const shownAmount = (n: number, c: Paper['currency']) => (c === 'IDR' ? plain(n) : n ? String(n) : '');
 const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 /** a booking, as a paper: who, when, the service and its price, what's been paid */
@@ -50,12 +53,18 @@ function fromBooking(b: Booking, type: PaperType): Paper {
     };
 }
 
+type Filter = 'all' | PaperType;
+const hasContent = (p: Paper) => !!(p.client.name.trim() || p.items.some((it) => it.service.trim() || it.price));
+
 const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'error') => void }> = ({ showToast }) => {
     const [p, setP] = useState<Paper>(kept);
+    const [editing, setEditing] = useState(false);
     const [papers, setPapers] = useState<Paper[]>([]);
     const [bank, setBank] = useState<Bank | null>(null);
     const [loaded, setLoaded] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [filter, setFilter] = useState<Filter>('all');
+    const [newOpen, setNewOpen] = useState(false);
     const [find, setFind] = useState('');
     const [findOpen, setFindOpen] = useState(false);
     const [bookings, setBookings] = useState<Booking[] | null>(null);
@@ -66,7 +75,8 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
             .catch((e) => showToast(e.message, 'error'))
             .finally(() => setLoaded(true));
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
-    useEffect(() => { localStorage.setItem(KEEP, JSON.stringify(p)); }, [p]);
+    // a new one being typed is kept in this browser until it's saved
+    useEffect(() => { if (editing && !p.id) localStorage.setItem(KEEP, JSON.stringify(p)); }, [p, editing]);
 
     const no = useMemo(() => numberFor(p, papers), [p, papers]);
     const set = (patch: Partial<Paper>) => setP((x) => ({ ...x, ...patch }));
@@ -75,6 +85,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
 
     // the page, redrawn a moment after typing stops
     useEffect(() => {
+        if (!editing) return;
         let off = false;
         const id = window.setTimeout(() => {
             drawPaper(p, no, bank).then((c) => {
@@ -84,7 +95,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
             }).catch(() => { /* tries again on the next change */ });
         }, 300);
         return () => { off = true; window.clearTimeout(id); };
-    }, [p, no, bank]);
+    }, [p, no, bank, editing]);
 
     // the bookings, only once the search is used (the admin's own copy: no extra reads)
     const openFind = () => {
@@ -95,63 +106,152 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     };
     const found = useMemo(() => (bookings || []).filter((b) => matchesSearch(find, b.name, b.contact, b.ref, b.serviceName)).slice(0, 8), [bookings, find]);
     const pick = (b: Booking) => {
-        setP((x) => ({ ...fromBooking(b, x.type), issued: x.issued }));
+        setP((x) => {
+            const f = fromBooking(b, x.type === 'receipt' ? 'invoice' : x.type);
+            return { ...f, type: x.type, issued: x.issued, ...(x.type === 'receipt' ? { paidBefore: f.paid < totalOf(f) ? f.paid : 0, paid: 0, paidOn: x.paidOn || todayJkt(), method: x.method || '' } : {}) };
+        });
         setFind(''); setFindOpen(false);
         showToast(`Filled from ${nameOf(b)}’s booking.`, 'success');
     };
 
     const total = totalOf(p);
+    const word = TYPE_WORD[p.type];
     const canSave = !!p.client.name.trim() && p.items.some((it) => it.service.trim() && it.price > 0) && !busy;
+    const toTop = () => window.scrollTo({ top: 0 });
 
+    const saveFile = async (x: Paper) => {
+        const url = URL.createObjectURL(await paperPdf(x, x.no!, bank));
+        const a = Object.assign(document.createElement('a'), { href: url, download: fileName(x, x.no!) });
+        document.body.appendChild(a); a.click(); a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    };
     const download = async () => {
         setBusy(true);
         try {
             const saved = await savePaper(p);
             setPapers((all) => [saved, ...all.filter((x) => x.id !== saved.id)]);
             setP(saved);
-            const url = URL.createObjectURL(await paperPdf(saved, saved.no!, bank));
-            const a = Object.assign(document.createElement('a'), { href: url, download: fileName(saved, saved.no!) });
-            document.body.appendChild(a); a.click(); a.remove();
-            window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-            showToast(`${saved.type === 'invoice' ? 'Invoice' : 'Quotation'} ${saved.no} saved and downloaded.`, 'success');
+            localStorage.removeItem(KEEP);
+            await saveFile(saved);
+            showToast(`${TYPE_WORD[saved.type]} ${saved.no} saved and downloaded.`, 'success');
         } catch (e) { showToast(e instanceof Error ? e.message : 'The PDF couldn’t be made. Try again.', 'error'); }
         setBusy(false);
     };
-
-    const startOver = () => {
-        if ((p.client.name || p.items.some((it) => it.service)) && !p.id && !window.confirm('Start a new one? What’s typed here will be cleared.')) return;
-        setP(blankPaper(p.type));
+    const downloadOnly = async (x: Paper) => {
+        try { await saveFile(x); } catch (e) { showToast(e instanceof Error ? e.message : 'The PDF couldn’t be made. Try again.', 'error'); }
     };
-    const open = (x: Paper) => { setP(x); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-    const toInvoice = (q: Paper) => {
-        const { id: _i, no: _n, createdAt: _c, updatedAt: _u, ...rest } = q;
-        setP({ ...rest, type: 'invoice', issued: blankPaper().issued, fromId: q.id, paid: 0, payBy: '' });
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    const startNew = (type: PaperType) => { setNewOpen(false); setP(blankPaper(type)); setEditing(true); toTop(); };
+    const resume = () => { setEditing(true); toTop(); };
+    const open = (x: Paper) => { setP(x); setEditing(true); toTop(); };
+    const back = () => { setEditing(false); setP((x) => (x.id ? kept() : x)); toTop(); };
+    /** a quotation's invoice, or an invoice's receipt: the same client, session and services */
+    const makeFrom = (x: Paper) => {
+        const { id: _i, no: _n, createdAt: _c, updatedAt: _u, ...rest } = x;
+        const base = { ...rest, issued: todayJkt(), fromId: x.id, payBy: '' };
+        setP(x.type === 'quotation'
+            ? { ...base, type: 'invoice', paid: 0 }
+            : { ...base, type: 'receipt', paidBefore: x.paid || 0, paid: owedOf(x) || totalOf(x), paidOn: todayJkt(), method: '' });
+        setEditing(true); toTop();
     };
     const remove = async (x: Paper) => {
-        if (!window.confirm(`Remove ${x.type} ${x.no} for ${x.client.name || 'no name'} from the list? Its number won’t be given out again unless it’s the last one.`)) return;
+        if (!window.confirm(`Remove ${TYPE_WORD[x.type].toLowerCase()} ${x.no} for ${x.client.name || 'no name'} from the list? Its number won’t be given out again unless it’s the last one.`)) return;
         try {
             await removePaper(x.id!);
             setPapers((all) => all.filter((y) => y.id !== x.id));
-            if (p.id === x.id) setP(blankPaper(p.type));
         } catch (e) { showToast(e instanceof Error ? e.message : 'Couldn’t remove it.', 'error'); }
     };
 
-    const typeWord = p.type === 'invoice' ? 'Invoice' : 'Quotation';
+    const draft = useMemo(() => { const d = kept(); return !d.id && hasContent(d) ? d : null; }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
+    const shown = papers.filter((x) => filter === 'all' || x.type === filter);
+    const count = (t: PaperType) => papers.filter((x) => x.type === t).length;
 
+    // ---- the list ----------------------------------------------------------------------
+    if (!editing) return (
+        <div className="pt-20 lg:pt-8 p-4 md:px-8 pb-16">
+            <PageHeader title="Quotes & invoices" note="Every quotation, invoice and receipt (bukti bayar) made here. New makes one; click a row to open it again. From a quotation, Make invoice; from an invoice, Make receipt: the number stays the same.">
+                <div className="relative">
+                    <Button onClick={() => setNewOpen((o) => !o)} aria-expanded={newOpen}><Plus size={16} />New<ChevronDown size={15} /></Button>
+                    {newOpen && (
+                        <>
+                            <button type="button" aria-label="Close" className="fixed inset-0 z-20 cursor-default" onClick={() => setNewOpen(false)} />
+                            <div className="absolute right-0 z-30 mt-2 w-48 rounded-xl border border-adm-line-2 bg-surface-1 shadow-xl overflow-hidden">
+                                {(['quotation', 'invoice', 'receipt'] as PaperType[]).map((t) => (
+                                    <button key={t} type="button" onClick={() => startNew(t)} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[14.5px] hover:bg-adm-hover-2">
+                                        <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: TYPE_COLOR[t] }} />New {TYPE_WORD[t].toLowerCase()}
+                                    </button>
+                                ))}
+                            </div>
+                        </>
+                    )}
+                </div>
+            </PageHeader>
+
+            {draft && (
+                <button type="button" onClick={resume} className="mt-5 text-[14px] font-semibold text-lilac">
+                    Continue the {TYPE_WORD[draft.type].toLowerCase()} you were typing{draft.client.name ? ` for ${draft.client.name}` : ''} →
+                </button>
+            )}
+
+            <div className="mt-6">
+                <Segmented value={filter} onChange={setFilter} options={[
+                    { id: 'all', label: 'All', count: papers.length },
+                    { id: 'quotation', label: 'Quotations', count: count('quotation') },
+                    { id: 'invoice', label: 'Invoices', count: count('invoice') },
+                    { id: 'receipt', label: 'Receipts', count: count('receipt') },
+                ]} />
+            </div>
+
+            <Card className="mt-4 px-5 py-2">
+                {!loaded ? <p className="py-4 text-[14px] text-text-subtle">Loading…</p>
+                    : shown.length === 0 ? (
+                        <p className="py-6 text-[14.5px] text-text-subtle">{papers.length === 0 ? 'No papers yet. Use New to make the first one.' : `No ${filter === 'all' ? 'papers' : `${TYPE_WORD[filter as PaperType].toLowerCase()}s`} yet.`}</p>
+                    ) : (
+                        <ul className="divide-y divide-adm-line-2">
+                            {shown.map((x) => {
+                                const owed = x.type !== 'quotation' ? owedOf(x) : 0;
+                                const when = longDay(x.sessionDay) || longDay(x.issued);
+                                return (
+                                    <li key={x.id} className="py-3.5 flex items-center gap-3 text-[14.5px]">
+                                        <span aria-hidden className="h-2.5 w-2.5 rounded-full flex-none" style={{ background: TYPE_COLOR[x.type] }} />
+                                        <button type="button" onClick={() => open(x)} className="min-w-0 flex-1 text-left group">
+                                            <span className="block truncate font-semibold group-hover:text-lilac">{x.client.name || 'No name'}{x.client.event ? ` · ${x.client.event}` : ''}</span>
+                                            <span className="block truncate text-[13px] text-text-subtle">
+                                                {TYPE_WORD[x.type]} {x.no}{when ? ` · ${when}` : ''}
+                                                {owed > 0 && <span className="text-amber-700"> · {money(owed, x.currency)} still to pay</span>}
+                                            </span>
+                                        </button>
+                                        <span className="tabular-nums whitespace-nowrap font-semibold">{money(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency)}</span>
+                                        <span className="hidden sm:block w-[124px] flex-none text-right">
+                                            {x.type === 'quotation' && <Button size="sm" variant="secondary" onClick={() => makeFrom(x)}>Make invoice</Button>}
+                                            {x.type === 'invoice' && <Button size="sm" variant="secondary" onClick={() => makeFrom(x)}>Make receipt</Button>}
+                                            {x.type === 'receipt' && <Button size="sm" variant="secondary" onClick={() => downloadOnly(x)}><Download size={14} />Download</Button>}
+                                        </span>
+                                        <button type="button" className="flex-none p-1 text-text-subtle hover:text-coral-deep" onClick={() => remove(x)} aria-label={`Remove ${x.no}`} title="Remove"><X size={16} /></button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+            </Card>
+        </div>
+    );
+
+    // ---- the editor --------------------------------------------------------------------
     return (
         <div className="pt-20 lg:pt-8 p-4 md:px-8 pb-16">
-            <PageHeader title="Quotes & invoices" note="Pick Quotation or Invoice, fill in the client and up to 3 services, then Download PDF. The number is made for you, and each one you download is kept under Made lately.">
-                <Button variant="ghost" onClick={startOver}>Start a new one</Button>
-            </PageHeader>
+            <button type="button" onClick={back} className="mb-3 inline-flex items-center gap-1 text-[14px] font-semibold text-text-subtle hover:text-lilac"><ChevronLeft size={16} />All papers</button>
+            <PageHeader title={p.id ? `${word} ${p.no}` : `New ${word.toLowerCase()}`} note="Fill in the client and up to 3 services. The number is made for you (service letter, session day, count). Download PDF saves it to the list and makes the file." />
 
             <div className="mt-6 flex flex-col xl:flex-row gap-8 items-start">
                 <div className="flex-1 min-w-0 w-full space-y-5">
                     <Card className="p-5 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                            <Segmented value={p.type} onChange={(v) => set({ type: v })}
-                                options={[{ id: 'quotation', label: 'Quotation' }, { id: 'invoice', label: 'Invoice' }]} />
-                            <span className="text-[14px] text-text-subtle">{typeWord} no. <b className="text-text-light tabular-nums">{no}</b></span>
+                            {p.id ? <span className="text-[15px] font-semibold">{word}</span> : (
+                                <Segmented value={p.type} onChange={(v) => set({ type: v, ...(v === 'receipt' ? { paidOn: p.paidOn || todayJkt(), paidBefore: p.paidBefore || 0, method: p.method || '' } : {}) })}
+                                    options={[{ id: 'quotation', label: 'Quotation' }, { id: 'invoice', label: 'Invoice' }, { id: 'receipt', label: 'Receipt' }]} />
+                            )}
+                            <span className="text-[14px] text-text-subtle">{word} no. <b className="text-text-light tabular-nums">{no}</b></span>
                         </div>
                         <div className="relative">
                             <input aria-label="Fill from a booking" className={INPUT} value={find} placeholder="Fill from a booking: search a name, number or booking code…"
@@ -177,7 +277,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                                     {SERVICES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
                                 </select>
                             </label>
-                            <label className={LABEL}>Date on the {typeWord.toLowerCase()}
+                            <label className={LABEL}>Date on the {word.toLowerCase()}
                                 <input type="date" className={INPUT} value={p.issued} onChange={(e) => set({ issued: e.target.value })} />
                             </label>
                         </div>
@@ -220,7 +320,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                                     <input aria-label={`Quantity ${i + 1}`} className={INPUT} value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} placeholder="1" />
                                     <input aria-label={`Price ${i + 1}`} inputMode="decimal" className={`${INPUT} tabular-nums`}
                                         value={p.currency === 'IDR' ? plain(it.price) : it.price ? String(it.price) : ''}
-                                        onChange={(e) => setItem(i, { price: p.currency === 'IDR' ? digits(e.target.value) : Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} placeholder={p.currency === 'IDR' ? '700.000' : '50'} />
+                                        onChange={(e) => setItem(i, { price: amountIn(e.target.value, p.currency) })} placeholder={p.currency === 'IDR' ? '700.000' : '50'} />
                                     <span className="text-right tabular-nums text-[15px]">{money(lineTotal(it), p.currency)}</span>
                                     <button type="button" aria-label={`Remove row ${i + 1}`} disabled={p.items.length === 1}
                                         onClick={() => set({ items: p.items.filter((_, k) => k !== i) })}
@@ -241,8 +341,8 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                             <h2 className={H2}>Payment</h2>
                             <div className="mt-4 grid sm:grid-cols-3 gap-4">
                                 <label className={LABEL}>Already paid (DP)
-                                    <input inputMode="decimal" className={`${INPUT} tabular-nums`} value={p.currency === 'IDR' ? plain(p.paid) : p.paid ? String(p.paid) : ''}
-                                        onChange={(e) => set({ paid: p.currency === 'IDR' ? digits(e.target.value) : Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} placeholder="0" />
+                                    <input inputMode="decimal" className={`${INPUT} tabular-nums`} value={shownAmount(p.paid, p.currency)}
+                                        onChange={(e) => set({ paid: amountIn(e.target.value, p.currency) })} placeholder="0" />
                                 </label>
                                 <label className={LABEL}>Pay by
                                     <input type="date" className={INPUT} value={p.payBy} onChange={(e) => set({ payBy: e.target.value })} />
@@ -254,33 +354,35 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                         </Card>
                     )}
 
-                    <Card className="p-5">
-                        <h2 className={H2}>Made lately</h2>
-                        {!loaded ? <p className="mt-3 text-[14px] text-text-subtle">Loading…</p>
-                            : papers.length === 0 ? <p className="mt-3 text-[14px] text-text-subtle">Nothing yet. Each one you download is kept here.</p>
-                            : (
-                                <ul className="mt-2 divide-y divide-adm-line-2">
-                                    {papers.slice(0, 12).map((x) => (
-                                        <li key={x.id} className={`py-3 flex items-center gap-3 text-[14.5px] ${p.id === x.id ? 'bg-adm-hover-2 -mx-2 px-2 rounded-lg' : ''}`}>
-                                            <span aria-hidden className={`h-2 w-2 rounded-full flex-none ${x.type === 'invoice' ? 'bg-lilac' : 'bg-[#D9A15B]'}`} />
-                                            <button type="button" onClick={() => open(x)} className="min-w-0 flex-1 text-left hover:text-lilac" title="Open it again">
-                                                <span className="block truncate font-semibold">{x.client.name || 'No name'}</span>
-                                                <span className="block truncate text-[13px] text-text-subtle">{x.type === 'invoice' ? 'Invoice' : 'Quotation'} {x.no} · {longDay(x.issued)}</span>
-                                            </button>
-                                            <span className="tabular-nums whitespace-nowrap">{money(totalOf(x), x.currency)}</span>
-                                            <span className="w-[104px] flex-none text-right">
-                                                {x.type === 'quotation' && <Button size="sm" variant="ghost" onClick={() => toInvoice(x)}>Make invoice</Button>}
-                                            </span>
-                                            <button type="button" className="flex-none text-text-subtle hover:text-coral-deep" onClick={() => remove(x)} aria-label={`Remove ${x.no}`} title="Remove"><X size={16} /></button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                    </Card>
+                    {p.type === 'receipt' && (
+                        <Card className="p-5">
+                            <h2 className={H2}>Payment received</h2>
+                            <div className="mt-4 grid sm:grid-cols-2 gap-4">
+                                <label className={LABEL}>Amount received
+                                    <input inputMode="decimal" className={`${INPUT} tabular-nums`} value={shownAmount(p.paid, p.currency)}
+                                        onChange={(e) => set({ paid: amountIn(e.target.value, p.currency) })} placeholder={shownAmount(receivedOf({ ...p, paid: 0 }), p.currency) || '0'} />
+                                </label>
+                                <label className={LABEL}>Paid before (DP)
+                                    <input inputMode="decimal" className={`${INPUT} tabular-nums`} value={shownAmount(p.paidBefore || 0, p.currency)}
+                                        onChange={(e) => set({ paidBefore: amountIn(e.target.value, p.currency) })} placeholder="0" />
+                                </label>
+                                <label className={LABEL}>Paid on
+                                    <input type="date" className={INPUT} value={p.paidOn || ''} onChange={(e) => set({ paidOn: e.target.value })} />
+                                </label>
+                                <label className={LABEL}>Paid by
+                                    <input className={INPUT} value={p.method || ''} onChange={(e) => set({ method: e.target.value })} placeholder="e.g. Transfer BCA, QRIS" />
+                                </label>
+                            </div>
+                            <p className="mt-4 pt-4 border-t border-adm-line-2 text-[15px] flex justify-between">
+                                <span className="text-text-subtle">Still to pay after this</span>
+                                <b className="tabular-nums">{money(owedOf(p), p.currency)}</b>
+                            </p>
+                        </Card>
+                    )}
                 </div>
 
                 <div className="w-full xl:w-[440px] flex-none xl:sticky xl:top-6 flex flex-col gap-3">
-                    <div ref={previewRef} className="rounded overflow-hidden bg-[#F6F3EE] aspect-[595/842] shadow-[0_10px_30px_rgba(37,27,58,0.22)]" role="img" aria-label={`Preview of the ${typeWord.toLowerCase()}`} />
+                    <div ref={previewRef} className="rounded overflow-hidden bg-[#F6F3EE] aspect-[595/842] shadow-[0_10px_30px_rgba(37,27,58,0.22)]" role="img" aria-label={`Preview of the ${word.toLowerCase()}`} />
                     <Button className="w-full !py-3 !text-[15px]" onClick={download} disabled={!canSave}><Download size={17} />Download PDF</Button>
                     {!canSave && !busy && <p className="text-[13px] text-text-subtle text-center">Add a name and at least one service with a price.</p>}
                 </div>
