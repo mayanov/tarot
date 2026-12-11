@@ -170,10 +170,26 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
             <div className="mt-6 flex flex-col xl:flex-row gap-8 items-start">
                 <div className="flex-1 min-w-0 w-full space-y-5">
                     <Card className="p-5">
-                        <label htmlFor="nyr-name" className="block text-[13px] font-semibold uppercase tracking-wide text-text-subtle">Client’s name</label>
-                        <input id="nyr-name" value={name} onChange={(e) => setName(e.target.value)} onPaste={onPaste} onFocus={() => setPage(0)}
-                            placeholder="As it should show on the cover" className={`${INPUT} mt-2 text-[18px] font-semibold`} />
-                        <p className="mt-2 text-[13px] text-text-subtle">Tip: paste your whole message (Name, then 1 to 8) into any box and every box fills in.</p>
+                        <div className="flex flex-col sm:flex-row gap-5">
+                            <div className="flex-1 min-w-0">
+                                <label htmlFor="nyr-name" className="block text-[15px] font-semibold text-text-light">Client’s name</label>
+                                <input id="nyr-name" value={name} onChange={(e) => setName(e.target.value)} onPaste={onPaste} onFocus={() => setPage(0)}
+                                    placeholder="As it should show on the cover" className={`${INPUT} mt-2 text-[18px] font-semibold`} />
+                            </div>
+                            {/* the cards photo, for the last page, chosen at the start with the name */}
+                            <div className="sm:w-[220px] flex-none">
+                                <span className="block text-[15px] font-semibold text-text-light">Cards photo</span>
+                                <button type="button" onClick={() => { fileRef.current?.click(); setPage(5); }}
+                                    className="mt-2 w-full flex items-center gap-3 rounded-xl border border-dashed border-adm-line-3 px-3 py-2 text-left hover:border-lilac hover:bg-lilac/[0.04] transition-colors">
+                                    {photo
+                                        ? <img src={photo.src} alt="Cards photo" className="h-10 w-10 rounded-md object-cover" />
+                                        : <span className="h-10 w-10 rounded-md bg-adm-hover flex items-center justify-center text-text-subtle"><ImagePlus size={18} /></span>}
+                                    <span className="text-[14px] font-semibold text-lilac">{photo ? 'Change photo' : 'Add photo'}</span>
+                                </button>
+                                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
+                            </div>
+                        </div>
+                        <p className="mt-3 text-[13px] text-text-subtle">Tip: paste your whole message (Name, then 1 to 8) into any box and every box fills in.</p>
                     </Card>
 
                     {GROUPS.map((g, gi) => (
@@ -253,19 +269,6 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                             <span>Page {page + 1} of 6</span>
                             <button type="button" aria-label="Next page" onClick={() => setPage((k) => Math.min(5, k + 1))} disabled={page === 5}
                                 className="p-2 rounded-lg hover:bg-adm-hover disabled:opacity-30"><ChevronRight size={18} /></button>
-                        </div>
-
-                        <div className="w-full flex items-center gap-3 border-t border-adm-line-2 pt-3">
-                            {photo
-                                ? <img src={photo.src} alt="Cards photo" className="h-12 w-12 rounded-md object-cover" />
-                                : <span className="h-12 w-12 rounded-md bg-adm-hover flex items-center justify-center text-text-subtle"><ImagePlus size={18} /></span>}
-                            <div className="min-w-0">
-                                <div className="text-[14px] font-semibold text-text-light">Cards photo</div>
-                                <button type="button" onClick={() => fileRef.current?.click()} className="text-[13px] text-lilac hover:underline">
-                                    {photo ? 'Change photo' : 'Add photo (last page)'}
-                                </button>
-                            </div>
-                            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
                         </div>
 
                         <Button onClick={download} disabled={!canDownload} className="w-full py-3 text-[15px]">
