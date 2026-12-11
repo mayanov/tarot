@@ -8,7 +8,7 @@ import { getAllBookings, type Booking } from '../../services/booking';
 import { amountForBooking, matchesSearch, nameOf, serviceLabel, serviceTitle, fmtDate } from './lib/format';
 import {
     type Paper, type Bank, type PaperType, type PaperService, SERVICES, blankPaper, numberFor, totalOf, owedOf, lineTotal,
-    money, longDay, loadPapers, savePaper, removePaper, saveBank, drawPaper, paperPdf, fileName,
+    money, longDay, loadPapers, savePaper, removePaper, drawPaper, paperPdf, fileName,
 } from './lib/papers';
 
 // Quotes & invoices (Money): one paper at a time, its boxes on the left and the page beside
@@ -56,15 +56,13 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     const [bank, setBank] = useState<Bank | null>(null);
     const [loaded, setLoaded] = useState(false);
     const [busy, setBusy] = useState(false);
-    const [bankOpen, setBankOpen] = useState(false);
-    const [bankDraft, setBankDraft] = useState<Bank>({ name: 'BCA', account: '', holder: '' });
     const [find, setFind] = useState('');
     const [findOpen, setFindOpen] = useState(false);
     const [bookings, setBookings] = useState<Booking[] | null>(null);
     const previewRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        loadPapers().then((r) => { setPapers(r.papers); setBank(r.bank); if (r.bank) setBankDraft(r.bank); })
+        loadPapers().then((r) => { setPapers(r.papers); setBank(r.bank); })
             .catch((e) => showToast(e.message, 'error'))
             .finally(() => setLoaded(true));
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -106,7 +104,6 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     const canSave = !!p.client.name.trim() && p.items.some((it) => it.service.trim() && it.price > 0) && !busy;
 
     const download = async () => {
-        if (!bank?.account && !window.confirm('Your bank details aren’t set yet, so Pay to will be empty. Make it anyway?')) return;
         setBusy(true);
         try {
             const saved = await savePaper(p);
@@ -138,10 +135,6 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
             setPapers((all) => all.filter((y) => y.id !== x.id));
             if (p.id === x.id) setP(blankPaper(p.type));
         } catch (e) { showToast(e instanceof Error ? e.message : 'Couldn’t remove it.', 'error'); }
-    };
-    const keepBank = async () => {
-        try { setBank(await saveBank(bankDraft)); setBankOpen(false); showToast('Bank details saved.', 'success'); }
-        catch (e) { showToast(e instanceof Error ? e.message : 'Couldn’t save.', 'error'); }
     };
 
     const typeWord = p.type === 'invoice' ? 'Invoice' : 'Quotation';
@@ -272,19 +265,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     {!canSave && !busy && <p className="text-[13px] text-text-subtle text-center">Add a name and at least one service with a price.</p>}
 
                     <div className="text-[13.5px]">
-                        {!bankOpen ? (
-                            <div className="flex justify-between gap-2">
-                                <span className="text-text-subtle">{bank?.account ? `Pay to: ${bank.name} ${bank.account}` : 'Bank details not set yet'}</span>
-                                <button type="button" className="font-semibold text-lilac" onClick={() => setBankOpen(true)}>{bank?.account ? 'Change' : 'Add them'}</button>
-                            </div>
-                        ) : (
-                            <Card className="p-4 space-y-3">
-                                <label className={LABEL}>Bank<input className={INPUT} value={bankDraft.name} onChange={(e) => setBankDraft({ ...bankDraft, name: e.target.value })} /></label>
-                                <label className={LABEL}>Account number<input className={INPUT} value={bankDraft.account} onChange={(e) => setBankDraft({ ...bankDraft, account: e.target.value })} /></label>
-                                <label className={LABEL}>Account holder<input className={INPUT} value={bankDraft.holder} onChange={(e) => setBankDraft({ ...bankDraft, holder: e.target.value })} /></label>
-                                <div className="flex gap-2 justify-end"><Button variant="ghost" size="sm" onClick={() => setBankOpen(false)}>Cancel</Button><Button size="sm" onClick={keepBank}>Save</Button></div>
-                            </Card>
-                        )}
+                        <p className="text-text-subtle">{bank?.account ? `Pay to: ${bank.name} ${bank.account}` : 'Bank details missing on the server'}</p>
                     </div>
 
                     <div>

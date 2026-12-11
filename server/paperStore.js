@@ -1,6 +1,6 @@
 // Quotations and invoices made in the admin (Money > Quotes & invoices). All of them live in
-// ONE document (meta/papers, a short record each) so the page costs one read, and the bank
-// details shown on them in meta/settings (kept out of the code: the repo is public).
+// ONE document (meta/papers, a short record each) so the page costs one read. The bank
+// details on them are fixed (BANK below), the same as on the quotation template.
 //
 // A paper's number: the service's letter, the session day (DDMMYY) and a count for that
 // letter and day, from 1 (E-311226-1), the rule used since the first quotation. Quotations
@@ -33,7 +33,9 @@ try {
 if (!db) noDatabase('papers', process.env.FIREBASE_SERVICE_ACCOUNT ? 'Firestore init failed' : 'FIREBASE_SERVICE_ACCOUNT not set');
 
 const ref = () => db.collection('meta').doc('papers');
-const settingsRef = () => db.collection('meta').doc('settings');
+// the same account as on the quotation template, the booking form and the WhatsApp button
+const BANK = { name: "BCA", account: "2671708182", holder: "Maya Noviana Andriana" };
+const fixedBank = () => BANK;
 
 // numbers given out by hand before this page existed (Dec 2026), so they're never reused
 const TAKEN_BEFORE = ['quotation:E-311226-1', 'quotation:E-010127-1'];
@@ -56,20 +58,12 @@ function writeFile(d) {
 /** every paper (newest first) and the bank details */
 export async function getAll() {
   if (db) {
-    const [p, s] = await Promise.all([ref().get(), settingsRef().get()]);
-    const list = (p.exists && p.data().list) || [];
-    return { papers: list, bank: (s.exists && s.data().bank) || null };
+    const p = await ref().get();
+    return { papers: (p.exists && p.data().list) || [], bank: fixedBank() };
   }
   localOnly('papers');
   const d = readFile();
-  return { papers: d.list || [], bank: d.bank || null };
-}
-
-export async function setBank(bank) {
-  const b = { name: str(bank?.name, 80), account: str(bank?.account, 60), holder: str(bank?.holder, 80) };
-  if (db) await settingsRef().set({ bank: b }, { merge: true });
-  else { localOnly('papers'); const d = readFile(); d.bank = b; writeFile(d); }
-  return b;
+  return { papers: d.list || [], bank: fixedBank() };
 }
 
 /** what a paper may hold, cleaned */

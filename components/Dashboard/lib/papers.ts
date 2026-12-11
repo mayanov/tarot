@@ -3,7 +3,7 @@
 // contacts, notes, signature) as a picture (public/papers/a4.jpg, made from the template
 // with its title, number label and bank details taken off), with everything else drawn on
 // top here at the template's own places, then bound into a one-page PDF in the browser.
-// The bank details come from the database (never in this public code).
+// The bank details are fixed (server/paperStore.js) and can’t be changed on the page.
 
 import { makePdf } from './newYearReading';
 
@@ -108,7 +108,6 @@ const call = async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
 export const loadPapers = () => call<{ papers: Paper[]; bank: Bank | null }>('');
 export const savePaper = (p: Paper) => call<{ paper: Paper }>('', { method: 'POST', body: JSON.stringify(p) }).then((r) => r.paper);
 export const removePaper = (id: string) => call<{ ok: true }>(`/${encodeURIComponent(id)}`, { method: 'DELETE' });
-export const saveBank = (b: Bank) => call<{ bank: Bank }>('/bank', { method: 'POST', body: JSON.stringify(b) }).then((r) => r.bank);
 
 // ---- drawing ---------------------------------------------------------------------------
 

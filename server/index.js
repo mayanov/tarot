@@ -1164,8 +1164,8 @@ app.post('/api/admin/new-year-reading/write', verifyToken, async (req, res) => {
     }
 });
 
-// Quotes & invoices (Money > Quotes & invoices): the list and the bank details (2 reads),
-// save one (it gets its number here), remove one, and set the bank details. The PDF itself
+// Quotes & invoices (Money > Quotes & invoices): the list and the fixed bank details (1 read),
+// save one (it gets its number here), remove one. The PDF itself
 // is made in the browser.
 app.get('/api/admin/papers', verifyToken, async (req, res) => {
     try { res.json(await paperStore.getAll()); }
@@ -1178,10 +1178,6 @@ app.post('/api/admin/papers', verifyToken, async (req, res) => {
 app.delete('/api/admin/papers/:id', verifyToken, async (req, res) => {
     try { await paperStore.remove(String(req.params.id)); res.json({ ok: true }); }
     catch (e) { console.error('[papers] remove failed:', e.message); res.status(500).json({ error: 'Couldn\u2019t remove it. Try again.' }); }
-});
-app.post('/api/admin/papers/bank', verifyToken, async (req, res) => {
-    try { res.json({ bank: await paperStore.setBank(req.body || {}) }); }
-    catch (e) { console.error('[papers] bank failed:', e.message); res.status(500).json({ error: 'Couldn\u2019t save the bank details.' }); }
 });
 
 // Admin: list all bookings (JWT-protected, same auth as the dashboard).
