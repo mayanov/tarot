@@ -13,7 +13,7 @@ import {
 
 // Quotes & invoices (Money): one paper at a time, its boxes on the left and the page beside
 // them, the way it will print. Download PDF saves it (it gets its number then) and makes the
-// file here in the browser. Under the page, the ones made lately: open one again, or make
+// file here in the browser. Under the boxes, the ones made lately: open one again, or make
 // the invoice for a quotation. What's being typed stays in this browser until "Start a new one".
 
 const KEEP = 'mt:paper-draft:v1';
@@ -141,36 +141,22 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
 
     return (
         <div className="pt-20 lg:pt-8 p-4 md:px-8 pb-16">
-            <PageHeader title="Quotes & invoices" note="Fill in the client and up to 3 services. The number is made for you (service letter, session day, count). Download PDF saves it to the list below the page.">
+            <PageHeader title="Quotes & invoices" note="Pick Quotation or Invoice, fill in the client and up to 3 services, then Download PDF. The number is made for you, and each one you download is kept under Made lately.">
                 <Button variant="ghost" onClick={startOver}>Start a new one</Button>
             </PageHeader>
 
             <div className="mt-6 flex flex-col xl:flex-row gap-8 items-start">
                 <div className="flex-1 min-w-0 w-full space-y-5">
-                    <Card className="p-5">
-                        <div className="flex flex-wrap gap-4 items-end">
-                            <div className={LABEL}>Paper
-                                <Segmented value={p.type} onChange={(v) => set({ type: v })}
-                                    options={[{ id: 'quotation', label: 'Quotation' }, { id: 'invoice', label: 'Invoice' }]} />
-                            </div>
-                            <label className={`${LABEL} w-44`}>Service
-                                <select className={INPUT} value={p.service} onChange={(e) => set({ service: e.target.value as PaperService })}>
-                                    {SERVICES.map((s) => <option key={s.id} value={s.id}>{s.label} ({s.letter})</option>)}
-                                </select>
-                            </label>
-                            <div className={`${LABEL} w-36`}>{typeWord} number
-                                <span className="rounded-lg bg-adm-hover-2 px-3 py-2 text-[15px] font-normal tabular-nums">{no}</span>
-                            </div>
-                            <label className={`${LABEL} w-40`}>Date
-                                <input type="date" className={INPUT} value={p.issued} onChange={(e) => set({ issued: e.target.value })} />
-                            </label>
+                    <Card className="p-5 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <Segmented value={p.type} onChange={(v) => set({ type: v })}
+                                options={[{ id: 'quotation', label: 'Quotation' }, { id: 'invoice', label: 'Invoice' }]} />
+                            <span className="text-[14px] text-text-subtle">{typeWord} no. <b className="text-text-light tabular-nums">{no}</b></span>
                         </div>
-                        <div className="relative mt-4">
-                            <label className={LABEL}>Fill from a booking
-                                <input className={INPUT} value={find} placeholder="Search a name, number or booking code…"
-                                    onFocus={openFind} onChange={(e) => { setFind(e.target.value); setFindOpen(true); }}
-                                    onBlur={() => window.setTimeout(() => setFindOpen(false), 200)} />
-                            </label>
+                        <div className="relative">
+                            <input aria-label="Fill from a booking" className={INPUT} value={find} placeholder="Fill from a booking: search a name, number or booking code…"
+                                onFocus={openFind} onChange={(e) => { setFind(e.target.value); setFindOpen(true); }}
+                                onBlur={() => window.setTimeout(() => setFindOpen(false), 200)} />
                             {findOpen && find.trim() && (
                                 <div className="absolute z-20 mt-1 w-full rounded-xl border border-adm-line-2 bg-surface-1 shadow-xl overflow-hidden">
                                     {bookings === null ? <div className="px-4 py-3 text-[14px] text-text-subtle">Loading bookings…</div>
@@ -185,11 +171,21 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                                 </div>
                             )}
                         </div>
+                        <div className="grid sm:grid-cols-2 gap-4">
+                            <label className={LABEL}>Service
+                                <select className={INPUT} value={p.service} onChange={(e) => set({ service: e.target.value as PaperService })}>
+                                    {SERVICES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                                </select>
+                            </label>
+                            <label className={LABEL}>Date on the {typeWord.toLowerCase()}
+                                <input type="date" className={INPUT} value={p.issued} onChange={(e) => set({ issued: e.target.value })} />
+                            </label>
+                        </div>
                     </Card>
 
                     <Card className="p-5">
                         <h2 className={H2}>Prepared for</h2>
-                        <div className="mt-3 grid sm:grid-cols-2 gap-4">
+                        <div className="mt-4 grid sm:grid-cols-2 gap-4">
                             <label className={LABEL}>Name
                                 <input className={INPUT} value={p.client.name} onChange={(e) => setClient('name', e.target.value)} placeholder="Who it’s for" />
                             </label>
@@ -209,92 +205,84 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     </Card>
 
                     <Card className="p-5">
-                        <div className="flex items-baseline justify-between gap-3">
+                        <div className="flex items-center justify-between gap-3">
                             <h2 className={H2}>Services</h2>
                             <Segmented size="sm" value={p.currency} onChange={(v) => set({ currency: v })}
-                                options={[{ id: 'IDR', label: 'Rupiah' }, { id: 'USD', label: 'Dollars' }]} />
+                                options={[{ id: 'IDR', label: 'Rp' }, { id: 'USD', label: '$' }]} />
                         </div>
-                        <div className="mt-3 hidden sm:grid grid-cols-[1fr_90px_140px_130px_28px] gap-3 text-[13px] font-semibold text-text-subtle">
-                            <span>Service</span><span>Qty</span><span>Price ({p.currency === 'IDR' ? 'Rp' : '$'})</span><span className="text-right">Total</span><span />
+                        <div className="mt-4 hidden sm:grid grid-cols-[1fr_72px_130px_120px_20px] gap-3 text-[13.5px] font-semibold text-text-light">
+                            <span>Service</span><span>Qty</span><span>Price</span><span className="text-right">Total</span><span />
                         </div>
-                        <div className="mt-2 space-y-3">
+                        <div className="mt-1.5 space-y-3">
                             {p.items.map((it, i) => (
-                                <div key={i} className="grid grid-cols-2 sm:grid-cols-[1fr_90px_140px_130px_28px] gap-3 items-center">
+                                <div key={i} className="grid grid-cols-2 sm:grid-cols-[1fr_72px_130px_120px_20px] gap-3 items-center">
                                     <input aria-label={`Service ${i + 1}`} className={`${INPUT} col-span-2 sm:col-span-1`} value={it.service} onChange={(e) => setItem(i, { service: e.target.value })} placeholder="e.g. Event Tarot Reading" />
-                                    <input aria-label={`Quantity ${i + 1}`} className={INPUT} value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} placeholder="2 hrs" />
+                                    <input aria-label={`Quantity ${i + 1}`} className={INPUT} value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} placeholder="1" />
                                     <input aria-label={`Price ${i + 1}`} inputMode="decimal" className={`${INPUT} tabular-nums`}
                                         value={p.currency === 'IDR' ? plain(it.price) : it.price ? String(it.price) : ''}
-                                        onChange={(e) => setItem(i, { price: p.currency === 'IDR' ? digits(e.target.value) : Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} placeholder="700.000" />
+                                        onChange={(e) => setItem(i, { price: p.currency === 'IDR' ? digits(e.target.value) : Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} placeholder={p.currency === 'IDR' ? '700.000' : '50'} />
                                     <span className="text-right tabular-nums text-[15px]">{money(lineTotal(it), p.currency)}</span>
                                     <button type="button" aria-label={`Remove row ${i + 1}`} disabled={p.items.length === 1}
                                         onClick={() => set({ items: p.items.filter((_, k) => k !== i) })}
-                                        className="justify-self-end text-text-subtle hover:text-coral-deep disabled:opacity-0"><X size={16} /></button>
+                                        className="justify-self-end text-text-subtle hover:text-coral-deep disabled:invisible"><X size={16} /></button>
                                 </div>
                             ))}
                         </div>
-                        <div className="mt-4 flex items-center justify-between gap-3 text-[15px]">
+                        <div className="mt-4 pt-4 border-t border-adm-line-2 flex items-center justify-between gap-3 text-[15px]">
                             {p.items.length < 3
                                 ? <button type="button" onClick={() => set({ items: [...p.items, { service: '', qty: '1', price: 0 }] })} className="inline-flex items-center gap-1 font-semibold text-lilac"><Plus size={16} />Add a row</button>
                                 : <span className="text-[13px] text-text-subtle">The page has room for 3 rows.</span>}
-                            <span><span className="text-text-subtle">Total </span><b className="text-[17px] tabular-nums">{money(total, p.currency)}</b></span>
+                            <span><span className="text-text-subtle">Total </span><b className="text-[18px] tabular-nums">{money(total, p.currency)}</b></span>
                         </div>
                     </Card>
 
                     {p.type === 'invoice' && (
                         <Card className="p-5">
                             <h2 className={H2}>Payment</h2>
-                            <div className="mt-3 grid sm:grid-cols-3 gap-4">
+                            <div className="mt-4 grid sm:grid-cols-3 gap-4">
                                 <label className={LABEL}>Already paid (DP)
                                     <input inputMode="decimal" className={`${INPUT} tabular-nums`} value={p.currency === 'IDR' ? plain(p.paid) : p.paid ? String(p.paid) : ''}
                                         onChange={(e) => set({ paid: p.currency === 'IDR' ? digits(e.target.value) : Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} placeholder="0" />
                                 </label>
-                                <div className={LABEL}>Still to pay
-                                    <span className="py-2 text-[16px] font-bold text-lilac tabular-nums">{money(owedOf(p), p.currency)}</span>
-                                </div>
                                 <label className={LABEL}>Pay by
                                     <input type="date" className={INPUT} value={p.payBy} onChange={(e) => set({ payBy: e.target.value })} />
                                 </label>
+                                <div className={LABEL}>Still to pay
+                                    <span className="py-2 text-[17px] font-bold tabular-nums">{money(owedOf(p), p.currency)}</span>
+                                </div>
                             </div>
                         </Card>
                     )}
-                </div>
 
-                <div className="w-full xl:w-[340px] flex-none space-y-4 xl:sticky xl:top-6">
-                    <div ref={previewRef} className="rounded shadow-[0_10px_30px_rgba(37,27,58,0.22)] bg-[#F6F3EE] aspect-[595/842] overflow-hidden" role="img" aria-label={`Preview of the ${typeWord.toLowerCase()}`} />
-                    <Button className="w-full !py-3 !text-[15px]" onClick={download} disabled={!canSave}><Download size={17} />Download PDF</Button>
-                    {!canSave && !busy && <p className="text-[13px] text-text-subtle text-center">Add a name and at least one service with a price.</p>}
-
-                    <div className="text-[13.5px]">
-                        <p className="text-text-subtle">{bank?.account ? `Pay to: ${bank.name} ${bank.account}` : 'Bank details missing on the server'}</p>
-                    </div>
-
-                    <div>
-                        <h3 className="text-[14px] font-semibold">Made lately</h3>
-                        {!loaded ? <p className="mt-2 text-[13.5px] text-text-subtle">Loading…</p>
-                            : papers.length === 0 ? <p className="mt-2 text-[13.5px] text-text-subtle">Nothing yet. Each one you download is kept here.</p>
+                    <Card className="p-5">
+                        <h2 className={H2}>Made lately</h2>
+                        {!loaded ? <p className="mt-3 text-[14px] text-text-subtle">Loading…</p>
+                            : papers.length === 0 ? <p className="mt-3 text-[14px] text-text-subtle">Nothing yet. Each one you download is kept here.</p>
                             : (
                                 <ul className="mt-2 divide-y divide-adm-line-2">
                                     {papers.slice(0, 12).map((x) => (
-                                        <li key={x.id} className={`py-2.5 text-[13.5px] ${p.id === x.id ? 'font-semibold' : ''}`}>
-                                            <div className="flex items-center justify-between gap-2">
-                                                <button type="button" onClick={() => open(x)} className="min-w-0 flex items-center gap-2 text-left hover:text-lilac">
-                                                    <span aria-hidden className={`h-2 w-2 rounded-full flex-none ${x.type === 'invoice' ? 'bg-lilac' : 'bg-[#D9A15B]'}`} />
-                                                    <span className="truncate">{x.type === 'invoice' ? 'Invoice' : 'Quotation'} · {x.client.name || 'no name'}</span>
-                                                </button>
-                                                <span className="text-text-subtle tabular-nums whitespace-nowrap">{x.no}</span>
-                                            </div>
-                                            <div className="mt-0.5 pl-4 flex items-center justify-between gap-2 text-[12.5px] text-text-subtle font-normal">
-                                                <span>{money(totalOf(x), x.currency)} · {longDay(x.issued)}</span>
-                                                <span className="flex gap-3">
-                                                    {x.type === 'quotation' && <button type="button" className="font-semibold text-lilac" onClick={() => toInvoice(x)}>Make invoice</button>}
-                                                    <button type="button" className="hover:text-coral-deep" onClick={() => remove(x)} aria-label={`Remove ${x.no}`}>Remove</button>
-                                                </span>
-                                            </div>
+                                        <li key={x.id} className={`py-3 flex items-center gap-3 text-[14.5px] ${p.id === x.id ? 'bg-adm-hover-2 -mx-2 px-2 rounded-lg' : ''}`}>
+                                            <span aria-hidden className={`h-2 w-2 rounded-full flex-none ${x.type === 'invoice' ? 'bg-lilac' : 'bg-[#D9A15B]'}`} />
+                                            <button type="button" onClick={() => open(x)} className="min-w-0 flex-1 text-left hover:text-lilac" title="Open it again">
+                                                <span className="block truncate font-semibold">{x.client.name || 'No name'}</span>
+                                                <span className="block truncate text-[13px] text-text-subtle">{x.type === 'invoice' ? 'Invoice' : 'Quotation'} {x.no} · {longDay(x.issued)}</span>
+                                            </button>
+                                            <span className="tabular-nums whitespace-nowrap">{money(totalOf(x), x.currency)}</span>
+                                            <span className="w-[104px] flex-none text-right">
+                                                {x.type === 'quotation' && <Button size="sm" variant="ghost" onClick={() => toInvoice(x)}>Make invoice</Button>}
+                                            </span>
+                                            <button type="button" className="flex-none text-text-subtle hover:text-coral-deep" onClick={() => remove(x)} aria-label={`Remove ${x.no}`} title="Remove"><X size={16} /></button>
                                         </li>
                                     ))}
                                 </ul>
                             )}
-                    </div>
+                    </Card>
+                </div>
+
+                <div className="w-full xl:w-[440px] flex-none xl:sticky xl:top-6 flex flex-col gap-3">
+                    <div ref={previewRef} className="rounded overflow-hidden bg-[#F6F3EE] aspect-[595/842] shadow-[0_10px_30px_rgba(37,27,58,0.22)]" role="img" aria-label={`Preview of the ${typeWord.toLowerCase()}`} />
+                    <Button className="w-full !py-3 !text-[15px]" onClick={download} disabled={!canSave}><Download size={17} />Download PDF</Button>
+                    {!canSave && !busy && <p className="text-[13px] text-text-subtle text-center">Add a name and at least one service with a price.</p>}
                 </div>
             </div>
         </div>
