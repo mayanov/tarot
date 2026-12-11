@@ -1,8 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronDown, Download, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronDown, Download, Plus, Trash2, X } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import Card from './ui/Card';
-import Button from './ui/Button';
+import Button, { IconButton, SOFT_BTN } from './ui/Button';
+import EmptyState from './ui/EmptyState';
+import InlineLoader from './ui/InlineLoader';
+import { CONTROL, SearchInput, Select } from './ui/Field';
+import { FilterBar, ViewTabs } from './ui/Filters';
+import { PaymentPill } from './lib/status';
 import Segmented from './ui/Segmented';
 import { getAllBookings, type Booking } from '../../services/booking';
 import { amountForBooking, matchesSearch, nameOf, serviceLabel, serviceTitle, fmtDate } from './lib/format';
@@ -18,9 +23,11 @@ import {
 // invoice, Make receipt (bukti bayar). A new one being typed stays in this browser until it's saved.
 
 const KEEP = 'mt:paper-draft:v1';
-const INPUT = 'w-full rounded-lg border border-adm-line-2 bg-white/60 px-3 py-2 text-[15px] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none';
-const LABEL = 'flex flex-col gap-1.5 text-[13.5px] font-semibold text-text-light';
-const H2 = 'font-[Alegreya,serif] text-[22px] font-bold text-lilac';
+// the admin's own field and label look (as in Events and Add booking)
+const INPUT = `w-full px-3 py-2 ${CONTROL}`;
+const LABEL = 'flex flex-col gap-1.5 text-[12.5px] font-medium text-text-subtle';
+const H2 = 'text-sm font-semibold text-text-light';
+const shortDay = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
 
 const kept = (): Paper => {
     try { const p = JSON.parse(localStorage.getItem(KEEP) || 'null'); if (p?.items) return { ...blankPaper(), ...p }; } catch { /* none */ }
@@ -64,6 +71,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     const [loaded, setLoaded] = useState(false);
     const [busy, setBusy] = useState(false);
     const [filter, setFilter] = useState<Filter>('all');
+    const [q, setQ] = useState('');
     const [newOpen, setNewOpen] = useState(false);
     const [find, setFind] = useState('');
     const [findOpen, setFindOpen] = useState(false);
@@ -167,22 +175,32 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     };
 
     const draft = useMemo(() => { const d = kept(); return !d.id && hasContent(d) ? d : null; }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
-    const shown = papers.filter((x) => filter === 'all' || x.type === filter);
+    const shown = papers.filter((x) => (filter === 'all' || x.type === filter) && matchesSearch(q, x.client.name, x.client.event, x.client.contact, x.no));
     const count = (t: PaperType) => papers.filter((x) => x.type === t).length;
 
     // ---- the list ----------------------------------------------------------------------
+    const COLS = 'sm:grid-cols-[5.5rem_minmax(0,1.4fr)_minmax(0,1fr)_8rem_8.5rem_9rem]';
+    /** where a paper stands: a quotation nothing; an invoice paid, DP paid or not paid; a receipt paid or DP */
+    const statusOf = (x: Paper) => {
+        if (x.type === 'quotation') return <span className="px-2 text-[14px] text-text-subtle">—</span>;
+        if (x.type === 'invoice') {
+            const got = coveredOf(x, papers);
+            return <PaymentPill paid={got >= totalOf(x) && totalOf(x) > 0} dp={got > 0} />;
+        }
+        return <PaymentPill paid={owedOf(x) === 0} dp />;
+    };
     if (!editing) return (
-        <div className="pt-20 lg:pt-8 p-4 md:px-8 pb-16">
-            <PageHeader title="Quotes & invoices" note="Every quotation, invoice and receipt (bukti bayar) made here. New makes one; click a row to open it again. From a quotation, Make invoice; from an invoice, Make receipt: the number stays the same.">
+        <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
+            <PageHeader title="Quotes & invoices" note="Every quotation, invoice and receipt (bukti bayar) made here. New makes one; click a row to open it again. From a quotation, Make invoice; from an invoice, Make receipt, once for each payment.">
                 <div className="relative">
                     <Button onClick={() => setNewOpen((o) => !o)} aria-expanded={newOpen}><Plus size={16} />New<ChevronDown size={15} /></Button>
                     {newOpen && (
                         <>
                             <button type="button" aria-label="Close" className="fixed inset-0 z-20 cursor-default" onClick={() => setNewOpen(false)} />
-                            <div className="absolute right-0 z-30 mt-2 w-48 rounded-xl border border-adm-line-2 bg-surface-1 shadow-xl overflow-hidden">
+                            <div role="menu" className="absolute right-0 z-30 top-full mt-1 w-52 rounded-xl border border-adm-line-2 bg-surface-1 shadow-lg p-1.5">
                                 {(['quotation', 'invoice', 'receipt'] as PaperType[]).map((t) => (
-                                    <button key={t} type="button" onClick={() => startNew(t)} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[14.5px] hover:bg-adm-hover-2">
-                                        <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: TYPE_COLOR[t] }} />New {TYPE_WORD[t].toLowerCase()}
+                                    <button key={t} type="button" role="menuitem" onClick={() => startNew(t)} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[14px] text-text-light hover:bg-adm-hover-2">
+                                        <span aria-hidden className="w-2.5 h-2.5 rounded-full" style={{ background: TYPE_COLOR[t] }} />New {TYPE_WORD[t].toLowerCase()}
                                     </button>
                                 ))}
                             </div>
@@ -192,55 +210,68 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
             </PageHeader>
 
             {draft && (
-                <button type="button" onClick={resume} className="mt-5 text-[14px] font-semibold text-lilac">
-                    Continue the {TYPE_WORD[draft.type].toLowerCase()} you were typing{draft.client.name ? ` for ${draft.client.name}` : ''} →
+                <button type="button" onClick={resume} className={SOFT_BTN}>
+                    Continue the {TYPE_WORD[draft.type].toLowerCase()} you were typing{draft.client.name ? ` for ${draft.client.name}` : ''}
                 </button>
             )}
 
-            <div className="mt-6">
-                <Segmented value={filter} onChange={setFilter} options={[
-                    { id: 'all', label: 'All', count: papers.length },
-                    { id: 'quotation', label: 'Quotations', count: count('quotation') },
-                    { id: 'invoice', label: 'Invoices', count: count('invoice') },
-                    { id: 'receipt', label: 'Receipts', count: count('receipt') },
-                ]} />
-            </div>
+            <FilterBar tabs={<ViewTabs label="Which papers" value={filter} onChange={setFilter} options={[
+                { id: 'all', label: 'All', count: papers.length },
+                { id: 'quotation', label: 'Quotations', count: count('quotation') },
+                { id: 'invoice', label: 'Invoices', count: count('invoice') },
+                { id: 'receipt', label: 'Receipts', count: count('receipt') },
+            ]} />}>
+                <div className="w-[calc(100vw-2rem)] sm:w-64"><SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, event or number" /></div>
+            </FilterBar>
 
-            <Card className="mt-4 px-5 py-2">
-                {!loaded ? <p className="py-4 text-[14px] text-text-subtle">Loading…</p>
-                    : shown.length === 0 ? (
-                        <p className="py-6 text-[14.5px] text-text-subtle">{papers.length === 0 ? 'No papers yet. Use New to make the first one.' : `No ${filter === 'all' ? 'papers' : `${TYPE_WORD[filter as PaperType].toLowerCase()}s`} yet.`}</p>
-                    ) : (
-                        <ul className="divide-y divide-adm-line-2">
-                            {shown.map((x) => {
-                                const owed = x.type === 'invoice' ? Math.max(0, totalOf(x) - coveredOf(x, papers)) : x.type === 'receipt' ? owedOf(x) : 0;
-                                const settled = x.type === 'invoice' && owed === 0 && receiptsOf(x, papers).length > 0;
-                                const when = longDay(x.sessionDay) || longDay(x.issued);
-                                return (
-                                    <li key={x.id} className="py-3.5 flex items-center gap-3 text-[14.5px]">
-                                        <span aria-hidden className="h-2.5 w-2.5 rounded-full flex-none" style={{ background: TYPE_COLOR[x.type] }} />
-                                        <button type="button" onClick={() => open(x)} className="min-w-0 flex-1 text-left group">
-                                            <span className="block truncate font-semibold group-hover:text-lilac">{x.client.name || 'No name'}{x.client.event ? ` · ${x.client.event}` : ''}</span>
-                                            <span className="block truncate text-[13px] text-text-subtle">
-                                                {TYPE_WORD[x.type]} {x.no}{when ? ` · ${when}` : ''}
-                                                {x.type === 'receipt' && <span> · {receiptKind(x)}</span>}
-                                                {owed > 0 && <span className="text-amber-700"> · {money(owed, x.currency)} still to pay</span>}
-                                                {settled && <span className="text-[#3E9E6B] font-semibold"> · Paid in full</span>}
-                                            </span>
-                                        </button>
-                                        <span className="tabular-nums whitespace-nowrap font-semibold">{money(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency)}</span>
-                                        <span className="hidden sm:block w-[124px] flex-none text-right">
-                                            {x.type === 'quotation' && <Button size="sm" variant="secondary" onClick={() => makeFrom(x)}>Make invoice</Button>}
-                                            {x.type === 'invoice' && !settled && <Button size="sm" variant="secondary" onClick={() => makeFrom(x)}>Make receipt</Button>}
-                                            {(x.type === 'receipt' || settled) && <Button size="sm" variant="secondary" onClick={() => downloadOnly(x)}><Download size={14} />Download</Button>}
-                                        </span>
-                                        <button type="button" className="flex-none p-1 text-text-subtle hover:text-coral-deep" onClick={() => remove(x)} aria-label={`Remove ${x.no}`} title="Remove"><X size={16} /></button>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    )}
-            </Card>
+            <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
+                <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
+                    <span>Date</span><span>Customer</span><span>Paper</span><span className="text-right">Amount</span><span>Status</span><span className="text-right">Action</span>
+                </div>
+                {!loaded && <InlineLoader />}
+                {loaded && shown.length === 0 && (
+                    <div className="lg:flex-1 lg:grid lg:place-items-center">
+                        {papers.length === 0
+                            ? <EmptyState art="box" title="No papers yet" note="Use New to make the first quotation, invoice or receipt." />
+                            : <EmptyState art="search" title={q.trim() ? `Nothing matches “${q.trim()}”` : `No ${TYPE_WORD[filter as PaperType]?.toLowerCase() ?? 'paper'}s yet`} note="Try All, or another search." />}
+                    </div>
+                )}
+                {shown.map((x) => {
+                    const owed = x.type === 'invoice' ? Math.max(0, totalOf(x) - coveredOf(x, papers)) : x.type === 'receipt' ? owedOf(x) : 0;
+                    const settled = x.type === 'invoice' && owed === 0 && receiptsOf(x, papers).length > 0;
+                    const amount = money(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency);
+                    const paper = `${TYPE_WORD[x.type]} ${x.no}`;
+                    const sub = [x.client.event, x.type === 'receipt' ? receiptKind(x) : '', owed > 0 ? `${money(owed, x.currency)} still to pay` : ''].filter(Boolean).join(' · ');
+                    return (
+                        <div key={x.id} onClick={() => open(x)}
+                            className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-4 gap-y-1 items-center px-4 sm:px-5 py-3.5 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
+                            <span className="hidden sm:block text-[14px] text-text-light tabular-nums">{shortDay(x.issued)}</span>
+                            <span className="min-w-0">
+                                <span className="block truncate text-[14px] text-text-light">{x.client.name || 'No name'}</span>
+                                {sub && <span className="hidden sm:block truncate text-[12.5px] text-text-subtle">{sub}</span>}
+                            </span>
+                            {/* (on a phone the amount sits beside the name) */}
+                            <span className="sm:hidden text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{amount}</span>
+                            <span className="hidden sm:flex min-w-0 items-center gap-2 text-[14px] text-text-light">
+                                <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: TYPE_COLOR[x.type] }} />
+                                <span className="truncate tabular-nums">{paper}</span>
+                            </span>
+                            <span className="sm:hidden col-span-2 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
+                                <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: TYPE_COLOR[x.type] }} />
+                                <span className="truncate">{[paper, shortDay(x.issued), owed > 0 ? `${money(owed, x.currency)} to pay` : ''].filter(Boolean).join(' · ')}</span>
+                            </span>
+                            <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{amount}</span>
+                            <span className="hidden sm:block">{statusOf(x)}</span>
+                            <span className="col-span-2 sm:col-span-1 mt-1.5 sm:mt-0 flex items-center sm:justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                                {x.type === 'quotation' && <button type="button" className={SOFT_BTN} onClick={() => makeFrom(x)}>Make invoice</button>}
+                                {x.type === 'invoice' && !settled && <button type="button" className={SOFT_BTN} onClick={() => makeFrom(x)}>Make receipt</button>}
+                                {(x.type === 'receipt' || settled) && <button type="button" className={SOFT_BTN} onClick={() => downloadOnly(x)}><Download size={14} />Download</button>}
+                                <IconButton onClick={() => remove(x)} aria-label={`Remove ${x.no}`} title="Remove"><Trash2 size={15} /></IconButton>
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
         </div>
     );
 
@@ -254,14 +285,14 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                 <div className="flex-1 min-w-0 w-full space-y-5">
                     <Card className="p-5 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                            {p.id ? <span className="text-[15px] font-semibold">{word}</span> : (
+                            {p.id ? <span className="text-sm font-semibold text-text-light">{word}</span> : (
                                 <Segmented value={p.type} onChange={(v) => set({ type: v, ...(v === 'receipt' ? { paidOn: p.paidOn || todayJkt(), paidBefore: p.paidBefore || 0, method: p.method || '' } : {}) })}
                                     options={[{ id: 'quotation', label: 'Quotation' }, { id: 'invoice', label: 'Invoice' }, { id: 'receipt', label: 'Receipt' }]} />
                             )}
-                            <span className="text-[14px] text-text-subtle">{word} no. <b className="text-text-light tabular-nums">{no}</b></span>
+                            <span className="text-sm text-text-subtle">{word} no. <b className="text-text-light tabular-nums">{no}</b></span>
                         </div>
                         <div className="relative">
-                            <input aria-label="Fill from a booking" className={INPUT} value={find} placeholder="Fill from a booking: search a name, number or booking code…"
+                            <SearchInput aria-label="Fill from a booking" value={find} placeholder="Fill from a booking: search a name, number or booking code…"
                                 onFocus={openFind} onChange={(e) => { setFind(e.target.value); setFindOpen(true); }}
                                 onBlur={() => window.setTimeout(() => setFindOpen(false), 200)} />
                             {findOpen && find.trim() && (
@@ -280,9 +311,9 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                         </div>
                         <div className="grid sm:grid-cols-2 gap-4">
                             <label className={LABEL}>Service
-                                <select className={INPUT} value={p.service} onChange={(e) => set({ service: e.target.value as PaperService })}>
+                                <Select className="w-full" value={p.service} onChange={(e) => set({ service: e.target.value as PaperService })}>
                                     {SERVICES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                                </select>
+                                </Select>
                             </label>
                             <label className={LABEL}>Date on the {word.toLowerCase()}
                                 <input type="date" className={INPUT} value={p.issued} onChange={(e) => set({ issued: e.target.value })} />
@@ -317,7 +348,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                             <Segmented size="sm" value={p.currency} onChange={(v) => set({ currency: v })}
                                 options={[{ id: 'IDR', label: 'Rp' }, { id: 'USD', label: '$' }]} />
                         </div>
-                        <div className="mt-4 hidden sm:grid grid-cols-[1fr_72px_130px_120px_20px] gap-3 text-[13.5px] font-semibold text-text-light">
+                        <div className="mt-4 hidden sm:grid grid-cols-[1fr_72px_130px_120px_20px] gap-3 text-[12.5px] font-medium text-text-subtle">
                             <span>Service</span><span>Qty</span><span>Price</span><span className="text-right">Total</span><span />
                         </div>
                         <div className="mt-1.5 space-y-3">
@@ -328,18 +359,18 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                                     <input aria-label={`Price ${i + 1}`} inputMode="decimal" className={`${INPUT} tabular-nums`}
                                         value={p.currency === 'IDR' ? plain(it.price) : it.price ? String(it.price) : ''}
                                         onChange={(e) => setItem(i, { price: amountIn(e.target.value, p.currency) })} placeholder={p.currency === 'IDR' ? '700.000' : '50'} />
-                                    <span className="text-right tabular-nums text-[15px]">{money(lineTotal(it), p.currency)}</span>
+                                    <span className="text-right tabular-nums text-sm text-text-light">{money(lineTotal(it), p.currency)}</span>
                                     <button type="button" aria-label={`Remove row ${i + 1}`} disabled={p.items.length === 1}
                                         onClick={() => set({ items: p.items.filter((_, k) => k !== i) })}
                                         className="justify-self-end text-text-subtle hover:text-coral-deep disabled:invisible"><X size={16} /></button>
                                 </div>
                             ))}
                         </div>
-                        <div className="mt-4 pt-4 border-t border-adm-line-2 flex items-center justify-between gap-3 text-[15px]">
+                        <div className="mt-4 pt-4 border-t border-adm-line flex items-center justify-between gap-3 text-sm">
                             {p.items.length < 3
                                 ? <button type="button" onClick={() => set({ items: [...p.items, { service: '', qty: '1', price: 0 }] })} className="inline-flex items-center gap-1 font-semibold text-lilac"><Plus size={16} />Add a row</button>
                                 : <span className="text-[13px] text-text-subtle">The page has room for 3 rows.</span>}
-                            <span><span className="text-text-subtle">Total </span><b className="text-[18px] tabular-nums">{money(total, p.currency)}</b></span>
+                            <span><span className="text-text-subtle">Total </span><b className="text-[16px] tabular-nums text-text-light">{money(total, p.currency)}</b></span>
                         </div>
                     </Card>
 
@@ -355,7 +386,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                                     <input type="date" className={INPUT} value={p.payBy} onChange={(e) => set({ payBy: e.target.value })} />
                                 </label>
                                 <div className={LABEL}>Still to pay
-                                    <span className="py-2 text-[17px] font-bold tabular-nums">{money(owedOf(p), p.currency)}</span>
+                                    <span className="py-2 text-[15px] font-semibold tabular-nums text-text-light">{money(owedOf(p), p.currency)}</span>
                                 </div>
                             </div>
                         </Card>
@@ -380,7 +411,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                                     <input className={INPUT} value={p.method || ''} onChange={(e) => set({ method: e.target.value })} placeholder="e.g. Transfer BCA, QRIS" />
                                 </label>
                             </div>
-                            <p className="mt-4 pt-4 border-t border-adm-line-2 text-[15px] flex justify-between">
+                            <p className="mt-4 pt-4 border-t border-adm-line text-sm flex justify-between">
                                 <span className="text-text-subtle">{receiptKind(p)} · still to pay after this</span>
                                 <b className="tabular-nums">{money(owedOf(p), p.currency)}</b>
                             </p>
