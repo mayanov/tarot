@@ -256,9 +256,9 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                     </div>
                 </div>
 
-                <div className="w-full xl:w-[340px] flex-none xl:sticky xl:top-8">
+                <div className="w-full xl:w-[480px] flex-none xl:sticky xl:top-6">
                     <Card className="p-5 flex flex-col items-center gap-3">
-                        <div className="relative w-[280px] aspect-[9/16] rounded overflow-hidden bg-adm-hover shadow-[0_10px_30px_rgba(37,27,58,0.22)]">
+                        <div className="relative w-[min(100%,440px,calc((100vh-13rem)*0.5625))] min-w-[260px] aspect-[9/16] rounded overflow-hidden bg-adm-hover shadow-[0_10px_30px_rgba(37,27,58,0.22)]">
                             {/* the page itself goes in here (a canvas, put in by hand) */}
                             <div ref={previewRef} role="img" aria-label={`Preview, page ${page + 1} of 6`} className="absolute inset-0" />
                             {!pages.length && <span className="absolute inset-0 flex items-center justify-center px-8 text-center text-[14px] text-text-subtle">Type the name to see the pages here.</span>}
