@@ -304,3 +304,8 @@ export const birthOf = (dob?: string | null) => {
     const age = now.getFullYear() - y - (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d) ? 1 : 0);
     return { text: new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), age };
 };
+
+/** Booked as a session (a call, meetup or event, or a call bundle), not something to write
+ *  and send. Orders lists only the rest: readings and chats to answer (Sasa, 2026-12-11). */
+const SESSION_SERVICES = new Set(['call', 'meetup', 'event', 'bundle']);
+export const isSessionService = (b: Booking) => SESSION_SERVICES.has(b.serviceId);

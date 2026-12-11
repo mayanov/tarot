@@ -14,7 +14,7 @@ import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
 import BookingHistory from './BookingHistory';
-import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, birthOf } from './lib/format';
+import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, birthOf, isSessionService } from './lib/format';
 import { StatusSelect, PaymentPill } from './lib/status';
 import { sameCustomer, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf } from './lib/nav';
@@ -1383,7 +1383,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     // Cancelled sessions are dropped from the calendar entirely.
     const calendarSessions = useMemo(() => scheduled.filter((b) => b.status !== 'cancelled'), [scheduled]);
     const orders = useMemo(
-        () => bookings.filter((b) => !(b.date && b.time) && !b.extraFor).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
+        () => bookings.filter((b) => !(b.date && b.time) && !b.extraFor && !isSessionService(b)).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
         [bookings],
     );
     const activeOrders = useMemo(
@@ -2176,7 +2176,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const lanes = [
                     { id: 'active' as const, label: 'To do', list: activeOrders, empty: 'Nothing waiting. All orders are answered.' },
                     { id: 'done' as const, label: 'Done', list: doneOrders, empty: 'No finished orders yet.' },
-                    { id: 'cancelled' as const, label: 'Cancelled', list: cancelledBookings, empty: 'Nothing cancelled.' },
+                    { id: 'cancelled' as const, label: 'Cancelled', list: cancelledBookings.filter((b) => !(b.date && b.time) && !b.extraFor && !isSessionService(b)), empty: 'Nothing cancelled.' },
                 ];
                 const card = 'rounded-xl bg-surface-1 border border-adm-line';
                 // how close a to-do is, as a coloured word

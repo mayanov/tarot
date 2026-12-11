@@ -2,7 +2,7 @@
 // stored): what came in, what's due, who's coming. Each has the moment it happened, so
 // the list reads newest first and "unread" is simply anything after the last look.
 import type { Booking } from '../../../services/booking';
-import { orderClock, serviceLabel, serviceTitle, packageOf, amountLabel, paymentMethodOf, spanLabel, soonMs, nameOf, sessionTitle } from './format';
+import { orderClock, serviceLabel, serviceTitle, packageOf, amountLabel, paymentMethodOf, spanLabel, soonMs, nameOf, sessionTitle, isSessionService } from './format';
 
 export type NoteKind = 'new' | 'awaiting' | 'dueSoon' | 'overdue' | 'session' | 'cancelled' | 'done';
 /** one stage of a booking: Booked, Paid, then Due / Session / Sent; `at` once it's happened */
@@ -141,8 +141,8 @@ export interface Todo {
 }
 // a paid reading or chat not sent yet, as a to do (null for anything else)
 export function readingTodo(b: Booking, now: number): Todo | null {
-    // (an event isn't a reading to send)
-    if (b.extraFor || b.holdOnly || b.source === 'import' || b.serviceId === 'event' || b.status === 'cancelled' || b.status === 'done' || (b.date && b.time)) return null;
+    // (a call, meetup or event is a session, not a reading to send)
+    if (b.extraFor || b.holdOnly || b.source === 'import' || isSessionService(b) || b.status === 'cancelled' || b.status === 'done' || (b.date && b.time)) return null;
     const c = orderClock(b);
     if (c.kind === 'unpaid') return null;
     const name = nameOf(b, 'someone');
