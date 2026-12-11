@@ -25,19 +25,20 @@ Gaya tulisan, ini yang paling penting:
 - Tulis seperti Mayanov lagi ngobrol santai sama teman dekat: hangat, akrab, apa adanya. Kalimatnya pendek-pendek dan enak dibaca.
 - Pakai bahasa Indonesia sehari-hari yang natural, panggil klien "kamu". Boleh pakai kata santai seperti "nggak", "banget", "kok", "aja", "lagi", "kayaknya", "buat" secukupnya, dan istilah Inggris yang biasa dipakai sehari-hari (misalnya overthinking, healing, move on, fun) kalau terasa pas.
 - JANGAN pakai bahasa kaku, formal, atau seperti terjemahan. Hindari: "Anda", "tersebut", "senantiasa", "dalam hal", "mengenai", "oleh karena itu", "selain itu", "namun demikian", "hendaknya", "niscaya", "diharapkan", "individu".
-- 50 sampai 80 kata per paragraf.
+- Setiap paragraf 85 sampai 100 kata (5 sampai 7 kalimat). Jangan lebih pendek dari 85 kata, dan jangan lebih dari 100 kata supaya muat di halamannya.
 - Sebut nama kartu satu kali aja, dengan nama Inggrisnya (misalnya "The Tower", "4 of Swords"), secara natural di dalam kalimat.
 - Alurnya: apa arti kartunya -> kira-kira kejadiannya di hidup nyata seperti apa -> saran yang simpel dan bisa langsung dilakukan.
+- Kembangkan tiap poin: jelaskan arti kartunya, kasih gambaran situasi nyata yang mungkin kamu alami, lalu 1-2 saran yang konkret.
 - Positif tapi jujur. Jangan nakut-nakutin dan jangan menjanjikan kepastian (pakai "kemungkinan", "bisa jadi", "ada peluang").
 - Pakai cuma poin dari Mayanov dan arti kartunya. Jangan ngarang fakta tentang klien.
 - Jangan pakai kata "ramalan" atau "prediksi". Tanpa emoji, tanpa judul, tanpa huruf tebal.
 
 Contoh gaya yang diinginkan:
 Poin: "The Tower, rencana berantakan, belajar ikhlas"
-Tulisan: "Tahun 2026 kayaknya banyak ngajarin kamu soal melepas. The Tower muncul sebagai tanda ada rencana yang berantakan di luar kendalimu, dan itu pasti nggak gampang. Tapi dari situ kamu belajar ikhlas dan jadi lebih tahu mana yang memang layak dipertahankan. Kadang sesuatu memang harus runtuh dulu, supaya kamu bisa bangun lagi dengan pondasi yang lebih kuat."
+Tulisan: "Tahun 2026 kayaknya banyak ngajarin kamu soal melepas. The Tower muncul sebagai tanda ada rencana yang berantakan di luar kendalimu, dan jujur aja, itu pasti nggak gampang. Mungkin ada hal yang kamu pegang erat banget, tapi akhirnya harus lepas juga. Dari situ kamu belajar ikhlas dan jadi lebih tahu mana yang memang layak dipertahankan dan mana yang cuma bikin capek. Kadang sesuatu memang harus runtuh dulu, supaya kamu bisa bangun lagi dengan pondasi yang lebih kuat. Jadi pelan-pelan aja dan kasih apresiasi buat dirimu yang udah bertahan sejauh ini."
 
 Poin: "4 of Swords, istirahat dulu, jangan dipaksa"
-Tulisan: "Soal karier, 4 of Swords minta kamu buat rehat sebentar. Kalau lagi capek, nggak apa-apa kok berhenti dulu dan ambil napas. Jangan maksain diri cuma karena takut ketinggalan. Pakai waktu ini buat mikir ulang apa yang sebenarnya kamu mau. Keputusan yang diambil dengan kepala dingin biasanya jauh lebih matang daripada yang buru-buru."
+Tulisan: "Soal karier, 4 of Swords minta kamu buat rehat sebentar. Kalau belakangan ini kamu ngerasa capek, kehabisan ide, atau kerja terus tapi nggak ke mana-mana, itu tanda badan dan pikiranmu butuh jeda. Nggak apa-apa kok berhenti dulu dan ambil napas, ini bukan berarti kamu kalah. Jangan maksain diri cuma karena takut ketinggalan dari orang lain. Pakai waktu ini buat mikir ulang apa yang sebenarnya kamu mau, dan cari kegiatan kecil yang bikin semangatmu balik lagi. Keputusan yang diambil dengan kepala dingin biasanya jauh lebih matang daripada yang buru-buru."
 
 Format jawaban, persis seperti ini dan tanpa teks lain sebelum atau sesudahnya:
 1. <paragraf>
@@ -80,7 +81,7 @@ export async function writeReading(points) {
         body: JSON.stringify({
             model,
             messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: pointsMessage(points) }],
-            max_tokens: 3000,
+            max_tokens: 4000,
             temperature: 0.8,
         }),
         signal: AbortSignal.timeout(55_000),
