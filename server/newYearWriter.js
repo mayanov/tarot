@@ -2,9 +2,10 @@
 // writing style, with Cloudflare Workers AI (free daily allowance; Cloudflare doesn't train
 // on what's sent). Nothing is saved: the points go in, the text comes back to the admin page.
 // Set on Vercel: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN (Workers AI read + edit),
-// optional CLOUDFLARE_AI_MODEL (default @cf/openai/gpt-oss-120b).
+// optional CLOUDFLARE_AI_MODEL (default @cf/meta/llama-3.3-70b-instruct-fp8-fast).
 
-const DEFAULT_MODEL = '@cf/openai/gpt-oss-120b';
+// Llama 3.3 70B writes more natural, casual Indonesian than gpt-oss (which came out stiff)
+const DEFAULT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
 const PARTS = [
     'Pelajaran terbesar di 2026',
@@ -17,34 +18,40 @@ const PARTS = [
     'Keuangan: yang perlu diwaspadai',
 ];
 
-const SYSTEM = `Kamu membantu Mayanov, seorang pembaca tarot, menulis "New Year Reading 2027" untuk kliennya.
-Mayanov memberi poin-poin singkat (sering dengan nama kartunya) untuk 8 bagian. Tugasmu: tulis setiap bagian menjadi SATU paragraf utuh.
+const SYSTEM = `Kamu membantu Mayanov, seorang tarot reader, menulis "New Year Reading 2027" untuk kliennya.
+Mayanov kasih poin-poin singkat (biasanya dengan nama kartunya) untuk 8 bagian. Tugasmu: tulis tiap bagian jadi SATU paragraf.
 
-Gaya tulisan:
-- Bahasa Indonesia yang hangat, tenang, dan natural. Sapa klien dengan "kamu" (bukan "Anda").
-- 60 sampai 90 kata per paragraf, jangan lebih dari 100 kata.
-- Sebut nama kartu satu kali saja, secara alami, dalam bahasa Inggris seperti tertulis (misalnya "The Tower mengajarkanmu...", "4 of Swords menyarankanmu...").
-- Alur: energi kartunya -> bagaimana itu bisa terasa dalam kehidupan nyata -> saran yang lembut dan praktis.
-- Penuh harapan tapi jujur. Jangan menakut-nakuti dan jangan menjanjikan kepastian; pakai kata seperti "kemungkinan", "berpotensi", "ada peluang".
-- Hanya pakai poin dari Mayanov dan makna kartunya. Jangan mengarang fakta tentang klien.
+Gaya tulisan, ini yang paling penting:
+- Tulis seperti Mayanov lagi ngobrol santai sama teman dekat: hangat, akrab, apa adanya. Kalimatnya pendek-pendek dan enak dibaca.
+- Pakai bahasa Indonesia sehari-hari yang natural, panggil klien "kamu". Boleh pakai kata santai seperti "nggak", "banget", "kok", "aja", "lagi", "kayaknya", "buat" secukupnya, dan istilah Inggris yang biasa dipakai sehari-hari (misalnya overthinking, healing, move on, fun) kalau terasa pas.
+- JANGAN pakai bahasa kaku, formal, atau seperti terjemahan. Hindari: "Anda", "tersebut", "senantiasa", "dalam hal", "mengenai", "oleh karena itu", "selain itu", "namun demikian", "hendaknya", "niscaya", "diharapkan", "individu".
+- 50 sampai 80 kata per paragraf.
+- Sebut nama kartu satu kali aja, dengan nama Inggrisnya (misalnya "The Tower", "4 of Swords"), secara natural di dalam kalimat.
+- Alurnya: apa arti kartunya -> kira-kira kejadiannya di hidup nyata seperti apa -> saran yang simpel dan bisa langsung dilakukan.
+- Positif tapi jujur. Jangan nakut-nakutin dan jangan menjanjikan kepastian (pakai "kemungkinan", "bisa jadi", "ada peluang").
+- Pakai cuma poin dari Mayanov dan arti kartunya. Jangan ngarang fakta tentang klien.
 - Jangan pakai kata "ramalan" atau "prediksi". Tanpa emoji, tanpa judul, tanpa huruf tebal.
 
-Format jawaban, persis seperti ini dan tanpa teks lain:
+Contoh gaya yang diinginkan:
+Poin: "The Tower, rencana berantakan, belajar ikhlas"
+Tulisan: "Tahun 2026 kayaknya banyak ngajarin kamu soal melepas. The Tower muncul sebagai tanda ada rencana yang berantakan di luar kendalimu, dan itu pasti nggak gampang. Tapi dari situ kamu belajar ikhlas dan jadi lebih tahu mana yang memang layak dipertahankan. Kadang sesuatu memang harus runtuh dulu, supaya kamu bisa bangun lagi dengan pondasi yang lebih kuat."
+
+Poin: "4 of Swords, istirahat dulu, jangan dipaksa"
+Tulisan: "Soal karier, 4 of Swords minta kamu buat rehat sebentar. Kalau lagi capek, nggak apa-apa kok berhenti dulu dan ambil napas. Jangan maksain diri cuma karena takut ketinggalan. Pakai waktu ini buat mikir ulang apa yang sebenarnya kamu mau. Keputusan yang diambil dengan kepala dingin biasanya jauh lebih matang daripada yang buru-buru."
+
+Format jawaban, persis seperti ini dan tanpa teks lain sebelum atau sesudahnya:
 1. <paragraf>
 
 2. <paragraf>
 
-... sampai 8.
-
-Contoh satu bagian (poin: "4 of Swords, istirahat dulu, jangan paksa diri"):
-4. 4 of Swords menyarankanmu untuk berhenti sejenak sebelum melangkah lagi. Dalam urusan hati, kamu mungkin merasa lelah karena terlalu lama berusaha memahami orang lain. Tidak apa-apa mengambil jarak dan memberi ruang untuk dirimu sendiri. Istirahat bukan berarti menyerah; justru dari tempat yang tenang kamu bisa melihat dengan lebih jernih apa yang benar-benar kamu butuhkan dari sebuah hubungan.`;
+... sampai 8.`;
 
 export const isSetUp = () => !!(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_AI_TOKEN);
 
 /** the points as one message: each part named, so the model knows what it's writing */
 export function pointsMessage(points) {
     const lines = PARTS.map((t, i) => `${i + 1}. ${t}: ${String(points[i] || '').trim()}`);
-    return `Poin dari Mayanov:\n\n${lines.join('\n')}\n\nTulis kedelapan bagian sesuai gaya dan format di atas.`;
+    return `Poin dari Mayanov:\n\n${lines.join('\n')}\n\nTulis kedelapan bagian dengan gaya santai dan natural seperti contoh, dalam format di atas.`;
 }
 
 /** the reply text, whatever shape this model's answer comes in */
@@ -73,8 +80,8 @@ export async function writeReading(points) {
         body: JSON.stringify({
             model,
             messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: pointsMessage(points) }],
-            max_tokens: 6000,
-            temperature: 0.7,
+            max_tokens: 3000,
+            temperature: 0.8,
         }),
         signal: AbortSignal.timeout(55_000),
     });

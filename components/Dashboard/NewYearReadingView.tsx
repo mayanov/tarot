@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Check, Loader2 } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import Card from './ui/Card';
 import Button from './ui/Button';
@@ -49,6 +49,9 @@ const kept = (): Kept => {
 const INPUT = 'w-full rounded-lg border border-adm-line-2 bg-white/60 px-3 py-2 text-[15px] leading-relaxed text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none';
 const words = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 
+// what the button says while the paragraphs are being written (about 20-30 s), one after another
+const WRITING_STEPS = ['Reading your points…', 'Writing General overview…', 'Writing Love…', 'Writing Career…', 'Writing Money & luck…', 'Polishing the words…', 'Almost done…'];
+
 const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success' | 'error') => void }> = ({ showToast }) => {
     const first = useMemo(kept, []);
     const [name, setName] = useState(first.name);
@@ -58,6 +61,7 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
     const [writing, setWriting] = useState(false);
     const [pages, setPages] = useState<HTMLCanvasElement[]>([]);
     const [page, setPage] = useState(0);
+    const [writingFor, setWritingFor] = useState(0); // seconds since Write it out was pressed
     const [busy, setBusy] = useState(false);
     const [manual, setManual] = useState(false);
     const previewRef = useRef<HTMLDivElement>(null);
@@ -68,6 +72,16 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
     const pointsDone = points.filter((x) => x.trim()).length;
     const textsDone = texts.filter((x) => x.trim()).length;
     const written = textsDone > 0 || manual;
+    // while writing: count the seconds (moves the steps and the bar along)
+    useEffect(() => {
+        if (!writing) { setWritingFor(0); return; }
+        const t0 = Date.now();
+        const id = window.setInterval(() => setWritingFor((Date.now() - t0) / 1000), 250);
+        return () => window.clearInterval(id);
+    }, [writing]);
+    const writingStep = WRITING_STEPS[Math.min(WRITING_STEPS.length - 1, Math.floor(writingFor / 4))];
+    // fills quickly at first, then slows, so it never looks finished before it is
+    const writingPct = Math.round(95 * (1 - Math.exp(-writingFor / 12)));
     const canWrite = pointsDone === 8 && !writing;
     const canDownload = !!name.trim() && textsDone === 8 && !busy;
 
@@ -181,7 +195,14 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                                             </div>
                                             <textarea id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} onPaste={onPaste}
                                                 rows={2} placeholder={part.hint} className={`${INPUT} mt-2 resize-y`} />
-                                            {written && (
+                                            {writing && (
+                                                <div className="mt-3 space-y-2 rounded-xl bg-lilac/[0.05] p-3" aria-hidden>
+                                                    <div className="h-2.5 w-[92%] rounded-full bg-lilac/20 animate-pulse" />
+                                                    <div className="h-2.5 w-[85%] rounded-full bg-lilac/20 animate-pulse [animation-delay:150ms]" />
+                                                    <div className="h-2.5 w-[60%] rounded-full bg-lilac/20 animate-pulse [animation-delay:300ms]" />
+                                                </div>
+                                            )}
+                                            {written && !writing && (
                                                 <div className="mt-3">
                                                     <div className="flex items-center justify-between text-[12.5px] text-text-subtle">
                                                         <label htmlFor={`nyr-t${i}`}>Written paragraph</label>
@@ -200,10 +221,17 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                     ))}
 
                     <div className="flex flex-wrap items-center gap-4">
-                        <Button onClick={write} disabled={!canWrite} className="px-6 py-3 text-[15px]">
-                            <Sparkles size={17} />{writing ? 'Writing…' : written ? 'Write all 8 again' : 'Write it out'}
+                        <Button onClick={write} disabled={!canWrite} aria-busy={writing}
+                            className={`relative overflow-hidden px-6 py-3 text-[15px] ${writing ? 'min-w-[260px] !opacity-100 !cursor-wait' : ''}`}>
+                            {writing && (
+                                <span aria-hidden className="absolute inset-y-0 left-0 bg-white/15 transition-[width] duration-300 ease-out" style={{ width: `${writingPct}%` }} />
+                            )}
+                            <span className="relative flex items-center gap-2">
+                                {writing ? <Loader2 size={17} className="animate-spin" /> : <Sparkles size={17} />}
+                                <span aria-live="polite">{writing ? writingStep : written ? 'Write all 8 again' : 'Write it out'}</span>
+                            </span>
                         </Button>
-                        <span className="text-[14px] text-text-subtle">{writeHint}</span>
+                        <span className="text-[14px] text-text-subtle">{writing ? `${Math.floor(writingFor)} s · usually 20 to 30 seconds` : writeHint}</span>
                         {!written && !writing && (
                             <button type="button" onClick={() => setManual(true)} className="text-[14px] text-lilac hover:underline">
                                 or write them yourself
