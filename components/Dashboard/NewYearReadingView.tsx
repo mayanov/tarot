@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Loader2, Plus } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import Card from './ui/Card';
 import Button from './ui/Button';
@@ -52,7 +52,7 @@ const LABEL = 'block text-[13.5px] font-semibold text-text-light';
 const H2 = 'font-[Alegreya,serif] text-[22px] font-bold text-lilac';
 const SMALL = 'text-[13px] text-text-subtle';
 // the preview page, its Download button and note share one width: as big as fits beside the parts
-const PREVIEW_W = 'w-[min(100%,440px,calc((100vh-16rem)*0.5625))] min-w-[260px]';
+const PREVIEW_W = 'w-[min(100%,440px,calc((100vh-21rem)*0.5625))] min-w-[260px]';
 const words = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 
 // what the button says while the paragraphs are being written (about 20-30 s), one after another
@@ -180,11 +180,11 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
         : written ? 'Your edits are kept unless you write again.' : 'All 8 filled in.';
 
     return (
-        <div className="pt-20 lg:pt-8 p-4 md:px-8 pb-16">
+        <div className="pt-20 lg:pt-8 px-4 md:px-8">
             {/* stays at the top while scrolling the parts (below the phone's top bar) */}
             <div ref={headRef} className={`sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-bg-deep border-b ${stuck ? 'border-adm-line-2' : 'border-transparent'}`}>
                 <PageHeader title="New Year reading" note="Type the client’s name and your points for each part, then Write it out. The pages show on the right; Download PDF binds them. Nothing is saved on the server.">
-                    <Button variant="ghost" onClick={startOver}>Start a new reading</Button>
+                    <Button onClick={startOver}><Plus size={16} />Start a new reading</Button>
                 </PageHeader>
             </div>
 
@@ -252,25 +252,6 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                         </Card>
                     ))}
 
-                    {/* stays at the bottom while scrolling the parts (above the phone's tab bar): the status on the
-                        left, the page's one main button on the right */}
-                    <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 z-10 py-3 bg-bg-deep border-t border-adm-line-2 flex items-center justify-between gap-4">
-                        <div className="min-w-0 flex-1">
-                            <p className={SMALL} aria-live="polite">{writeHint}</p>
-                            {writing && (
-                                <div className="mt-1.5 h-1 w-full max-w-[220px] rounded-full bg-lilac/15 overflow-hidden" aria-hidden>
-                                    <div className="h-full bg-lilac transition-[width] duration-300 ease-out" style={{ width: `${writingPct}%` }} />
-                                </div>
-                            )}
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                            {!written && !writing && <Button variant="ghost" className="!px-2 sm:!px-4" onClick={() => setManual(true)}>Write myself</Button>}
-                            <Button onClick={write} disabled={!canWrite} aria-busy={writing} className={writing ? '!opacity-100 !cursor-wait' : ''}>
-                                {writing ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-                                {writing ? writingStep : written ? 'Write all 8 again' : 'Write it out'}
-                            </Button>
-                        </div>
-                    </div>
                 </div>
 
                 <div className="w-full xl:w-[440px] flex-none xl:sticky xl:top-28 flex flex-col items-center gap-3">
@@ -295,6 +276,28 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                                 : textsDone < 8 ? `${textsDone} of 8 paragraphs written.`
                                 : photo ? 'Ready.' : 'Ready. No cards photo yet, so the last page will be without it.'}
                         </p>
+                </div>
+            </div>
+
+            {/* pinned to the bottom of the screen the whole way down, to the end of the page (above the
+                phone's tab bar): it's the page's last child, so it never scrolls away with the fields. The
+                status on the left, the page's one main button on the right. (-mb-4 on a phone: the menu leaves 5rem
+                under every page, 1rem more than its tab bar, so the bar would rise that 1rem at the very end) */}
+            <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 z-10 mt-8 -mb-4 lg:mb-0 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-bg-deep border-t border-adm-line-2 flex items-center justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                    <p className={SMALL} aria-live="polite">{writeHint}</p>
+                    {writing && (
+                        <div className="mt-1.5 h-1 w-full max-w-[220px] rounded-full bg-lilac/15 overflow-hidden" aria-hidden>
+                            <div className="h-full bg-lilac transition-[width] duration-300 ease-out" style={{ width: `${writingPct}%` }} />
+                        </div>
+                    )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                    {!written && !writing && <Button variant="ghost" className="!px-2 sm:!px-4" onClick={() => setManual(true)}>Write myself</Button>}
+                    <Button onClick={write} disabled={!canWrite} aria-busy={writing} className={writing ? '!opacity-100 !cursor-wait' : ''}>
+                        {writing ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                        {writing ? writingStep : written ? 'Write all 8 again' : 'Write it out'}
+                    </Button>
                 </div>
             </div>
         </div>
