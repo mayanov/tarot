@@ -8,7 +8,7 @@ import { getAllBookings, type Booking } from '../../services/booking';
 import { amountForBooking, matchesSearch, nameOf, serviceLabel, serviceTitle, fmtDate } from './lib/format';
 import {
     type Paper, type Bank, type PaperType, type PaperService, SERVICES, TYPE_WORD, TYPE_COLOR, blankPaper, numberFor, totalOf, owedOf,
-    receivedOf, lineTotal, money, longDay, todayJkt, loadPapers, savePaper, removePaper, drawPaper, paperPdf, fileName,
+    receivedOf, receiptsOf, coveredOf, receiptKind, lineTotal, money, longDay, todayJkt, loadPapers, savePaper, removePaper, drawPaper, paperPdf, fileName,
 } from './lib/papers';
 
 // Quotes & invoices (Money): the page opens on the list of papers made (quotations, invoices,
@@ -151,7 +151,11 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
         const base = { ...rest, issued: todayJkt(), fromId: x.id, payBy: '' };
         setP(x.type === 'quotation'
             ? { ...base, type: 'invoice', paid: 0 }
-            : { ...base, type: 'receipt', paidBefore: x.paid || 0, paid: owedOf(x) || totalOf(x), paidOn: todayJkt(), method: '' });
+            : (() => {
+                // a receipt for the next payment: what's been paid so far (DP and earlier receipts) and what's left
+                const before = coveredOf(x, papers);
+                return { ...base, type: 'receipt' as const, paidBefore: before, paid: Math.max(0, totalOf(x) - before) || totalOf(x), paidOn: todayJkt(), method: '' };
+            })());
         setEditing(true); toTop();
     };
     const remove = async (x: Paper) => {
@@ -209,7 +213,8 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     ) : (
                         <ul className="divide-y divide-adm-line-2">
                             {shown.map((x) => {
-                                const owed = x.type !== 'quotation' ? owedOf(x) : 0;
+                                const owed = x.type === 'invoice' ? Math.max(0, totalOf(x) - coveredOf(x, papers)) : x.type === 'receipt' ? owedOf(x) : 0;
+                                const settled = x.type === 'invoice' && owed === 0 && receiptsOf(x, papers).length > 0;
                                 const when = longDay(x.sessionDay) || longDay(x.issued);
                                 return (
                                     <li key={x.id} className="py-3.5 flex items-center gap-3 text-[14.5px]">
@@ -218,14 +223,16 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                                             <span className="block truncate font-semibold group-hover:text-lilac">{x.client.name || 'No name'}{x.client.event ? ` · ${x.client.event}` : ''}</span>
                                             <span className="block truncate text-[13px] text-text-subtle">
                                                 {TYPE_WORD[x.type]} {x.no}{when ? ` · ${when}` : ''}
+                                                {x.type === 'receipt' && <span> · {receiptKind(x)}</span>}
                                                 {owed > 0 && <span className="text-amber-700"> · {money(owed, x.currency)} still to pay</span>}
+                                                {settled && <span className="text-[#3E9E6B] font-semibold"> · Paid in full</span>}
                                             </span>
                                         </button>
                                         <span className="tabular-nums whitespace-nowrap font-semibold">{money(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency)}</span>
                                         <span className="hidden sm:block w-[124px] flex-none text-right">
                                             {x.type === 'quotation' && <Button size="sm" variant="secondary" onClick={() => makeFrom(x)}>Make invoice</Button>}
-                                            {x.type === 'invoice' && <Button size="sm" variant="secondary" onClick={() => makeFrom(x)}>Make receipt</Button>}
-                                            {x.type === 'receipt' && <Button size="sm" variant="secondary" onClick={() => downloadOnly(x)}><Download size={14} />Download</Button>}
+                                            {x.type === 'invoice' && !settled && <Button size="sm" variant="secondary" onClick={() => makeFrom(x)}>Make receipt</Button>}
+                                            {(x.type === 'receipt' || settled) && <Button size="sm" variant="secondary" onClick={() => downloadOnly(x)}><Download size={14} />Download</Button>}
                                         </span>
                                         <button type="button" className="flex-none p-1 text-text-subtle hover:text-coral-deep" onClick={() => remove(x)} aria-label={`Remove ${x.no}`} title="Remove"><X size={16} /></button>
                                     </li>
@@ -374,7 +381,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                                 </label>
                             </div>
                             <p className="mt-4 pt-4 border-t border-adm-line-2 text-[15px] flex justify-between">
-                                <span className="text-text-subtle">Still to pay after this</span>
+                                <span className="text-text-subtle">{receiptKind(p)} · still to pay after this</span>
                                 <b className="tabular-nums">{money(owedOf(p), p.currency)}</b>
                             </p>
                         </Card>

@@ -61,6 +61,13 @@ export const totalOf = (p: Paper) => p.items.reduce((t, it) => t + lineTotal(it)
 export const receivedOf = (p: Paper) => (p.type === 'receipt' ? p.paid || Math.max(0, totalOf(p) - (p.paidBefore || 0)) : 0);
 export const owedOf = (p: Paper) => Math.max(0, totalOf(p) - (p.type === 'invoice' ? p.paid || 0 : p.type === 'receipt' ? (p.paidBefore || 0) + receivedOf(p) : 0));
 
+/** the receipts made for an invoice */
+export const receiptsOf = (inv: Paper, all: Paper[]) => all.filter((x) => x.type === 'receipt' && !!inv.id && x.fromId === inv.id);
+/** an invoice: what's been paid so far (its DP and every receipt made for it) */
+export const coveredOf = (inv: Paper, all: Paper[]) => (inv.paid || 0) + receiptsOf(inv, all).reduce((t, r) => t + receivedOf(r), 0);
+/** a receipt: what it's for */
+export const receiptKind = (p: Paper) => (owedOf(p) > 0 ? (p.paidBefore ? 'Part payment' : 'Down payment') : p.paidBefore ? 'Final payment' : 'Paid in full');
+
 export const TYPE_WORD: Record<PaperType, string> = { quotation: 'Quotation', invoice: 'Invoice', receipt: 'Receipt' };
 export const TYPE_COLOR: Record<PaperType, string> = { quotation: '#D9A15B', invoice: '#6B3FA0', receipt: '#3E9E6B' };
 
@@ -267,7 +274,7 @@ function drawReceipt(ctx: CanvasRenderingContext2D, bg: HTMLImageElement, p: Pap
     ctx.fillText('Received with thanks', 51.5, 667.1);
     ctx.fillStyle = SOFT;
     ctx.font = `400 9px "${SWITZER}"`;
-    ctx.fillText([p.paidOn ? `Paid on ${longDay(p.paidOn)}` : '', (p.method || '').trim()].filter(Boolean).join(' \u00b7 '), 51.5, 681.5);
+    ctx.fillText([receiptKind(p), p.paidOn ? `paid on ${longDay(p.paidOn)}` : '', (p.method || '').trim()].filter(Boolean).join(' \u00b7 '), 51.5, 681.5);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = SOFT;
@@ -282,7 +289,8 @@ function drawReceipt(ctx: CanvasRenderingContext2D, bg: HTMLImageElement, p: Pap
     }
     ctx.textAlign = 'left';
 
-    // the stamp, between the words and the total
+    // the stamp, between the words and the total: DP while something is still owed, PAID once it's all paid
+    const stamp = left > 0 ? 'DP' : 'PAID';
     ctx.save();
     ctx.translate(318, 668);
     ctx.rotate(-0.14);
@@ -290,8 +298,8 @@ function drawReceipt(ctx: CanvasRenderingContext2D, bg: HTMLImageElement, p: Pap
     ctx.fillStyle = '#6B3FA0';
     ctx.strokeStyle = '#6B3FA0';
     ctx.font = `italic 400 28px "${ALEGREYA}"`;
-    const wd = ctx.measureText('PAID').width;
-    ctx.fillText('PAID', -wd / 2, 9);
+    const wd = ctx.measureText(stamp).width;
+    ctx.fillText(stamp, -wd / 2, 9);
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.roundRect(-wd / 2 - 10, -17, wd + 20, 34, 6);
