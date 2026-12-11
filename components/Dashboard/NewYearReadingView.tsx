@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Check, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Loader2 } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import Card from './ui/Card';
 import Button from './ui/Button';
@@ -46,7 +46,13 @@ const kept = (): Kept => {
     } catch { return { name: '', points: EMPTY8(), texts: EMPTY8() }; }
 };
 
+// the same inputs, labels and card titles as Quotes & invoices
 const INPUT = 'w-full rounded-lg border border-adm-line-2 bg-white/60 px-3 py-2 text-[15px] leading-relaxed text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none';
+const LABEL = 'block text-[13.5px] font-semibold text-text-light';
+const H2 = 'font-[Alegreya,serif] text-[22px] font-bold text-lilac';
+const SMALL = 'text-[13px] text-text-subtle';
+// the preview page, its Download button and note share one width: as big as fits beside the parts
+const PREVIEW_W = 'w-[min(100%,440px,calc((100vh-16rem)*0.5625))] min-w-[260px]';
 const words = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 
 // what the button says while the paragraphs are being written (about 20-30 s), one after another
@@ -169,15 +175,15 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
         if (fileRef.current) fileRef.current.value = '';
     };
 
-    const writeHint = writing ? 'Writing all 8 paragraphs, about 20 seconds…'
+    const writeHint = writing ? `${Math.floor(writingFor)} s, about 25 in all`
         : pointsDone < 8 ? `${pointsDone} of 8 filled in`
-        : written ? 'Your edits below are kept unless you write again.' : 'All 8 filled in. Ready to write.';
+        : written ? 'Your edits are kept unless you write again.' : 'All 8 filled in.';
 
     return (
         <div className="pt-20 lg:pt-8 p-4 md:px-8 pb-16">
             {/* stays at the top while scrolling the parts (below the phone's top bar) */}
-            <div ref={headRef} className={`sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-bg-deep transition-shadow ${stuck ? 'shadow-[0_8px_16px_-14px_rgba(37,27,58,0.35)] border-b border-adm-line-2' : 'border-b border-transparent'}`}>
-                <PageHeader title="New Year reading" note="Type the client’s name and your points for each part. Tip: paste your whole message (Name, then 1 to 8) into any box and it fills them all.">
+            <div ref={headRef} className={`sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-bg-deep border-b ${stuck ? 'border-adm-line-2' : 'border-transparent'}`}>
+                <PageHeader title="New Year reading" note="Type the client’s name and your points for each part, then Write it out. The pages show on the right; Download PDF binds them. Nothing is saved on the server.">
                     <Button variant="ghost" onClick={startOver}>Start a new reading</Button>
                 </PageHeader>
             </div>
@@ -187,47 +193,42 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                     <Card className="p-5">
                         <div className="flex flex-col sm:flex-row gap-5">
                             <div className="flex-1 min-w-0">
-                                <label htmlFor="nyr-name" className="block text-[15px] font-semibold text-text-light">Client’s name</label>
+                                <label htmlFor="nyr-name" className={LABEL}>Client’s name</label>
                                 <input id="nyr-name" value={name} onChange={(e) => setName(e.target.value)} onPaste={onPaste} onFocus={() => setPage(0)}
-                                    placeholder="As it should show on the cover" className={`${INPUT} mt-2 text-[18px] font-semibold`} />
+                                    placeholder="As it should show on the cover" className={`${INPUT} mt-1.5`} />
                             </div>
                             {/* the cards photo, for the last page, chosen at the start with the name */}
-                            <div className="sm:w-[220px] flex-none">
-                                <span className="block text-[15px] font-semibold text-text-light">Cards photo</span>
+                            <div className="sm:w-[200px] flex-none">
+                                <span className={LABEL}>Cards photo</span>
                                 <button type="button" onClick={() => { fileRef.current?.click(); setPage(5); }}
-                                    className="mt-2 w-full flex items-center gap-3 rounded-xl border border-dashed border-adm-line-3 px-3 py-2 text-left hover:border-lilac hover:bg-lilac/[0.04] transition-colors">
+                                    className="mt-1.5 w-full flex items-center gap-2.5 rounded-lg border border-adm-line-2 bg-white/60 px-2 py-1 text-left hover:border-lilac transition-colors">
                                     {photo
-                                        ? <img src={photo.src} alt="Cards photo" className="h-10 w-10 rounded-md object-cover" />
-                                        : <span className="h-10 w-10 rounded-md bg-adm-hover flex items-center justify-center text-text-subtle"><ImagePlus size={18} /></span>}
+                                        ? <img src={photo.src} alt="Cards photo" className="h-9 w-9 rounded-md object-cover" />
+                                        : <span className="h-9 w-9 rounded-md bg-adm-hover flex items-center justify-center text-text-subtle"><ImagePlus size={17} /></span>}
                                     <span className="text-[14px] font-semibold text-lilac">{photo ? 'Change photo' : 'Add photo'}</span>
                                 </button>
                                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
                             </div>
                         </div>
-                        <p className="mt-3 text-[13px] text-text-subtle">Tip: paste your whole message (Name, then 1 to 8) into any box and every box fills in.</p>
+                        <p className={`mt-3 ${SMALL}`}>Tip: paste your whole message (Name, then 1 to 8) into any box and every box fills in.</p>
                     </Card>
 
                     {GROUPS.map((g, gi) => (
                         <Card key={g.title} className="p-5">
                             <div className="flex items-baseline justify-between gap-3">
-                                <h2 className="font-[Alegreya,serif] text-[22px] font-bold text-lilac">{g.title}</h2>
-                                <span className="text-[12.5px] text-text-subtle">Page {gi + 2}</span>
+                                <h2 className={H2}>{g.title}</h2>
+                                <span className={SMALL}>Page {gi + 2}</span>
                             </div>
-                            <div className="mt-2 divide-y divide-adm-line-2">
+                            <div className="mt-1 divide-y divide-adm-line-2">
                                 {g.parts.map((part, pi) => {
                                     const i = gi * 2 + pi;
                                     return (
-                                        <div key={i} className="py-4 first:pt-2 last:pb-0" onFocus={() => setPage(gi + 1)}>
-                                            <div className="flex items-center gap-2">
-                                                {points[i].trim()
-                                                    ? <Check size={15} className="text-lilac shrink-0" aria-hidden />
-                                                    : <span className="h-[15px] w-[15px] shrink-0 rounded-full border border-adm-line-3" aria-hidden />}
-                                                <label htmlFor={`nyr-p${i}`} className="text-[15px] font-semibold text-text-light">{part.label}</label>
-                                            </div>
+                                        <div key={i} className="py-4 last:pb-0" onFocus={() => setPage(gi + 1)}>
+                                            <label htmlFor={`nyr-p${i}`} className={LABEL}>{part.label}</label>
                                             <textarea id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} onPaste={onPaste}
-                                                rows={2} placeholder={part.hint} className={`${INPUT} mt-2 resize-y`} />
+                                                rows={2} placeholder={part.hint} className={`${INPUT} mt-1.5 resize-y`} />
                                             {writing && (
-                                                <div className="mt-3 space-y-2 rounded-xl bg-lilac/[0.05] p-3" aria-hidden>
+                                                <div className="mt-3 space-y-2 py-1" aria-hidden>
                                                     <div className="h-2.5 w-[92%] rounded-full bg-lilac/20 animate-pulse" />
                                                     <div className="h-2.5 w-[85%] rounded-full bg-lilac/20 animate-pulse [animation-delay:150ms]" />
                                                     <div className="h-2.5 w-[60%] rounded-full bg-lilac/20 animate-pulse [animation-delay:300ms]" />
@@ -235,13 +236,13 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                                             )}
                                             {written && !writing && (
                                                 <div className="mt-3">
-                                                    <div className="flex items-center justify-between text-[12.5px] text-text-subtle">
-                                                        <label htmlFor={`nyr-t${i}`}>Written paragraph</label>
+                                                    <div className={`flex items-center justify-between ${SMALL}`}>
+                                                        <label htmlFor={`nyr-t${i}`} className="font-semibold">Written paragraph</label>
                                                         <span className={words(texts[i]) > 100 ? 'text-[#A8452F]' : ''}>{texts[i].trim() ? `${words(texts[i])} words` : 'Empty'}</span>
                                                     </div>
                                                     <textarea id={`nyr-t${i}`} value={texts[i]} onChange={(e) => setAt(setTexts, i, e.target.value)}
                                                         rows={5} placeholder="Write this paragraph here."
-                                                        className={`${INPUT} mt-1 resize-y bg-lilac/[0.04] ${texts[i].trim() ? '' : 'border-[#A8452F]/50'}`} />
+                                                        className={`${INPUT} mt-1.5 resize-y bg-lilac/[0.04] ${texts[i].trim() ? '' : 'border-[#A8452F]/50'}`} />
                                                 </div>
                                             )}
                                         </div>
@@ -251,30 +252,29 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                         </Card>
                     ))}
 
-                    {/* stays at the bottom while scrolling the parts (above the phone's tab bar) */}
-                    <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 z-10 -mx-2 px-2 py-3 bg-bg-deep border-t border-adm-line-2 shadow-[0_-8px_16px_-14px_rgba(37,27,58,0.35)] flex flex-wrap items-center gap-4">
-                        <Button onClick={write} disabled={!canWrite} aria-busy={writing}
-                            className={`relative overflow-hidden px-6 py-3 text-[15px] ${writing ? 'min-w-[260px] !opacity-100 !cursor-wait' : ''}`}>
+                    {/* stays at the bottom while scrolling the parts (above the phone's tab bar): the status on the
+                        left, the page's one main button on the right */}
+                    <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 z-10 py-3 bg-bg-deep border-t border-adm-line-2 flex items-center justify-between gap-4">
+                        <div className="min-w-0 flex-1">
+                            <p className={SMALL} aria-live="polite">{writeHint}</p>
                             {writing && (
-                                <span aria-hidden className="absolute inset-y-0 left-0 bg-white/15 transition-[width] duration-300 ease-out" style={{ width: `${writingPct}%` }} />
+                                <div className="mt-1.5 h-1 w-full max-w-[220px] rounded-full bg-lilac/15 overflow-hidden" aria-hidden>
+                                    <div className="h-full bg-lilac transition-[width] duration-300 ease-out" style={{ width: `${writingPct}%` }} />
+                                </div>
                             )}
-                            <span className="relative flex items-center gap-2">
-                                {writing ? <Loader2 size={17} className="animate-spin" /> : <Sparkles size={17} />}
-                                <span aria-live="polite">{writing ? writingStep : written ? 'Write all 8 again' : 'Write it out'}</span>
-                            </span>
-                        </Button>
-                        <span className="text-[14px] text-text-subtle">{writing ? `${Math.floor(writingFor)} s · usually 20 to 30 seconds` : writeHint}</span>
-                        {!written && !writing && (
-                            <button type="button" onClick={() => setManual(true)} className="text-[14px] text-lilac hover:underline">
-                                or write them yourself
-                            </button>
-                        )}
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                            {!written && !writing && <Button variant="ghost" className="!px-2 sm:!px-4" onClick={() => setManual(true)}>Write myself</Button>}
+                            <Button onClick={write} disabled={!canWrite} aria-busy={writing} className={writing ? '!opacity-100 !cursor-wait' : ''}>
+                                {writing ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                                {writing ? writingStep : written ? 'Write all 8 again' : 'Write it out'}
+                            </Button>
+                        </div>
                     </div>
                 </div>
 
-                <div className="w-full xl:w-[480px] flex-none xl:sticky xl:top-24">
-                    <Card className="p-5 flex flex-col items-center gap-3">
-                        <div className="relative w-[min(100%,440px,calc((100vh-17.5rem)*0.5625))] min-w-[260px] aspect-[9/16] rounded overflow-hidden bg-adm-hover shadow-[0_10px_30px_rgba(37,27,58,0.22)]">
+                <div className="w-full xl:w-[440px] flex-none xl:sticky xl:top-28 flex flex-col items-center gap-3">
+                        <div className={`relative ${PREVIEW_W} aspect-[9/16] rounded overflow-hidden bg-adm-hover shadow-[0_10px_30px_rgba(37,27,58,0.22)]`}>
                             {/* the page itself goes in here (a canvas, put in by hand) */}
                             <div ref={previewRef} role="img" aria-label={`Preview, page ${page + 1} of 6`} className="absolute inset-0" />
                             {!pages.length && <span className="absolute inset-0 flex items-center justify-center px-8 text-center text-[14px] text-text-subtle">Type the name to see the pages here.</span>}
@@ -287,15 +287,14 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                                 className="p-2 rounded-lg hover:bg-adm-hover disabled:opacity-30"><ChevronRight size={18} /></button>
                         </div>
 
-                        <Button onClick={download} disabled={!canDownload} className="w-full py-3 text-[15px]">
-                            <Download size={17} />{busy ? 'Making the PDF…' : 'Download PDF'}
+                        <Button onClick={download} disabled={!canDownload} className={PREVIEW_W}>
+                            <Download size={16} />{busy ? 'Making the PDF…' : 'Download PDF'}
                         </Button>
-                        <p className="text-[13px] text-text-subtle text-center">
+                        <p className={`${SMALL} text-center ${PREVIEW_W}`}>
                             {!name.trim() ? 'Add the client’s name first.'
                                 : textsDone < 8 ? `${textsDone} of 8 paragraphs written.`
                                 : photo ? 'Ready.' : 'Ready. No cards photo yet, so the last page will be without it.'}
                         </p>
-                    </Card>
                 </div>
             </div>
         </div>
