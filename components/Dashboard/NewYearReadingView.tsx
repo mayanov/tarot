@@ -66,6 +66,18 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
     const [manual, setManual] = useState(false);
     const previewRef = useRef<HTMLDivElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
+    const headRef = useRef<HTMLDivElement>(null);
+    const [stuck, setStuck] = useState(false); // the title bar has scrolled up to the top: show its hairline
+
+    // the admin scrolls inside <main>, not the window
+    useEffect(() => {
+        const box = headRef.current?.closest('main');
+        if (!box) return;
+        const on = () => setStuck(box.scrollTop > 8);
+        on();
+        box.addEventListener('scroll', on, { passive: true });
+        return () => box.removeEventListener('scroll', on);
+    }, []);
 
     useEffect(() => { localStorage.setItem(KEEP, JSON.stringify({ name, points, texts })); }, [name, points, texts]);
 
@@ -163,11 +175,14 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
 
     return (
         <div className="pt-20 lg:pt-8 p-4 md:px-8 pb-16">
-            <PageHeader title="New Year reading" note="Type the client’s name and your points for each part. Tip: paste your whole message (Name, then 1 to 8) into any box and it fills them all.">
-                <Button variant="ghost" onClick={startOver}>Start a new reading</Button>
-            </PageHeader>
+            {/* stays at the top while scrolling the parts (below the phone's top bar) */}
+            <div ref={headRef} className={`sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-bg-deep transition-shadow ${stuck ? 'shadow-[0_8px_16px_-14px_rgba(37,27,58,0.35)] border-b border-adm-line-2' : 'border-b border-transparent'}`}>
+                <PageHeader title="New Year reading" note="Type the client’s name and your points for each part. Tip: paste your whole message (Name, then 1 to 8) into any box and it fills them all.">
+                    <Button variant="ghost" onClick={startOver}>Start a new reading</Button>
+                </PageHeader>
+            </div>
 
-            <div className="mt-6 flex flex-col xl:flex-row gap-8 items-start">
+            <div className="mt-3 flex flex-col xl:flex-row gap-8 items-start">
                 <div className="flex-1 min-w-0 w-full space-y-5">
                     <Card className="p-5">
                         <div className="flex flex-col sm:flex-row gap-5">
@@ -236,7 +251,8 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                         </Card>
                     ))}
 
-                    <div className="flex flex-wrap items-center gap-4">
+                    {/* stays at the bottom while scrolling the parts (above the phone's tab bar) */}
+                    <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 z-10 -mx-2 px-2 py-3 bg-bg-deep border-t border-adm-line-2 shadow-[0_-8px_16px_-14px_rgba(37,27,58,0.35)] flex flex-wrap items-center gap-4">
                         <Button onClick={write} disabled={!canWrite} aria-busy={writing}
                             className={`relative overflow-hidden px-6 py-3 text-[15px] ${writing ? 'min-w-[260px] !opacity-100 !cursor-wait' : ''}`}>
                             {writing && (
@@ -256,9 +272,9 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                     </div>
                 </div>
 
-                <div className="w-full xl:w-[480px] flex-none xl:sticky xl:top-6">
+                <div className="w-full xl:w-[480px] flex-none xl:sticky xl:top-24">
                     <Card className="p-5 flex flex-col items-center gap-3">
-                        <div className="relative w-[min(100%,440px,calc((100vh-13rem)*0.5625))] min-w-[260px] aspect-[9/16] rounded overflow-hidden bg-adm-hover shadow-[0_10px_30px_rgba(37,27,58,0.22)]">
+                        <div className="relative w-[min(100%,440px,calc((100vh-17.5rem)*0.5625))] min-w-[260px] aspect-[9/16] rounded overflow-hidden bg-adm-hover shadow-[0_10px_30px_rgba(37,27,58,0.22)]">
                             {/* the page itself goes in here (a canvas, put in by hand) */}
                             <div ref={previewRef} role="img" aria-label={`Preview, page ${page + 1} of 6`} className="absolute inset-0" />
                             {!pages.length && <span className="absolute inset-0 flex items-center justify-center px-8 text-center text-[14px] text-text-subtle">Type the name to see the pages here.</span>}
