@@ -6,6 +6,8 @@
 // The bank details are fixed (server/paperStore.js) and can’t be changed on the page.
 
 import { makePdf } from './newYearReading';
+import type { Booking } from '../../../services/booking';
+import { amountForBooking, nameOf, serviceLabel, serviceTitle } from './format';
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || '';
 
@@ -122,8 +124,72 @@ const call = async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     return body as T;
 };
 export const loadPapers = () => call<{ papers: Paper[]; bank: Bank | null }>('');
-export const savePaper = (p: Paper) => call<{ paper: Paper }>('', { method: 'POST', body: JSON.stringify(p) }).then((r) => r.paper);
-export const removePaper = (id: string) => call<{ ok: true }>(`/${encodeURIComponent(id)}`, { method: 'DELETE' });
+// one copy for the whole admin (the list, and the papers on a booking's details), kept a
+// minute so opening popups doesn't read the database each time; a save or a remove forgets it
+let shared: { at: number; job: Promise<{ papers: Paper[]; bank: Bank | null }> } | null = null;
+export const loadPapersShared = (maxAgeMs = 60_000) => {
+    if (!shared || Date.now() - shared.at > maxAgeMs) {
+        const job = loadPapers();
+        shared = { at: Date.now(), job };
+        job.catch(() => { if (shared?.job === job) shared = null; });
+    }
+    return shared.job;
+};
+export const forgetPapers = () => { shared = null; };
+export const savePaper = (p: Paper) => call<{ paper: Paper }>('', { method: 'POST', body: JSON.stringify(p) }).then((r) => { forgetPapers(); return r.paper; });
+export const removePaper = (id: string) => call<{ ok: true }>(`/${encodeURIComponent(id)}`, { method: 'DELETE' }).then((r) => { forgetPapers(); return r; });
+
+// ---- papers from a booking, and the next paper from one ------------------------------
+
+const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+
+/** a booking, as a paper: who, when, the service and its price, what's been paid */
+export function fromBooking(b: Booking, type: PaperType): Paper {
+    const a = amountForBooking(b);
+    const day = b.eventDate || b.date || '';
+    let time = '';
+    if (b.time) {
+        const [h, m] = b.time.split(':').map(Number);
+        time = `${b.time} - ${hhmm(h * 60 + m + (b.durationMin > 0 ? b.durationMin : 30))}`;
+    }
+    const service = (SERVICES.some((s) => s.id === b.serviceId) ? b.serviceId : 'event') as PaperService;
+    const total = a?.amount || 0;
+    const paid = b.paymentStatus === 'paid' ? total : b.deposit?.amount || 0;
+    return {
+        ...blankPaper(type), service, currency: a?.currency === 'USD' ? 'USD' : 'IDR',
+        client: { name: nameOf(b, ''), contact: (b.contact || '').replace(/^WA:\s*/i, ''), event: b.serviceId === 'event' ? (b.serviceName || '').replace(/^Event\s*(·\s*)?/i, '') || 'Event' : serviceTitle(b) },
+        sessionDay: day, sessionTime: time,
+        items: [{ service: serviceLabel(b), qty: '1', price: total }],
+        paid: type === 'invoice' ? paid : 0, bookingId: b.id,
+    };
+}
+
+/** a quotation's invoice, or an invoice's receipt (for the next payment): the same client, session and services */
+export function nextFrom(x: Paper, all: Paper[]): Paper {
+    const { id: _i, no: _n, createdAt: _c, updatedAt: _u, ...rest } = x;
+    const base = { ...rest, issued: todayJkt(), fromId: x.id, payBy: '' };
+    if (x.type === 'quotation') return { ...base, type: 'invoice', paid: 0 };
+    const before = coveredOf(x, all);
+    return { ...base, type: 'receipt', paidBefore: before, paid: Math.max(0, totalOf(x) - before) || totalOf(x), paidOn: todayJkt(), method: '' };
+}
+/** the papers that belong to a booking: made from it, and the ones made from those */
+export function papersOfBooking(bookingId: string, all: Paper[]): Paper[] {
+    const ids = new Set(all.filter((x) => x.bookingId === bookingId).map((x) => x.id));
+    for (let grew = true; grew;) {
+        grew = false;
+        for (const x of all) if (x.fromId && ids.has(x.fromId) && !ids.has(x.id)) { ids.add(x.id); grew = true; }
+    }
+    return all.filter((x) => ids.has(x.id));
+}
+/** where a paper stands, for the Paid / DP paid / Not paid pill (a quotation: none) */
+export function paperState(x: Paper, all: Paper[]): 'none' | 'paid' | 'dp' | 'unpaid' {
+    if (x.type === 'quotation') return 'none';
+    if (x.type === 'invoice') {
+        const got = coveredOf(x, all), total = totalOf(x);
+        return total > 0 && got >= total ? 'paid' : got > 0 ? 'dp' : 'unpaid';
+    }
+    return owedOf(x) === 0 ? 'paid' : 'dp';
+}
 
 // ---- drawing ---------------------------------------------------------------------------
 

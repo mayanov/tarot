@@ -18,7 +18,7 @@ import BackupView from './BackupView';
 import NewYearReadingView from './NewYearReadingView';
 import PapersView from './PapersView';
 import { backupStatus, backupDue, daysSince, download, BACKUP_DONE, type LastBackup } from '../../services/backup';
-import { OPEN_CUSTOMER } from './lib/nav';
+import { OPEN_CUSTOMER, OPEN_PAPER } from './lib/nav';
 import NotificationsView from './NotificationsView';
 import Dialog, { FIELD, FIELD_LABEL } from './ui/Dialog';
 import { notesFrom, lastSeen, markSeen, readingTodo } from './lib/notifications';
@@ -118,6 +118,12 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
         const go = () => { setActiveView('customers'); setNotesOpen(false); };
         window.addEventListener(OPEN_CUSTOMER, go);
         return () => window.removeEventListener(OPEN_CUSTOMER, go);
+    }, []);
+    // a booking's details ask for a quotation, invoice or receipt: go to Quotes & invoices (it opens it)
+    useEffect(() => {
+        const go = () => { setActiveView('papers'); setNotesOpen(false); };
+        window.addEventListener(OPEN_PAPER, go);
+        return () => window.removeEventListener(OPEN_PAPER, go);
     }, []);
 
     // Notifications: worked out from the bookings, which are fetched now, every minute

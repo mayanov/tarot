@@ -18,6 +18,7 @@ import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVIC
 import { StatusSelect, PaymentPill } from './lib/status';
 import { sameCustomer, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf } from './lib/nav';
+import BookingPapers from './BookingPapers';
 import { replyLink } from './lib/reply';
 import { colorFor } from './lib/serviceColor';
 import { bookingRules } from './lib/orderRules';
@@ -2098,6 +2099,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     </Section>
                                 );
                             })()}
+
+                            {/* an event's quotation, invoice and receipts: open, download, or make the next one */}
+                            {isEv && <BookingPapers b={b} onLeave={() => { setSelectedId(null); onCustomer?.(); }} />}
 
                             {/* the money, and (once paid) the message that confirms it */}
                             {!isEv && <Section title="Payment">

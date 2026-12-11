@@ -8,12 +8,13 @@ import InlineLoader from './ui/InlineLoader';
 import { CONTROL, SearchInput, Select } from './ui/Field';
 import { FilterBar, ViewTabs } from './ui/Filters';
 import { PaymentPill } from './lib/status';
+import { takePendingPaper } from './lib/nav';
 import Segmented from './ui/Segmented';
 import { getAllBookings, type Booking } from '../../services/booking';
-import { amountForBooking, matchesSearch, nameOf, serviceLabel, serviceTitle, fmtDate } from './lib/format';
+import { matchesSearch, nameOf, serviceLabel, fmtDate } from './lib/format';
 import {
     type Paper, type Bank, type PaperType, type PaperService, SERVICES, TYPE_WORD, TYPE_COLOR, blankPaper, numberFor, totalOf, owedOf,
-    receivedOf, receiptsOf, coveredOf, receiptKind, lineTotal, money, longDay, todayJkt, loadPapers, savePaper, removePaper, drawPaper, paperPdf, fileName,
+    receivedOf, receiptsOf, coveredOf, receiptKind, lineTotal, money, longDay, todayJkt, loadPapersShared, savePaper, fromBooking, nextFrom, paperState, removePaper, drawPaper, paperPdf, fileName,
 } from './lib/papers';
 
 // Quotes & invoices (Money): the page opens on the list of papers made (quotations, invoices,
@@ -37,28 +38,6 @@ const digits = (s: string) => Number(s.replace(/[^\d]/g, '')) || 0;
 const plain = (n: number) => (n ? new Intl.NumberFormat('id-ID').format(n) : '');
 const amountIn = (v: string, c: Paper['currency']) => (c === 'IDR' ? digits(v) : Number(v.replace(/[^\d.]/g, '')) || 0);
 const shownAmount = (n: number, c: Paper['currency']) => (c === 'IDR' ? plain(n) : n ? String(n) : '');
-const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-
-/** a booking, as a paper: who, when, the service and its price, what's been paid */
-function fromBooking(b: Booking, type: PaperType): Paper {
-    const a = amountForBooking(b);
-    const day = b.eventDate || b.date || '';
-    let time = '';
-    if (b.time) {
-        const [h, m] = b.time.split(':').map(Number);
-        time = `${b.time} - ${hhmm(h * 60 + m + (b.durationMin > 0 ? b.durationMin : 30))}`;
-    }
-    const service = (SERVICES.some((s) => s.id === b.serviceId) ? b.serviceId : 'event') as PaperService;
-    const total = a?.amount || 0;
-    const paid = b.paymentStatus === 'paid' ? total : b.deposit?.amount || 0;
-    return {
-        ...blankPaper(type), service, currency: a?.currency === 'USD' ? 'USD' : 'IDR',
-        client: { name: nameOf(b, ''), contact: (b.contact || '').replace(/^WA:\s*/i, ''), event: b.serviceId === 'event' ? (b.serviceName || '').replace(/^Event\s*(·\s*)?/i, '') || 'Event' : serviceTitle(b) },
-        sessionDay: day, sessionTime: time,
-        items: [{ service: serviceLabel(b), qty: '1', price: total }],
-        paid: type === 'invoice' ? paid : 0, bookingId: b.id,
-    };
-}
 
 type Filter = 'all' | PaperType;
 const hasContent = (p: Paper) => !!(p.client.name.trim() || p.items.some((it) => it.service.trim() || it.price));
@@ -79,7 +58,10 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     const previewRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        loadPapers().then((r) => { setPapers(r.papers); setBank(r.bank); })
+        // a paper asked for from a booking's details opens straight away
+        const asked = takePendingPaper();
+        if (asked) { setP(asked); setEditing(true); }
+        loadPapersShared().then((r) => { setPapers(r.papers); setBank(r.bank); })
             .catch((e) => showToast(e.message, 'error'))
             .finally(() => setLoaded(true));
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -155,15 +137,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     const back = () => { setEditing(false); setP((x) => (x.id ? kept() : x)); toTop(); };
     /** a quotation's invoice, or an invoice's receipt: the same client, session and services */
     const makeFrom = (x: Paper) => {
-        const { id: _i, no: _n, createdAt: _c, updatedAt: _u, ...rest } = x;
-        const base = { ...rest, issued: todayJkt(), fromId: x.id, payBy: '' };
-        setP(x.type === 'quotation'
-            ? { ...base, type: 'invoice', paid: 0 }
-            : (() => {
-                // a receipt for the next payment: what's been paid so far (DP and earlier receipts) and what's left
-                const before = coveredOf(x, papers);
-                return { ...base, type: 'receipt' as const, paidBefore: before, paid: Math.max(0, totalOf(x) - before) || totalOf(x), paidOn: todayJkt(), method: '' };
-            })());
+        setP(nextFrom(x, papers));
         setEditing(true); toTop();
     };
     const remove = async (x: Paper) => {
@@ -182,12 +156,8 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     const COLS = 'sm:grid-cols-[5.5rem_minmax(0,1.4fr)_minmax(0,1fr)_8rem_8.5rem_9rem]';
     /** where a paper stands: a quotation nothing; an invoice paid, DP paid or not paid; a receipt paid or DP */
     const statusOf = (x: Paper) => {
-        if (x.type === 'quotation') return <span className="px-2 text-[14px] text-text-subtle">—</span>;
-        if (x.type === 'invoice') {
-            const got = coveredOf(x, papers);
-            return <PaymentPill paid={got >= totalOf(x) && totalOf(x) > 0} dp={got > 0} />;
-        }
-        return <PaymentPill paid={owedOf(x) === 0} dp />;
+        const st = paperState(x, papers);
+        return st === 'none' ? <span className="px-2 text-[14px] text-text-subtle">—</span> : <PaymentPill paid={st === 'paid'} dp={st === 'dp'} />;
     };
     if (!editing) return (
         <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
