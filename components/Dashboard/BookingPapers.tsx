@@ -29,7 +29,7 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
 
     const go = (p: Paper) => { onLeave(); openPaper(p); };
     const download = async (x: Paper) => {
-        const url = URL.createObjectURL(await paperPdf(x, x.no!, bank));
+        const url = URL.createObjectURL(await paperPdf(x, x.no!, bank, all || []));
         const a = Object.assign(document.createElement('a'), { href: url, download: fileName(x, x.no!) });
         document.body.appendChild(a); a.click(); a.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 10_000);

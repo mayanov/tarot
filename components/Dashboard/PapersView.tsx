@@ -78,14 +78,14 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
         if (!editing) return;
         let off = false;
         const id = window.setTimeout(() => {
-            drawPaper(p, no, bank).then((c) => {
+            drawPaper(p, no, bank, papers).then((c) => {
                 if (off || !previewRef.current) return;
                 c.className = 'w-full h-auto block';
                 previewRef.current.replaceChildren(c);
             }).catch(() => { /* tries again on the next change */ });
         }, 300);
         return () => { off = true; window.clearTimeout(id); };
-    }, [p, no, bank, editing]);
+    }, [p, no, bank, editing, papers]);
 
     // the bookings, only once the search is used (the admin's own copy: no extra reads)
     const openFind = () => {
@@ -110,7 +110,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     const toTop = () => window.scrollTo({ top: 0 });
 
     const saveFile = async (x: Paper) => {
-        const url = URL.createObjectURL(await paperPdf(x, x.no!, bank));
+        const url = URL.createObjectURL(await paperPdf(x, x.no!, bank, papers));
         const a = Object.assign(document.createElement('a'), { href: url, download: fileName(x, x.no!) });
         document.body.appendChild(a); a.click(); a.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 10_000);

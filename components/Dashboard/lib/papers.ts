@@ -258,7 +258,7 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, base: num
 }
 
 /** the page, drawn (1654 x 2339 px) */
-export async function drawPaper(p: Paper, no: string, bank: Bank | null): Promise<HTMLCanvasElement> {
+export async function drawPaper(p: Paper, no: string, bank: Bank | null, all: Paper[] = []): Promise<HTMLCanvasElement> {
     const bg = await load();
     const c = document.createElement('canvas');
     c.width = Math.round(PT_W * K); c.height = Math.round(PT_H * K);
@@ -274,6 +274,13 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null): Promis
     const top = ctx.measureText('Quotation').actualBoundingBoxAscent;
     ctx.fillStyle = TITLE;
     ctx.fillText(TYPE_WORD[p.type], 50.4, 128.9 + top);
+    // a receipt says what it's for beside it, smaller: Receipt · Down payment / Final payment
+    const kind = p.type === 'receipt' && receiptKind(p) !== 'Paid in full' ? receiptKind(p) : '';
+    if (kind) {
+        const x0 = 50.4 + ctx.measureText(TYPE_WORD[p.type]).width;
+        ctx.font = `italic 400 ${size * 0.48}px "${ALEGREYA}"`;
+        ctx.fillText(`  \u00b7  ${kind}`, x0, 128.9 + top);
+    }
     label(ctx, `${TYPE_WORD[p.type].toUpperCase()} NO.`, 51.1, 200.3);
 
     const f = (k: string, text: string) => { const b = BOX[k]; field(ctx, text, b[0], b[2], b[1], b[3]); };
@@ -295,7 +302,7 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null): Promis
     const t = BOX.total;
     field(ctx, money(p.type === 'receipt' ? receivedOf(p) : totalOf(p), p.currency), t[0], t[2], t[1], t[3], 'right', 18, true);
 
-    if (p.type === 'receipt') { drawReceipt(ctx, bg, p); return c; }
+    if (p.type === 'receipt') { drawReceipt(ctx, bg, p, all); return c; }
 
     // pay to: the bank (fixed, from the server)
     if (bank?.account) {
@@ -320,14 +327,16 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null): Promis
             ctx.fillText(`Still to pay   ${money(owedOf(p), p.currency)}`, 542, 707);
         }
         ctx.textAlign = 'left';
-        // the terms, under the bank lines: a 50% DP holds the date, the rest before the event
+    }
+    // the terms (a quotation and an invoice), under the bank lines: a 50% DP holds the date, the rest before the event
+    {
         const lines = [
             `DP 50% (${money(totalOf(p) / 2, p.currency)}) locks your date.`,
             'Full payment is due before the event starts.',
-            p.payBy ? `Please pay by ${longDay(p.payBy)}.` : '',
+            p.type === 'invoice' && p.payBy ? `Please pay by ${longDay(p.payBy)}.` : '',
         ].filter(Boolean);
+        ctx.textAlign = 'left';
         ctx.fillStyle = SOFT;
-        ctx.font = `400 9px "${SWITZER}"`;
         ctx.font = `400 8.5px "${SWITZER}"`;
         lines.forEach((t, i) => ctx.fillText(t, 51.5, (bank?.account ? 693.5 : 667) + i * 10.3));
     }
@@ -335,7 +344,7 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null): Promis
 }
 
 /** a receipt's payment part: "Received with thanks", when and how, what the order came to, and a soft PAID */
-function drawReceipt(ctx: CanvasRenderingContext2D, bg: HTMLImageElement, p: Paper) {
+function drawReceipt(ctx: CanvasRenderingContext2D, bg: HTMLImageElement, p: Paper, all: Paper[]) {
     // the template's "PAY TO" label, covered with a clean bit of paper from the same row
     const [sx, sy, w, h] = [150, 630, 60, 20];
     ctx.drawImage(bg, sx * K, sy * K, w * K, h * K, 46, sy, w, h);
@@ -346,13 +355,25 @@ function drawReceipt(ctx: CanvasRenderingContext2D, bg: HTMLImageElement, p: Pap
     ctx.fillStyle = SOFT;
     ctx.font = `400 9px "${SWITZER}"`;
     ctx.fillText([receiptKind(p), p.paidOn ? `paid on ${longDay(p.paidOn)}` : '', (p.method || '').trim()].filter(Boolean).join(' \u00b7 '), 51.5, 681.5);
+    const left = owedOf(p);
+    // a DP (or part) receipt: the rest is still to come before the event
+    if (left > 0) {
+        ctx.font = `400 8.5px "${SWITZER}"`;
+        ctx.fillText('Full payment is due before the event starts.', 51.5, 693.5);
+    }
+    // the receipts this one follows (the same invoice's, made before it)
+    const earlier = all
+        .filter((x) => x.type === 'receipt' && x.id !== p.id && p.fromId && x.fromId === p.fromId && x.no
+            && (!p.createdAt || (x.createdAt || '') < p.createdAt))
+        .sort((x, y) => (x.createdAt || '').localeCompare(y.createdAt || ''))
+        .map((x) => x.no);
+    const ref = earlier.length ? ` (receipt${earlier.length > 1 ? 's' : ''} ${earlier.join(', ')})` : '';
 
     ctx.textAlign = 'right';
     ctx.fillStyle = SOFT;
     ctx.font = `400 9px "${SWITZER}"`;
     ctx.fillText(`Order total   ${money(totalOf(p), p.currency)}`, 542, 693);
-    if (p.paidBefore) ctx.fillText(`Paid before   ${money(p.paidBefore, p.currency)}`, 542, 705);
-    const left = owedOf(p);
+    if (p.paidBefore) ctx.fillText(`Paid before   ${money(p.paidBefore, p.currency)}${ref}`, 542, 705);
     if (left > 0) {
         ctx.fillStyle = INK;
         ctx.font = `600 10.5px "${SWITZER}"`;
@@ -379,8 +400,8 @@ function drawReceipt(ctx: CanvasRenderingContext2D, bg: HTMLImageElement, p: Pap
 }
 
 /** the PDF (one A4 page) */
-export async function paperPdf(p: Paper, no: string, bank: Bank | null) {
-    return makePdf([await drawPaper(p, no, bank)], { w: PT_W, h: PT_H });
+export async function paperPdf(p: Paper, no: string, bank: Bank | null, all: Paper[] = []) {
+    return makePdf([await drawPaper(p, no, bank, all)], { w: PT_W, h: PT_H });
 }
 export const fileName = (p: Paper, no: string) =>
     `${TYPE_WORD[p.type]} ${no}${p.client.name ? ` ${p.client.name.replace(/[\\/:*?"<>|]/g, '')}` : ''}.pdf`;
