@@ -194,10 +194,15 @@ export function paperState(x: Paper, all: Paper[]): 'none' | 'paid' | 'dp' | 'un
 // ---- drawing ---------------------------------------------------------------------------
 
 const PT_W = 595.276, PT_H = 841.89, K = 200 / 72; // A4 in points, drawn at 200 dpi
+const NOTE_INK = 'rgba(34, 29, 60, 0.66)', NOTE1_BASE = 759.7;
 const INK = '#221D3C', TITLE = '#39234E', LABEL = '#85788F', SOFT = '#646074';
 const ALEGREYA = 'PP Alegreya', SWITZER = 'PP Switzer';
 
 let ready: Promise<HTMLImageElement> | null = null;
+let note1: HTMLImageElement | null = null;
+// the first gentle note's row in note1.jpg (pt), and what a quotation or an invoice says there instead
+const NOTE1: Box = [60, 748, 255, 17];
+const NOTE1_TERMS = 'A 50% DP locks your date, and full payment is due before the event. Payments are non-refundable.';
 function load() {
     if (!ready) {
         ready = (async () => {
@@ -208,12 +213,16 @@ function load() {
                 new FontFace(SWITZER, 'url(/fonts/switzer-600.woff2)', { weight: '600' }),
             ];
             await Promise.all(faces.map(async (f) => { await f.load(); document.fonts.add(f); }));
-            return new Promise<HTMLImageElement>((ok, fail) => {
+            const pic = (src: string) => new Promise<HTMLImageElement>((ok, fail) => {
                 const i = new Image();
                 i.onload = () => ok(i);
                 i.onerror = () => fail(new Error('Couldn’t load the paper picture.'));
-                i.src = '/papers/a4.jpg';
+                i.src = src;
             });
+            // note1.jpg: the first gentle note's row as clean paper (made from the template with that text taken off)
+            const [page, clean] = await Promise.all([pic('/papers/a4.jpg'), pic('/papers/note1.jpg')]);
+            note1 = clean;
+            return page;
         })();
         ready.catch(() => { ready = null; });
     }
@@ -328,17 +337,23 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null, all: Pa
         }
         ctx.textAlign = 'left';
     }
-    // the terms (a quotation and an invoice), under the bank lines: a 50% DP holds the date, the rest before the event
-    {
-        const lines = [
-            `DP 50% (${money(totalOf(p) / 2, p.currency)}) locks your date.`,
-            'Full payment is due before the event starts.',
-            p.type === 'invoice' && p.payBy ? `Please pay by ${longDay(p.payBy)}.` : '',
-        ].filter(Boolean);
+    if (p.type === 'invoice' && p.payBy) {
         ctx.textAlign = 'left';
         ctx.fillStyle = SOFT;
-        ctx.font = `400 8.5px "${SWITZER}"`;
-        lines.forEach((t, i) => ctx.fillText(t, 51.5, (bank?.account ? 693.5 : 667) + i * 10.3));
+        ctx.font = `400 9px "${SWITZER}"`;
+        ctx.fillText(`Please pay by ${longDay(p.payBy)}`, 51.5, bank?.account ? 695 : 667);
+    }
+    // the terms, in "A few gentle notes": the first note says how the DP and the rest work
+    if (note1) {
+        const [x, y, w, h] = NOTE1;
+        ctx.drawImage(note1, x, y, w, h);
+        ctx.textAlign = 'left';
+        ctx.fillStyle = NOTE_INK;
+        let size = 7.8;
+        ctx.font = `400 ${size}px "${SWITZER}"`;
+        const room = 405 - 63.8; // up to the signature
+        if (ctx.measureText(NOTE1_TERMS).width > room) { size *= room / ctx.measureText(NOTE1_TERMS).width; ctx.font = `400 ${size}px "${SWITZER}"`; }
+        ctx.fillText(NOTE1_TERMS, 63.8, NOTE1_BASE);
     }
     return c;
 }
@@ -357,10 +372,6 @@ function drawReceipt(ctx: CanvasRenderingContext2D, bg: HTMLImageElement, p: Pap
     ctx.fillText([receiptKind(p), p.paidOn ? `paid on ${longDay(p.paidOn)}` : '', (p.method || '').trim()].filter(Boolean).join(' \u00b7 '), 51.5, 681.5);
     const left = owedOf(p);
     // a DP (or part) receipt: the rest is still to come before the event
-    if (left > 0) {
-        ctx.font = `400 8.5px "${SWITZER}"`;
-        ctx.fillText('Full payment is due before the event starts.', 51.5, 693.5);
-    }
     // the receipts this one follows (the same invoice's, made before it)
     const earlier = all
         .filter((x) => x.type === 'receipt' && x.id !== p.id && p.fromId && x.fromId === p.fromId && x.no
