@@ -320,11 +320,16 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null): Promis
             ctx.fillText(`Still to pay   ${money(owedOf(p), p.currency)}`, 542, 707);
         }
         ctx.textAlign = 'left';
-        if (p.payBy) {
-            ctx.fillStyle = SOFT;
-            ctx.font = `400 9px "${SWITZER}"`;
-            ctx.fillText(`Please pay by ${longDay(p.payBy)}`, 51.5, bank?.account ? 695 : 667);
-        }
+        // the terms, under the bank lines: a 50% DP holds the date, the rest before the event
+        const lines = [
+            `DP 50% (${money(totalOf(p) / 2, p.currency)}) locks your date.`,
+            'Full payment is due before the event starts.',
+            p.payBy ? `Please pay by ${longDay(p.payBy)}.` : '',
+        ].filter(Boolean);
+        ctx.fillStyle = SOFT;
+        ctx.font = `400 9px "${SWITZER}"`;
+        ctx.font = `400 8.5px "${SWITZER}"`;
+        lines.forEach((t, i) => ctx.fillText(t, 51.5, (bank?.account ? 693.5 : 667) + i * 10.3));
     }
     return c;
 }
