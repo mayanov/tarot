@@ -205,7 +205,7 @@ let notesClean: HTMLImageElement | null = null;
 const NOTES_AT: Box = [47.88, 747.72, 267.12, 74.16];
 const NOTE_GAP = 13.5;
 const NOTES: string[][] = [
-    ['A 50% DP locks your date.'],
+    ['Your date is reserved once the 50% down payment is received.'],
     ['Full payment is due before the event.'],
     ['All payments are non-refundable.'],
     ['Everything you share during the reading stays between us.'],
