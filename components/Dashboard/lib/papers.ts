@@ -201,10 +201,11 @@ const ALEGREYA = 'PP Alegreya', SWITZER = 'PP Switzer';
 let ready: Promise<HTMLImageElement> | null = null;
 let notesClean: HTMLImageElement | null = null;
 // where notes-clean.jpg goes (pt), and the gentle notes a quotation or an invoice has: the first
-// says how the DP and the rest work (two lines), the others are the template's own
+// two say how the DP and the rest work, the others are the template's own
 const NOTES_AT: Box = [47.88, 747.72, 267.12, 74.16];
 const NOTES: string[][] = [
-    ['A 50% DP locks your date, and full payment is due', 'before the event. Payments are non-refundable.'],
+    ['A 50% DP locks your date. Payments are non-refundable.'],
+    ['Full payment is due before the event.'],
     ['Everything you share during the reading stays between us.'],
     ['Readings are for ages 18 and over.'],
     ['Tarot offers guidance, not certainty. The choices are always yours.'],
