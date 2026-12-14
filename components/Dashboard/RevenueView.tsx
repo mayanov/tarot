@@ -13,6 +13,7 @@ import StatStrip from './ui/StatStrip';
 import { ShareBar, ShareDonut } from './ui/ShareChart';
 import { Cur as Currency, paymentParts, fmtMoney, SERVICE_NAME } from './lib/format';
 import { groupBookings } from './lib/customers';
+import { openCustomerOf } from './lib/nav';
 
 type Gran = 'day' | 'week';
 // each service under its own name (the same as everywhere in the admin)
@@ -122,6 +123,27 @@ const RevenueView: React.FC = () => {
         return { of, first, name };
     }, [bookings]);
 
+    // Visits: each booking that wasn't cancelled and has something paid (calls from a
+    // bundle count too, though they're Rp 0), on the day of its first payment, in its currency.
+    // What Coming back, Regulars and Worth a message are worked out from.
+    const visits = useMemo(() => bookings
+        .filter((b) => b.status !== 'cancelled')
+        .map((b) => {
+            const parts = paymentParts(b).filter((p) => p.paid && p.day);
+            if (!parts.length) return null;
+            return {
+                b, p: people.of.get(b.id) ?? -1, currency: parts[0].currency as Currency,
+                day: parts.map((x) => x.day.slice(0, 10)).sort()[0], amount: parts.reduce((t, x) => t + x.amount, 0),
+            };
+        })
+        .filter((v): v is NonNullable<typeof v> => !!v && v.p >= 0), [bookings, people]);
+    // everyone's number of visits, all markets together (so a one-timer is one in both)
+    const visitsAll = useMemo(() => {
+        const n = new Map<number, number>();
+        visits.forEach((v) => n.set(v.p, (n.get(v.p) || 0) + 1));
+        return n;
+    }, [visits]);
+
     // everything for one currency: totals, the charts, each service's bookings, what wasn't
     // collected, and new against returning customers
     const report = (currency: Currency) => {
@@ -186,14 +208,71 @@ const RevenueView: React.FC = () => {
         const top = [...perPerson.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
             .map(([p, amount]) => ({ name: p >= 0 ? people.name[p] : '—', amount }));
 
+        // the same number of days just before the range, to compare with (not for 'all time')
+        const len = daysBetween(startISO, endISO) + 1;
+        const prevStart = toISO(addDays(parseISO(startISO), -len));
+        const prevEnd = toISO(addDays(parseISO(startISO), -1));
+        const prevRows = from ? allRows.filter((r) => r.day >= prevStart && r.day <= prevEnd) : [];
+        const prevPeople = new Set(prevRows.map((r) => people.of.get(r.b.id) ?? -1));
+        const prevFresh = [...prevPeople].filter((p) => p >= 0 && !!people.first[p] && people.first[p].slice(0, 10) >= prevStart).length;
+        const prevTotal = prevRows.reduce((t, r) => t + r.amount, 0);
+        const prevCount = new Set(prevRows.map((r) => r.b.id)).size;
+        const prev = prevRows.length ? { total: prevTotal, count: prevCount, avg: prevCount ? prevTotal / prevCount : 0, fresh: prevFresh, days: len } : null;
+
+        // the money of the new and of those who came back
+        let freshMoney = 0, backMoney = 0;
+        perPerson.forEach((amt, p) => {
+            if (p >= 0 && !!people.first[p] && people.first[p].slice(0, 10) < startISO) backMoney += amt; else freshMoney += amt;
+        });
+
+        // each person's visits in this market, in order
+        const mine = new Map<number, typeof visits>();
+        visits.filter((v) => v.currency === currency).forEach((v) => (mine.get(v.p) || mine.set(v.p, []).get(v.p)!).push(v));
+        mine.forEach((l) => l.sort((a, b) => a.day.localeCompare(b.day)));
+
+        // Coming back: of the people whose first visit was in a month, how many came again
+        // within 6 months; only months at least 6 months over, the last 12 of them
+        const today = toISO(new Date());
+        const cohorts = new Map<string, { n: number; back: number }>();
+        mine.forEach((l) => {
+            const f = l[0].day;
+            const ripe = toISO(addDays(parseISO(`${f.slice(0, 7)}-01`), 31 + 183));
+            if (ripe > today) return;
+            const c = cohorts.get(f.slice(0, 7)) || { n: 0, back: 0 };
+            c.n++;
+            if (l.slice(1).some((v) => daysBetween(f, v.day) <= 183)) c.back++;
+            cohorts.set(f.slice(0, 7), c);
+        });
+        const monthName = (k: string) => { const [y, m] = k.split('-').map(Number); return `${new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'short' })} ${String(y).slice(2)}`; };
+        const keys = [...cohorts.keys()].sort();
+        const comeBack = keys.slice(-12).map((k) => ({ key: k, label: monthName(k), ...cohorts.get(k)!, rate: cohorts.get(k)!.back / cohorts.get(k)!.n }));
+        // the latest three months together, and the same three a year before
+        const pool = (ks: string[]) => { const t = ks.reduce((a, k) => { const c = cohorts.get(k); return c ? { n: a.n + c.n, back: a.back + c.back } : a; }, { n: 0, back: 0 }); return t.n ? t.back / t.n : null; };
+        const last3 = keys.slice(-3);
+        const yearBefore = last3.map((k) => { const [y, m] = k.split('-'); return `${Number(y) - 1}-${m}`; });
+        const backRate = { now: pool(last3), before: pool(yearBefore) };
+
+        // Regulars: the most visits in this market, all time
+        const regulars = [...mine.entries()]
+            .map(([p, l]) => ({ name: people.name[p], visits: l.length, last: l[l.length - 1], paid: l.reduce((t, v) => t + v.amount, 0) }))
+            .filter((x) => x.visits > 1)
+            .sort((a, b) => b.visits - a.visits || b.paid - a.paid).slice(0, 5);
+
+        // Worth a message: one visit ever (any market), here, 3 to 12 months ago; newest first
+        const winBack = [...mine.entries()]
+            .filter(([p, l]) => visitsAll.get(p) === 1 && l.length === 1)
+            .map(([p, l]) => ({ name: people.name[p], v: l[0], ago: daysBetween(l[0].day, today) }))
+            .filter((x) => x.ago >= 90 && x.ago <= 365)
+            .sort((a, b) => a.ago - b.ago);
+
         const best = series.reduce((m, x) => ((x.total as number) > m.value ? { label: x.label, value: x.total as number } : m), { label: '—', value: 0 });
         return {
             currency, services, count, total, avg, series, monthlySeries, monthSvc, thisMonth, yearTotal, best,
-            earners, customers, top,
+            earners, customers, top, prev, freshMoney, backMoney, comeBack, backRate, regulars, winBack,
         };
     };
     const reports = useMemo(() => (['IDR', 'USD'] as Currency[]).map(report),
-        [paidRows, bookings, people, startISO, endISO, gran]); // eslint-disable-line react-hooks/exhaustive-deps
+        [paidRows, bookings, people, visits, visitsAll, from, startISO, endISO, gran]); // eslint-disable-line react-hooks/exhaustive-deps
     type Report = ReturnType<typeof report>;
 
     const StackTooltip = ({ active, payload, label, currency }: any) => {
@@ -310,11 +389,22 @@ const RevenueView: React.FC = () => {
                 const m = booked[reports.indexOf(r)];
                 const c = r.customers;
                 const where = mkt === 'IDR' ? 'in Indonesia' : 'from abroad';
+                // a change against the same number of days before: '+9%' or '+14', green up, red down
+                const before = r.prev ? `vs the ${r.prev.days} ${r.prev.days === 1 ? 'day' : 'days'} before` : '';
+                const vs = (now: number, was: number | undefined, pct?: boolean) => {
+                    if (was === undefined || !r.prev) return undefined;
+                    if (pct && !was) return undefined;
+                    const d = pct ? Math.round(((now - was) / was) * 100) : Math.round(now - was);
+                    const txt = `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}${pct ? '%' : ''}`;
+                    return <span><span className={d > 0 ? 'text-emerald-600' : d < 0 ? 'text-coral-deep' : ''}>{txt}</span> {before}</span>;
+                };
+                const ago = (days: number) => `${Math.max(1, Math.round(days / 30.4))} mo`;
+                const shortDay = (iso: string) => { const d = parseISO(iso); return `${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })}${d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : ''}`; };
                 return (<>
             <StatStrip layout="four" stats={[
-                { label: 'Total revenue', lines: [{ key: r.currency, value: fmtMoney(r.total, r.currency) }] },
-                { label: 'Paid bookings', lines: [{ key: r.currency, value: String(r.count) }] },
-                { label: 'Avg order', lines: [{ key: r.currency, value: fmtMoney(r.avg, r.currency) }] },
+                { label: 'Total revenue', lines: [{ key: r.currency, value: fmtMoney(r.total, r.currency), note: vs(r.total, r.prev?.total, true) }] },
+                { label: 'Paid bookings', lines: [{ key: r.currency, value: String(r.count), note: vs(r.count, r.prev?.count) }] },
+                { label: 'Avg order', lines: [{ key: r.currency, value: fmtMoney(r.avg, r.currency), note: vs(r.avg, r.prev?.avg, true) }] },
                 { label: `Best ${gran}`, lines: [{ key: r.currency, value: fmtMoney(r.best.value, r.currency), note: r.best.value > 0 ? r.best.label : undefined }] },
             ]} />
 
@@ -354,8 +444,18 @@ const RevenueView: React.FC = () => {
                                 <span className="text-[12.5px] text-text-subtle">{c.all === 1 ? 'person booked' : 'people booked'}</span>
                             </div>
                             <div className="mt-3">
-                                <ShareBar label="New or back again" keepOrder lead=""
+                                <div className="text-[12.5px] text-text-subtle mb-1.5">People</div>
+                                <ShareBar label="New or back again" keepOrder lead="" every
                                     items={[{ name: 'New', n: c.fresh, color: 'rgb(var(--sec-people))' }, { name: 'Came back', n: c.cameBack, color: 'rgb(var(--sec-money))' }]} />
+                            </div>
+                            <div className="mt-4">
+                                <div className="text-[12.5px] text-text-subtle mb-1.5">Money</div>
+                                <ShareBar label="Money from new and returning" keepOrder lead="" every unit={(n) => fmtMoney(n, r.currency, true)}
+                                    items={[{ name: 'New', n: r.freshMoney, color: 'rgb(var(--sec-people))' }, { name: 'Came back', n: r.backMoney, color: 'rgb(var(--sec-money))' }]} />
+                            </div>
+                            <div className="mt-4 pt-3 border-t border-adm-line space-y-1 text-[13px] text-text-subtle">
+                                {c.cameBack > 0 && c.fresh > 0 && <p>Someone coming back spent {fmtMoney(r.backMoney / c.cameBack, r.currency)} on average, a new person {fmtMoney(r.freshMoney / c.fresh, r.currency)}.</p>}
+                                {r.prev && <p>{c.fresh} new {c.fresh === 1 ? 'person' : 'people'}, {vs(c.fresh, r.prev.fresh)}.</p>}
                             </div>
                         </div>
                     )}
@@ -367,6 +467,69 @@ const RevenueView: React.FC = () => {
                                 <li key={i} className="flex items-baseline justify-between gap-3 py-2 text-[14px]">
                                     <span className="flex items-baseline gap-2.5 min-w-0"><span className="text-text-subtle tabular-nums w-3">{i + 1}</span><span className="truncate text-text-light font-medium">{t.name}</span></span>
                                     <span className="tabular-nums font-semibold text-text-light whitespace-nowrap">{fmtMoney(t.amount, r.currency)}</span>
+                                </li>
+                            ))}
+                        </ol>
+                    )}
+                </Card>
+            </div>
+
+            {/* who keeps coming back, all time in this market (the range doesn't change these) */}
+            <div className="grid gap-4 xl:grid-cols-3">
+                <Card title="Coming back" figure={r.backRate.now == null ? undefined : `${Math.round(r.backRate.now * 100)}%`}
+                    note={r.backRate.now == null ? undefined : <span>book again within 6 months{r.backRate.before != null ? ` · ${Math.round(r.backRate.before * 100)}% a year earlier` : ''}</span>}>
+                    {!r.comeBack.length ? <Empty text="Not enough history yet." /> : (
+                        <div>
+                            <div className="flex items-end gap-1 h-[96px] border-b border-adm-line" role="img"
+                                aria-label={`Booked again within 6 months, by month of first booking: ${r.comeBack.map((x) => `${x.label} ${Math.round(x.rate * 100)}%`).join(', ')}`}>
+                                {r.comeBack.map((x, i) => {
+                                    const top = Math.max(...r.comeBack.map((y) => y.rate)) || 1;
+                                    return <span key={x.key} title={`${x.label}: ${x.back} of ${x.n} came back (${Math.round(x.rate * 100)}%)`}
+                                        className="flex-1 rounded-t-[3px]" style={{ height: `${Math.max(3, (x.rate / top) * 100)}%`, background: 'rgb(var(--sec-money))', opacity: i === r.comeBack.length - 1 ? 1 : 0.45 }} />;
+                                })}
+                            </div>
+                            <div className="mt-1.5 flex justify-between text-[12px] text-text-subtle tabular-nums">
+                                <span>First booked {r.comeBack[0].label}</span><span>{r.comeBack[r.comeBack.length - 1].label}</span>
+                            </div>
+                            <p className="mt-3 text-[12.5px] text-text-subtle">By the month of each person's first booking, once 6 months have passed. All time, not only this range.</p>
+                        </div>
+                    )}
+                </Card>
+                <Card title="Regulars">
+                    {!r.regulars.length ? <Empty text="No one has come back yet." /> : (
+                        <div>
+                            <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-4 text-[12px] text-text-subtle pb-1.5">
+                                <span>All time</span><span>Visits</span><span>Last</span><span className="text-right">Paid</span>
+                            </div>
+                            <ol className="divide-y divide-adm-line border-t border-adm-line">
+                                {r.regulars.map((t) => (
+                                    <li key={t.last.b.id}>
+                                        <button type="button" onClick={() => openCustomerOf(t.last.b.id)}
+                                            className="w-full grid grid-cols-[1fr_auto_auto_auto] gap-x-4 items-baseline py-2 text-[14px] text-left hover:bg-adm-hover rounded-md">
+                                            <span className="truncate text-text-light font-medium">{t.name}</span>
+                                            <span className="tabular-nums text-text-light text-right">{t.visits}</span>
+                                            <span className={`tabular-nums whitespace-nowrap ${daysBetween(t.last.day, toISO(new Date())) > 90 ? 'text-coral-deep' : 'text-text-subtle'}`}
+                                                title={daysBetween(t.last.day, toISO(new Date())) > 90 ? 'Not seen for over 3 months' : undefined}>{shortDay(t.last.day)}</span>
+                                            <span className="tabular-nums font-semibold text-text-light whitespace-nowrap text-right">{fmtMoney(t.paid, r.currency, true)}</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ol>
+                        </div>
+                    )}
+                </Card>
+                <Card title="Worth a message" figure={r.winBack.length ? String(r.winBack.length) : undefined}
+                    note={r.winBack.length ? <span>booked once, 3 to 12 months ago, not back since</span> : undefined}>
+                    {!r.winBack.length ? <Empty text="No one to win back right now." /> : (
+                        <ol className="divide-y divide-adm-line border-t border-adm-line max-h-[232px] overflow-y-auto">
+                            {r.winBack.map((x) => (
+                                <li key={x.v.b.id}>
+                                    <button type="button" onClick={() => openCustomerOf(x.v.b.id)}
+                                        className="w-full grid grid-cols-[1fr_auto_auto] gap-x-4 items-baseline py-2 text-[14px] text-left hover:bg-adm-hover rounded-md">
+                                        <span className="truncate text-text-light font-medium">{x.name}</span>
+                                        <span className="truncate text-text-subtle">{SERVICE_LABEL[x.v.b.serviceId] || x.v.b.serviceId} · {shortDay(x.v.day)}</span>
+                                        <span className="tabular-nums text-text-subtle whitespace-nowrap text-right">{ago(x.ago)}</span>
+                                    </button>
                                 </li>
                             ))}
                         </ol>

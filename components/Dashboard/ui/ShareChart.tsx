@@ -30,7 +30,7 @@ const ShareLine: React.FC<{ items: SharePart[]; on: number | null; total: number
 
 const sorted = (items: SharePart[]) => items.filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
 
-export const ShareBar: React.FC<{ items: SharePart[]; label: string; unit?: (n: number) => string; lead?: string; keepOrder?: boolean }> = ({ items: raw, label, unit, lead, keepOrder }) => {
+export const ShareBar: React.FC<{ items: SharePart[]; label: string; unit?: (n: number) => string; lead?: string; keepOrder?: boolean; every?: boolean }> = ({ items: raw, label, unit, lead, keepOrder, every }) => {
     const items = keepOrder ? raw.filter((x) => x.n > 0) : sorted(raw);
     const { on, setOn, bind } = usePick();
     const total = items.reduce((t, x) => t + x.n, 0);
@@ -46,7 +46,18 @@ export const ShareBar: React.FC<{ items: SharePart[]; label: string; unit?: (n: 
                         style={{ flexGrow: x.n, flexBasis: 0, background: x.color }} />
                 ))}
             </div>
-            <ShareLine items={items} on={on ?? big} total={total} unit={unit} lead={on == null ? lead : ''} />
+            {/* `every`: each part named under the bar, side by side (for two or three parts) */}
+            {every ? (
+                <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-[14px]">
+                    {items.map((x) => (
+                        <span key={x.name} className="flex items-center gap-1.5 min-w-0">
+                            <span className="w-2 h-2 shrink-0 rounded-full" style={{ background: x.color }} aria-hidden />
+                            <span className="truncate text-text-light font-medium">{x.name}</span>
+                            <span className="tabular-nums text-text-subtle whitespace-nowrap">· {unit ? unit(x.n) : x.n} · {Math.round((x.n / total) * 100)}%</span>
+                        </span>
+                    ))}
+                </div>
+            ) : <ShareLine items={items} on={on ?? big} total={total} unit={unit} lead={on == null ? lead : ''} />}
         </div>
     );
 };
