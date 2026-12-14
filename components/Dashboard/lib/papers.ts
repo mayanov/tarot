@@ -203,9 +203,11 @@ let notesClean: HTMLImageElement | null = null;
 // where notes-clean.jpg goes (pt), and the gentle notes a quotation or an invoice has: the first
 // two say how the DP and the rest work, the others are the template's own
 const NOTES_AT: Box = [47.88, 747.72, 267.12, 74.16];
+const NOTE_GAP = 13.5;
 const NOTES: string[][] = [
-    ['A 50% DP locks your date. Payments are non-refundable.'],
+    ['A 50% DP locks your date.'],
     ['Full payment is due before the event.'],
+    ['All payments are non-refundable.'],
     ['Everything you share during the reading stays between us.'],
     ['Readings are for ages 18 and over.'],
     ['Tarot offers guidance, not certainty. The choices are always yours.'],
@@ -357,13 +359,13 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null, all: Pa
         ctx.textAlign = 'left';
         ctx.fillStyle = NOTE_INK;
         ctx.font = `400 7.8px "${SWITZER}"`;
-        // the template's spacing: 15 pt from note to note, a wrapped line 10 pt under its first
+        // six notes in the room the template gave four: a little closer than its 15 pt, a wrapped line 10 pt under its first
         let base = NOTE1_BASE;
         for (const lines of NOTES) {
             // the template's own bullet, copied from beside its first note
             ctx.drawImage(bg, 50.3 * K, 753.8 * K, 7 * K, 7 * K, 50.3, base - 5.92, 7, 7);
             lines.forEach((t, i) => ctx.fillText(t, 63.8, base + i * 10));
-            base += 15 + (lines.length - 1) * 10;
+            base += NOTE_GAP + (lines.length - 1) * 10;
         }
     }
     return c;
