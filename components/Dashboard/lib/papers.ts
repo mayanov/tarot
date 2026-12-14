@@ -199,10 +199,16 @@ const INK = '#221D3C', TITLE = '#39234E', LABEL = '#85788F', SOFT = '#646074';
 const ALEGREYA = 'PP Alegreya', SWITZER = 'PP Switzer';
 
 let ready: Promise<HTMLImageElement> | null = null;
-let note1: HTMLImageElement | null = null;
-// the first gentle note's row in note1.jpg (pt), and what a quotation or an invoice says there instead
-const NOTE1: Box = [60, 748, 255, 17];
-const NOTE1_TERMS = 'A 50% DP locks your date, and full payment is due before the event. Payments are non-refundable.';
+let notesClean: HTMLImageElement | null = null;
+// where notes-clean.jpg goes (pt), and the gentle notes a quotation or an invoice has: the first
+// says how the DP and the rest work (two lines), the others are the template's own
+const NOTES_AT: Box = [47.88, 747.72, 267.12, 74.16];
+const NOTES: string[][] = [
+    ['A 50% DP locks your date, and full payment is due', 'before the event. Payments are non-refundable.'],
+    ['Everything you share during the reading stays between us.'],
+    ['Readings are for ages 18 and over.'],
+    ['Tarot offers guidance, not certainty. The choices are always yours.'],
+];
 function load() {
     if (!ready) {
         ready = (async () => {
@@ -219,9 +225,9 @@ function load() {
                 i.onerror = () => fail(new Error('Couldn’t load the paper picture.'));
                 i.src = src;
             });
-            // note1.jpg: the first gentle note's row as clean paper (made from the template with that text taken off)
-            const [page, clean] = await Promise.all([pic('/papers/a4.jpg'), pic('/papers/note1.jpg')]);
-            note1 = clean;
+            // notes-clean.jpg: the gentle notes' list as clean paper (made from the template with its text and bullets taken off)
+            const [page, clean] = await Promise.all([pic('/papers/a4.jpg'), pic('/papers/notes-clean.jpg')]);
+            notesClean = clean;
             return page;
         })();
         ready.catch(() => { ready = null; });
@@ -344,16 +350,20 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null, all: Pa
         ctx.fillText(`Please pay by ${longDay(p.payBy)}`, 51.5, bank?.account ? 695 : 667);
     }
     // the terms, in "A few gentle notes": the first note says how the DP and the rest work
-    if (note1) {
-        const [x, y, w, h] = NOTE1;
-        ctx.drawImage(note1, x, y, w, h);
+    if (notesClean) {
+        const [x, y, w, h] = NOTES_AT;
+        ctx.drawImage(notesClean, x, y, w, h);
         ctx.textAlign = 'left';
         ctx.fillStyle = NOTE_INK;
-        let size = 7.8;
-        ctx.font = `400 ${size}px "${SWITZER}"`;
-        const room = 405 - 63.8; // up to the signature
-        if (ctx.measureText(NOTE1_TERMS).width > room) { size *= room / ctx.measureText(NOTE1_TERMS).width; ctx.font = `400 ${size}px "${SWITZER}"`; }
-        ctx.fillText(NOTE1_TERMS, 63.8, NOTE1_BASE);
+        ctx.font = `400 7.8px "${SWITZER}"`;
+        // the template's spacing: 15 pt from note to note, a wrapped line 10 pt under its first
+        let base = NOTE1_BASE;
+        for (const lines of NOTES) {
+            // the template's own bullet, copied from beside its first note
+            ctx.drawImage(bg, 50.3 * K, 753.8 * K, 7 * K, 7 * K, 50.3, base - 5.92, 7, 7);
+            lines.forEach((t, i) => ctx.fillText(t, 63.8, base + i * 10));
+            base += 15 + (lines.length - 1) * 10;
+        }
     }
     return c;
 }
