@@ -19,3 +19,23 @@ export const openPaper = (p: import('./papers').Paper) => {
     window.dispatchEvent(new Event(OPEN_PAPER));
 };
 export const takePendingPaper = () => { const p = pendingPaper; pendingPaper = null; return p; };
+
+// a New Year Reading's booking asks for its reading maker (from Orders, Today or a booking's
+// details): the dashboard opens the maker for it, with a way back to where it came from
+export const OPEN_NEW_YEAR = 'mt:open-new-year';
+let pendingNewYear: import('../../../services/booking').Booking | null = null;
+export const openNewYearReading = (b: import('../../../services/booking').Booking) => {
+    pendingNewYear = b;
+    window.dispatchEvent(new Event(OPEN_NEW_YEAR));
+};
+export const takePendingNewYear = () => { const b = pendingNewYear; pendingNewYear = null; return b; };
+
+/** how a New Year Reading's draft stands, in a few words (null: nothing written yet) */
+export const newYearDraftNote = (b: import('../../../services/booking').Booking): string | null => {
+    const r = b.newYearReading;
+    if (!r) return null;
+    const written = (r.texts || []).filter((x) => x.trim()).length;
+    const points = (r.points || []).filter((x) => x.trim()).length;
+    if (!written && !points && !(r.name || '').trim()) return null;
+    return written ? `Draft · ${written} of 8 written` : `Draft · ${points} of 8 points in`;
+};

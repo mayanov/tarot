@@ -835,6 +835,37 @@ async function patch(id, fields) {
   if (b) { Object.assign(b, fields); writeAll(all); }
 }
 
+// A New Year Reading's draft, kept on its booking (newYearReading: the client's name as on
+// the cover, the 8 points and the 8 written paragraphs, when it was last saved and when it was
+// sent). The admin saves it a moment after typing stops, so: one read (the booking) and one
+// write (only this field). Not in the change history, apart from one line the first time.
+/** null: no such booking; 'NOT_NEWYEAR': a booking of another service */
+export async function saveNewYearReading(id, { name, points, texts, sent }, { by } = {}) {
+  const current = await getBooking(id);
+  if (!current) return null;
+  if (current.serviceId !== 'newyear') return 'NOT_NEWYEAR';
+  const at = nowIso();
+  const before = current.newYearReading || null;
+  const sentAt = sent ? at : before?.sentAt || null;
+  const reading = { name, points, texts, updatedAt: at, ...(sentAt ? { sentAt } : {}) };
+  if (db) await docRef(id).update({ newYearReading: reading, updatedAt: at });
+  else {
+    const all = readAll();
+    const b = all.find((x) => x.id === id);
+    if (!b) return null;
+    b.newYearReading = reading;
+    b.updatedAt = at;
+    writeAll(all);
+  }
+  if (!before) {
+    await writeHistory({
+      at, by: String(by || 'admin').slice(0, 120), action: 'New Year reading draft started',
+      bookingId: current.id, bookingRef: current.ref || null, changes: {},
+    });
+  }
+  return { ...current, newYearReading: reading, updatedAt: at };
+}
+
 /** Admin edits: a booking's name, contact, price or private note (fields already checked) */
 export async function updateDetails(id, fields, { by } = {}) {
   const current = await getBooking(id);

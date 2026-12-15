@@ -3,7 +3,7 @@ import EmptyState from './ui/EmptyState';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
-import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell, BookOpen, DatabaseBackup, ScrollText, FileText } from 'lucide-react';
+import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell, BookOpen, DatabaseBackup, FileText } from 'lucide-react';
 import { getMockAnalyticsData, DailyVisit, UserLocation, UserDevice, AnalyticsSummary, ServicePerformance, WhatsAppClicks, FormFunnels, Journey } from '../../services/mockAnalytics';
 import { FaWhatsapp } from 'react-icons/fa';
 import { initGoogleAPI, loginToGoogle, fetchGA4Data, resetAnalytics, undoAnalyticsReset } from '../../services/ga4';
@@ -18,7 +18,7 @@ import BackupView from './BackupView';
 import NewYearReadingView from './NewYearReadingView';
 import PapersView from './PapersView';
 import { backupStatus, backupDue, daysSince, download, BACKUP_DONE, type LastBackup } from '../../services/backup';
-import { OPEN_CUSTOMER, OPEN_PAPER } from './lib/nav';
+import { OPEN_CUSTOMER, OPEN_PAPER, OPEN_NEW_YEAR, takePendingNewYear } from './lib/nav';
 import NotificationsView from './NotificationsView';
 import Dialog, { FIELD, FIELD_LABEL } from './ui/Dialog';
 import { notesFrom, lastSeen, markSeen, readingTodo } from './lib/notifications';
@@ -48,7 +48,6 @@ const NAV_GROUPS: { label: string; tone: Tone; items: { id: View; name: string; 
         { id: 'today', name: 'Today', hint: "Who's coming and what to send", icon: Home },
         { id: 'schedule', name: 'Schedule', hint: 'Every session with a time', icon: Calendar },
         { id: 'orders', name: 'Orders', hint: 'Readings and chats to send', icon: Inbox },
-        { id: 'newyear', name: 'New Year reading', hint: 'Points in, finished PDF out', icon: ScrollText },
     ] },
     { label: 'Money', tone: 'money', items: [
         { id: 'sales', name: 'Sales', hint: 'Mark payments as they come in', icon: Receipt },
@@ -117,12 +116,33 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
     const [activeView, setActiveView] = useState<View>(() => {
         try {
             const v = JSON.parse(localStorage.getItem('mt:admin:view') || 'null');
-            return v && Date.now() - v.at < 12 * 3600_000 ? v.view : 'today';
+            // (the New Year reading maker belongs to one booking: back after a reload, it's Orders)
+            return v && Date.now() - v.at < 12 * 3600_000 ? (v.view === 'newyear' ? 'orders' : v.view) : 'today';
         } catch { return 'today'; }
     });
     useEffect(() => {
         try { localStorage.setItem('mt:admin:view', JSON.stringify({ view: activeView, at: Date.now() })); } catch { /* ignore */ }
     }, [activeView]);
+    // a New Year Reading's booking opens its reading maker; Back returns to the screen it came from
+    const [newYearFor, setNewYearFor] = useState<Booking | null>(null);
+    const [newYearBack, setNewYearBack] = useState<View>('orders');
+    const viewNow = React.useRef(activeView);
+    viewNow.current = activeView;
+    useEffect(() => {
+        const go = () => {
+            const b = takePendingNewYear();
+            if (!b) return;
+            if (viewNow.current !== 'newyear') setNewYearBack(viewNow.current);
+            setActiveView('newyear');
+            setNewYearFor(b);
+            setNotesOpen(false);
+        };
+        window.addEventListener(OPEN_NEW_YEAR, go);
+        return () => window.removeEventListener(OPEN_NEW_YEAR, go);
+    }, []);
+    useEffect(() => { if (activeView === 'newyear' && !newYearFor) setActiveView('orders'); }, [activeView, newYearFor]);
+    // (the menu marks the screen the maker was opened from)
+    const menuView: View = activeView === 'newyear' ? newYearBack : activeView;
     // a booking's details link to its customer: go to Customers (it opens them)
     useEffect(() => {
         const go = () => { setActiveView('customers'); setNotesOpen(false); };
@@ -409,7 +429,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                 {group.label}
                             </p>
                             {group.items.map((item) => {
-                                const active = activeView === item.id;
+                                const active = menuView === item.id;
                                 const Icon = item.icon;
                                 const count = item.id === 'today' ? (menuCounts.today ? String(menuCounts.today) : '')
                                     : item.id === 'sales' ? (menuCounts.unpaid ? `${menuCounts.unpaid} unpaid` : '') : '';
@@ -482,8 +502,10 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     <UsersView showToast={showToast} />
                 ) : activeView === 'backup' ? (
                     <BackupView showToast={showToast} />
-                ) : activeView === 'newyear' ? (
-                    <NewYearReadingView showToast={showToast} />
+                ) : activeView === 'newyear' && newYearFor ? (
+                    <NewYearReadingView key={newYearFor.id} booking={newYearFor} showToast={showToast}
+                        backLabel={NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === newYearBack)?.name || 'Orders'}
+                        onBack={() => { setActiveView(newYearBack); setNewYearFor(null); }} />
                 ) : activeView === 'papers' ? (
                     <PapersView showToast={showToast} />
                 ) : isLoading ? (
@@ -1011,7 +1033,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     {TAB_BAR.map((id) => {
                         const group = NAV_GROUPS.find((g) => g.items.some((i) => i.id === id))!;
                         const item = group.items.find((i) => i.id === id)!;
-                        const active = activeView === id;
+                        const active = menuView === id;
                         const Icon = item.icon;
                         return (
                             <button key={id} type="button" onClick={() => { setActiveView(id); setSidebarOpen(false); }} aria-current={active ? 'page' : undefined}
@@ -1024,14 +1046,14 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     })}
                     {/* everything else: the full menu */}
                     {(() => {
-                        const elsewhere = !TAB_BAR.includes(activeView);
-                        const group = NAV_GROUPS.find((g) => g.items.some((i) => i.id === activeView));
+                        const elsewhere = !TAB_BAR.includes(menuView);
+                        const group = NAV_GROUPS.find((g) => g.items.some((i) => i.id === menuView));
                         return (
                             <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Menu, more pages"
                                 className={`relative flex flex-col items-center justify-center gap-1 text-[11px] transition-colors ${elsewhere ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
                                 {elsewhere && group && <span aria-hidden className="absolute top-0 h-[3px] w-8 rounded-b-full bg-lilac" />}
                                 <Menu size={20} />
-                                {elsewhere && group ? group.items.find((i) => i.id === activeView)!.name : 'More'}
+                                {elsewhere && group ? group.items.find((i) => i.id === menuView)!.name : 'More'}
                             </button>
                         );
                     })()}

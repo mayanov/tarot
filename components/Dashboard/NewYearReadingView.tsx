@@ -1,16 +1,20 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Loader2, Plus } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Loader2, RotateCcw, Check } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import Card from './ui/Card';
 import Button from './ui/Button';
 import { parseMessage, writeOut, drawPages, makePdf, YEAR } from './lib/newYearReading';
+import { saveNewYearReading, setBookingStatus, type Booking } from '../../services/booking';
 
-// New Year reading: the client's name, then the 8 parts, each one a labelled row (the part's
-// title, your short points, and, once written, the paragraph you can still change). The pages
-// preview beside it and Download PDF binds them. Nothing is saved on the server: the name,
-// points and text stay in this browser until "Start a new reading", the photo only while the
-// page is open. Pasting a whole message (Name, then 1-8) into any box fills every box.
+// New Year reading, made from its booking (Orders, Today or the booking's details open it):
+// the client's name, then the 8 parts, each one a labelled row (the part's title, your short
+// points, and, once written, the paragraph you can still change). The pages preview beside it
+// and Download PDF binds them; then Mark as sent finishes the booking. The name, points and
+// paragraphs are saved on the booking a moment after typing stops; the photo and the PDF
+// never leave this browser. Pasting a whole message (Name, then 1-8) into any box fills every box.
 
+// (before the maker belonged to a booking, a draft was kept in this browser: it can be used
+// once for a booking, see `local` below)
 const KEEP = 'mt:new-year-reading:v2';
 const OLD_KEEP = 'mt:new-year-reading';
 const EMPTY8 = () => Array.from({ length: 8 }, () => '');
@@ -35,7 +39,7 @@ const GROUPS: { title: string; parts: { label: string; hint: string }[] }[] = [
 ];
 
 interface Kept { name: string; points: string[]; texts: string[] }
-const kept = (): Kept => {
+const kept = (): Kept | null => {
     try {
         const v2 = localStorage.getItem(KEEP);
         if (v2) { const k = JSON.parse(v2); return { name: k.name || '', points: k.points || EMPTY8(), texts: k.texts || EMPTY8() }; }
@@ -43,8 +47,13 @@ const kept = (): Kept => {
         const old = JSON.parse(localStorage.getItem(OLD_KEEP) || '{}');
         const p = parseMessage(old.points || ''), t = parseMessage(old.text || '');
         return { name: p.name, points: p.parts, texts: t.parts };
-    } catch { return { name: '', points: EMPTY8(), texts: EMPTY8() }; }
+    } catch { return null; }
 };
+const forgetKept = () => { try { localStorage.removeItem(KEEP); localStorage.removeItem(OLD_KEEP); } catch { /* ignore */ } };
+const filled = (a: string[]) => a.filter((x) => x.trim()).length;
+const sameDraft = (x: Kept) => JSON.stringify([x.name, x.points, x.texts]);
+const token = () => localStorage.getItem('authToken') || undefined;
+const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
 
 // the same inputs, labels and card titles as Quotes & invoices
 const INPUT = 'w-full rounded-lg border border-adm-line-2 bg-white/60 px-3 py-2 text-[15px] leading-relaxed text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none';
@@ -58,11 +67,33 @@ const words = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 // what the button says while the paragraphs are being written (about 20-30 s), one after another
 const WRITING_STEPS = ['Reading your points…', 'Writing General overview…', 'Writing Love…', 'Writing Career…', 'Writing Money & luck…', 'Polishing the words…', 'Almost done…'];
 
-const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success' | 'error') => void }> = ({ showToast }) => {
-    const first = useMemo(kept, []);
-    const [name, setName] = useState(first.name);
-    const [points, setPoints] = useState<string[]>(first.points);
-    const [texts, setTexts] = useState<string[]>(first.texts);
+interface Props {
+    booking: Booking;
+    showToast: (message: string, type: 'success' | 'error') => void;
+    onBack: () => void;
+    backLabel: string; // the screen it was opened from
+}
+
+const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backLabel }) => {
+    const saved = booking.newYearReading || null;
+    const [name, setName] = useState(() => (saved?.name || '').trim() ? saved!.name : (booking.name || '').trim());
+    const [points, setPoints] = useState<string[]>(() => (saved?.points?.length === 8 ? saved.points : EMPTY8()));
+    const [texts, setTexts] = useState<string[]>(() => (saved?.texts?.length === 8 ? saved.texts : EMPTY8()));
+    // a draft from before, kept in this browser: offered once to a booking that has none of its own
+    const [local, setLocal] = useState(() => {
+        const k = saved && (filled(saved.points) || filled(saved.texts)) ? null : kept();
+        return k && (filled(k.points) || filled(k.texts)) ? k : null;
+    });
+    // saving on the booking: a moment after typing stops, and right after Write it out
+    const [save, setSave] = useState<'saving' | 'saved' | 'error' | null>(saved ? 'saved' : null);
+    const [savedAt, setSavedAt] = useState(saved?.updatedAt || '');
+    const [sentAt, setSentAt] = useState(saved?.sentAt || '');
+    const [done, setDone] = useState(booking.status === 'done');
+    const [downloaded, setDownloaded] = useState(false);
+    const [marking, setMarking] = useState(false);
+    const lastSaved = useRef(sameDraft({ name, points, texts }));
+    const now = useRef({ name, points, texts });
+    now.current = { name, points, texts };
     const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
     const [writing, setWriting] = useState(false);
     const [pages, setPages] = useState<HTMLCanvasElement[]>([]);
@@ -85,7 +116,37 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
         return () => box.removeEventListener('scroll', on);
     }, []);
 
-    useEffect(() => { localStorage.setItem(KEEP, JSON.stringify({ name, points, texts })); }, [name, points, texts]);
+    const saveNow = React.useCallback(async (opts: { sent?: boolean; leaving?: boolean } = {}) => {
+        const d = now.current;
+        const key = sameDraft(d);
+        if (key === lastSaved.current && !opts.sent) return true;
+        const was = lastSaved.current;
+        lastSaved.current = key;
+        if (!opts.leaving) setSave('saving');
+        try {
+            const r = await saveNewYearReading(booking.id, { ...d, ...(opts.sent ? { sent: true } : {}) }, token(), opts.leaving);
+            if (opts.leaving) return true;
+            setSavedAt(r.updatedAt);
+            if (r.sentAt) setSentAt(r.sentAt);
+            setSave('saved');
+            return true;
+        } catch {
+            if (lastSaved.current === key) lastSaved.current = was; // (tried again on the next change, or Try again)
+            if (!opts.leaving) setSave('error');
+            return false;
+        }
+    }, [booking.id]);
+    useEffect(() => {
+        if (sameDraft({ name, points, texts }) === lastSaved.current) return;
+        const id = window.setTimeout(() => { saveNow(); }, 2000);
+        return () => window.clearTimeout(id);
+    }, [name, points, texts, saveNow]);
+    // leaving the page (Back, another screen, closing the tab) with a change not saved yet: save it on the way out
+    useEffect(() => {
+        const out = () => { if (sameDraft(now.current) !== lastSaved.current) saveNow({ leaving: true }); };
+        window.addEventListener('pagehide', out);
+        return () => { window.removeEventListener('pagehide', out); out(); };
+    }, [saveNow]);
 
     const pointsDone = points.filter((x) => x.trim()).length;
     const textsDone = texts.filter((x) => x.trim()).length;
@@ -141,8 +202,11 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
         if (written && !window.confirm('Write all 8 again? The paragraphs below will be replaced.')) return;
         setWriting(true);
         try {
-            setTexts(parseMessage(await writeOut(points)).parts);
+            const t = parseMessage(await writeOut(points)).parts;
+            setTexts(t);
             setPage(1);
+            now.current = { ...now.current, texts: t };
+            saveNow();
         } catch (e) { showToast(e instanceof Error ? e.message : 'The writing didn’t work. Try again.', 'error'); }
         setWriting(false);
     };
@@ -165,15 +229,48 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
             a.click();
             a.remove();
             window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+            setDownloaded(true);
         } catch (e) { showToast(e instanceof Error ? e.message : 'The PDF couldn’t be made. Try again.', 'error'); }
         setBusy(false);
     };
 
-    const startOver = () => {
-        if (!window.confirm('Start a new reading? The name, points, text and photo will be cleared.')) return;
-        setName(''); setPoints(EMPTY8()); setTexts(EMPTY8()); setManual(false); setPhoto(null); setPage(0);
+    // Mark as sent: the booking is done (the same as Orders' Mark done: no email or message goes
+    // to the client; the reminder on your own calendar goes quiet), and the reading notes when
+    const markSent = async () => {
+        setMarking(true);
+        try {
+            await setBookingStatus(booking.id, 'done', token());
+            setDone(true);
+            await saveNow({ sent: true });
+            showToast(`${(name || booking.name || 'The reading').trim()} marked sent. It's under Done in Orders.`, 'success');
+        } catch { showToast('Could not mark it sent. Try again.', 'error'); }
+        setMarking(false);
+    };
+
+    // start this booking's reading again: everything cleared, the name back to the booking's
+    const clearReading = () => {
+        if (!window.confirm('Clear this reading? The points, the written paragraphs and the photo will be cleared, here and on the booking.')) return;
+        setName((booking.name || '').trim()); setPoints(EMPTY8()); setTexts(EMPTY8()); setManual(false); setPhoto(null); setPage(0); setDownloaded(false);
         if (fileRef.current) fileRef.current.value = '';
     };
+
+    const useLocal = () => {
+        if (!local) return;
+        if (local.name.trim()) setName(local.name);
+        setPoints(local.points.length === 8 ? local.points : EMPTY8());
+        setTexts(local.texts.length === 8 ? local.texts : EMPTY8());
+        forgetKept();
+        setLocal(null);
+        showToast('The earlier reading is filled in and saved on this booking.', 'success');
+    };
+    const dropLocal = () => {
+        if (!window.confirm('Delete the earlier reading kept in this browser? It can’t be brought back.')) return;
+        forgetKept();
+        setLocal(null);
+    };
+
+    const saveText = save === 'saving' ? 'Saving…' : save === 'saved' ? 'Saved' : null;
+    const sentText = sentAt ? `Sent ${when(sentAt)}` : done ? 'Marked done' : '';
 
     const writeHint = writing ? `${Math.floor(writingFor)} s, about 25 in all`
         : pointsDone < 8 ? `${pointsDone} of 8 filled in`
@@ -183,9 +280,15 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
         <div className="pt-20 lg:pt-8 px-4 md:px-8">
             {/* stays at the top while scrolling the parts (below the phone's top bar) */}
             <div ref={headRef} className={`sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-bg-deep border-b ${stuck ? 'border-adm-line-2' : 'border-transparent'}`}>
-                <PageHeader title="New Year reading" note="Type the client’s name and your points for each part, then Write it out. The pages show on the right; Download PDF binds them. Nothing is saved on the server.">
-                    <Button onClick={startOver}><Plus size={16} />Start a new reading</Button>
+                <button type="button" onClick={onBack} className="-ml-1 mb-1 inline-flex items-center gap-1 rounded-lg px-1 py-0.5 text-[13.5px] font-semibold text-text-subtle hover:text-lilac transition-colors">
+                    <ChevronLeft size={16} />Back to {backLabel}
+                </button>
+                <PageHeader title="New Year reading" note="Made for this booking. Type your points for each part, then Write it out. The pages show on the right; Download PDF binds them, then Mark as sent. The name, points and paragraphs are saved on the booking as you type; the photo and the PDF stay on this computer.">
+                    {saveText && <span className={`${SMALL} inline-flex items-center gap-1`} aria-live="polite">{save === 'saved' && <Check size={14} className="text-sage" />}{saveText}</span>}
+                    {save === 'error' && <button type="button" onClick={() => saveNow()} className="text-[13px] font-semibold due-soon-text hover:underline" aria-live="polite">Not saved · Try again</button>}
+                    <Button variant="secondary" onClick={clearReading}><RotateCcw size={15} />Clear reading</Button>
                 </PageHeader>
+                <p className={`mt-1 ${SMALL}`}>{[booking.name, booking.ref, booking.paymentStatus === 'paid' ? 'Paid' : 'Not paid yet', sentText].filter(Boolean).join(' · ')}</p>
             </div>
 
             <div className="mt-3 flex flex-col xl:flex-row gap-8 items-start">
@@ -211,6 +314,13 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                             </div>
                         </div>
                         <p className={`mt-3 ${SMALL}`}>Tip: paste your whole message (Name, then 1 to 8) into any box and every box fills in.</p>
+                        {local && (
+                            <div className="mt-3 rounded-lg bg-lilac/[0.06] px-3 py-2.5 text-[13.5px] text-text-light flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <span className="min-w-0 flex-1">A reading from before is kept in this browser{local.name.trim() ? ` (for ${local.name.trim()})` : ''}, {filled(local.texts) ? `${filled(local.texts)} of 8 written` : `${filled(local.points)} of 8 points in`}.</span>
+                                <button type="button" onClick={useLocal} className="font-semibold text-lilac hover:underline">Use it here</button>
+                                <button type="button" onClick={dropLocal} className="text-text-subtle hover:text-text-light hover:underline">Delete it</button>
+                            </div>
+                        )}
                     </Card>
 
                     {GROUPS.map((g, gi) => (
@@ -268,12 +378,26 @@ const NewYearReadingView: React.FC<{ showToast: (message: string, type: 'success
                                 className="p-2 rounded-lg hover:bg-adm-hover disabled:opacity-30"><ChevronRight size={18} /></button>
                         </div>
 
-                        <Button onClick={download} disabled={!canDownload} className={PREVIEW_W}>
-                            <Download size={16} />{busy ? 'Making the PDF…' : 'Download PDF'}
-                        </Button>
+                        {/* after the PDF is made, Mark as sent is the one main button */}
+                        {downloaded && !done ? (
+                            <div className={`${PREVIEW_W} flex gap-2`}>
+                                <Button variant="secondary" onClick={download} disabled={!canDownload} className="flex-1 !px-3">
+                                    <Download size={16} />{busy ? 'Making…' : 'Download again'}
+                                </Button>
+                                <Button onClick={markSent} disabled={marking} className="flex-1 !px-3">
+                                    {marking ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}Mark as sent
+                                </Button>
+                            </div>
+                        ) : (
+                            <Button onClick={download} disabled={!canDownload} className={PREVIEW_W}>
+                                <Download size={16} />{busy ? 'Making the PDF…' : 'Download PDF'}
+                            </Button>
+                        )}
                         <p className={`${SMALL} text-center ${PREVIEW_W}`}>
                             {!name.trim() ? 'Add the client’s name first.'
                                 : textsDone < 8 ? `${textsDone} of 8 paragraphs written.`
+                                : done ? (sentAt ? `Sent ${when(sentAt)}.` : 'This booking is marked done.')
+                                : downloaded ? 'Sent it to the client? Mark it as sent.'
                                 : photo ? 'Ready.' : 'Ready. No cards photo yet, so the last page will be without it.'}
                         </p>
                 </div>

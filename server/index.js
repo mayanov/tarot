@@ -49,7 +49,7 @@ app.use(cors({
         // not every site on vercel.app
         /^https:\/\/mayanov-tarot-[a-z0-9]+-cptxs-projects\.vercel\.app$/,
     ],
-    methods: ['GET', 'POST', 'OPTIONS', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'OPTIONS', 'DELETE'],
     allowedHeaders: ['Content-Type', 'x-api-key', 'Authorization', 'Authorization-Token']
 }));
 // (the old tracker's import sends its orders in chunks of up to 500: a bigger allowance there)
@@ -1518,6 +1518,25 @@ app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
         res.json(updated);
     } catch (e) {
         console.error('edit booking failed:', e);
+        res.status(500).json({ error: 'Failed to save' });
+    }
+});
+
+// Admin: a New Year Reading's draft, saved on its booking as it's written (the reading maker
+// saves a moment after typing stops). Only the newYearReading field changes; `sent: true`
+// (its Mark as sent) also notes when it was sent. The photo and the PDF are never sent here.
+app.put('/api/admin/bookings/:id/new-year-reading', verifyToken, async (req, res) => {
+    const { name = '', points, texts, sent } = req.body || {};
+    const eight = (a) => Array.isArray(a) && a.length === 8 && a.every((x) => typeof x === 'string' && x.length <= 4000);
+    if (typeof name !== 'string' || name.length > 200) return res.status(400).json({ error: 'The name is too long' });
+    if (!eight(points) || !eight(texts)) return res.status(400).json({ error: 'It needs 8 points and 8 paragraphs, each under 4000 characters' });
+    try {
+        const saved = await bookingStore.saveNewYearReading(req.params.id, { name, points, texts, sent: sent === true }, { by: adminOf(req) });
+        if (!saved) return res.status(404).json({ error: 'Not found' });
+        if (saved === 'NOT_NEWYEAR') return res.status(400).json({ error: 'Not a New Year Reading' });
+        res.json({ id: saved.id, newYearReading: saved.newYearReading });
+    } catch (e) {
+        console.error('save New Year reading failed:', e);
         res.status(500).json({ error: 'Failed to save' });
     }
 });

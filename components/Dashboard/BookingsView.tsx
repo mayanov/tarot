@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './ui/EmptyState';
-import { ChevronLeft, ChevronRight, Plus, ArrowRight, Pencil, Mail, StickyNote, Check, RefreshCcw, CalendarDays, Send, Wallet, Info } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, ArrowRight, Pencil, Mail, StickyNote, Check, RefreshCcw, CalendarDays, Send, Wallet, Info, PenLine } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import Dialog, { DialogIconButton, Section, KV } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
@@ -17,7 +17,7 @@ import BookingHistory from './BookingHistory';
 import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, birthOf, isSessionService } from './lib/format';
 import { StatusSelect, PaymentPill } from './lib/status';
 import { sameCustomer, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
-import { openCustomerOf } from './lib/nav';
+import { openCustomerOf, openNewYearReading, newYearDraftNote } from './lib/nav';
 import BookingPapers from './BookingPapers';
 import { replyLink } from './lib/reply';
 import { colorFor } from './lib/serviceColor';
@@ -1712,12 +1712,17 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const jobs: Job[] = [
                     ...todos.map((t): Job => {
                         const reply = replyLink(t.b);
+                        // a New Year Reading: its one button opens the reading maker
+                        const ny = t.b.serviceId === 'newyear';
+                        const draft = ny ? newYearDraftNote(t.b) : null;
                         return {
                             key: t.b.id, b: t.b, done: 'sent',
                             rank: t.tone === 'late' ? 0 : t.tone === 'soon' ? 1 : 2,
                             title: t.title,
-                            when: <span className={t.tone === 'late' ? 'due-late-text font-semibold' : t.tone === 'soon' ? 'due-soon-text font-semibold' : ''}>{dueText(t)}</span>,
-                            actions: reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={SOFT_BTN}
+                            when: <><span className={t.tone === 'late' ? 'due-late-text font-semibold' : t.tone === 'soon' ? 'due-soon-text font-semibold' : ''}>{dueText(t)}</span>{draft && ` · ${draft}`}</>,
+                            actions: ny ? <button type="button" onClick={() => openNewYearReading(t.b)} className={SOFT_BTN}>
+                                <PenLine size={14} />{draft ? 'Continue' : 'Write reading'}
+                            </button> : reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={SOFT_BTN}
                                 title={reply.kind === 'email' ? `Open ${reply.to}'s emails in Gmail` : `Open ${t.b.name || 'their'} WhatsApp chat`}>
                                 {reply.kind === 'email' ? <Mail size={14} /> : <FaWhatsapp size={14} />}{reply.kind === 'email' ? 'Email' : 'WhatsApp'}
                             </a>,
@@ -1995,6 +2000,24 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const reply = !timed && !b.extraFor ? replyLink(b) : null;
                 const first = nameOf(b, '').split(' ')[0] || 'them';
                 const bigBtn = 'w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-[14px] font-semibold transition-colors disabled:opacity-50';
+                // a New Year Reading: how its reading stands, and the button that opens the maker (the
+                // main one while it's paid and still to send)
+                const ny = b.serviceId === 'newyear' && !cancelled;
+                const nyr = b.newYearReading;
+                const nyDraft = ny ? newYearDraftNote(b) : null;
+                const nyWhen = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+                const nyDraftLine = nyDraft ? `${nyDraft.replace(/^Draft · /, 'draft, ')} · last saved ${nyWhen(nyr!.updatedAt)}` : '';
+                const nyLine = nyr?.sentAt ? `Sent ${nyWhen(nyr.sentAt)}`
+                    : b.status === 'done' ? ['Marked done', nyDraftLine].filter(Boolean).join(' · ')
+                    : nyDraftLine ? nyDraftLine.replace(/^d/, 'D') : 'Not started';
+                const nyMain = ny && paid && b.status !== 'done';
+                const openNy = () => { setSelectedId(null); openNewYearReading(b); };
+                const nyBtn = ny && (
+                    <button type="button" onClick={openNy}
+                        className={`${bigBtn} ${nyMain ? 'bg-lilac text-white hover:bg-lilac/90' : 'border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>
+                        <PenLine size={16} />{b.status === 'done' || nyr?.sentAt ? 'Open reading' : nyDraft ? 'Continue reading' : 'Write reading'}
+                    </button>
+                );
                 // the one thing to do next, as the main button
                 const next = cancelled || b.extraFor || isEv ? null : !paid ? (
                     <div className="space-y-2">
@@ -2005,7 +2028,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     </div>
                 ) : !timed && b.status !== 'done' ? (
                     <div className="space-y-2">
-                        {reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={`${bigBtn} bg-lilac text-white hover:bg-lilac/90`}>
+                        {nyMain && nyBtn}
+                        {reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={`${bigBtn} ${nyMain ? 'border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover' : 'bg-lilac text-white hover:bg-lilac/90'}`}>
                             {reply.kind === 'email' ? <Mail size={16} /> : <FaWhatsapp size={16} />}{reply.kind === 'email' ? `Send ${first}'s reading by email` : `Reply to ${first} on WhatsApp`}</a>}
                         <button type="button" onClick={async () => { if (await changeStatus(b.id, 'done')) flash(`${b.name || 'Reading'} marked sent.`, 'ok'); }}
                             className={`${bigBtn} border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`}><Check size={16} />Mark as sent</button>
@@ -2046,7 +2070,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                             ))}
                                         </ol>
                                     )}
-                                    {next && <div className="mt-4">{next}</div>}
+                                    {ny && (
+                                        <p className="mt-4 text-[13.5px] text-text-light"><span className="font-semibold">Reading:</span> <span className="text-text-subtle">{nyLine}</span></p>
+                                    )}
+                                    {next && <div className={ny ? 'mt-2' : 'mt-4'}>{next}</div>}
+                                    {ny && !nyMain && <div className="mt-2">{nyBtn}</div>}
                                     {/* the rules that apply to it (what happens by itself), see Order rules */}
                                     {(() => {
                                         const rules = bookingRules(b, now);
@@ -2204,8 +2232,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         : <span className="text-text-subtle">{cancelled && b.date ? fmtDate(b.date) : fmtDate(b.createdAt)}</span>;
                     const note = cancelled ? (b.cancelReason === 'unpaid' ? 'Not paid within 1 hour' : '')
                         : lane === 'done' && unpaid ? 'Not paid' : '';
-                    // a to-do reading that's paid: where to send it
-                    const reply = t && t.kind === 'reading' && !unpaid ? replyLink(b) : null;
+                    // a to-do reading that's paid: where to send it (a New Year Reading: write it first,
+                    // in its reading maker, which also marks it sent)
+                    const ny = b.serviceId === 'newyear' && !!t && !unpaid;
+                    const draft = ny ? newYearDraftNote(b) : null;
+                    const reply = t && t.kind === 'reading' && !unpaid && !ny ? replyLink(b) : null;
                     const ticked = ticking.has(b.id);
                     return (
                         <li key={b.id} role="button" tabIndex={0} onClick={() => setSelectedId(b.id)}
@@ -2220,6 +2251,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 <span className="truncate">{[service, detail].filter(Boolean).join(' · ')}</span>
                             </div>
                             {note && <div className={`mt-0.5 text-[12.5px] ${lane === 'done' ? 'due-soon-text' : 'text-text-subtle'}`}>{note}</div>}
+                            {draft && <div className="mt-0.5 pl-4 text-[12.5px] text-text-subtle">{draft}</div>}
                             {t && (
                                 <div className="mt-3 flex items-center gap-2" onClick={(ev) => ev.stopPropagation()}>
                                     {reply && (
@@ -2229,7 +2261,12 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                             {reply.kind === 'email' ? 'Send by email' : 'Reply'}
                                         </a>
                                     )}
-                                    {!unpaid && (
+                                    {ny && (
+                                        <button type="button" onClick={() => openNewYearReading(b)} className={SOFT_BTN}>
+                                            <PenLine size={13} />{draft ? 'Continue' : 'Write reading'}
+                                        </button>
+                                    )}
+                                    {!unpaid && !ny && (
                                         <button type="button" disabled={ticked} onClick={() => tickDone(b)} className={SOFT_BTN} title="Mark done (sent)">
                                             <Check size={13} />Mark done
                                         </button>

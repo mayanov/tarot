@@ -93,6 +93,38 @@ export interface Booking extends BookingInput {
   adminNote?: string; // a private note only the dashboard shows
   eventDate?: string; // an event: the day of the event ('YYYY-MM-DD'; not a session date)
   deposit?: { amount: number; paidAt: string } | null; // an event: the DP paid ahead, the rest (pelunasan) due
+  newYearReading?: NewYearReading | null; // a New Year Reading's draft, written in the admin's reading maker
+}
+
+/** a New Year Reading's draft, kept on its booking: the name for the cover, the 8 points and
+ *  the 8 written paragraphs (the photo and the PDF are never saved) */
+export interface NewYearReading { name: string; points: string[]; texts: string[]; updatedAt: string; sentAt?: string }
+
+// Admin — save a New Year Reading's draft on its booking (only that field changes); `sent`
+// also notes when it was sent. `keepalive`: still goes out while the page is being left.
+export async function saveNewYearReading(
+  id: string, r: { name: string; points: string[]; texts: string[]; sent?: boolean }, token?: string, keepalive = false,
+): Promise<NewYearReading> {
+  const res = await fetch(`${API_BASE}/api/admin/bookings/${encodeURIComponent(id)}/new-year-reading`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    credentials: 'include',
+    keepalive,
+    body: JSON.stringify(r),
+  });
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
+  return (await res.json()).newYearReading;
+}
+
+// Admin — change a booking's status (the same call Orders' Mark done / Mark as sent makes)
+export async function setBookingStatus(id: string, status: BookingStatus, token?: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/bookings/${encodeURIComponent(id)}/status`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    credentials: 'include',
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
 }
 
 // Admin — fix a booking's details after it's saved (only the fields given change).
