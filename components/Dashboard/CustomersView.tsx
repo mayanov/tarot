@@ -9,7 +9,7 @@ import Dialog, { Section, KV } from './ui/Dialog';
 import { ShareBar } from './ui/ShareChart';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronRight, MessageSquareText } from 'lucide-react';
-import { getAllBookings, clearBookingsCopy, Booking, BOOKINGS_CHANGED } from '../../services/booking';
+import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
 import { amountForBooking, paymentParts, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle } from './lib/format';
 import { colorFor } from './lib/serviceColor';
@@ -84,11 +84,8 @@ const CustomersView: React.FC = () => {
             const token = localStorage.getItem('authToken') || undefined;
             setBookings(await getAllBookings(token));
         } catch (e) {
-            if (e instanceof Error && e.message === 'HTTP_401') {
-                try { localStorage.removeItem('admin_session'); localStorage.removeItem('authToken'); } catch { /* ignore */ }
-                clearBookingsCopy();
-                window.location.reload(); return;
-            }
+            // (signed out: the sign-in shows on top, and it loads again after)
+            if (e instanceof Error && e.message === 'HTTP_401') return;
             setError('Could not load data. Make sure you are logged in and the server is reachable.');
         } finally { setLoading(false); }
     };

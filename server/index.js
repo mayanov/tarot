@@ -112,6 +112,27 @@ const verifyToken = (req, res, next) => {
     }
 };
 
+// Admin: a fresh 24-hour token while the admin is being used (the page asks at most every
+// 30 minutes, on a click or key), so a session in use never runs out; left unused for 24
+// hours, it ends. Only for an admin who still exists (a removed one can't keep renewing).
+app.post('/api/admin/renew', verifyToken, async (req, res) => {
+    try {
+        const email = req.user?.email;
+        if (!email || !(await userStore.getUser(email))) return res.status(401).json({ error: 'Invalid or Expired Token' });
+        const token = jwt.sign({ email }, JWT_SECRET, { expiresIn: '24h' });
+        res.cookie('admin_token', token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'strict',
+            maxAge: 24 * 60 * 60 * 1000,
+        });
+        res.set('Cache-Control', 'no-store').json({ token });
+    } catch (e) {
+        console.error('renew failed:', e);
+        res.status(500).json({ error: 'Failed to renew' });
+    }
+});
+
 app.post('/api/login', async (req, res) => {
     const { email, password } = req.body;
 

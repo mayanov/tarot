@@ -10,7 +10,8 @@ import Loader from './components/Layout/Loader';
 import { paintsMayStart } from './components/UI/introGate';
 import SectionTracker from './components/UI/SectionTracker';
 import { trackEvent, setUserProperties, trackPageView, trackWhatsApp } from './services/analytics';
-import { clearBookingsCopy } from './services/booking';
+import { clearBookingsCopy, BOOKINGS_CHANGED } from './services/booking';
+import { installSessionGuard, sessionResumed, endedEmail, SESSION_ENDED } from './services/adminSession';
 import { initLenis, destroyLenis, initParallax, destroyParallax, smoothScrollTo, smoothScrollToId, touchScreen, cssScrollTimeline } from './components/UI/scroll';
 import MoonPhaseDivider from './components/UI/MoonPhaseDivider';
 import { tornBottom, paperCut, TornPaper } from './components/UI/PaperEdge';
@@ -384,11 +385,30 @@ function App() {
   const params = new URLSearchParams(window.location.search);
   const isDashboardMode = params.get('dashboard') === 'true' || path === '/admin';
 
+  // The admin's sign-in ran out (services/adminSession): asked again on top of the page, so
+  // what's on it stays as it was. Opened after it ran out: the sign-in says so.
+  const [sessionEnded, setSessionEnded] = useState(false);
+  const [endedBefore] = useState(() => { try { return localStorage.getItem('admin_session') === 'true' && !isAdminLoggedIn; } catch { return false; } });
+  useEffect(() => {
+    if (!isDashboardMode) return;
+    installSessionGuard();
+    const ended = () => setSessionEnded(true);
+    window.addEventListener(SESSION_ENDED, ended);
+    return () => window.removeEventListener(SESSION_ENDED, ended);
+  }, [isDashboardMode]);
+
   if (isDashboardMode) {
     const handleAdminLogin = () => {
       localStorage.setItem('admin_session', 'true');
+      sessionResumed();
       setIsAdminLoggedIn(true);
+      if (sessionEnded) {
+        setSessionEnded(false);
+        // whatever couldn't load while signed out loads now
+        window.dispatchEvent(new Event(BOOKINGS_CHANGED));
+      }
     };
+    const ENDED_NOTE = 'Your session ended. Please log in again.';
 
     const handleAdminLogout = async () => {
       const base = import.meta.env.DEV ? 'http://localhost:3001' : '';
@@ -408,13 +428,14 @@ function App() {
     if (path === '/admin' && !isAdminLoggedIn) {
       return (
         <React.Suspense fallback={<div className="min-h-screen bg-bg-dark" />}>
-          <AdminLogin onLogin={handleAdminLogin} />
+          <AdminLogin onLogin={handleAdminLogin} notice={endedBefore ? ENDED_NOTE : undefined} />
         </React.Suspense>
       );
     }
     return (
       <React.Suspense fallback={<div className="min-h-screen bg-bg-dark" />}>
         <AnalyticsDashboard onLogout={handleAdminLogout} />
+        {sessionEnded && <AdminLogin onLogin={handleAdminLogin} notice={ENDED_NOTE} email={endedEmail()} overlay />}
       </React.Suspense>
     );
   }

@@ -3,10 +3,13 @@ import React, { useState } from 'react';
 
 interface AdminLoginProps {
     onLogin: () => void;
+    notice?: string; // e.g. the session ended
+    email?: string; // filled in
+    overlay?: boolean; // on top of the page (what's on it stays as it was)
 }
 
-const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin }) => {
-    const [email, setEmail] = useState('');
+const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin, notice, email: knownEmail = '', overlay = false }) => {
+    const [email, setEmail] = useState(knownEmail);
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -47,14 +50,18 @@ const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin }) => {
     };
 
     return (
-        <div className="min-h-screen bg-bg-dark flex items-center justify-center p-4">
+        <div className={overlay
+            ? 'fixed inset-0 z-[200] bg-bg-dark/80 backdrop-blur-sm flex items-center justify-center p-4'
+            : 'min-h-screen bg-bg-dark flex items-center justify-center p-4'}
+            {...(overlay ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Log in again' } : {})}>
             <div className="bg-surface-1 border border-black/10 p-8 rounded-2xl shadow-2xl w-full max-w-md backdrop-blur-md">
                 <div className="text-center mb-8">
                     <h1 className="text-3xl font-serif font-bold text-transparent bg-clip-text bg-gradient-to-r from-lilac to-teal-accent mb-2">
                         Mayanov Admin
                     </h1>
-                    <p className="text-text-subtle text-sm">Sign in to view analytics</p>
+                    <p className="text-text-subtle text-sm">{overlay ? 'What you were doing stays as it was.' : 'Sign in to view analytics'}</p>
                 </div>
+                {notice && <p role="status" className="-mt-4 mb-6 rounded-lg bg-lilac/10 px-4 py-2.5 text-center text-sm font-semibold text-ink">{notice}</p>}
 
                 <form onSubmit={handleLogin} className="space-y-6">
                     <div>
@@ -73,6 +80,7 @@ const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin }) => {
                         <input
                             type="password"
                             required
+                            autoFocus={!!knownEmail}
                             className="w-full bg-bg-deep border border-black/10 rounded-lg px-4 py-3 text-ink focus:border-lilac focus:ring-1 focus:ring-lilac outline-none transition-all"
                             placeholder="••••••••"
                             value={password}

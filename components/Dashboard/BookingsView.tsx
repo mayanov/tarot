@@ -9,7 +9,7 @@ import QuietDay from './ui/QuietDay';
 import Button, { IconButton, SOFT_BTN } from './ui/Button';
 import Card from './ui/Card';
 import { FilterBar, ViewTabs } from './ui/Filters';
-import { getAllBookings, clearBookingsCopy, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, addExtraTime, payExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed, type ServiceId } from '../../services/booking';
+import { getAllBookings, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, addExtraTime, payExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed, type ServiceId } from '../../services/booking';
 import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
@@ -1240,12 +1240,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
             // (one booking's popup for another screen: it may be an old one, so all of them)
             setBookings(await getAllBookings(token, detailOnly || full ? {} : { since }));
         } catch (e) {
-            if (e instanceof Error && e.message === 'HTTP_401') {
-                try { localStorage.removeItem('admin_session'); localStorage.removeItem('authToken'); } catch { /* ignore */ }
-                clearBookingsCopy();
-                window.location.reload();
-                return;
-            }
+            // (signed out: the sign-in shows on top, and it loads again after)
+            if (e instanceof Error && e.message === 'HTTP_401') return;
             setError('Could not load bookings. Make sure you are logged in and the server is reachable.');
         } finally {
             setLoading(false);

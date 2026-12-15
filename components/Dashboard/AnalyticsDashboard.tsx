@@ -112,7 +112,17 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
     const [propertyId, setPropertyId] = useState('386315459');
 
     // View State (up here: the Analytics data waits for its screen to be opened)
-    const [activeView, setActiveView] = useState<View>('today'); // opens on the day's work
+    // opens on the day's work, or (back within 12 hours, e.g. after signing in again) on the
+    // screen that was open
+    const [activeView, setActiveView] = useState<View>(() => {
+        try {
+            const v = JSON.parse(localStorage.getItem('mt:admin:view') || 'null');
+            return v && Date.now() - v.at < 12 * 3600_000 ? v.view : 'today';
+        } catch { return 'today'; }
+    });
+    useEffect(() => {
+        try { localStorage.setItem('mt:admin:view', JSON.stringify({ view: activeView, at: Date.now() })); } catch { /* ignore */ }
+    }, [activeView]);
     // a booking's details link to its customer: go to Customers (it opens them)
     useEffect(() => {
         const go = () => { setActiveView('customers'); setNotesOpen(false); };
