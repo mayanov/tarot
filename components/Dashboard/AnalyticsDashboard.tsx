@@ -111,13 +111,13 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
     const [propertyId, setPropertyId] = useState('386315459');
 
     // View State (up here: the Analytics data waits for its screen to be opened)
-    // opens on the day's work, or (back within 12 hours, e.g. after signing in again) on the
+    // opens on the day's work, or (back within 7 days, e.g. after signing in again) on the
     // screen that was open
     const [activeView, setActiveView] = useState<View>(() => {
         try {
             const v = JSON.parse(localStorage.getItem('mt:admin:view') || 'null');
             // (the New Year reading maker belongs to one booking: back after a reload, it's Orders)
-            return v && Date.now() - v.at < 12 * 3600_000 ? (v.view === 'newyear' ? 'orders' : v.view) : 'today';
+            return v && Date.now() - v.at < 7 * 24 * 3600_000 ? (v.view === 'newyear' ? 'orders' : v.view) : 'today';
         } catch { return 'today'; }
     });
     useEffect(() => {

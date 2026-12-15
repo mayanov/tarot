@@ -1,8 +1,8 @@
 // The admin's sign-in, kept going while it's used and ended cleanly when it runs out.
 //
-// The token lasts 24 hours. While the admin is being used (a click or a key), it's renewed
-// quietly at most every 30 minutes, so a session in use never runs out. Left unused for 24
-// hours (a tab open for days), it has ended: that's noticed on load, when the tab comes
+// The token lasts 7 days. While the admin is being used (a click or a key), it's renewed
+// quietly at most every 30 minutes, so a session in use never runs out. Left unused for 7
+// days (a tab open for over a week), it has ended: that's noticed on load, when the tab comes
 // back on screen and every minute, and any admin request answered 401 ends it too (one
 // place for all of them). Ending it shows the sign-in on top of the page: what's on the
 // page (the screen, a half-filled form) stays as it was, and carries on after signing in.

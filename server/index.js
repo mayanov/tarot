@@ -119,12 +119,12 @@ app.post('/api/admin/renew', verifyToken, async (req, res) => {
     try {
         const email = req.user?.email;
         if (!email || !(await userStore.getUser(email))) return res.status(401).json({ error: 'Invalid or Expired Token' });
-        const token = jwt.sign({ email }, JWT_SECRET, { expiresIn: '24h' });
+        const token = jwt.sign({ email }, JWT_SECRET, { expiresIn: '7d' });
         res.cookie('admin_token', token, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'strict',
-            maxAge: 24 * 60 * 60 * 1000,
+            maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
         });
         res.set('Cache-Control', 'no-store').json({ token });
     } catch (e) {
@@ -155,14 +155,14 @@ app.post('/api/login', async (req, res) => {
             await userStore.clearFailures(email);
             userStore.touch(email);
             // Generate JWT
-            const token = jwt.sign({ email }, JWT_SECRET, { expiresIn: '24h' });
+            const token = jwt.sign({ email }, JWT_SECRET, { expiresIn: '7d' });
 
             // Set HttpOnly Cookie
             res.cookie('admin_token', token, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: 'strict',
-                maxAge: 24 * 60 * 60 * 1000 // 24 hours
+                maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
             });
 
             return res.json({ success: true, token });
