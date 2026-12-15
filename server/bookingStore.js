@@ -866,6 +866,42 @@ export async function saveNewYearReading(id, { name, points, texts, sent }, { by
   return { ...current, newYearReading: reading, updatedAt: at };
 }
 
+// A New Year Reading's cards photo, so the finished reading can be drawn again later: a JPEG
+// made small in the admin's browser (well under Firestore's 1 MB a document), kept apart in
+// newYearPhotos/{bookingId}, never on the booking. Nothing that lists or follows bookings
+// reads this collection: only opening one reading does (one read), and Backup leaves it out.
+const PHOTOS = 'newYearPhotos';
+const PHOTOS_FILE = path.join(DATA_DIR, 'newYearPhotos.json');
+const photoRef = (id) => db.collection(PHOTOS).doc(String(id).replace(/\//g, '_'));
+function readPhotos() {
+  localOnly('bookings');
+  try { return JSON.parse(fs.readFileSync(PHOTOS_FILE, 'utf8') || '{}'); } catch { return {}; }
+}
+function writePhotos(all) {
+  ensure();
+  fs.writeFileSync(PHOTOS_FILE, JSON.stringify(all));
+}
+/** null: no such booking; 'NOT_NEWYEAR': a booking of another service */
+export async function saveNewYearPhoto(id, data) {
+  const current = await getBooking(id);
+  if (!current) return null;
+  if (current.serviceId !== 'newyear') return 'NOT_NEWYEAR';
+  const photo = { data, updatedAt: nowIso() };
+  if (db) await photoRef(id).set(photo);
+  else { const all = readPhotos(); all[id] = photo; writePhotos(all); }
+  return { updatedAt: photo.updatedAt };
+}
+/** the photo ({ data, updatedAt }) or null */
+export async function getNewYearPhoto(id) {
+  if (db) { const snap = await photoRef(id).get(); return snap.exists ? snap.data() : null; }
+  return readPhotos()[id] || null;
+}
+export async function deleteNewYearPhoto(id) {
+  if (db) { await photoRef(id).delete(); return; }
+  const all = readPhotos();
+  if (all[id]) { delete all[id]; writePhotos(all); }
+}
+
 /** Admin edits: a booking's name, contact, price or private note (fields already checked) */
 export async function updateDetails(id, fields, { by } = {}) {
   const current = await getBooking(id);

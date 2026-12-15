@@ -3,7 +3,8 @@
 // (new-year-reading/template/build.mjs in the project files): the skies, titles, footers and
 // pencil divider are pictures made from that template (public/new-year-reading/), and the
 // client's name, the text and the cards photo are drawn on top here, at the template's sizes.
-// Nothing leaves the browser except the points sent to be written out.
+// The cards photo is made small here (compressPhoto) and saved apart from the booking, so a
+// sent reading can be drawn again (NewYearFinishedView).
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || '';
 const ASSETS = '/new-year-reading';
@@ -215,6 +216,45 @@ function endPage(pics: Record<string, HTMLImageElement>, photo: HTMLImageElement
         ctx.restore();
     }
     return c;
+}
+
+// ---- the cards photo, made small to be saved (well under Firestore's 1 MB a document) -----
+
+export const PHOTO_MAX_B64 = 400_000; // characters of base64 aimed for (the server takes up to 600 000)
+/** a picture -> a JPEG as base64 (no data: prefix), long side at most 1400 px, quality lowered
+ *  (then the size) until it fits PHOTO_MAX_B64 */
+export async function compressPhoto(src: HTMLImageElement, maxB64 = PHOTO_MAX_B64): Promise<string> {
+    let side = 1400;
+    for (;;) {
+        const k = Math.min(1, side / Math.max(src.naturalWidth, src.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(src.naturalWidth * k));
+        c.height = Math.max(1, Math.round(src.naturalHeight * k));
+        const ctx = c.getContext('2d')!;
+        ctx.fillStyle = '#fff'; // (a see-through PNG: white behind it, not black)
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(src, 0, 0, c.width, c.height);
+        for (const q of [0.8, 0.7, 0.6, 0.5]) {
+            const b64 = c.toDataURL('image/jpeg', q).replace(/^data:image\/jpeg;base64,/, '');
+            if (b64.length <= maxB64) return b64;
+        }
+        if (side <= 500) throw new Error('That photo couldn’t be made small enough. Try another one.');
+        side = Math.round(side * 0.8);
+    }
+}
+/** a saved photo (base64 JPEG) as a picture to draw */
+export const photoFrom = (b64: string) => img(`data:image/jpeg;base64,${b64}`);
+
+/** the PDF's file name */
+export const pdfName = (name: string) => `${name.trim()} New Year ${YEAR} Reading.pdf`;
+/** the pages, bound and downloaded */
+export async function downloadPdf(r: Reading) {
+    const url = URL.createObjectURL(await makePdf(await drawPages(r)));
+    const a = Object.assign(document.createElement('a'), { href: url, download: pdfName(r.name) });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 export interface Reading { name: string; texts: string[]; photo: HTMLImageElement | null }

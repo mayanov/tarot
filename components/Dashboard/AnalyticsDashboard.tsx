@@ -16,9 +16,10 @@ import CustomersView from './CustomersView';
 import UsersView from './UsersView';
 import BackupView from './BackupView';
 import NewYearReadingView from './NewYearReadingView';
+import NewYearFinishedView from './NewYearFinishedView';
 import PapersView from './PapersView';
 import { backupStatus, backupDue, daysSince, download, BACKUP_DONE, type LastBackup } from '../../services/backup';
-import { OPEN_CUSTOMER, OPEN_PAPER, OPEN_NEW_YEAR, takePendingNewYear } from './lib/nav';
+import { OPEN_CUSTOMER, OPEN_PAPER, OPEN_NEW_YEAR, takePendingNewYear, newYearIsFinished } from './lib/nav';
 import NotificationsView from './NotificationsView';
 import Dialog, { FIELD, FIELD_LABEL } from './ui/Dialog';
 import { notesFrom, lastSeen, markSeen, readingTodo } from './lib/notifications';
@@ -126,6 +127,9 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
     // a New Year Reading's booking opens its reading maker; Back returns to the screen it came from
     const [newYearFor, setNewYearFor] = useState<Booking | null>(null);
     const [newYearBack, setNewYearBack] = useState<View>('orders');
+    // a sent reading opens as finished pages; its Edit reading opens the maker ('edit')
+    const [newYearMode, setNewYearMode] = useState<'view' | 'edit'>('edit');
+    const [newYearFromView, setNewYearFromView] = useState(false); // the maker was opened from the finished pages
     const viewNow = React.useRef(activeView);
     viewNow.current = activeView;
     useEffect(() => {
@@ -135,6 +139,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
             if (viewNow.current !== 'newyear') setNewYearBack(viewNow.current);
             setActiveView('newyear');
             setNewYearFor(b);
+            setNewYearMode(newYearIsFinished(b) ? 'view' : 'edit');
+            setNewYearFromView(false);
             setNotesOpen(false);
         };
         window.addEventListener(OPEN_NEW_YEAR, go);
@@ -502,10 +508,20 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     <UsersView showToast={showToast} />
                 ) : activeView === 'backup' ? (
                     <BackupView showToast={showToast} />
+                ) : activeView === 'newyear' && newYearFor && newYearMode === 'view' ? (
+                    <NewYearFinishedView key={`v-${newYearFor.id}`} booking={newYearFor} showToast={showToast}
+                        backLabel={NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === newYearBack)?.name || 'Orders'}
+                        onBack={() => { setActiveView(newYearBack); setNewYearFor(null); }}
+                        onEdit={() => { setNewYearMode('edit'); setNewYearFromView(true); }} />
                 ) : activeView === 'newyear' && newYearFor ? (
                     <NewYearReadingView key={newYearFor.id} booking={newYearFor} showToast={showToast}
-                        backLabel={NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === newYearBack)?.name || 'Orders'}
-                        onBack={() => { setActiveView(newYearBack); setNewYearFor(null); }} />
+                        backLabel={newYearFromView ? 'the finished reading' : NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === newYearBack)?.name || 'Orders'}
+                        onSaved={(r) => setNewYearFor((b) => (b && b.id === newYearFor.id ? { ...b, newYearReading: r } : b))}
+                        onBack={() => {
+                            // back to the finished pages it was opened from (drawn again with the edits), else where it came from
+                            if (newYearFromView) { setNewYearMode('view'); setNewYearFromView(false); return; }
+                            setActiveView(newYearBack); setNewYearFor(null);
+                        }} />
                 ) : activeView === 'papers' ? (
                     <PapersView showToast={showToast} />
                 ) : isLoading ? (

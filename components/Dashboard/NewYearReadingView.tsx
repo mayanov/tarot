@@ -3,15 +3,15 @@ import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Loader2, Rota
 import PageHeader from './ui/PageHeader';
 import Card from './ui/Card';
 import Button from './ui/Button';
-import { parseMessage, writeOut, drawPages, makePdf, YEAR } from './lib/newYearReading';
-import { saveNewYearReading, setBookingStatus, type Booking } from '../../services/booking';
+import { parseMessage, writeOut, drawPages, downloadPdf, compressPhoto, photoFrom, YEAR } from './lib/newYearReading';
+import { saveNewYearReading, setBookingStatus, saveNewYearPhoto, getNewYearPhoto, deleteNewYearPhoto, type Booking } from '../../services/booking';
 
 // New Year reading, made from its booking (Orders, Today or the booking's details open it):
 // the client's name, then the 8 parts, each one a labelled row (the part's title, your short
 // points, and, once written, the paragraph you can still change). The pages preview beside it
 // and Download PDF binds them; then Mark as sent finishes the booking. The name, points and
-// paragraphs are saved on the booking a moment after typing stops; the photo and the PDF
-// never leave this browser. Pasting a whole message (Name, then 1-8) into any box fills every box.
+// paragraphs are saved on the booking a moment after typing stops; the cards photo is made
+// small and saved apart from it (so a sent reading can be shown again); the PDF is never saved. Pasting a whole message (Name, then 1-8) into any box fills every box.
 
 // (before the maker belonged to a booking, a draft was kept in this browser: it can be used
 // once for a booking, see `local` below)
@@ -72,9 +72,10 @@ interface Props {
     showToast: (message: string, type: 'success' | 'error') => void;
     onBack: () => void;
     backLabel: string; // the screen it was opened from
+    onSaved?: (r: NonNullable<Booking['newYearReading']>) => void; // what was last saved on the booking
 }
 
-const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backLabel }) => {
+const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backLabel, onSaved }) => {
     const saved = booking.newYearReading || null;
     const [name, setName] = useState(() => (saved?.name || '').trim() ? saved!.name : (booking.name || '').trim());
     const [points, setPoints] = useState<string[]>(() => (saved?.points?.length === 8 ? saved.points : EMPTY8()));
@@ -92,9 +93,20 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
     const [downloaded, setDownloaded] = useState(false);
     const [marking, setMarking] = useState(false);
     const lastSaved = useRef(sameDraft({ name, points, texts }));
+    const onSavedRef = useRef(onSaved);
+    onSavedRef.current = onSaved;
     const now = useRef({ name, points, texts });
     now.current = { name, points, texts };
     const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
+    const [photoSave, setPhotoSave] = useState<'saving' | 'error' | null>(null);
+    // the photo saved for this booking, if any (one read, when the maker opens)
+    useEffect(() => {
+        let off = false;
+        getNewYearPhoto(booking.id, token()).then((b64) => (b64 ? photoFrom(b64) : null))
+            .then((i) => { if (!off && i) setPhoto((p) => p || i); })
+            .catch(() => { /* no photo shown: it can be chosen again */ });
+        return () => { off = true; };
+    }, [booking.id]);
     const [writing, setWriting] = useState(false);
     const [pages, setPages] = useState<HTMLCanvasElement[]>([]);
     const [page, setPage] = useState(0);
@@ -125,6 +137,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
         if (!opts.leaving) setSave('saving');
         try {
             const r = await saveNewYearReading(booking.id, { ...d, ...(opts.sent ? { sent: true } : {}) }, token(), opts.leaving);
+            onSavedRef.current?.(r);
             if (opts.leaving) return true;
             setSavedAt(r.updatedAt);
             if (r.sentAt) setSentAt(r.sentAt);
@@ -214,7 +227,13 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
     const choosePhoto = (f: File | undefined) => {
         if (!f) return;
         const i = new Image();
-        i.onload = () => { setPhoto(i); setPage(5); };
+        i.onload = async () => {
+            setPhoto(i); setPage(5);
+            // made small and kept with the booking, for the finished reading later
+            setPhotoSave('saving');
+            try { await saveNewYearPhoto(booking.id, await compressPhoto(i), token()); setPhotoSave(null); }
+            catch { setPhotoSave('error'); showToast('The photo is in the pages but wasn’t saved. Choose it again to retry.', 'error'); }
+        };
         i.onerror = () => showToast('That photo couldn’t be opened. Try a JPG or PNG.', 'error');
         i.src = URL.createObjectURL(f);
     };
@@ -222,13 +241,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
     const download = async () => {
         setBusy(true);
         try {
-            const c = await drawPages({ name: name.trim(), texts, photo });
-            const url = URL.createObjectURL(await makePdf(c));
-            const a = Object.assign(document.createElement('a'), { href: url, download: `${name.trim()} New Year ${YEAR} Reading.pdf` });
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+            await downloadPdf({ name: name.trim(), texts, photo });
             setDownloaded(true);
         } catch (e) { showToast(e instanceof Error ? e.message : 'The PDF couldn’t be made. Try again.', 'error'); }
         setBusy(false);
@@ -252,6 +265,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
         if (!window.confirm('Clear this reading? The points, the written paragraphs and the photo will be cleared, here and on the booking.')) return;
         setName((booking.name || '').trim()); setPoints(EMPTY8()); setTexts(EMPTY8()); setManual(false); setPhoto(null); setPage(0); setDownloaded(false);
         if (fileRef.current) fileRef.current.value = '';
+        deleteNewYearPhoto(booking.id, token()).catch(() => { /* (an old photo left behind is replaced by the next one) */ });
     };
 
     const useLocal = () => {
@@ -283,7 +297,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
                 <button type="button" onClick={onBack} className="-ml-1 mb-1 inline-flex items-center gap-1 rounded-lg px-1 py-0.5 text-[13.5px] font-semibold text-text-subtle hover:text-lilac transition-colors">
                     <ChevronLeft size={16} />Back to {backLabel}
                 </button>
-                <PageHeader title="New Year reading" note="Made for this booking. Type your points for each part, then Write it out. The pages show on the right; Download PDF binds them, then Mark as sent. The name, points and paragraphs are saved on the booking as you type; the photo and the PDF stay on this computer.">
+                <PageHeader title="New Year reading" note="Made for this booking. Type your points for each part, then Write it out. The pages show on the right; Download PDF binds them, then Mark as sent. The name, points, paragraphs and cards photo are saved with the booking as you type.">
                     {saveText && <span className={`${SMALL} inline-flex items-center gap-1`} aria-live="polite">{save === 'saved' && <Check size={14} className="text-sage" />}{saveText}</span>}
                     {save === 'error' && <button type="button" onClick={() => saveNow()} className="text-[13px] font-semibold due-soon-text hover:underline" aria-live="polite">Not saved · Try again</button>}
                     <Button variant="secondary" onClick={clearReading}><RotateCcw size={15} />Clear reading</Button>
@@ -308,7 +322,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
                                     {photo
                                         ? <img src={photo.src} alt="Cards photo" className="h-9 w-9 rounded-md object-cover" />
                                         : <span className="h-9 w-9 rounded-md bg-adm-hover flex items-center justify-center text-text-subtle"><ImagePlus size={17} /></span>}
-                                    <span className="text-[14px] font-semibold text-lilac">{photo ? 'Change photo' : 'Add photo'}</span>
+                                    <span className="text-[14px] font-semibold text-lilac">{photoSave === 'saving' ? 'Saving…' : photo ? 'Change photo' : 'Add photo'}</span>
                                 </button>
                                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
                             </div>

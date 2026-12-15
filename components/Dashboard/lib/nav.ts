@@ -39,3 +39,10 @@ export const newYearDraftNote = (b: import('../../../services/booking').Booking)
     if (!written && !points && !(r.name || '').trim()) return null;
     return written ? `Draft · ${written} of 8 written` : `Draft · ${points} of 8 points in`;
 };
+
+/** a New Year Reading that was sent (or marked done) with its 8 paragraphs written: Open
+ *  reading shows the finished pages, not the maker */
+export const newYearIsFinished = (b: import('../../../services/booking').Booking) => {
+    const r = b.newYearReading;
+    return !!(r?.sentAt || b.status === 'done') && (r?.texts || []).filter((x) => x.trim()).length === 8;
+};

@@ -53,7 +53,9 @@ app.use(cors({
     allowedHeaders: ['Content-Type', 'x-api-key', 'Authorization', 'Authorization-Token']
 }));
 // (the old tracker's import sends its orders in chunks of up to 500: a bigger allowance there)
-app.use(express.json());
+// (a New Year Reading's cards photo, already made small in the browser: up to 600 KB of text)
+const jsonSmall = express.json(), jsonPhoto = express.json({ limit: '700kb' });
+app.use((req, res, next) => (/\/new-year-photo$/.test(req.path) ? jsonPhoto : jsonSmall)(req, res, next));
 app.use(cookieParser());
 // On the hosted site with no database connection, nothing is read from or saved to the
 // local files (they'd vanish): every API call answers 503 until the connection is fixed.
@@ -1524,7 +1526,7 @@ app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
 
 // Admin: a New Year Reading's draft, saved on its booking as it's written (the reading maker
 // saves a moment after typing stops). Only the newYearReading field changes; `sent: true`
-// (its Mark as sent) also notes when it was sent. The photo and the PDF are never sent here.
+// (its Mark as sent) also notes when it was sent. The photo goes on its own (new-year-photo).
 app.put('/api/admin/bookings/:id/new-year-reading', verifyToken, async (req, res) => {
     const { name = '', points, texts, sent } = req.body || {};
     const eight = (a) => Array.isArray(a) && a.length === 8 && a.every((x) => typeof x === 'string' && x.length <= 4000);
@@ -1538,6 +1540,46 @@ app.put('/api/admin/bookings/:id/new-year-reading', verifyToken, async (req, res
     } catch (e) {
         console.error('save New Year reading failed:', e);
         res.status(500).json({ error: 'Failed to save' });
+    }
+});
+
+// Admin: a New Year Reading's cards photo, so a sent reading can be shown and downloaded
+// again: a JPEG the browser has already made small, as base64 (data URL prefix optional).
+// Kept in newYearPhotos/{id}, never on the booking; read only when one reading is opened.
+const PHOTO_MAX = 600_000; // characters of base64 (about 450 KB of picture)
+app.put('/api/admin/bookings/:id/new-year-photo', verifyToken, async (req, res) => {
+    let { data } = req.body || {};
+    if (typeof data !== 'string') return res.status(400).json({ error: 'No photo' });
+    data = data.replace(/^data:image\/jpeg;base64,/, '');
+    if (!data || data.length > PHOTO_MAX) return res.status(413).json({ error: 'The photo is too big' });
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data) || !data.startsWith('/9j/')) return res.status(400).json({ error: 'Not a JPEG photo' });
+    try {
+        const saved = await bookingStore.saveNewYearPhoto(req.params.id, data);
+        if (!saved) return res.status(404).json({ error: 'Not found' });
+        if (saved === 'NOT_NEWYEAR') return res.status(400).json({ error: 'Not a New Year Reading' });
+        res.json(saved);
+    } catch (e) {
+        console.error('save New Year photo failed:', e);
+        res.status(500).json({ error: 'Failed to save' });
+    }
+});
+app.get('/api/admin/bookings/:id/new-year-photo', verifyToken, async (req, res) => {
+    try {
+        const photo = await bookingStore.getNewYearPhoto(req.params.id);
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ photo: photo ? { data: photo.data, updatedAt: photo.updatedAt } : null });
+    } catch (e) {
+        console.error('load New Year photo failed:', e);
+        res.status(500).json({ error: 'Failed to load' });
+    }
+});
+app.delete('/api/admin/bookings/:id/new-year-photo', verifyToken, async (req, res) => {
+    try {
+        await bookingStore.deleteNewYearPhoto(req.params.id);
+        res.json({ ok: true });
+    } catch (e) {
+        console.error('delete New Year photo failed:', e);
+        res.status(500).json({ error: 'Failed to delete' });
     }
 });
 

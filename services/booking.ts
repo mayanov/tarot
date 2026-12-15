@@ -97,7 +97,7 @@ export interface Booking extends BookingInput {
 }
 
 /** a New Year Reading's draft, kept on its booking: the name for the cover, the 8 points and
- *  the 8 written paragraphs (the photo and the PDF are never saved) */
+ *  the 8 written paragraphs (the cards photo is kept apart: saveNewYearPhoto; the PDF is never saved) */
 export interface NewYearReading { name: string; points: string[]; texts: string[]; updatedAt: string; sentAt?: string }
 
 // Admin — save a New Year Reading's draft on its booking (only that field changes); `sent`
@@ -114,6 +114,29 @@ export async function saveNewYearReading(
   });
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
   return (await res.json()).newYearReading;
+}
+
+// Admin — a New Year Reading's cards photo (a small JPEG, base64, made by compressPhoto in
+// the reading maker), kept apart from the booking so a sent reading can be drawn again
+const photoUrl = (id: string) => `${API_BASE}/api/admin/bookings/${encodeURIComponent(id)}/new-year-photo`;
+const authHeaders = (token?: string) => (token ? { Authorization: `Bearer ${token}` } : {});
+export async function saveNewYearPhoto(id: string, data: string, token?: string): Promise<void> {
+  const res = await fetch(photoUrl(id), {
+    method: 'PUT', credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify({ data }),
+  });
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
+}
+/** the photo's base64 JPEG, or null when none was saved */
+export async function getNewYearPhoto(id: string, token?: string): Promise<string | null> {
+  const res = await fetch(photoUrl(id), { credentials: 'include', headers: authHeaders(token) });
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
+  return (await res.json()).photo?.data || null;
+}
+export async function deleteNewYearPhoto(id: string, token?: string): Promise<void> {
+  const res = await fetch(photoUrl(id), { method: 'DELETE', credentials: 'include', headers: authHeaders(token) });
+  if (!res.ok) throw new Error(`HTTP_${res.status}`);
 }
 
 // Admin — change a booking's status (the same call Orders' Mark done / Mark as sent makes)
