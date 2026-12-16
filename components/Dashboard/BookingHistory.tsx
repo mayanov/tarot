@@ -147,7 +147,7 @@ function describe(e: HistoryEntry, i: number): Row {
     return { key: `${e.at}-${i}`, dot, title, detail: detail.filter(Boolean), at: e.at, by: e.by };
 }
 
-export const BookingHistory: React.FC<{ b: Booking }> = ({ b }) => {
+export const BookingHistory: React.FC<{ b: Booking; aside?: React.ReactNode }> = ({ b, aside }) => {
     const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
     const [failed, setFailed] = useState(false);
     const [open, setOpen] = useState(false);
@@ -187,17 +187,20 @@ export const BookingHistory: React.FC<{ b: Booking }> = ({ b }) => {
     const shown = all ? rows : rows.slice(0, SHOWN);
 
     return (
-        <div className="bg-adm-hover/60 px-5 sm:px-6 py-3">
+        <div className="px-5 sm:px-6 py-3">
+            <div className="flex items-center gap-3">
             <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-                className="flex w-full items-center justify-between gap-3 py-1 text-left text-[13px] text-text-subtle hover:text-text-light transition-colors">
+                className="flex min-w-0 flex-1 items-center justify-between gap-3 py-1 text-left text-[13px] text-text-subtle hover:text-text-light transition-colors">
                 <span className="min-w-0">
                     <b className="font-semibold text-text-light">History</b>
-                    {open
+                    {open || aside
                         ? ` · ${rows.length} ${rows.length === 1 ? 'change' : 'changes'}`
                         : last && ` · last: ${last.title.toLowerCase()}, ${[whenLabel(last.at), whoOf(last)].filter(Boolean).join(' ')}`}
                 </span>
                 <ChevronRight size={15} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
             </button>
+            {aside && <span className="shrink-0">{aside}</span>}
+            </div>
             {open && (
                 <div className="mt-1">
                     {failed && <p className="py-2 text-[13px] text-coral-deep">Couldn’t load the history. Close and open the booking to try again.</p>}

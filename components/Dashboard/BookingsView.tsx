@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './ui/EmptyState';
-import { ChevronLeft, ChevronRight, Plus, ArrowRight, Pencil, Mail, StickyNote, Check, RefreshCcw, CalendarDays, Send, Wallet, Info, PenLine } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, ArrowRight, Pencil, Mail, Check, RefreshCcw, CalendarDays, Send, Wallet, PenLine, Phone, Users, MessageSquare, Copy } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
-import Dialog, { DialogIconButton, Section, KV } from './ui/Dialog';
+import Dialog, { DialogIconButton, Section } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
 import { useFitRoom, fitHour } from './lib/useFitHour';
 import QuietDay from './ui/QuietDay';
@@ -14,7 +14,7 @@ import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
 import BookingHistory from './BookingHistory';
-import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, birthOf, isSessionService } from './lib/format';
+import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
 import { StatusSelect, PaymentPill } from './lib/status';
 import { sameCustomer, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf, openNewYearReading, newYearDraftNote } from './lib/nav';
@@ -670,8 +670,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                 </div>
                                 <p className="-mt-1 text-[12.5px] text-text-subtle">The day they booked: revenue is counted on it.</p>
                                 <div>
-                                    <label className={LBL}>Notes</label>
-                                    <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} placeholder="Their question, or notes…" className={FLD} />
+                                    <label className={LBL}>Note</label>
+                                    <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} placeholder="Anything to remember about this booking" className={FLD} />
                                 </div>
                             </div>
                         )}
@@ -918,13 +918,12 @@ const durLabel = (min: number) => {
 const ExtraTime: React.FC<{
     b: Booking; extras: Booking[]; onDone: (msg: string) => void;
     onToggle: (x: Booking) => void; payBusy: string | null;
-}> = ({ b, extras, onDone, onToggle, payBusy }) => {
+    open: boolean; setOpen: (v: boolean) => void;
+}> = ({ b, extras, onDone, onToggle, payBusy, open, setOpen }) => {
     // (extras: the separate extra-time orders made before it became part of the order)
-    const added = b.extras || [];
-    const owed = b.owed || 0;
-    const [owedBusy, setOwedBusy] = useState(false);
+    // (what was added and what's still owed show elsewhere in the popup: the Length and Paid
+    // facts, and the step to do; this is the form, opened from the popup's "+ Extra time")
     const x = EXTRA[b.serviceId];
-    const [open, setOpen] = useState(false);
     const [minutes, setMinutes] = useState(x?.step === 30 ? 60 : 15);
     const [price, setPrice] = useState<string | null>(null); // null: the rate for the time
     // (an order already paid: the extra is owed until it's paid; an unpaid order: it's
@@ -934,7 +933,7 @@ const ExtraTime: React.FC<{
     const [busy, setBusy] = useState(false);
     const [clash, setClash] = useState(false);
     const [err, setErr] = useState('');
-    if (!x) return null;
+    if (!x || (!open && !extras.length)) return null;
     const rated = Math.round((x.rate * minutes) / x.per);
     const amount = price === null ? rated : Number(price) || 0;
     const start = b.time ? toMin(b.time) : 0;
@@ -955,30 +954,8 @@ const ExtraTime: React.FC<{
     };
     const stepBtn = 'h-9 w-9 grid place-items-center rounded-lg border border-adm-line-2 text-text-light hover:bg-adm-hover-2 disabled:opacity-40 transition-colors';
     return (
-        <Section title="Extra time" aside={!open && (
-            <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-lilac hover:underline">
-                <Plus size={14} /> Add extra time
-            </button>
-        )}>
+        <Section title="Extra time">
             <div className="space-y-2.5">
-            {added.map((e, i) => (
-                <div key={`${e.at}-${i}`} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-text-light">+{durLabel(e.minutes)}
-                        <span className="ml-2 text-text-subtle tabular-nums">{fmtAmt(e.amount, 'IDR')}</span></span>
-                    <span className="text-[12.5px] text-text-subtle">{e.paid ? 'Paid' : 'Not paid yet'}</span>
-                </div>
-            ))}
-            {owed > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span className="font-semibold text-coral tabular-nums">{fmtAmt(owed, 'IDR')} still to pay</span>
-                    <button type="button" disabled={owedBusy} onClick={async () => {
-                        setOwedBusy(true);
-                        try { await payExtraTime(b.id, localStorage.getItem('authToken') || undefined); onDone('Extra time marked paid.'); }
-                        catch { setErr('Could not save it. Try again.'); }
-                        finally { setOwedBusy(false); }
-                    }} className="text-[12.5px] font-semibold text-lilac hover:underline disabled:opacity-50">{owedBusy ? 'Saving…' : 'Mark paid'}</button>
-                </div>
-            )}
             {extras.map((e) => (
                 <div key={e.id} className="flex items-center justify-between gap-2 text-sm">
                     <span className="text-text-light">{e.extraMinutes ? `+${durLabel(e.extraMinutes)}` : 'Extra time'}
@@ -986,7 +963,6 @@ const ExtraTime: React.FC<{
                     <PaymentPill paid={e.paymentStatus === 'paid'} onToggle={() => onToggle(e)} busy={payBusy === e.id} />
                 </div>
             ))}
-            {!open && !extras.length && !added.length && <p className="text-[12.5px] text-text-subtle">None</p>}
             {open && (
                 <div className="rounded-xl border border-adm-line-2 p-3.5 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1087,17 +1063,13 @@ const EditDetails: React.FC<{ b: Booking; onSaved: (b: Booking) => void; onCance
 };
 
 // A private note on a booking, only shown here ("prefers English", "follow up in March").
-const PrivateNote: React.FC<{ b: Booking; onSaved: (b: Booking) => void }> = ({ b, onSaved }) => {
+const PrivateNote: React.FC<{ b: Booking; onSaved: (b: Booking) => void; open: boolean; setOpen: (v: boolean) => void }> = ({ b, onSaved, open, setOpen }) => {
     const [note, setNote] = useState(b.adminNote || '');
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
     const dirty = note.trim() !== (b.adminNote || '');
-    const [open, setOpen] = useState(!!b.adminNote);
-    if (!open) return (
-        <Section>
-            <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 text-sm text-text-subtle hover:text-lilac transition-colors"><StickyNote size={14} />Add a private note</button>
-        </Section>
-    );
+    // (opened from the popup's "+ Note"; always there once a note is saved)
+    if (!open && !b.adminNote) return null;
     const save = async () => {
         setBusy(true); setErr('');
         try { onSaved(await updateBookingDetails(b.id, { adminNote: note.trim() }, localStorage.getItem('authToken') || undefined)); }
@@ -1212,6 +1184,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     useEffect(() => { if (detailOnly && !selectedId) onClosed?.(); }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
     const [editing, setEditing] = useState(false);
     useEffect(() => setEditing(false), [selectedId]);
+    // the popup's two small forms (a note, extra time), closed again for each booking
+    const [noteOpen, setNoteOpen] = useState(false);
+    const [extraOpen, setExtraOpen] = useState(false);
+    useEffect(() => { setNoteOpen(false); setExtraOpen(false); }, [selectedId]);
     // a booking saved on the server: its new copy replaces the old one here
     const replaceBooking = (u: Booking) => setBookings((prev) => prev.map((x) => (x.id === u.id ? { ...x, ...u } : x)));
     const [orderView, setOrderView] = useState<'active' | 'done' | 'cancelled'>('active');
@@ -1968,7 +1944,6 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const isEv = b.serviceId === 'event';
                 const evName = (b.serviceName || '').replace(/^Event\s*(·\s*)?/i, '').trim() || 'Event';
                 const evDay = b.eventDate ? parseISO(b.eventDate).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
-                const evWho = [nameOf(b, ''), phoneOf(b.contact) ? fmtPhone(phoneOf(b.contact)) : ''].filter(Boolean).join(', ');
                 const len = b.durationMin ? durLabel(b.durationMin) : '';
                 // the big line in the header: when it is (a session), when it's due (an order)
                 const startMs = timed ? Date.parse(`${b.date}T${b.time}:00+07:00`) : 0;
@@ -1978,25 +1953,6 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const over = b.status === 'done' || (timed && startMs + (b.durationMin || 60) * 60_000 < now);
                 const paid = b.paymentStatus === 'paid';
                 const cancelled = b.status === 'cancelled';
-                const hero = b.extraFor ? (
-                    <><div className="text-[18px] font-semibold tracking-[-0.01em] text-text-light">+{durLabel(b.extraMinutes || 0)}</div>
-                        <div className="text-sm text-text-subtle">Added {fmtDate(b.createdAt)}</div></>
-                ) : timed ? (
-                    <><div className="text-[18px] font-semibold tracking-[-0.01em] text-text-light tabular-nums">{parseISO(b.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, {b.time}{endStr ? ` – ${endStr}` : ''}</div>
-                        <div className="text-sm text-text-subtle">{[rel, len, market].filter(Boolean).join(' · ')}</div></>
-                ) : (
-                    <><div className={`text-[18px] font-semibold tracking-[-0.01em] tabular-nums ${due ? due.cls : 'text-text-light'}`}>{due ? due.text.split(' · ')[0] : `Ordered ${fmtDate(b.createdAt)}`}</div>
-                        <div className="text-sm text-text-subtle">{[due ? due.text.split(' · ').slice(1).join(' · ') : '', market].filter(Boolean).join(' · ')}</div></>
-                );
-                // where it stands, in three steps: booked, paid, then the session (or the reading sent)
-                type St = 'done' | 'now' | 'next';
-                const steps: { label: string; sub: string; st: St }[] = [
-                    { label: 'Booked', sub: dayWord(b.createdAt), st: 'done' },
-                    { label: paid ? 'Paid' : 'Not paid', sub: amountLabel(b), st: paid ? 'done' : 'now' },
-                    timed ? { label: over ? 'Session done' : 'Session', sub: over ? (b.status === 'done' ? 'marked done' : 'ended') : rel.toLowerCase(), st: over ? 'done' : 'next' }
-                        : { label: b.status === 'done' ? 'Sent' : 'To send', sub: b.status === 'done' ? 'done' : replyLink(b)?.kind === 'email' ? 'by email' : 'on WhatsApp', st: b.status === 'done' ? 'done' : paid ? 'now' : 'next' },
-                ];
-                const bar: Record<St, string> = { done: 'bg-sage', now: paid ? 'bg-lilac' : 'bg-amber-500', next: 'bg-adm-line-2' };
                 const reply = !timed && !b.extraFor ? replyLink(b) : null;
                 const first = nameOf(b, '').split(' ')[0] || 'them';
                 const bigBtn = 'w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-[14px] font-semibold transition-colors disabled:opacity-50';
@@ -2026,7 +1982,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         <button type="button" onClick={() => togglePaid(b)} disabled={payBusy === b.id}
                             className={`${bigBtn} border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`}>Mark as paid</button>
                     </div>
-                ) : !timed && b.status !== 'done' ? (
+                ) : !timed && b.status !== 'done' && b.serviceId !== 'bundle' ? (
                     <div className="space-y-2">
                         {nyMain && nyBtn}
                         {reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={`${bigBtn} ${nyMain ? 'border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover' : 'bg-lilac text-white hover:bg-lilac/90'}`}>
@@ -2035,72 +1991,142 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             className={`${bigBtn} border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`}><Check size={16} />Mark as sent</button>
                     </div>
                 ) : null;
-                return (
-                    <Dialog onClose={() => setSelectedId(null)} label={`Booking for ${b.name || 'someone'}`}
-                        eyebrow={isEv ? `Event${b.ref ? ` · ${b.ref}` : ''}` : b.extraFor ? 'Extra time' : timed ? (b.serviceId === 'call' ? 'Call' : serviceTitle(b)) : serviceLabel(b)}
-                        title={isEv ? evName : real ? (
+                // what kind of service it is: the main thing, as big as the name beside it. A Call,
+                // a Chat (a reading by message: chat, the spreads, New Year, monthly zodiac, pay as
+                // you like with no time), a Meetup or an Event; what exactly was booked is in Details
+                const kind: 'call' | 'chat' | 'meetup' | 'event' | 'other' = isEv ? 'event' : b.serviceId === 'meetup' ? 'meetup'
+                    : b.serviceId === 'call' || b.serviceId === 'bundle' || (b.serviceId === 'payl' && timed) ? 'call'
+                    : b.serviceId === 'other' ? 'other' : 'chat';
+                const kindLabel = { call: 'Call', chat: 'Chat', meetup: 'Meetup', event: 'Event', other: serviceTitle(b) }[kind];
+                const KindIcon = kind === 'call' ? Phone : kind === 'meetup' ? Users : kind === 'event' ? CalendarDays : MessageSquare;
+                const tone = colorFor(kind);
+                const title = (
+                    <span className="flex items-center gap-3 min-w-0 whitespace-nowrap text-[24px]">
+                        <span className="inline-flex items-center gap-2.5 shrink-0" style={{ color: tone }}>
+                            <span className="grid place-items-center w-[34px] h-[34px] rounded-[10px] text-white" style={{ background: tone }} aria-hidden><KindIcon size={18} /></span>
+                            {kindLabel}
+                        </span>
+                        <span aria-hidden className="shrink-0 w-[1.5px] h-6 bg-adm-line-3" />
+                        {!isEv && real ? (
                             <button type="button" onClick={toCustomer} title={`Open ${nameOf(b)} on Customers`}
-                                className="group inline-flex items-center gap-1 text-left hover:text-lilac transition-colors">
-                                {nameOf(b)}<ChevronRight size={22} className="text-text-subtle group-hover:text-lilac transition-colors" />
+                                className="group min-w-0 inline-flex items-center gap-1 text-left hover:text-lilac transition-colors">
+                                <span className="truncate">{nameOf(b)}</span><ChevronRight size={22} className="shrink-0 text-text-subtle group-hover:text-lilac transition-colors" />
                             </button>
-                        ) : nameOf(b)}
-                        accent={colorFor(b.serviceId)}
-                        subtitle={isEv ? (
-                            <>{evDay && <>{evDay} · </>}{real && evWho ? (
-                                <button type="button" onClick={toCustomer} title={`Open ${nameOf(b)} on Customers`} className="hover:text-lilac hover:underline transition-colors">{evWho}</button>
-                            ) : evWho || 'No customer'}</>
-                        ) : (() => { const born = birthOf(b.dob); return born && <>Born {born.text}{born.age > 0 && <> · {born.age} years</>}</>; })()}
-                        hero={isEv ? undefined : hero}
+                        ) : <span className="min-w-0 truncate">{isEv ? evName : nameOf(b)}</span>}
+                    </span>
+                );
+                // the line under it: when (a session's time, a reading's due time), then where
+                const near = rel === 'Today' || rel === 'Tomorrow' || rel === 'Yesterday';
+                const whenMain = b.extraFor ? `+${durLabel(b.extraMinutes || 0)} added ${fmtDate(b.createdAt)}`
+                    : isEv ? (evDay || 'No date yet')
+                    : timed ? `${near ? rel : parseISO(b.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${b.time}${endStr ? ` – ${endStr}` : ''}`
+                    : b.serviceId === 'bundle' ? `Bought ${fmtDate(b.createdAt)}`
+                    : due ? due.text.split(' · ')[0]
+                    : `Booked ${fmtDate(b.createdAt)}`;
+                const whenCls = b.serviceId !== 'bundle' && due && /late|soon/.test(due.cls) ? due.cls : 'text-text-light';
+                const hero = (
+                    <div className="text-[17px] tabular-nums">
+                        <span className={`font-semibold ${whenCls}`}>{whenMain}</span>
+                        <span className="text-text-subtle">{isEv ? (
+                            <> · {real && nameOf(b, '') ? <button type="button" onClick={toCustomer} title={`Open ${nameOf(b)} on Customers`} className="hover:text-lilac hover:underline transition-colors">{nameOf(b)}</button> : nameOf(b, '') || 'No customer'}</>
+                        ) : ` · ${market}`}</span>
+                    </div>
+                );
+                // the one thing to do now, as a card with its button (none when nothing is left to do)
+                const owed = b.owed || 0;
+                const canConfirm = b.market === 'ID' ? !!waNumberOf(b.contact) : !!email;
+                const confirmSent = b.market === 'ID' ? !!b.waConfirmSentAt : !!b.paidEmailSentAt;
+                const payOwed = async () => {
+                    try { await payExtraTime(b.id, localStorage.getItem('authToken') || undefined); flash('Extra time marked paid.', 'ok'); load(); }
+                    catch { flash('Could not save it. Try again.', 'err'); }
+                };
+                const step: { title: string; sub?: string; wait?: boolean; body: React.ReactNode } | null = cancelled || b.extraFor || isEv ? null
+                    : !paid ? { title: 'Waiting for payment', wait: true, body: next }
+                    : owed > 0 ? { title: 'Extra time not paid yet', wait: true, sub: `${fmtMoney(owed, 'IDR')} still to pay`,
+                        body: <button type="button" onClick={payOwed} className={`${bigBtn} bg-lilac text-white hover:bg-lilac/90`}>Mark extra time as paid</button> }
+                    : next ? { title: ny ? 'Write the reading' : 'Send the reading', sub: ny ? nyLine : undefined, body: next }
+                    : timed && !over && canConfirm && !confirmSent ? { title: 'Send the confirmation', body: b.market === 'ID'
+                        ? <WaConfirmButton big b={b} onSent={(f, at) => markWa(b.id, f, at)} onNote={flash} />
+                        : <EmailConfirmButton b={b} onSent={(at) => markEmailSent(b.id, at)} /> }
+                    : null;
+                const rules = [...bookingRules(b, now), ...(b.inviteOnPay && !cancelled && !paid ? [`The calendar invite${b.serviceId === 'meetup' ? '' : ' and Meet link'} go out when you mark it paid.`] : [])];
+                // the facts, always three in the same order: what exactly, the price, paid
+                const bundleFrom = b.bundleRef ? bookings.find((x) => x.id === b.bundleRef) : undefined;
+                const tiles: { k: string; v: React.ReactNode; cls?: string; onClick?: () => void; hint?: string }[] = [
+                    b.bundleSize ? { k: 'Calls used', v: `${bookings.filter((x) => x.bundleRef === b.id && x.status !== 'cancelled').length} of ${b.bundleSize}` }
+                        : b.extraFor ? { k: 'Added', v: `+${durLabel(b.extraMinutes || 0)}` }
+                        : timed ? { k: 'Length', v: len || '—' }
+                        : { k: b.serviceId === 'chat' ? 'Package' : 'Reading', v: b.serviceId === 'chat' ? (packageOf(b) || 'Chat') : serviceLabel(b) },
+                    b.bundleRef ? { k: 'From bundle', v: b.bundleCall ? `Call ${b.bundleCall} of ${bundleFrom?.bundleSize || 11}` : 'Open', cls: 'text-lilac',
+                        onClick: bundleFrom ? () => setSelectedId(bundleFrom.id) : undefined, hint: 'Open the bundle' }
+                        : { k: 'Price', v: amountLabel(b) || '—' },
+                    owed > 0 ? { k: 'Paid', v: `${fmtMoney(owed, 'IDR')} owed`, cls: 'due-soon-text' }
+                        : paid ? { k: 'Paid', v: method ? method.split('·').pop()!.trim() : 'Yes', cls: 'text-sage',
+                            onClick: () => { if (window.confirm('Mark this booking as not paid?')) togglePaid(b); }, hint: 'Mark as not paid' }
+                        : { k: 'Paid', v: 'Not yet', cls: 'due-soon-text' },
+                ];
+                const canExtra = timed && !cancelled && !!EXTRA[b.serviceId] && b.market !== 'Global' && (!b.currency || b.currency === 'IDR');
+                const idTag = b.ref ? (
+                    <button type="button" onClick={() => { navigator.clipboard?.writeText(b.ref!).then(() => flash(`${b.ref} copied.`, 'ok'), () => {}); }}
+                        title="Copy booking number" className="inline-flex items-center gap-1.5 font-mono text-[12px] text-text-subtle hover:text-lilac transition-colors">
+                        {b.ref}<Copy size={12} aria-hidden />
+                    </button>
+                ) : null;
+                const lnk = 'inline-flex items-center gap-1 text-[13px] text-text-subtle hover:text-lilac transition-colors';
+                return (
+                    <Dialog onClose={() => setSelectedId(null)} label={`${kindLabel} ${isEv ? evName : `with ${b.name || 'someone'}`}`}
+                        size="lg" title={title} accent={tone} hero={editing ? undefined : hero}
                         actions={!editing && <DialogIconButton label="Edit name, contact or price" onClick={() => setEditing(true)}><Pencil size={16} /></DialogIconButton>}>
                         {editing ? (
                             <EditDetails key={`edit-${b.id}`} b={b} onCancel={() => setEditing(false)}
                                 onSaved={(u) => { replaceBooking(u); setEditing(false); flash('Saved.', 'ok'); }} />
                         ) : (<>
-                            {/* where it stands, and the one thing to do next */}
-                            {!b.extraFor && !isEv && (
-                                <Section>
-                                    {cancelled ? <p className="text-sm font-semibold text-text-subtle">Cancelled. The slot is free again.</p> : (
-                                        <ol className="grid grid-cols-3 gap-2">
-                                            {steps.map((x) => (
-                                                <li key={x.label} className="min-w-0">
-                                                    <span aria-hidden className={`block h-1 rounded-full ${bar[x.st]}`} />
-                                                    <span className={`block mt-1.5 text-[12.5px] font-semibold ${x.st === 'next' ? 'text-text-subtle' : x.st === 'now' && !paid ? 'due-soon-text' : 'text-text-light'}`}>{x.label}</span>
-                                                    <span className="block text-[12.5px] text-text-subtle truncate">{x.sub}</span>
-                                                </li>
-                                            ))}
-                                        </ol>
+                            {/* top to bottom, always the same order: what to do now, their question,
+                                the facts; then history and the status */}
+                            {!isEv && (
+                                <div className="px-5 sm:px-6 py-4 space-y-4">
+                                    {cancelled && <p className="text-sm font-semibold text-text-subtle">Cancelled.{timed ? ' The slot is free again.' : ''}</p>}
+                                    {step && (
+                                        <div className={`relative rounded-xl border pl-10 pr-4 pt-3.5 pb-4 ${step.wait ? 'border-amber-500/40 bg-amber-500/[0.06]' : 'border-adm-line-2'}`}>
+                                            <span aria-hidden className={`absolute left-4 top-[19px] w-[13px] h-[13px] rounded-full border-[3px] bg-surface-1 ${step.wait ? 'border-amber-500' : 'border-lilac'}`} />
+                                            <div className="flex items-baseline justify-between gap-3">
+                                                <span className="text-[15px] font-bold text-text-light">{step.title}</span>
+                                                <span className={`text-[11px] font-bold tracking-[0.08em] ${step.wait ? 'due-soon-text' : 'text-lilac'}`}>NOW</span>
+                                            </div>
+                                            {step.sub && <p className="mt-0.5 text-[13px] text-text-subtle">{step.sub}</p>}
+                                            {!paid && rules.map((r) => <p key={r} className="mt-0.5 text-[12.5px] leading-snug text-text-subtle">{r}</p>)}
+                                            {step.body && <div className="mt-3">{step.body}</div>}
+                                        </div>
                                     )}
-                                    {ny && (
-                                        <p className="mt-4 text-[13.5px] text-text-light"><span className="font-semibold">Reading:</span> <span className="text-text-subtle">{nyLine}</span></p>
+                                                                        {ny && !nyMain && (
+                                        <div className="space-y-2">
+                                            <p className="text-[13.5px] text-text-light"><span className="font-semibold">Reading:</span> <span className="text-text-subtle">{nyLine}</span></p>
+                                            {nyBtn}
+                                        </div>
                                     )}
-                                    {next && <div className={ny ? 'mt-2' : 'mt-4'}>{next}</div>}
-                                    {ny && !nyMain && <div className="mt-2">{nyBtn}</div>}
-                                    {/* the rules that apply to it (what happens by itself), see Order rules */}
-                                    {(() => {
-                                        const rules = bookingRules(b, now);
-                                        return rules.length > 0 && (
-                                            <ul className="mt-4 space-y-1.5 rounded-xl bg-adm-hover px-3.5 py-3 text-[12.5px] leading-snug text-text-subtle" aria-label="Rules for this booking">
-                                                {rules.map((r) => (
-                                                    <li key={r} className="flex items-start gap-2"><Info size={13} className="mt-[2px] shrink-0 text-lilac" aria-hidden />{r}</li>
-                                                ))}
-                                            </ul>
-                                        );
-                                    })()}
-                                </Section>
-                            )}
-
-                            {/* what they asked: for a reading, the work itself */}
-                            {b.question && (
-                                <Section title="Their question">
-                                    <blockquote className="border-l-2 border-lilac/60 pl-3.5 font-serif italic text-[14px] leading-relaxed text-text-light">“{b.question}”</blockquote>
-                                </Section>
+                                    {b.question && (
+                                        <blockquote className="relative pl-8 pt-1 font-serif italic text-[18px] leading-snug text-text-light">
+                                            <span aria-hidden className="absolute left-0 -top-2 font-serif not-italic text-[48px] leading-none text-text-subtle/40">“</span>{b.question}
+                                        </blockquote>
+                                    )}
+                                    <div className="flex gap-2">
+                                        {tiles.map((t, i) => {
+                                            const inner = <><span className="block text-[11.5px] text-text-subtle">{t.k}</span><span className={`block mt-0.5 text-[14.5px] font-bold tabular-nums whitespace-nowrap ${t.cls || 'text-text-light'}`}>{t.v}</span></>;
+                                            const cls = `${i === 0 ? 'flex-[1.4_1_auto]' : 'flex-auto'} rounded-xl bg-adm-hover px-3 py-2.5 text-left`;
+                                            return t.onClick
+                                                ? <button key={t.k} type="button" onClick={t.onClick} title={t.hint} className={`${cls} hover:bg-adm-hover-2 transition-colors`}>{inner}</button>
+                                                : <div key={t.k} className={cls}>{inner}</div>;
+                                        })}
+                                    </div>
+                                    {!!b.tip && b.tip > 0 && <p className="text-[13px] text-text-subtle">Tip <b className="font-semibold text-text-light tabular-nums">{fmtMoney(b.tip, amountForBooking(b)?.currency || 'IDR')}</b></p>}
+                                </div>
                             )}
 
                             {/* an event's payments: the DP (paid the day it came in) and the rest, or the
                                 whole price; one main button for what's still owed */}
                             {isEv && (() => {
                                 const parts = paymentParts(b);
-                                const owed = parts.some((x) => !x.paid);
+                                const evOwed = parts.some((x) => !x.paid);
                                 return (
                                     <Section>
                                         {cancelled && <p className="mb-2 text-sm font-semibold text-text-subtle">Cancelled.</p>}
@@ -2113,7 +2139,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                 </li>
                                             ))}
                                         </ul>
-                                        {!cancelled && (owed ? (
+                                        {!cancelled && (evOwed ? (
                                             <button type="button" onClick={() => togglePaid(b)} disabled={payBusy === b.id}
                                                 className={`${bigBtn} mt-3 bg-lilac text-white hover:bg-lilac/90`}>{b.deposit ? 'Mark the rest as paid' : 'Mark as paid'}</button>
                                         ) : (
@@ -2127,47 +2153,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             {/* an event's quotation, invoice and receipts: open, download, or make the next one */}
                             {isEv && <BookingPapers b={b} onLeave={() => { setSelectedId(null); onCustomer?.(); }} />}
 
-                            {/* the money, and (once paid) the message that confirms it */}
-                            {!isEv && <Section title="Payment">
-                                <KV label="Price">
-                                    <span className="tabular-nums font-semibold">{amountLabel(b) || '—'}</span>
-                                    {method && <span className="text-text-subtle">· {method}</span>}
-                                    {(paid || !next) && <PaymentPill paid={paid} onToggle={() => togglePaid(b)} busy={payBusy === b.id} />}
-                                </KV>
-                                {!!b.tip && b.tip > 0 && (
-                                    <KV label="Tip"><span className="tabular-nums font-semibold">{fmtMoney(b.tip, amountForBooking(b)?.currency || 'IDR')}</span></KV>
-                                )}
-                                {/* a Call bundle (from the old tracker): how many of its calls were used; a
-                                    call from one: which bundle it came from */}
-                                {!!b.bundleSize && (() => {
-                                    const used = bookings.filter((x) => x.bundleRef === b.id && x.status !== 'cancelled').length;
-                                    return <KV label="Calls used"><span className="tabular-nums font-semibold">{used} of {b.bundleSize}</span></KV>;
-                                })()}
-                                {!!b.bundleRef && (() => {
-                                    const from = bookings.find((x) => x.id === b.bundleRef);
-                                    return (
-                                        <KV label="From bundle">
-                                            {from ? <button type="button" onClick={() => setSelectedId(from.id)} className="text-lilac hover:underline">
-                                                {[from.ref, `bought ${fmtDate(from.createdAt)}`].filter(Boolean).join(' · ')}</button> : <span>a Call bundle</span>}
-                                            {!!b.bundleCall && <span className="text-text-subtle">· call {b.bundleCall} of {from?.bundleSize || 11}</span>}
-                                        </KV>
-                                    );
-                                })()}
-                                {/* Indonesia is confirmed on WhatsApp, Global by email */}
-                                {paid && !cancelled && !b.extraFor && (b.market === 'ID' ? !!waNumberOf(b.contact) : !!email) && (
-                                    <KV label="Confirmation">
-                                        {b.market === 'ID'
-                                            ? <WaConfirmButton b={b} onSent={(f, at) => markWa(b.id, f, at)} onNote={flash} />
-                                            : <EmailConfirmButton b={b} onSent={(at) => markEmailSent(b.id, at)} />}
-                                    </KV>
-                                )}
-                                {b.inviteOnPay && !cancelled && !paid && (
-                                    <p className="mt-1 text-[12.5px] text-text-subtle">The calendar invite{b.serviceId === 'meetup' ? '' : ' and Meet link'} go out when you mark it paid.</p>
-                                )}
-                            </Section>}
-
-                            {timed && !cancelled && EXTRA[b.serviceId] && (!b.currency || b.currency === 'IDR') && (
+                            {canExtra && (
                                 <ExtraTime key={`extra-${b.id}`} b={b} extras={bookings.filter((x) => x.extraFor && x.extraFor === (b.ref || b.id))}
+                                    open={extraOpen} setOpen={setExtraOpen}
                                     onDone={(msg) => { flash(msg, 'ok'); load(); }} onToggle={togglePaid} payBusy={payBusy} />
                             )}
 
@@ -2178,18 +2166,19 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 </Section>
                             )}
 
-                            <PrivateNote key={`note-${b.id}`} b={b} onSaved={(u) => { replaceBooking(u); flash('Note saved.', 'ok'); }} />
+                            <PrivateNote key={`note-${b.id}`} b={b} open={noteOpen} setOpen={setNoteOpen} onSaved={(u) => { replaceBooking(u); flash('Note saved.', 'ok'); }} />
 
-                            {/* the booking's own record, and its status (to cancel or reopen it) */}
+                            {/* what changed on it, folded (the booking number beside it) */}
+                            <BookingHistory key={`history-${b.id}`} b={b} aside={idTag} />
+
+                            {/* its status (to cancel or reopen it), and the two things to add */}
                             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 sm:px-6 py-3">
-                                <p className="text-[12.5px] text-text-subtle tabular-nums">
-                                    {[b.ref && `Ref ${b.ref}`, `booked ${fmtDate(b.createdAt)}`, b.source === 'manual' ? 'added by hand' : b.source === 'import' ? 'from the old tracker' : 'on the website'].filter(Boolean).join(' · ')}
-                                </p>
                                 <StatusControl b={b} />
+                                <span className="flex items-center gap-4">
+                                    {canExtra && !extraOpen && <button type="button" onClick={() => setExtraOpen(true)} className={lnk}><Plus size={14} />Extra time</button>}
+                                    {!b.adminNote && !noteOpen && <button type="button" onClick={() => setNoteOpen(true)} className={lnk}><Plus size={14} />Note</button>}
+                                </span>
                             </div>
-
-                            {/* what changed on it, who and when (the "Booking history" board) */}
-                            <BookingHistory key={`history-${b.id}`} b={b} />
                         </>)}
                     </Dialog>
                 );
