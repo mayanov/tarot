@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
 import { getBookingHistory, Booking, HistoryEntry } from '../../services/booking';
 import { adminNames } from '../../services/adminUsers';
 
@@ -182,50 +181,39 @@ export const BookingHistory: React.FC<{ b: Booking; aside?: React.ReactNode }> =
     }, [entries, b.createdAt, b.source]);
 
     if (entries === null) return null;
-    const last = rows[0];
+    // (the booking detail board: "History" and "Show all N" on one line, the latest change
+    // always shown under it; open, every change, newest first, with what changed)
+    const full = (iso: string) => {
+        const t = Date.parse(iso);
+        return Number.isFinite(t) ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '';
+    };
+    const shown = open ? (all ? rows : rows.slice(0, 8)) : rows.slice(0, 1);
+    void whenLabel; void SHOWN;
     const whoOf = (r: Row) => (r.title === 'Imported from the tracker' ? '' : r.by === 'admin' ? 'by hand' : whoPhrase(r.by, me));
-    const shown = all ? rows : rows.slice(0, SHOWN);
-
     return (
-        <div className="px-5 sm:px-6 py-3">
-            <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-                className="flex min-w-0 flex-1 items-center justify-between gap-3 py-1 text-left text-[13px] text-text-subtle hover:text-text-light transition-colors">
-                <span className="min-w-0">
-                    <b className="font-semibold text-text-light">History</b>
-                    {open || aside
-                        ? ` · ${rows.length} ${rows.length === 1 ? 'change' : 'changes'}`
-                        : last && ` · last: ${last.title.toLowerCase()}, ${[whenLabel(last.at), whoOf(last)].filter(Boolean).join(' ')}`}
-                </span>
-                <ChevronRight size={15} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
-            </button>
-            {aside && <span className="shrink-0">{aside}</span>}
+        <div className="px-5 sm:px-6 py-3.5">
+            <div className="flex items-baseline justify-between gap-3 mb-1.5">
+                <span className="text-[12px] font-semibold text-text-subtle">History{aside && <span className="ml-2 font-normal">{aside}</span>}</span>
+                {rows.length > 1 && (
+                    <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+                        className="text-[13px] font-semibold text-lilac hover:underline">{open ? 'Show less ⌃' : `Show all ${rows.length} ⌄`}</button>
+                )}
             </div>
-            {open && (
-                <div className="mt-1">
-                    {failed && <p className="py-2 text-[13px] text-coral-deep">Couldn’t load the history. Close and open the booking to try again.</p>}
-                    <ol className="relative pl-6">
-                        <span aria-hidden="true" className="absolute left-[3px] top-4 bottom-4 w-px bg-adm-line-2" />
-                        {shown.map((r) => (
-                            <li key={r.key} className="relative grid grid-cols-[1fr_auto] items-baseline gap-3 py-2">
-                                <span aria-hidden="true" className={`absolute -left-6 top-[13px] w-[7px] h-[7px] rounded-full ${r.dot}`} />
-                                <div className="min-w-0">
-                                    <div className="text-sm font-semibold text-text-light">{r.title}</div>
-                                    {r.detail.map((d, i) => <div key={i} className="mt-0.5 text-[13px] text-text-subtle break-words tabular-nums">{d}</div>)}
-                                </div>
-                                <div className="text-right text-[12.5px] text-text-subtle whitespace-nowrap tabular-nums">
-                                    {cap(whenLabel(r.at))}
-                                    {r.title !== 'Imported from the tracker' && <> · {r.by === 'admin' ? 'by hand' : whoWord(r.by, me)}</>}
-                                </div>
-                            </li>
-                        ))}
-                    </ol>
-                    {!all && rows.length > SHOWN && (
-                        <button type="button" onClick={() => setAll(true)} className="mt-1 py-1 text-[13px] font-semibold text-lilac hover:text-lilac-dark transition-colors">
-                            Show all {rows.length}
-                        </button>
-                    )}
-                </div>
+            {failed && <p className="py-1 text-[13px] text-coral-deep">Couldn’t load the history. Close and open the booking to try again.</p>}
+            <ol>
+                {shown.map((r) => (
+                    <li key={r.key} className="relative grid grid-cols-[1fr_auto] items-baseline gap-3 py-1 pl-5">
+                        <span aria-hidden="true" className={`absolute left-0 top-[11px] w-[7px] h-[7px] rounded-full ${r.dot}`} />
+                        <div className="min-w-0">
+                            <div className="text-[14px] text-text-light">{r.title}{open && whoOf(r) && <span className="text-text-subtle"> · {whoOf(r)}</span>}</div>
+                            {open && r.detail.map((d, i) => <div key={i} className="mt-0.5 text-[13px] text-text-subtle break-words tabular-nums">{d}</div>)}
+                        </div>
+                        <div className="text-right text-[13px] text-text-subtle whitespace-nowrap tabular-nums">{full(r.at)}</div>
+                    </li>
+                ))}
+            </ol>
+            {open && !all && rows.length > 8 && (
+                <button type="button" onClick={() => setAll(true)} className="mt-1 py-1 text-[13px] font-semibold text-lilac hover:underline">Show all {rows.length}</button>
             )}
         </div>
     );

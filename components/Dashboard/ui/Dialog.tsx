@@ -28,7 +28,10 @@ export const Dialog: React.FC<{
     /** the content doesn't scroll as a whole: a part of it scrolls on its own (a customer's
      *  booking history) while the rest stays put */
     fixedBody?: boolean;
-}> = ({ onClose, title, eyebrow, subtitle, actions, footer, size = 'md', children, label, accent, hero, fixedBody }) => {
+    /** the whole header, drawn by the popup itself (its own close button included); the
+     *  accent still tints it */
+    head?: React.ReactNode;
+}> = ({ onClose, title, eyebrow, subtitle, actions, footer, size = 'md', children, label, accent, hero, fixedBody, head }) => {
     const id = useRef(Symbol('dialog'));
     const close = useRef(onClose);
     close.current = onClose;
@@ -58,6 +61,10 @@ export const Dialog: React.FC<{
                 className={`relative w-full ${width} max-h-[92vh] sm:max-h-[88vh] flex flex-col bg-surface-1 border border-adm-line-2 rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden`}>
                 {/* a grab line on a phone, where it's a sheet */}
                 <span className="sm:hidden mx-auto mt-2 h-1 w-10 rounded-full bg-adm-line-3" aria-hidden />
+                {head ? (
+                    <header className="shrink-0 px-5 sm:px-6 pt-3 sm:pt-4 pb-5"
+                        style={accent ? { background: `color-mix(in srgb, ${accent} 10%, var(--adm-surface-1))` } : undefined}>{head}</header>
+                ) : (
                 <header className={`shrink-0 flex items-start justify-between gap-3 px-5 sm:px-6 pt-4 sm:pt-5 pb-4 ${accent ? '' : 'border-b border-adm-line'}`}
                     style={accent ? { background: `color-mix(in srgb, ${accent} 14%, var(--adm-surface-1))` } : undefined}>
                     <div className="min-w-0 flex-1">
@@ -71,6 +78,7 @@ export const Dialog: React.FC<{
                         <DialogIconButton label="Close" onClick={onClose}><X size={18} /></DialogIconButton>
                     </div>
                 </header>
+                )}
                 <div className={`flex-1 min-h-0 divide-y divide-adm-line ${fixedBody ? 'flex flex-col overflow-hidden' : 'overflow-y-auto overscroll-contain'}`} data-lenis-prevent>
                     {children}
                 </div>

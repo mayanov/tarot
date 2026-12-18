@@ -148,7 +148,7 @@ export type WaField = (typeof KIND)[Kind]['field'];
  *  button itself shows the latest one sent. The menu is fixed to the screen, so a table
  *  that clips its rows doesn't cut it off. */
 // direct 'pay': no menu, the button itself sends Ask to pay (Today's Not paid yet)
-const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote?: (text: string, kind: 'ok' | 'err') => void; compact?: boolean; direct?: 'pay'; big?: boolean; short?: boolean }> = ({ b, onSent, onNote, direct, big, short }) => {
+const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote?: (text: string, kind: 'ok' | 'err') => void; compact?: boolean; direct?: 'pay'; big?: boolean; short?: boolean; secondary?: boolean }> = ({ b, onSent, onNote, direct, big, short, secondary }) => {
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<{ top: number; left: number; up: boolean } | null>(null);
   const [qrFailed, setQrFailed] = useState(false);
@@ -246,8 +246,9 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
       <span className="block">
         <button type="button" disabled={busy || paid} onClick={(e) => { e.stopPropagation(); send('pay'); }}
           title="Opens WhatsApp with the total, BCA and QRIS"
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac text-white px-4 py-3 text-[14px] font-semibold hover:bg-lilac/90 transition-colors disabled:opacity-50">
-          <FaWhatsapp size={16} />{asked ? `Ask ${first} again` : `Ask ${first} to pay on WhatsApp`}
+          className={secondary ? 'w-full h-[42px] inline-flex items-center justify-center gap-2 rounded-[10px] border border-adm-line-2 bg-surface-1 text-text-light px-4 text-[14px] font-semibold hover:bg-adm-hover transition-colors disabled:opacity-50'
+            : 'w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac text-white px-4 py-3 text-[14px] font-semibold hover:bg-lilac/90 transition-colors disabled:opacity-50'}>
+          <FaWhatsapp size={16} />{secondary ? (asked ? 'Send payment details again' : 'Send payment details') : asked ? `Ask ${first} again` : `Ask ${first} to pay on WhatsApp`}
         </button>
         {asked && <span className="block mt-1.5 text-center text-[12.5px] text-text-subtle">{asked}</span>}
         {qrRetry && <span className="mt-1.5 flex justify-center">{qrRetry}</span>}
