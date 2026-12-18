@@ -2056,7 +2056,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     now: ['bg-lilac', 'text-white', 'text-white/80'],
                     later: ['bg-adm-hover', 'text-text-subtle', 'text-text-subtle/80'],
                 };
-                const steps = [s1, s2, s3];
+                // a cancelled booking keeps its steps, but nothing is waiting on it any more
+                const steps = cancelled ? [s1, s2, { ...s3, tone: s3.tone === 'done' ? 'done' : 'later' } as Step] : [s1, s2, s3];
                 const stepper = (
                     <div className="grid grid-cols-3 px-5 sm:px-6 py-4">
                         {steps.map((st, i) => {
@@ -2075,7 +2076,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 );
                 const cancelWhy = b.cancelReason === 'unpaid' ? 'not paid in time' : '';
                 const cancelRow = (
-                    <div className="px-5 sm:px-6 py-4">
+                    <div className="px-5 sm:px-6 pt-4">
                         <div className="flex items-center justify-between gap-3 rounded-[10px] bg-red-500/10 px-3.5 py-2.5">
                             <span className="flex items-center gap-2 text-[13.5px]">
                                 <span aria-hidden className="w-2 h-2 rounded-full bg-red-500" />
@@ -2110,7 +2111,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 if (dueMs && !cancelled) facts.push({ k: 'Due', v: <>{at(new Date(dueMs).toISOString()).replace(/^/, new Date(dueMs).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'Asia/Jakarta' }) + ' ')}{!done && (left >= 0 ? tag(`${leftWords(left)} left`, 'time') : tag(`${leftWords(-left)} late`, 'owed'))}</> });
                 if (b.durationMin && (session || isEv)) facts.push({ k: 'Duration', v: durLabel(b.durationMin).replace(/^1 h$/, '1 hour').replace(/^(\d+) h$/, '$1 hours'),
                     aside: canExtra && !extraOpen ? <button type="button" onClick={() => setExtraOpen(true)} className="text-[13px] font-semibold text-lilac hover:underline">Add extra time</button> : undefined });
-                if (!(cancelled && !paid && b.market === 'Global')) facts.push({ k: 'Price', v: b.bundleRef
+                facts.push({ k: 'Price', v: b.bundleRef
                     ? <button type="button" onClick={() => bundleFrom && setSelectedId(bundleFrom.id)} className="text-left hover:text-lilac">From {bundleFrom ? `${nameOf(bundleFrom, 'the')}'s` : 'a'} bundle{b.bundleCall ? `, call ${b.bundleCall} of ${bundleFrom?.bundleSize || 11}` : ''}</button>
                     : <>{amountLabel(b)}{priceTag}</>,
                     aside: b.tip ? <span className="text-[13px] text-text-subtle">Tip <span className="text-text-light tabular-nums">{fmtMoney(b.tip, amountForBooking(b)?.currency || 'IDR')}</span></span> : undefined });
@@ -2152,7 +2153,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             <EditDetails key={`edit-${b.id}`} b={b} onCancel={() => setEditing(false)}
                                 onSaved={(u) => { replaceBooking(u); setEditing(false); flash('Saved.', 'ok'); }} />
                         ) : (<>
-                            {cancelled ? cancelRow : stepper}
+                            <div>{cancelled && cancelRow}{stepper}</div>
                             <div className="px-5 sm:px-6 py-4 space-y-4">
                                 {facts.length > 0 && (
                                     <div className="grid grid-cols-[84px_1fr] gap-x-3 gap-y-2 items-baseline">
