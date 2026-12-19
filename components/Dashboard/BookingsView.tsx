@@ -1018,39 +1018,69 @@ const ExtraTime: React.FC<{
 };
 
 // Edit a booking: what belongs to this booking only. Whose booking it is (picked from the
-// customers), when the session is, the price and their question. A customer's own name,
-// number and birthday are changed on the customer, not here.
+// customers), the service and its package, when the session is, and the price. A customer's
+// own name, number and birthday are changed on the customer, not here.
 type ClientOpt = { label: string; name: string; contact: string };
+// the services a booking can be switched between: sessions among sessions (they have a time
+// in the calendar), readings and chats among themselves
+const SESSION_SVCS = ['call', 'meetup'];
+// a contact as it reads: the number spaced out, or the email
+const showContact = (c: string) => { const t = c.replace(/^(WA|Email):\s*/i, '').trim(); return /^[+\d][\d\s-]{6,}$/.test(t) ? fmtPhone(t) : t; };
+const MESSAGE_SVCS = ['chat', 'newyear', '3card', '5card', 'payl'];
 const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Booking) => void; onCancel: () => void }> = ({ b, clients, onSaved, onCancel }) => {
-    const mine = clients.find((c) => c.contact === (b.contact || '') && c.name === (b.name || ''));
-    const [client, setClient] = useState(mine?.label || [b.name, b.contact].filter(Boolean).join(' · '));
-    const timed = !!(b.date && b.time) && b.source !== 'import' && b.serviceId !== 'event';
+    const own = { label: [b.name, b.contact].filter(Boolean).join(' · '), name: b.name || '', contact: b.contact || '' };
+    const [client, setClient] = useState<ClientOpt>(clients.find((c) => c.name === own.name && c.contact === own.contact) || own);
+    const [q, setQ] = useState('');
+    const [listOpen, setListOpen] = useState(false);
+    const hits = useMemo(() => {
+        const t = q.trim().toLowerCase(), d = t.replace(/\D/g, '');
+        const out = !t ? clients : clients.filter((c) => c.name.toLowerCase().includes(t) || (d.length >= 3 && c.contact.replace(/\D/g, '').includes(d)) || c.contact.toLowerCase().includes(t));
+        return out.slice(0, 40);
+    }, [q, clients]);
+
+    const imported = b.source === 'import';
+    const family = SESSION_SVCS.includes(b.serviceId) ? SESSION_SVCS : MESSAGE_SVCS.includes(b.serviceId) ? MESSAGE_SVCS : [];
+    const canService = !imported && !b.bundleRef && family.length > 0;
+    const [svc, setSvc] = useState<string>(b.serviceId);
+    // (not the add-on extra time: that's added from the booking itself)
+    const opts = (SERVICE_OPTIONS[svc] || []).filter((o) => (b.currency === 'USD') === (o.currency === 'USD') && !/^Tambahan/.test(o.label));
+    const curLabel = opts.findIndex((o) => (b.serviceName || '').endsWith(o.label));
+    const [optIdx, setOptIdx] = useState(curLabel);
+    const timed = !!(b.date && b.time) && !imported && b.serviceId !== 'event';
     const [date, setDate] = useState(b.date || '');
     const [time, setTime] = useState(b.time || '');
     const cur = amountForBooking(b);
     const canPrice = !b.bundleRef && b.serviceId !== 'event';
     const [amount, setAmount] = useState(cur ? String(cur.amount) : '');
-    const [question, setQuestion] = useState(b.question || '');
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
+    const pickSvc = (id: string) => { setSvc(id); setOptIdx(-1); };
+    const pickOpt = (i: number) => { setOptIdx(i); const o = opts[i]; if (o) setAmount(String(o.amount)); };
+
     const save = async (e: React.FormEvent) => {
         e.preventDefault();
-        const picked = clients.find((c) => c.label === client.trim());
-        const sameClient = client.trim() === (mine?.label || [b.name, b.contact].filter(Boolean).join(' · '));
-        if (!picked && !sameClient) { setErr('Pick the client from the list.'); return; }
-        const f: { name?: string; contact?: string; amount?: number; question?: string } = {};
-        if (picked && !sameClient) { if (picked.name !== b.name) f.name = picked.name; if (picked.contact !== (b.contact || '')) f.contact = picked.contact; }
+        const f: { name?: string; contact?: string; amount?: number; serviceId?: ServiceId; serviceName?: string } = {};
+        if (client.name && client.name !== b.name) f.name = client.name;
+        if (client.contact !== (b.contact || '')) f.contact = client.contact;
+        const o = opts[optIdx];
+        const svcChanged = canService && (svc !== b.serviceId || (optIdx >= 0 && optIdx !== curLabel));
+        if (svcChanged) {
+            if (opts.length > 1 && !o) { setErr('Pick a package.'); return; }
+            const base = MANUAL_SERVICES.find((x) => x.id === svc)!;
+            f.serviceId = svc as ServiceId;
+            f.serviceName = svc === 'call' && b.currency === 'USD' ? 'Live Session' : o && o.label !== base.name ? `${base.name} · ${o.label}` : base.name;
+        }
         const amt = Number(amount);
         if (canPrice && amount !== '' && Number.isFinite(amt) && amt >= 0 && amt !== cur?.amount) f.amount = amt;
-        if (question.trim() !== (b.question || '')) f.question = question.trim();
-        const moved = timed && (date !== b.date || time !== b.time);
+        const newDur = svcChanged && o?.durationMin && timed ? o.durationMin : undefined;
+        const moved = timed && (date !== b.date || time !== b.time || (!!newDur && newDur !== b.durationMin));
         if (moved && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time))) { setErr('Pick a date and a time.'); return; }
         if (!Object.keys(f).length && !moved) { onCancel(); return; }
         setBusy(true); setErr('');
         const token = localStorage.getItem('authToken') || undefined;
         try {
             let out = b;
-            if (moved) out = await rescheduleBooking(b.id, date, time, b.durationMin || undefined, token);
+            if (moved) out = await rescheduleBooking(b.id, date, time, newDur || b.durationMin || undefined, token);
             if (Object.keys(f).length) out = await updateBookingDetails(b.id, f, token);
             onSaved(out);
         } catch (x) {
@@ -1058,27 +1088,73 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
             setBusy(false);
         }
     };
+    const chip = (on: boolean) => `rounded-lg border px-3 py-1.5 text-left transition-colors ${on ? 'border-lilac bg-lilac/10' : 'border-adm-line-2 hover:border-lilac/60'}`;
     return (
-        <form onSubmit={save} className="px-5 sm:px-6 py-4 space-y-3">
+        <form onSubmit={save} className="px-5 sm:px-6 py-4 space-y-4">
             <div className="text-[12px] font-semibold text-text-subtle">Edit booking</div>
+
+            {/* whose booking: the chosen client as a card; Change opens a search with a list under it */}
             <div>
                 <label className={LBL}>Client</label>
-                <input list={`clients-${b.id}`} value={client} onChange={(e) => setClient(e.target.value)} onFocus={(e) => e.target.select()} placeholder="Type a name or number" className={FLD} />
-                <datalist id={`clients-${b.id}`}>{clients.map((c) => <option key={c.label} value={c.label} />)}</datalist>
-                <p className="mt-1 text-[12px] text-text-subtle">Whose booking this is. To change a client's name or number, edit them in Customers.</p>
+                {!listOpen ? (
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-adm-line-2 px-3 py-2">
+                        <span className="min-w-0">
+                            <span className="block text-sm text-text-light truncate">{client.name || 'No name'}</span>
+                            {client.contact && <span className="block text-[12.5px] text-text-subtle truncate tabular-nums">{showContact(client.contact)}</span>}
+                        </span>
+                        <button type="button" onClick={() => { setQ(''); setListOpen(true); }} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Change</button>
+                    </div>
+                ) : (
+                    <div className="rounded-lg border border-lilac/60 overflow-hidden">
+                        <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus placeholder="Search a name or number"
+                            className="w-full bg-transparent px-3 py-2 text-sm text-text-light border-b border-adm-line focus:outline-none" />
+                        <ul className="max-h-56 overflow-y-auto overscroll-contain divide-y divide-adm-line" data-lenis-prevent>
+                            {hits.map((c) => (
+                                <li key={c.label}>
+                                    <button type="button" onClick={() => { setClient(c); setListOpen(false); }}
+                                        className={`w-full px-3 py-2 text-left hover:bg-adm-hover ${c.label === client.label ? 'bg-lilac/10' : ''}`}>
+                                        <span className="block text-sm text-text-light truncate">{c.name}</span>
+                                        {c.contact && <span className="block text-[12.5px] text-text-subtle truncate tabular-nums">{showContact(c.contact)}</span>}
+                                    </button>
+                                </li>
+                            ))}
+                            {!hits.length && <li className="px-3 py-2 text-[13px] text-text-subtle">No one found.</li>}
+                        </ul>
+                        <div className="flex justify-end border-t border-adm-line px-3 py-1.5">
+                            <button type="button" onClick={() => setListOpen(false)} className="text-[13px] text-text-subtle hover:text-text-light">Keep {client.name ? client.name.split(' ')[0] : 'as is'}</button>
+                        </div>
+                    </div>
+                )}
+                <p className="mt-1 text-[12px] text-text-subtle">To change a client's own name or number, edit them in Customers.</p>
             </div>
+
+            {canService && <div>
+                <label className={LBL}>Service</label>
+                <div className="flex flex-wrap gap-1.5">
+                    {family.map((id) => (
+                        <button key={id} type="button" onClick={() => pickSvc(id)} aria-pressed={svc === id} className={chip(svc === id)}>
+                            <span className="text-sm text-text-light">{SERVICE_NAME[id as ServiceId] || id}</span>
+                        </button>
+                    ))}
+                </div>
+                {opts.length > 1 && <div className="mt-2 flex flex-wrap gap-1.5">
+                    {opts.map((o, i) => (
+                        <button key={i} type="button" onClick={() => pickOpt(i)} aria-pressed={optIdx === i} className={chip(optIdx === i)}>
+                            <div className="text-sm text-text-light">{packageEn(o.label)}</div>
+                            <div className="text-[12.5px] text-text-subtle tabular-nums">{fmtMoney(o.amount, o.currency)}</div>
+                        </button>
+                    ))}
+                </div>}
+            </div>}
+
             {timed && <div className="grid grid-cols-2 gap-3">
                 <div><label className={LBL}>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={FLD} /></div>
                 <div><label className={LBL}>Time</label><input type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} className={FLD} /></div>
             </div>}
             {canPrice && <div>
-                <label className={LBL}>Price ({b.market === 'ID' ? 'Rp' : '$'})</label>
+                <label className={LBL}>Price ({b.currency === 'USD' || b.market === 'Global' ? '$' : 'Rp'})</label>
                 <input type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} className={FLD} />
             </div>}
-            <div>
-                <label className={LBL}>Their question</label>
-                <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={3} className={`${FLD} resize-y`} />
-            </div>
             {err && <p className="text-[12.5px] due-late-text">{err}</p>}
             <div className="flex justify-end gap-2">
                 <button type="button" onClick={onCancel} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>

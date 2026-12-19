@@ -21,7 +21,7 @@ import * as mailer from './mailer.js';
 import * as notices from './notices.js';
 import { moneyFrom } from './money.js';
 import * as newYearWriter from './newYearWriter.js';
-import { STATUSES } from '../shared/bookingFields.js';
+import { STATUSES, OFFERED_SERVICE_IDS } from '../shared/bookingFields.js';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import cookieParser from 'cookie-parser';
@@ -1495,9 +1495,9 @@ app.post('/api/admin/bookings/:id/email-confirm', verifyToken, async (req, res) 
 });
 
 // Admin: fix a booking's details after it's saved: the customer's name, contact and date of
-// birth, the price, and a private note only the dashboard shows (adminNote). Only the fields sent change.
+// birth, the service, the price, and a private note only the dashboard shows (adminNote). Only the fields sent change.
 app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
-    const { name, contact, amount, adminNote, dob, question } = req.body || {};
+    const { name, contact, amount, adminNote, dob, question, serviceId, serviceName } = req.body || {};
     const fields = {};
     if (dob !== undefined) {
         if (dob !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(dob))) return res.status(400).json({ error: 'Invalid date of birth' });
@@ -1510,6 +1510,12 @@ app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
     if (contact !== undefined) fields.contact = String(contact).trim().slice(0, 160);
     if (adminNote !== undefined) fields.adminNote = String(adminNote).trim().slice(0, 2000);
     if (question !== undefined) fields.question = String(question).trim().slice(0, 2000);
+    // the service it is (changed in the booking's Edit): one of the services on offer, with its name
+    if (serviceId !== undefined) {
+        if (!OFFERED_SERVICE_IDS.includes(serviceId) || serviceId === 'event') return res.status(400).json({ error: 'Invalid service' });
+        fields.serviceId = serviceId;
+    }
+    if (serviceName !== undefined) fields.serviceName = String(serviceName).trim().slice(0, 300);
     try {
         if (amount !== undefined) {
             const amt = Number(amount);
