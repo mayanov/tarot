@@ -2112,10 +2112,15 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 if (dueMs && !cancelled) facts.push({ k: 'Due', v: <>{at(new Date(dueMs).toISOString()).replace(/^/, new Date(dueMs).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'Asia/Jakarta' }) + ' ')}{!done && (left >= 0 ? tag(`${leftWords(left)} left`, 'time') : tag(`${leftWords(-left)} late`, 'owed'))}</> });
                 if (b.durationMin && (session || isEv)) facts.push({ k: 'Duration', v: durLabel(b.durationMin).replace(/^1 h$/, '1 hour').replace(/^(\d+) h$/, '$1 hours'),
                     aside: canExtra && !extraOpen ? <button type="button" onClick={() => setExtraOpen(true)} className="text-[13px] font-semibold text-lilac hover:underline">Add extra time</button> : undefined });
+                // a paid booking can be set back to not paid (a mistake, a payment that bounced)
+                const canUnpay = paid && !b.bundleRef && !isEv && !imported;
                 facts.push({ k: 'Price', v: b.bundleRef
                     ? <button type="button" onClick={() => bundleFrom && setSelectedId(bundleFrom.id)} className="text-left hover:text-lilac">From {bundleFrom ? `${nameOf(bundleFrom, 'the')}'s` : 'a'} bundle{b.bundleCall ? `, call ${b.bundleCall} of ${bundleFrom?.bundleSize || 11}` : ''}</button>
                     : <>{amountLabel(b)}{priceTag}</>,
-                    aside: b.tip ? <span className="text-[13px] text-text-subtle">Tip <span className="text-text-light tabular-nums">{fmtMoney(b.tip, amountForBooking(b)?.currency || 'IDR')}</span></span> : undefined });
+                    aside: (b.tip || canUnpay) ? <span className="flex items-center gap-3">
+                        {b.tip ? <span className="text-[13px] text-text-subtle">Tip <span className="text-text-light tabular-nums">{fmtMoney(b.tip, amountForBooking(b)?.currency || 'IDR')}</span></span> : null}
+                        {canUnpay && <button type="button" disabled={payBusy === b.id} onClick={() => { if (window.confirm(`Mark ${first}'s booking as not paid?`)) togglePaid(b); }} className="text-[13px] font-semibold text-lilac hover:underline disabled:opacity-50">Mark not paid</button>}
+                    </span> : undefined });
                 if (service) facts.push({ k: 'Service', v: service });
 
                 // the next step: what to do now and its buttons (none when nothing is left)
