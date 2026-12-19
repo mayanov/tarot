@@ -9,7 +9,7 @@ import Dialog, { Section, KV } from './ui/Dialog';
 import { ShareBar } from './ui/ShareChart';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronRight, MessageSquareText } from 'lucide-react';
-import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/booking';
+import { getAllBookings, updateBookingDetails, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
 import { amountForBooking, paymentParts, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle } from './lib/format';
 import { colorFor } from './lib/serviceColor';
@@ -56,6 +56,62 @@ const marketOf = (b: Booking): Market => (b.market === 'ID' ? 'ID' : 'Global');
 // a rough rate, never shown or used for any total
 const ORDER_RATE = 16_000;
 
+// Change a customer's name, WhatsApp and email: written on every booking of theirs, so
+// their bookings, the calendar and the messages all use the new ones.
+const EditCustomer: React.FC<{ c: Customer; onSaved: (firstId: string) => void; onCancel: () => void }> = ({ c, onSaved, onCancel }) => {
+    const [name, setName] = useState(c.name === '—' ? '' : c.name);
+    const [phone, setPhone] = useState(c.phone);
+    const [email, setEmail] = useState(c.email);
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState('');
+    const FLD = 'w-full rounded-lg border border-adm-line-2 bg-bg-dark px-3 py-2 text-sm text-text-light focus:border-lilac focus:outline-none';
+    const LBL = 'block text-[12.5px] font-medium text-text-subtle mb-1.5';
+    const save = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const n = name.trim(), p = phone.trim(), m = email.trim();
+        if (!n) { setErr('The name is needed.'); return; }
+        // each booking's contact, with the old number / email swapped for the new one
+        const swap = (contact: string) => {
+            let out = contact || '';
+            // this booking's own number / email (written as it was typed on it)
+            const op = extractPhone(out), oe = extractEmail(out);
+            if (op) out = out.split(op).join(p);
+            else if (!c.phone && p) out = out ? `${p} · ${out}` : p;
+            if (oe) out = out.split(oe).join(m);
+            else if (!c.email && m) out = out ? `${out} · ${m}` : m;
+            out = out.replace(/WA:\s*(·|$)/i, '$1').replace(/Email:\s*(·|$)/i, '$1');
+            return out.replace(/^[\s·,]+|[\s·,]+$/g, '').replace(/(\s*·\s*){2,}/g, ' · ');
+        };
+        const jobs = c.bookings.map((b) => {
+            const f: { name?: string; contact?: string } = {};
+            if (b.name && n !== b.name) f.name = n;
+            const nc = swap(b.contact || '');
+            if (nc !== (b.contact || '')) f.contact = nc;
+            return Object.keys(f).length ? { id: b.id, f } : null;
+        }).filter(Boolean) as { id: string; f: { name?: string; contact?: string } }[];
+        if (!jobs.length) { onCancel(); return; }
+        setBusy(true); setErr('');
+        const token = localStorage.getItem('authToken') || undefined;
+        const failed = (await Promise.allSettled(jobs.map((j) => updateBookingDetails(j.id, j.f, token)))).filter((r) => r.status === 'rejected').length;
+        if (failed) { setErr(`${failed} of ${jobs.length} bookings could not be saved. Try again.`); setBusy(false); return; }
+        onSaved(c.bookings[0].id);
+    };
+    return (
+        <form onSubmit={save} className="shrink-0 px-5 sm:px-6 py-5 space-y-3">
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle">Edit details</h3>
+            <div><label className={LBL}>Name</label><input value={name} onChange={(e) => setName(e.target.value)} className={FLD} autoFocus /></div>
+            <div><label className={LBL}>WhatsApp</label><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0812…" className={FLD} /></div>
+            <div><label className={LBL}>Email</label><input value={email} onChange={(e) => setEmail(e.target.value)} type="email" className={FLD} /></div>
+            <p className="text-[12.5px] text-text-subtle">{c.bookings.length === 1 ? 'Changes their booking too.' : `Changes all ${c.bookings.length} of their bookings too.`}</p>
+            {err && <p className="text-[12.5px] due-late-text">{err}</p>}
+            <div className="flex justify-end gap-2">
+                <button type="button" onClick={onCancel} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
+                <button type="submit" disabled={busy} className="px-4 py-2 rounded-full bg-lilac text-white text-sm font-semibold hover:bg-lilac/90 disabled:opacity-50">{busy ? 'Saving…' : 'Save'}</button>
+            </div>
+        </form>
+    );
+};
+
 const CustomersView: React.FC = () => {
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(true);
@@ -67,6 +123,9 @@ const CustomersView: React.FC = () => {
     const setSelected = (c: Customer | null) => setSelectedKey(c ? c.key : null);
     // a booking opened from their history, in the same details as Orders and Schedule
     const [openBooking, setOpenBooking] = useState<string | null>(null);
+    // the customer's name / WhatsApp / email being changed (on every booking of theirs)
+    const [editOpen, setEditOpen] = useState(false);
+    useEffect(() => { setEditOpen(false); }, [selectedKey]);
     // a booking's details asked for its customer ("Rina · 2 bookings →"): the booking id
     const pendingRef = useRef<string | null>(takePendingCustomer());
     useEffect(() => {
@@ -341,7 +400,10 @@ const CustomersView: React.FC = () => {
                         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden" data-lenis-prevent>
                         <div className="md:w-[32rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
                         {/* who they are and how to reach them */}
-                        <Section className="shrink-0 !py-5 [&>div+div]:text-[14px] [&>div+div]:min-h-[2.5rem] [&>div+div>span:last-child]:font-medium [&>div:nth-child(2)]:-mt-1.5" title="Details">
+                        {editOpen ? <EditCustomer key={`edit-${selected.key}`} c={selected} onCancel={() => setEditOpen(false)}
+                            onSaved={(firstId) => { setEditOpen(false); pendingRef.current = firstId; load(); }} /> :
+                        <Section className="shrink-0 !py-5 [&>div+div]:text-[14px] [&>div+div]:min-h-[2.5rem] [&>div+div>span:last-child]:font-medium [&>div:nth-child(2)]:-mt-1.5" title="Details"
+                            aside={<button type="button" onClick={() => setEditOpen(true)} className="text-[13px] font-semibold text-lilac hover:underline">Edit</button>}>
                             {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
                             {/* the number, and beside it the button that opens a chat */}
                             {selected.phone && <KV label="WhatsApp">
@@ -366,7 +428,7 @@ const CustomersView: React.FC = () => {
                                     ))}
                                 </p>
                             )}
-                        </Section>
+                        </Section>}
 
                         {/* their next session, the thing to know first */}
                         {next && (

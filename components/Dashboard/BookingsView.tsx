@@ -1017,46 +1017,29 @@ const ExtraTime: React.FC<{
     );
 };
 
-// Fix a booking after it's saved: the customer's name, their WhatsApp / email, the price.
-const EditDetails: React.FC<{ b: Booking; onSaved: (b: Booking) => void; onCancel: () => void }> = ({ b, onSaved, onCancel }) => {
-    const [name, setName] = useState(b.name || '');
-    const [contact, setContact] = useState(b.contact || '');
+// Change a booking's price after it's saved (the name and contact are changed on the customer)
+const PriceEdit: React.FC<{ b: Booking; onSaved: (b: Booking) => void; onCancel: () => void }> = ({ b, onSaved, onCancel }) => {
     const cur = amountForBooking(b);
     const [amount, setAmount] = useState(cur ? String(cur.amount) : '');
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
     const save = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!name.trim()) { setErr('The name is needed.'); return; }
-        const fields: { name?: string; contact?: string; amount?: number } = {};
-        if (name.trim() !== (b.name || '')) fields.name = name.trim();
-        if (contact.trim() !== (b.contact || '')) fields.contact = contact.trim();
         const amt = Number(amount);
-        if (amount !== '' && Number.isFinite(amt) && amt >= 0 && amt !== cur?.amount) fields.amount = amt;
-        if (!Object.keys(fields).length) { onCancel(); return; }
+        if (amount === '' || !Number.isFinite(amt) || amt < 0) { setErr('Type a price.'); return; }
+        if (amt === cur?.amount) { onCancel(); return; }
         setBusy(true); setErr('');
-        try { onSaved(await updateBookingDetails(b.id, fields, localStorage.getItem('authToken') || undefined)); }
+        try { onSaved(await updateBookingDetails(b.id, { amount: amt }, localStorage.getItem('authToken') || undefined)); }
         catch { setErr('Could not save. Try again.'); setBusy(false); }
     };
     return (
-        <form onSubmit={save} className="px-5 py-4 space-y-3">
-            <div>
-                <label className={LBL}>Name</label>
-                <input value={name} onChange={(e) => setName(e.target.value)} className={FLD} autoFocus />
-            </div>
-            <div>
-                <label className={LBL}>WhatsApp / email</label>
-                <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="WA: 0812… · Email: …" className={FLD} />
-            </div>
-            <div>
-                <label className={LBL}>Price ({b.market === 'ID' ? 'Rp' : '$'})</label>
-                <input type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} className={FLD} />
-            </div>
-            {err && <p className="text-[12.5px] text-coral">{err}</p>}
-            <div className="flex justify-end gap-2">
-                <button type="button" onClick={onCancel} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
-                <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
-            </div>
+        <form onSubmit={save} className="flex flex-wrap items-center gap-2">
+            <span className="text-text-subtle">{b.market === 'ID' ? 'Rp' : '$'}</span>
+            <input type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus
+                className="w-32 rounded-lg border border-adm-line-2 bg-surface-1 px-2.5 py-1 text-[14px] text-text-light focus:outline-none focus:ring-2 focus:ring-lilac/40" />
+            <button type="submit" disabled={busy} className="rounded-lg bg-lilac text-white px-3 py-1 text-[13px] font-semibold disabled:opacity-50">{busy ? 'Saving…' : 'Save'}</button>
+            <button type="button" onClick={onCancel} className="text-[13px] text-text-subtle hover:text-text-light">Cancel</button>
+            {err && <span className="w-full text-[12.5px] due-late-text">{err}</span>}
         </form>
     );
 };
@@ -2006,8 +1989,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 <span className={pill} style={glass}>{sourceWord}</span>
                             </span>
                             <span className="flex items-center gap-1 -mr-2 shrink-0">
-                                {!editing && <span className="mr-1.5"><StatusButton status={b.status} onChange={(s) => s !== b.status && changeStatus(b.id, s)} /></span>}
-                                {!editing && <button type="button" onClick={() => setEditing(true)} className="px-2 py-1 text-[13px] font-semibold text-lilac hover:underline">Edit</button>}
+                                {<span className="mr-1.5"><StatusButton status={b.status} onChange={(s) => s !== b.status && changeStatus(b.id, s)} /></span>}
                                 <DialogIconButton label="Close" onClick={() => setSelectedId(null)}><X size={18} /></DialogIconButton>
                             </span>
                         </div>
@@ -2116,8 +2098,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const canUnpay = paid && !b.bundleRef && !isEv && !imported;
                 facts.push({ k: 'Price', v: b.bundleRef
                     ? <button type="button" onClick={() => bundleFrom && setSelectedId(bundleFrom.id)} className="text-left hover:text-lilac">From {bundleFrom ? `${nameOf(bundleFrom, 'the')}'s` : 'a'} bundle{b.bundleCall ? `, call ${b.bundleCall} of ${bundleFrom?.bundleSize || 11}` : ''}</button>
-                    : <>{amountLabel(b)}{priceTag}</>,
-                    aside: (b.tip || canUnpay) ? <span className="flex items-center gap-3">
+                    : editing ? <PriceEdit key={`price-${b.id}`} b={b} onCancel={() => setEditing(false)}
+                        onSaved={(u) => { replaceBooking(u); setEditing(false); flash('Price saved.', 'ok'); }} />
+                    : <>{isEv ? amountLabel(b) : <button type="button" onClick={() => setEditing(true)} title="Change the price" className="hover:text-lilac hover:underline decoration-dotted underline-offset-4">{amountLabel(b)}</button>}{priceTag}</>,
+                    aside: !editing && (b.tip || canUnpay) ? <span className="flex items-center gap-3">
                         {b.tip ? <span className="text-[13px] text-text-subtle">Tip <span className="text-text-light tabular-nums">{fmtMoney(b.tip, amountForBooking(b)?.currency || 'IDR')}</span></span> : null}
                         {canUnpay && <button type="button" disabled={payBusy === b.id} onClick={() => { if (window.confirm(`Mark ${first}'s booking as not paid?`)) togglePaid(b); }} className="text-[13px] font-semibold text-lilac hover:underline disabled:opacity-50">Mark not paid</button>}
                     </span> : undefined });
@@ -2155,10 +2139,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 return (
                     <Dialog onClose={() => setSelectedId(null)} label={`${kindLabel} ${isEv ? evName : b.name || ''}`}
                         size="lg" title={kindLabel} accent={tone} head={head}>
-                        {editing ? (
-                            <EditDetails key={`edit-${b.id}`} b={b} onCancel={() => setEditing(false)}
-                                onSaved={(u) => { replaceBooking(u); setEditing(false); flash('Saved.', 'ok'); }} />
-                        ) : (<>
+                        {(<>
                             <div>{cancelled && cancelRow}{stepper}</div>
                             <div className="px-5 sm:px-6 py-4 space-y-4">
                                 {facts.length > 0 && (
