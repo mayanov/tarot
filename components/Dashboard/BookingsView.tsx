@@ -2006,6 +2006,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 <span className={pill} style={glass}>{sourceWord}</span>
                             </span>
                             <span className="flex items-center gap-1 -mr-2 shrink-0">
+                                {!editing && <span className="rounded-full mr-1 [&_select]:text-[13px] [&_select]:font-semibold [&_select]:rounded-full" style={glass} title="Change status"><StatusControl b={b} /></span>}
                                 {!editing && <button type="button" onClick={() => setEditing(true)} className="px-2 py-1 text-[13px] font-semibold text-lilac hover:underline">Edit</button>}
                                 <DialogIconButton label="Close" onClick={() => setSelectedId(null)}><X size={18} /></DialogIconButton>
                             </span>
@@ -2219,11 +2220,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
                             <BookingHistory key={`history-${b.id}`} b={b} />
 
-                            {/* its status (to cancel or reopen it), and a note to add */}
-                            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 sm:px-6 py-3">
-                                <StatusControl b={b} />
-                                {!b.adminNote && !noteOpen && <button type="button" onClick={() => setNoteOpen(true)} className="inline-flex items-center gap-1 text-[13px] text-text-subtle hover:text-lilac transition-colors"><Plus size={14} />Note</button>}
-                            </div>
+                            {/* a note to add (the status menu is in the header) */}
+                            {!b.adminNote && !noteOpen && <div className="flex items-center px-5 sm:px-6 py-3">
+                                <button type="button" onClick={() => setNoteOpen(true)} className="inline-flex items-center gap-1 text-[13px] text-text-subtle hover:text-lilac transition-colors"><Plus size={14} />Note</button>
+                            </div>}
                         </>)}
                     </Dialog>
                 );
