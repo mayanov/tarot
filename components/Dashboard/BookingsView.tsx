@@ -15,7 +15,7 @@ import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from '.
 import EmailConfirmButton from './EmailConfirmButton';
 import BookingHistory from './BookingHistory';
 import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
-import { StatusSelect, PaymentPill } from './lib/status';
+import { StatusSelect, StatusButton, PaymentPill } from './lib/status';
 import { sameCustomer, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf, openNewYearReading, newYearDraftNote } from './lib/nav';
 import BookingPapers from './BookingPapers';
@@ -2006,7 +2006,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 <span className={pill} style={glass}>{sourceWord}</span>
                             </span>
                             <span className="flex items-center gap-1 -mr-2 shrink-0">
-                                {!editing && <span className="rounded-full mr-1 [&_select]:text-[13px] [&_select]:font-semibold [&_select]:rounded-full" style={glass} title="Change status"><StatusControl b={b} /></span>}
+                                {!editing && <span className="mr-1.5"><StatusButton status={b.status} onChange={(s) => s !== b.status && changeStatus(b.id, s)} /></span>}
                                 {!editing && <button type="button" onClick={() => setEditing(true)} className="px-2 py-1 text-[13px] font-semibold text-lilac hover:underline">Edit</button>}
                                 <DialogIconButton label="Close" onClick={() => setSelectedId(null)}><X size={18} /></DialogIconButton>
                             </span>

@@ -55,3 +55,22 @@ export const PaymentPill: React.FC<{ paid: boolean; onToggle?: () => void; busy?
         ? <button type="button" onClick={(e) => { e.stopPropagation(); onToggle(); }} disabled={busy} title={paid ? 'Mark unpaid' : 'Mark paid'} className={`${cls} hover:bg-adm-hover-2`}>{inner}</button>
         : <span className={cls}>{inner}</span>;
 };
+
+// solid colours for the big status button in a booking's header, so the status is seen at a glance
+const SOLID: Record<Booking['status'], string> = { pending: '#B26B12', confirmed: '#2F7A4F', done: '#2C6493', cancelled: '#C2412D' };
+
+/** the status as a solid coloured button (white word on the status colour); click it to pick another */
+export const StatusButton: React.FC<{ status: Booking['status']; onChange: (s: Booking['status']) => void }> = ({ status, onChange }) => (
+    <span className="relative inline-flex items-center rounded-full text-white shadow-sm" style={{ background: SOLID[status] }} onClick={(e) => e.stopPropagation()} title="Change status">
+        <span className="absolute left-3 w-2 h-2 rounded-full bg-white/90 pointer-events-none" />
+        <select
+            value={status}
+            onChange={(e) => onChange(e.target.value as Booking['status'])}
+            aria-label="Status"
+            className="appearance-none cursor-pointer bg-transparent pl-7 pr-8 py-1.5 rounded-full text-[14px] font-bold text-white focus:outline-none focus:ring-2 focus:ring-white/60"
+        >
+            {STATUSES.map((s) => <option key={s} value={s} style={{ color: '#222' }}>{NAME[s]}</option>)}
+        </select>
+        <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-white" />
+    </span>
+);
