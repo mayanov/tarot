@@ -5,10 +5,10 @@ import { FilterBar, FilterMenu, MenuHead, MenuOption, ClearFilters } from './ui/
 
 const WHERE = { all: 'Anywhere', ID: 'Indonesia', Global: 'Abroad' } as const;
 const SORT = { name: 'A–Z', spent: 'Top spenders', bookings: 'Most bookings', recent: 'Most recent' } as const;
-import Dialog, { Section, KV } from './ui/Dialog';
+import Dialog, { Section, KV, DialogIconButton } from './ui/Dialog';
 import { ShareBar } from './ui/ShareChart';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronRight, MessageSquareText } from 'lucide-react';
+import { CalendarDays, ChevronRight, MessageSquareText, Copy, X } from 'lucide-react';
 import { getAllBookings, updateBookingDetails, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
 import { amountForBooking, paymentParts, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle } from './lib/format';
@@ -56,9 +56,22 @@ const marketOf = (b: Booking): Market => (b.market === 'ID' ? 'ID' : 'Global');
 // a rough rate, never shown or used for any total
 const ORDER_RATE = 16_000;
 
-// Change a customer's name, WhatsApp and email: written on every booking of theirs, so
+// a customer's colour: the admin's plum (a booking takes its service's colour)
+const PLUM = '#4A3482';
+// a WhatsApp number or email in the header, with a copy button (as on a booking)
+const ContactChip: React.FC<{ kind: string; text: string; onCopy: () => void }> = ({ kind, text, onCopy }) => (
+    <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-adm-line-2 py-1 pl-3 pr-1.5 text-[14px] text-text-light tabular-nums"
+        style={{ background: 'color-mix(in srgb, var(--adm-surface-1) 65%, transparent)' }}>
+        <span className="text-[13px] text-text-subtle">{kind}</span>
+        <span className="truncate">{text}</span>
+        <button type="button" onClick={onCopy} aria-label="Copy" title="Copy" className="grid place-items-center pl-1.5 pr-1 border-l border-adm-line-2 text-text-subtle hover:text-lilac"><Copy size={13} /></button>
+    </span>
+);
+
+// Change a customer's name, date of birth, WhatsApp and email: written on every booking of theirs, so
 // their bookings, the calendar and the messages all use the new ones.
-const EditCustomer: React.FC<{ c: Customer; onSaved: (firstId: string) => void; onCancel: () => void }> = ({ c, onSaved, onCancel }) => {
+const EditCustomer: React.FC<{ c: Customer; dob: string; onSaved: (firstId: string) => void; onCancel: () => void }> = ({ c, dob: dob0, onSaved, onCancel }) => {
+    const [dob, setDob] = useState(dob0);
     const [name, setName] = useState(c.name === '—' ? '' : c.name);
     const [phone, setPhone] = useState(c.phone);
     const [email, setEmail] = useState(c.email);
@@ -83,12 +96,13 @@ const EditCustomer: React.FC<{ c: Customer; onSaved: (firstId: string) => void; 
             return out.replace(/^[\s·,]+|[\s·,]+$/g, '').replace(/(\s*·\s*){2,}/g, ' · ');
         };
         const jobs = c.bookings.map((b) => {
-            const f: { name?: string; contact?: string } = {};
+            const f: { name?: string; contact?: string; dob?: string } = {};
             if (b.name && n !== b.name) f.name = n;
+            if (dob !== dob0 && dob !== (b.dob || '').slice(0, 10)) f.dob = dob;
             const nc = swap(b.contact || '');
             if (nc !== (b.contact || '')) f.contact = nc;
             return Object.keys(f).length ? { id: b.id, f } : null;
-        }).filter(Boolean) as { id: string; f: { name?: string; contact?: string } }[];
+        }).filter(Boolean) as { id: string; f: { name?: string; contact?: string; dob?: string } }[];
         if (!jobs.length) { onCancel(); return; }
         setBusy(true); setErr('');
         const token = localStorage.getItem('authToken') || undefined;
@@ -98,8 +112,9 @@ const EditCustomer: React.FC<{ c: Customer; onSaved: (firstId: string) => void; 
     };
     return (
         <form onSubmit={save} className="shrink-0 px-5 sm:px-6 py-5 space-y-3">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle">Edit details</h3>
+            <h3 className="text-[12px] font-semibold text-text-subtle">Edit details</h3>
             <div><label className={LBL}>Name</label><input value={name} onChange={(e) => setName(e.target.value)} className={FLD} autoFocus /></div>
+            <div><label className={LBL}>Date of birth</label><input type="date" value={dob} onChange={(e) => setDob(e.target.value)} className={FLD} /></div>
             <div><label className={LBL}>WhatsApp</label><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0812…" className={FLD} /></div>
             <div><label className={LBL}>Email</label><input value={email} onChange={(e) => setEmail(e.target.value)} type="email" className={FLD} /></div>
             <p className="text-[12.5px] text-text-subtle">{c.bookings.length === 1 ? 'Changes their booking too.' : `Changes all ${c.bookings.length} of their bookings too.`}</p>
@@ -334,6 +349,11 @@ const CustomersView: React.FC = () => {
             {selected && (() => {
                 const next = nextOf(selected);
                 const shared = sharing(selected);
+                // the header, drawn like a booking's: tinted, its pills, the name as a filled label
+                const glass = { background: 'color-mix(in srgb, var(--adm-surface-1) 65%, transparent)' };
+                const hPill = 'inline-block rounded-full border border-adm-line-2 px-2.5 py-px text-[12px] text-text-subtle';
+                const copy = (text: string) => { navigator.clipboard?.writeText(text).catch(() => {}); };
+                const boxTitle = (t: string) => <span className="normal-case tracking-normal text-[12px]">{t}</span>;
                 const initials = selected.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
                 // one figure of the summary, in a row split by hairlines
                 const Stat: React.FC<{ label: string; children: React.ReactNode; sub?: React.ReactNode }> = ({ label, children, sub }) => (
@@ -385,41 +405,57 @@ const CustomersView: React.FC = () => {
                     .sort((a, b) => b[1] - a[1]);
                 const lines = (label: string) => label.split(' + ').map((x, i) => <span key={i} className="block truncate">{x}</span>);
                 return (
-                    <Dialog size="xl" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`}
-                        title={<span className="flex items-center gap-3.5">
-                            <span className="grid place-items-center w-12 h-12 shrink-0 rounded-full bg-lilac/15 text-lilac font-bold tracking-[-0.01em] text-lg">{initials}</span>
-                            {/* the name, and under it their id and where they're from */}
-                            <span className="min-w-0">
-                                <span className="block truncate">{nameOf(selected)}</span>
-                                <span className="block mt-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle"><span title="Customer id">{selected.clientId}</span> · <MarketTag c={selected} className="" /></span>
-                            </span>
-                        </span>}>
+                    <Dialog size="xl" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`} title={nameOf(selected)} accent={PLUM}
+                        head={<div>
+                            {/* like a booking's header: its id and pills, Edit and close on the right */}
+                            <div className="flex items-center justify-between gap-3 min-h-9">
+                                <span className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                    <button type="button" onClick={() => copy(selected.clientId)} title="Copy customer id" className="font-mono text-[12px] text-text-subtle hover:text-lilac mr-1">{selected.clientId}</button>
+                                    {[...selected.markets].sort().reverse().map((m) => <span key={m} className={hPill} style={glass}>{m === 'ID' ? 'Indonesia' : 'Global'}</span>)}
+                                    <span className={hPill} style={glass}>Customer</span>
+                                </span>
+                                <span className="flex items-center gap-1 -mr-2 shrink-0">
+                                    {!editOpen && <button type="button" onClick={() => setEditOpen(true)} className="px-2 py-1 text-[13px] font-semibold text-lilac hover:underline">Edit</button>}
+                                    <DialogIconButton label="Close" onClick={() => setSelected(null)}><X size={18} /></DialogIconButton>
+                                </span>
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center gap-2.5 font-serif text-[26px] sm:text-[28px] font-bold leading-tight">
+                                <span className="rounded-xl px-3.5 py-0.5 text-white" style={{ background: PLUM }}>{nameOf(selected)}</span>
+                            </div>
+                            {(selected.phone || selected.email) && <div className="mt-2.5 flex flex-wrap gap-2">
+                                {selected.phone && <ContactChip kind="WhatsApp" text={fmtPhone(selected.phone)} onCopy={() => copy(normPhone(selected.phone))} />}
+                                {selected.email && <ContactChip kind="Email" text={selected.email} onCopy={() => copy(selected.email)} />}
+                            </div>}
+                        </div>}>
                         {/* two columns on a wide screen: who they are on the left, everything they've
                             booked on the right (scrolling on its own, as tall as the popup); on a phone
                             one after the other, the whole sheet scrolling */}
                         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden" data-lenis-prevent>
                         <div className="md:w-[32rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
                         {/* who they are and how to reach them */}
-                        {editOpen ? <EditCustomer key={`edit-${selected.key}`} c={selected} onCancel={() => setEditOpen(false)}
+                        {editOpen ? <EditCustomer key={`edit-${selected.key}`} c={selected} dob={dob || ''} onCancel={() => setEditOpen(false)}
                             onSaved={(firstId) => { setEditOpen(false); pendingRef.current = firstId; load(); }} /> :
-                        <Section className="shrink-0 !py-5 [&>div+div]:text-[14px] [&>div+div]:min-h-[2.5rem] [&>div+div>span:last-child]:font-medium [&>div:nth-child(2)]:-mt-1.5" title="Details"
-                            aside={<button type="button" onClick={() => setEditOpen(true)} className="text-[13px] font-semibold text-lilac hover:underline">Edit</button>}>
-                            {birth && <KV label="Date of birth"><span className="tabular-nums">{birth.text}</span>{birth.age > 0 && <span className="text-text-subtle">{birth.age} years</span>}</KV>}
-                            {/* the number, and beside it the button that opens a chat */}
-                            {selected.phone && <KV label="WhatsApp">
-                                <span className="tabular-nums whitespace-nowrap">{fmtPhone(selected.phone)}</span>
-                                <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12.5px] font-medium bg-[#25D366] text-[#0b2e17] hover:bg-[#1fbe5b] transition-colors">
-                                    <FaWhatsapp size={13} />Message
-                                </a>
-                            </KV>}
-                            {selected.email && <KV label="Email"><a href={`mailto:${selected.email}`} className="text-lilac hover:underline break-all">{selected.email}</a></KV>}
-                            {!selected.phone && !selected.email && <p className="text-sm text-text-subtle">No contact saved.</p>}
-                            {selected.since && <KV label="Customer since"><span className="tabular-nums">{fmtDate(selected.since)}</span></KV>}
-                            {selected.lastSeen && <KV label="Last booking"><span className="tabular-nums">{fmtDate(selected.lastSeen)}</span></KV>}
+                        <div className="shrink-0 px-5 sm:px-6 py-4">
+                            {/* the facts, as on a booking: a label on the left, the value on the right */}
+                            <div className="grid grid-cols-[104px_1fr] gap-x-3 gap-y-2 items-baseline text-[14px]">
+                                <span className="text-[13px] text-text-subtle">Date of birth</span>
+                                <span className="text-text-light tabular-nums">{birth ? <>{birth.text}{birth.age > 0 && <span className="ml-2 text-text-subtle">{birth.age} years</span>}</> : <span className="text-text-subtle">—</span>}</span>
+                                <span className="text-[13px] text-text-subtle">WhatsApp</span>
+                                <span className="flex items-baseline justify-between gap-3 text-text-light tabular-nums">{selected.phone ? <>
+                                    <span>{fmtPhone(selected.phone)}</span>
+                                    <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] font-semibold text-lilac hover:underline"><FaWhatsapp size={13} />Message</a>
+                                </> : <span className="text-text-subtle">—</span>}</span>
+                                <span className="text-[13px] text-text-subtle">Email</span>
+                                <span className="flex items-baseline justify-between gap-3 text-text-light min-w-0">{selected.email ? <>
+                                    <span className="break-all">{selected.email}</span>
+                                    <a href={`mailto:${selected.email}`} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Write</a>
+                                </> : <span className="text-text-subtle">—</span>}</span>
+                                {selected.since && <><span className="text-[13px] text-text-subtle">Customer since</span><span className="text-text-light tabular-nums">{fmtDate(selected.since)}</span></>}
+                                {selected.lastSeen && <><span className="text-[13px] text-text-subtle">Last booking</span><span className="text-text-light tabular-nums">{fmtDate(selected.lastSeen)}</span></>}
+                            </div>
                             {/* different names on the same number or email: kept apart, shown here */}
                             {shared.length > 0 && (
-                                <p className="mt-2 text-[12.5px] text-text-subtle">
+                                <p className="mt-3 text-[12.5px] text-text-subtle">
                                     Same {shared.some((o) => o.contacts.some((t) => t.startsWith('p:') && selected.contacts.includes(t))) ? 'number' : 'email'} as{' '}
                                     {shared.map((o, i) => (
                                         <React.Fragment key={o.key}>{i > 0 && ', '}
@@ -428,16 +464,17 @@ const CustomersView: React.FC = () => {
                                     ))}
                                 </p>
                             )}
-                        </Section>}
+                        </div>}
 
                         {/* their next session, the thing to know first */}
                         {next && (
-                            <Section className="shrink-0 !py-5" title="Next session">
+                            <Section className="shrink-0 !py-4">
                                 <button type="button" onClick={() => setOpenBooking(next.id)}
-                                    className="group w-full flex items-center gap-3 rounded-xl border border-lilac/30 bg-lilac/[0.06] px-3.5 py-3 text-left hover:bg-lilac/10 transition-colors">
+                                    className="group w-full flex items-center gap-3 rounded-xl border border-adm-line-2 p-3.5 text-left hover:bg-adm-hover transition-colors">
                                     <span className="grid place-items-center w-9 h-9 shrink-0 rounded-lg bg-lilac/15 text-lilac"><CalendarDays size={16} /></span>
                                     <span className="min-w-0 flex-1">
-                                        <span className="block text-sm font-medium text-text-light tabular-nums">{sessionWhen(next)}</span>
+                                        <span className="block text-[12px] font-semibold text-text-subtle">Next session</span>
+                                        <span className="block mt-1 text-[15px] font-semibold text-text-light tabular-nums">{sessionWhen(next)}</span>
                                         <span className="block text-[12.5px] text-text-subtle truncate">{serviceLabel(next)}</span>
                                     </span>
                                     <ChevronRight size={16} className="shrink-0 text-text-subtle group-hover:text-lilac transition-colors" />
@@ -445,7 +482,7 @@ const CustomersView: React.FC = () => {
                             </Section>
                         )}
 
-                        <Section className="shrink-0 !py-5" title="Summary">
+                        <Section className="shrink-0 !py-5" title={boxTitle('Summary')}>
                             <div className="pt-1 grid grid-cols-[0.7fr_1fr_1fr] divide-x divide-adm-line">
                                 <Stat label="Bookings" sub={selected.bookings.length > liveCount(selected) ? <span className="text-text-subtle">+{selected.bookings.length - liveCount(selected)} cancelled</span> : undefined}>{liveCount(selected)}</Stat>
                                 <Stat label="Paid">{lines(spentLabel(selected))}</Stat>
@@ -455,13 +492,13 @@ const CustomersView: React.FC = () => {
 
                         {/* what they come for: each service, how often (cancelled ones left out), most first */}
                         {tastes.length > 0 && (
-                            <Section className="shrink-0 !py-5" title="What they book">
+                            <Section className="shrink-0 !py-5" title={boxTitle('What they book')}>
                                 <div className="pt-1"><ShareBar label="Bookings by service" items={tastes.map(([name, n]) => ({ name, n, color: colorFor(svcOf.get(name) || '') }))} /></div>
                             </Section>
                         )}
                         </div>
                         {/* everything they've booked, newest first */}
-                        <Section title="Booking history"
+                        <Section title={boxTitle('Booking history')}
                             className="flex-1 min-w-0 md:min-h-0 flex flex-col !pt-5 !pb-0 border-t border-adm-line md:border-t-0">
                             <div className="flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pb-4 space-y-3" data-lenis-prevent>
                                 {months.map((m) => (
