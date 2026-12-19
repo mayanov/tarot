@@ -16,7 +16,7 @@ import EmailConfirmButton from './EmailConfirmButton';
 import BookingHistory from './BookingHistory';
 import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
 import { StatusSelect, StatusButton, PaymentPill } from './lib/status';
-import { sameCustomer, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
+import { sameCustomer, groupBookings, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf, openNewYearReading, newYearDraftNote } from './lib/nav';
 import BookingPapers from './BookingPapers';
 import { replyLink } from './lib/reply';
@@ -1017,6 +1017,77 @@ const ExtraTime: React.FC<{
     );
 };
 
+// Edit a booking: what belongs to this booking only. Whose booking it is (picked from the
+// customers), when the session is, the price and their question. A customer's own name,
+// number and birthday are changed on the customer, not here.
+type ClientOpt = { label: string; name: string; contact: string };
+const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Booking) => void; onCancel: () => void }> = ({ b, clients, onSaved, onCancel }) => {
+    const mine = clients.find((c) => c.contact === (b.contact || '') && c.name === (b.name || ''));
+    const [client, setClient] = useState(mine?.label || [b.name, b.contact].filter(Boolean).join(' · '));
+    const timed = !!(b.date && b.time) && b.source !== 'import' && b.serviceId !== 'event';
+    const [date, setDate] = useState(b.date || '');
+    const [time, setTime] = useState(b.time || '');
+    const cur = amountForBooking(b);
+    const canPrice = !b.bundleRef && b.serviceId !== 'event';
+    const [amount, setAmount] = useState(cur ? String(cur.amount) : '');
+    const [question, setQuestion] = useState(b.question || '');
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState('');
+    const save = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const picked = clients.find((c) => c.label === client.trim());
+        const sameClient = client.trim() === (mine?.label || [b.name, b.contact].filter(Boolean).join(' · '));
+        if (!picked && !sameClient) { setErr('Pick the client from the list.'); return; }
+        const f: { name?: string; contact?: string; amount?: number; question?: string } = {};
+        if (picked && !sameClient) { if (picked.name !== b.name) f.name = picked.name; if (picked.contact !== (b.contact || '')) f.contact = picked.contact; }
+        const amt = Number(amount);
+        if (canPrice && amount !== '' && Number.isFinite(amt) && amt >= 0 && amt !== cur?.amount) f.amount = amt;
+        if (question.trim() !== (b.question || '')) f.question = question.trim();
+        const moved = timed && (date !== b.date || time !== b.time);
+        if (moved && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time))) { setErr('Pick a date and a time.'); return; }
+        if (!Object.keys(f).length && !moved) { onCancel(); return; }
+        setBusy(true); setErr('');
+        const token = localStorage.getItem('authToken') || undefined;
+        try {
+            let out = b;
+            if (moved) out = await rescheduleBooking(b.id, date, time, b.durationMin || undefined, token);
+            if (Object.keys(f).length) out = await updateBookingDetails(b.id, f, token);
+            onSaved(out);
+        } catch (x) {
+            setErr(x instanceof Error && x.message === 'SLOT_TAKEN' ? 'That time is already taken.' : 'Could not save. Try again.');
+            setBusy(false);
+        }
+    };
+    return (
+        <form onSubmit={save} className="px-5 sm:px-6 py-4 space-y-3">
+            <div className="text-[12px] font-semibold text-text-subtle">Edit booking</div>
+            <div>
+                <label className={LBL}>Client</label>
+                <input list={`clients-${b.id}`} value={client} onChange={(e) => setClient(e.target.value)} onFocus={(e) => e.target.select()} placeholder="Type a name or number" className={FLD} />
+                <datalist id={`clients-${b.id}`}>{clients.map((c) => <option key={c.label} value={c.label} />)}</datalist>
+                <p className="mt-1 text-[12px] text-text-subtle">Whose booking this is. To change a client's name or number, edit them in Customers.</p>
+            </div>
+            {timed && <div className="grid grid-cols-2 gap-3">
+                <div><label className={LBL}>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={FLD} /></div>
+                <div><label className={LBL}>Time</label><input type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} className={FLD} /></div>
+            </div>}
+            {canPrice && <div>
+                <label className={LBL}>Price ({b.market === 'ID' ? 'Rp' : '$'})</label>
+                <input type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} className={FLD} />
+            </div>}
+            <div>
+                <label className={LBL}>Their question</label>
+                <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={3} className={`${FLD} resize-y`} />
+            </div>
+            {err && <p className="text-[12.5px] due-late-text">{err}</p>}
+            <div className="flex justify-end gap-2">
+                <button type="button" onClick={onCancel} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
+                <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+            </div>
+        </form>
+    );
+};
+
 // Change a booking's price after it's saved (the name and contact are changed on the customer)
 const PriceEdit: React.FC<{ b: Booking; onSaved: (b: Booking) => void; onCancel: () => void }> = ({ b, onSaved, onCancel }) => {
     const cur = amountForBooking(b);
@@ -1172,7 +1243,18 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     const detailOnly = tab === 'detail';
     useEffect(() => { if (detailOnly && !selectedId) onClosed?.(); }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
     const [editing, setEditing] = useState(false);
-    useEffect(() => setEditing(false), [selectedId]);
+    useEffect(() => { setEditing(false); setEditBooking(false); }, [selectedId]);
+    // the whole booking being edited (its client, time, price, question)
+    const [editBooking, setEditBooking] = useState(false);
+    // everyone who has booked, to pick a booking's client from (their newest name and contact)
+    const clientOpts = useMemo(() => {
+        const seen = new Set<string>();
+        return groupBookings(bookings).map((g) => [...g].sort((x, y) => (y.createdAt || '').localeCompare(x.createdAt || ''))[0])
+            .filter((x) => x.name)
+            .map((x) => ({ label: [x.name, x.contact].filter(Boolean).join(' · '), name: x.name!, contact: x.contact || '' }))
+            .filter((o) => !seen.has(o.label) && seen.add(o.label))
+            .sort((x, y) => x.label.localeCompare(y.label));
+    }, [bookings]);
     // the popup's two small forms (a note, extra time), closed again for each booking
     const [noteOpen, setNoteOpen] = useState(false);
     const [extraOpen, setExtraOpen] = useState(false);
@@ -1990,6 +2072,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             </span>
                             <span className="flex items-center gap-1 -mr-2 shrink-0">
                                 {<span className="mr-1.5"><StatusButton status={b.status} onChange={(s) => s !== b.status && changeStatus(b.id, s)} /></span>}
+                                {!editBooking && <button type="button" onClick={() => setEditBooking(true)} className="px-2 py-1 text-[13px] font-semibold text-lilac hover:underline">Edit</button>}
                                 <DialogIconButton label="Close" onClick={() => setSelectedId(null)}><X size={18} /></DialogIconButton>
                             </span>
                         </div>
@@ -2139,7 +2222,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 return (
                     <Dialog onClose={() => setSelectedId(null)} label={`${kindLabel} ${isEv ? evName : b.name || ''}`}
                         size="lg" title={kindLabel} accent={tone} head={head}>
-                        {(<>
+                        {editBooking ? (
+                            <BookingEdit key={`edit-${b.id}`} b={b} clients={clientOpts} onCancel={() => setEditBooking(false)}
+                                onSaved={(u) => { replaceBooking(u); setEditBooking(false); flash('Saved.', 'ok'); load(); }} />
+                        ) : (<>
                             <div>{cancelled && cancelRow}{stepper}</div>
                             <div className="px-5 sm:px-6 py-4 space-y-4">
                                 {facts.length > 0 && (

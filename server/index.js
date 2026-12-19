@@ -1497,7 +1497,7 @@ app.post('/api/admin/bookings/:id/email-confirm', verifyToken, async (req, res) 
 // Admin: fix a booking's details after it's saved: the customer's name, contact and date of
 // birth, the price, and a private note only the dashboard shows (adminNote). Only the fields sent change.
 app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
-    const { name, contact, amount, adminNote, dob } = req.body || {};
+    const { name, contact, amount, adminNote, dob, question } = req.body || {};
     const fields = {};
     if (dob !== undefined) {
         if (dob !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(dob))) return res.status(400).json({ error: 'Invalid date of birth' });
@@ -1509,6 +1509,7 @@ app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
     }
     if (contact !== undefined) fields.contact = String(contact).trim().slice(0, 160);
     if (adminNote !== undefined) fields.adminNote = String(adminNote).trim().slice(0, 2000);
+    if (question !== undefined) fields.question = String(question).trim().slice(0, 2000);
     try {
         if (amount !== undefined) {
             const amt = Number(amount);
