@@ -49,7 +49,7 @@ const EmailConfirmButton: React.FC<{ b: Booking; onSent: (at: string) => void; h
   };
   if (soft) return (
     <button type="button" onClick={(e) => { e.stopPropagation(); send(); }} disabled={busy} title={err || `Email the booking confirmation to ${email}`} className={SOFT_BTN}>
-      <Mail size={14} />{busy ? 'Sending…' : err ? 'Try again' : 'Send confirmation'}
+      <Mail size={14} />{busy ? 'Sending…' : err ? 'Try again' : 'Confirm'}
     </button>
   );
   return (

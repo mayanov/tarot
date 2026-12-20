@@ -209,19 +209,19 @@ const SalesView: React.FC = () => {
     //  or, once it's sent, when it went out
     const actionOf = (b: Booking): React.ReactNode => {
         if (b.paymentStatus !== 'paid') return <>
-            <AskToPay b={b} onSent={markWa(b.id)} onNote={() => {}} />
-            <button type="button" onClick={() => togglePaid(b)} disabled={savingId === b.id} className={SOFT_BTN}>{b.deposit ? 'Mark rest paid' : 'Mark paid'}</button>
+            <AskToPay iconOnly b={b} onSent={markWa(b.id)} onNote={() => {}} />
+            <button type="button" onClick={() => togglePaid(b)} disabled={savingId === b.id} className={SOFT_BTN} title={b.deposit ? 'Mark the rest as paid' : undefined}>Mark paid</button>
         </>;
         if (b.status === 'done' || b.serviceId === 'event' || b.source === 'import') return null;
         if (b.date && b.time && Date.parse(`${b.date}T${b.time}:00+07:00`) < Date.now()) return null;
         if (b.market !== 'ID') return <EmailConfirmButton hideIdle soft b={b} onSent={(at) => setBookings((prev) => prev.map((x) => (x.id === b.id ? { ...x, paidEmailSentAt: at } : x)))} />;
         if (b.waConfirmSentAt) return <span className="inline-flex items-center gap-1.5 text-[12.5px] text-text-subtle whitespace-nowrap" title="Confirmation sent on WhatsApp"><Check size={13} />Sent {dayOf(b.waConfirmSentAt)}</span>;
-        return <WaConfirmButton direct="confirm" b={b} onSent={markWa(b.id)} />;
+        return <WaConfirmButton direct="confirm" short b={b} onSent={markWa(b.id)} />;
     };
 
     // Date · Customer · Service · Sub-service · Amount · Payment · Booking · Next. On a smaller
     // screen the sub-service goes under the service, and Payment and Booking share a column.
-    const COLS = 'sm:grid-cols-[4.5rem_6rem_minmax(0,1.1fr)_minmax(0,1fr)_7.5rem_6.5rem_13rem] xl:grid-cols-[5rem_6.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_8rem_6.5rem_7rem_13rem]';
+    const COLS = 'sm:grid-cols-[4.5rem_6rem_minmax(0,1.1fr)_minmax(0,1fr)_7.5rem_6.5rem_10rem] xl:grid-cols-[5rem_6.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_8rem_6.5rem_7rem_10rem]';
     const row = (b: Booking) => {
         const a = amountOf(b);
         const paid = b.paymentStatus === 'paid';

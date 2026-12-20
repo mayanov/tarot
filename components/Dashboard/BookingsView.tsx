@@ -1362,9 +1362,9 @@ const serviceAfterName = (b: Booking) => {
 // Ask an unpaid customer to pay, in one click: on WhatsApp when there's a number (the
 // total, BCA and QRIS), else a Gmail draft to their address with the same message
 const BUSINESS_GMAIL = 'tarotreadingbymayanov@gmail.com';
-export const AskToPay: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote: (text: string, kind: 'ok' | 'err') => void; big?: boolean; short?: boolean; secondary?: boolean }> = ({ b, onSent, onNote, big, short, secondary }) => {
+export const AskToPay: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote: (text: string, kind: 'ok' | 'err') => void; big?: boolean; short?: boolean; secondary?: boolean; iconOnly?: boolean }> = ({ b, onSent, onNote, big, short, secondary, iconOnly }) => {
     // short: just the channel (Today's row already says "Ask Lee to pay")
-    if (waNumberOf(b.contact)) return <WaConfirmButton direct="pay" big={big} short={short} secondary={secondary} b={b} onSent={onSent} onNote={onNote} />;
+    if (waNumberOf(b.contact)) return <WaConfirmButton direct="pay" big={big} short={short} secondary={secondary} iconOnly={iconOnly} b={b} onSent={onSent} onNote={onNote} />;
     const email = emailOf(b.contact);
     if (!email) return null;
     const href = `https://mail.google.com/mail/?authuser=${encodeURIComponent(BUSINESS_GMAIL)}&view=cm&fs=1&to=${encodeURIComponent(email)}`
@@ -1373,8 +1373,9 @@ export const AskToPay: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
         <a href={href} target="_blank" rel="noopener noreferrer" title={`Opens a Gmail draft to ${email} with the total`}
             className={big && secondary ? 'w-full h-[42px] inline-flex items-center justify-center gap-2 rounded-[10px] border border-adm-line-2 bg-surface-1 text-text-light px-4 text-[14px] font-semibold hover:bg-adm-hover transition-colors'
                 : big ? 'w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac text-white px-4 py-3 text-[14px] font-semibold hover:bg-lilac/90 transition-colors'
-                : SOFT_BTN}>
-            <Mail size={big ? 16 : 14} />{big && secondary ? 'Send payment details' : big ? `Ask ${(b.name || '').trim().split(/\s+/)[0] || 'them'} to pay by email` : short ? 'Email' : 'Ask to pay'}
+                : iconOnly ? 'inline-flex items-center justify-center h-9 w-9 rounded-[10px] bg-lilac/10 text-lilac hover:bg-lilac/20 transition-colors'
+                : SOFT_BTN} aria-label={iconOnly ? 'Ask to pay by email' : undefined}>
+            <Mail size={big ? 16 : 14} />{iconOnly ? null : big && secondary ? 'Send payment details' : big ? `Ask ${(b.name || '').trim().split(/\s+/)[0] || 'them'} to pay by email` : short ? 'Email' : 'Ask to pay'}
         </a>
     );
 };
