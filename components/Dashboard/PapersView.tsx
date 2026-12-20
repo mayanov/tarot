@@ -151,9 +151,10 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
 
     const draft = useMemo(() => { const d = kept(); return !d.id && hasContent(d) ? d : null; }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
     // sorted by a column heading (newest first to begin with)
-    const [sort, onSort] = useSort<'date' | 'customer' | 'paper' | 'amount' | 'status'>({ key: 'date', dir: 'desc' });
+    const [sort, onSort] = useSort<'date' | 'customer' | 'event' | 'paper' | 'amount' | 'owed' | 'status'>({ key: 'date', dir: 'desc' });
     const STATE_ORDER: Record<string, number> = { none: 0, unpaid: 1, dp: 2, paid: 3 };
     const sortVal = (x: Paper): string | number => sort.key === 'date' ? x.issued : sort.key === 'customer' ? x.client.name
+        : sort.key === 'event' ? x.client.event : sort.key === 'owed' ? (x.type === 'invoice' ? Math.max(0, totalOf(x) - coveredOf(x, papers)) : x.type === 'receipt' ? owedOf(x) : 0) * (x.currency === 'USD' ? 16000 : 1)
         : sort.key === 'paper' ? `${x.type} ${x.no || ''}` : sort.key === 'amount' ? (x.type === 'receipt' ? receivedOf(x) : totalOf(x)) * (x.currency === 'USD' ? 16000 : 1)
         : STATE_ORDER[paperState(x, papers)] ?? 9;
     const shown = papers.filter((x) => (filter === 'all' || x.type === filter) && matchesSearch(q, x.client.name, x.client.event, x.client.contact, x.no))
@@ -161,7 +162,8 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     const count = (t: PaperType) => papers.filter((x) => x.type === t).length;
 
     // ---- the list ----------------------------------------------------------------------
-    const COLS = 'sm:grid-cols-[5.5rem_minmax(0,1.4fr)_minmax(0,1fr)_8rem_8.5rem_9rem]';
+    // one fact per column: Date · Customer · Event (wide screens) · Paper · Amount · To pay · Status · Action
+    const COLS = 'sm:grid-cols-[5rem_minmax(0,1.2fr)_minmax(0,1fr)_8rem_7.5rem_8rem_9rem] xl:grid-cols-[5rem_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_8rem_7.5rem_8rem_9rem]';
     /** where a paper stands: a quotation nothing; an invoice paid, DP paid or not paid; a receipt paid or DP */
     const statusOf = (x: Paper) => {
         const st = paperState(x, papers);
@@ -204,7 +206,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
 
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
-                    <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" /><SortHead label="Customer" k="customer" sort={sort} onSort={onSort} /><SortHead label="Paper" k="paper" sort={sort} onSort={onSort} /><SortHead label="Amount" k="amount" sort={sort} onSort={onSort} first="desc" align="right" /><SortHead label="Status" k="status" sort={sort} onSort={onSort} /><span className="text-right font-semibold">Action</span>
+                    <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" /><SortHead label="Customer" k="customer" sort={sort} onSort={onSort} /><SortHead label="Event" k="event" sort={sort} onSort={onSort} className="hidden xl:inline-flex" /><SortHead label="Paper" k="paper" sort={sort} onSort={onSort} /><SortHead label="Amount" k="amount" sort={sort} onSort={onSort} first="desc" align="right" /><SortHead label="To pay" k="owed" sort={sort} onSort={onSort} first="desc" align="right" /><SortHead label="Status" k="status" sort={sort} onSort={onSort} /><span className="text-right font-semibold">Action</span>
                 </div>
                 {!loaded && <InlineLoader />}
                 {loaded && shown.length === 0 && (
@@ -219,17 +221,14 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     const settled = x.type === 'invoice' && owed === 0 && receiptsOf(x, papers).length > 0;
                     const amount = money(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency);
                     const paper = `${TYPE_WORD[x.type]} ${x.no}`;
-                    const sub = [x.client.event, x.type === 'receipt' ? receiptKind(x) : '', owed > 0 ? `${money(owed, x.currency)} still to pay` : ''].filter(Boolean).join(' · ');
                     return (
                         <div key={x.id} onClick={() => open(x)}
                             className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-4 gap-y-1 items-center px-4 sm:px-5 py-3.5 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
                             <span className="hidden sm:block text-[14px] text-text-light tabular-nums">{shortDay(x.issued)}</span>
-                            <span className="min-w-0">
-                                <span className="block truncate text-[14px] text-text-light">{x.client.name || 'No name'}</span>
-                                {sub && <span className="hidden sm:block truncate text-[12.5px] text-text-subtle">{sub}</span>}
-                            </span>
+                            <span className="min-w-0 truncate text-[14px] text-text-light">{x.client.name || 'No name'}</span>
                             {/* (on a phone the amount sits beside the name) */}
                             <span className="sm:hidden text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{amount}</span>
+                            <span className="hidden xl:block min-w-0 truncate text-[14px] text-text-light">{x.client.event || '—'}</span>
                             <span className="hidden sm:flex min-w-0 items-center gap-2 text-[14px] text-text-light">
                                 <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: TYPE_COLOR[x.type] }} />
                                 <span className="truncate tabular-nums">{paper}</span>
@@ -239,6 +238,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                                 <span className="truncate">{[paper, shortDay(x.issued), owed > 0 ? `${money(owed, x.currency)} to pay` : ''].filter(Boolean).join(' · ')}</span>
                             </span>
                             <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{amount}</span>
+                            <span className={`hidden sm:block text-[14px] text-right tabular-nums whitespace-nowrap ${owed > 0 ? 'due-soon-text font-semibold' : 'text-text-subtle'}`}>{owed > 0 ? money(owed, x.currency) : '—'}</span>
                             <span className="hidden sm:block">{statusOf(x)}</span>
                             <span className="col-span-2 sm:col-span-1 mt-1.5 sm:mt-0 flex items-center sm:justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                                 {x.type === 'quotation' && <button type="button" className={SOFT_BTN} onClick={() => makeFrom(x)}>Make invoice</button>}
