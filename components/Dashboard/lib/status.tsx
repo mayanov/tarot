@@ -83,7 +83,7 @@ export const TimePill: React.FC<{ tone: 'ok' | 'soon' | 'late'; children: React.
 
 // the two statuses as plain coloured words (no pill), in the same colours as the status
 // button: green is settled, amber is waiting on something, blue is finished, red is cancelled
-const wordCls = 'inline-block text-[13px] font-semibold whitespace-nowrap';
+const wordCls = 'inline-block text-[14px] font-medium whitespace-nowrap';
 /** the booking's status as a coloured word: Pending, Confirmed, Done, Cancelled */
 export const StatusBadge: React.FC<{ status: Booking['status']; className?: string }> = ({ status, className = '' }) => (
     <span className={`${wordCls} ${className}`} style={{ color: SOLID[status] }}>{NAME[status]}</span>

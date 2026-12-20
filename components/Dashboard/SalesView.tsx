@@ -215,7 +215,7 @@ const SalesView: React.FC = () => {
         if (b.status === 'done' || b.serviceId === 'event' || b.source === 'import') return null;
         if (b.date && b.time && Date.parse(`${b.date}T${b.time}:00+07:00`) < Date.now()) return null;
         if (b.market !== 'ID') return <EmailConfirmButton hideIdle soft b={b} onSent={(at) => setBookings((prev) => prev.map((x) => (x.id === b.id ? { ...x, paidEmailSentAt: at } : x)))} />;
-        if (b.waConfirmSentAt) return <span className="inline-flex items-center gap-1.5 text-[12.5px] text-text-subtle whitespace-nowrap" title="Confirmation sent on WhatsApp"><Check size={13} />Sent {dayOf(b.waConfirmSentAt)}</span>;
+        if (b.waConfirmSentAt) return <span className="inline-flex items-center gap-1.5 text-[14px] text-text-subtle whitespace-nowrap" title="Confirmation sent on WhatsApp"><Check size={13} />Sent {dayOf(b.waConfirmSentAt)}</span>;
         return <WaConfirmButton direct="confirm" short b={b} onSent={markWa(b.id)} />;
     };
 
@@ -230,20 +230,20 @@ const SalesView: React.FC = () => {
         return (
             <div key={b.id} onClick={() => setOpenId(b.id)}
                 className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-5 gap-y-1.5 items-center px-4 sm:px-5 py-3 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
-                <span className="hidden sm:block text-[13px] text-text-subtle tabular-nums">{dayOf(b.createdAt)}</span>
-                <span className="hidden sm:block text-[13px] text-text-subtle tabular-nums truncate">{b.ref || '—'}</span>
-                <span className="min-w-0 truncate text-[14px] font-semibold text-text-light">{nameOf(b)}</span>
+                <span className="hidden sm:block text-[14px] text-text-subtle tabular-nums">{dayOf(b.createdAt)}</span>
+                <span className="hidden sm:block text-[14px] text-text-subtle tabular-nums truncate">{b.ref || '—'}</span>
+                <span className="min-w-0 truncate text-[14px] text-text-light">{nameOf(b)}</span>
                 {/* (on a phone the amount sits beside the name) */}
                 <span className="sm:hidden text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
                 <span className="col-span-2 sm:col-span-1 min-w-0 flex items-center gap-2 text-[14px] text-text-light">
-                    <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
+                    <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                     <span className="min-w-0">
                         <span className="block truncate">{serviceGroup(b)}<span className="sm:hidden text-text-subtle">{detail ? ` · ${detail}` : ''} · {dayOf(b.createdAt)}{b.ref ? ` · ${b.ref}` : ''}</span></span>
-                        {detail && <span className="hidden sm:block xl:hidden truncate text-[12.5px] text-text-subtle">{detail}</span>}
+                        {detail && <span className="hidden sm:block xl:hidden truncate text-[14px] text-text-subtle">{detail}</span>}
                     </span>
                 </span>
                 <span className="hidden xl:block min-w-0 truncate text-[14px] text-text-subtle">{detail || '—'}</span>
-                <span className="hidden sm:block text-[14px] font-medium text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
+                <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
                 <span className="col-span-2 sm:col-span-1 flex sm:flex-col xl:contents items-start gap-1.5">
                     <span className="xl:block"><PayBadge paid={paid} dp={!!b.deposit} /></span>
                     <span className="xl:block"><StatusBadge status={b.status} /></span>
