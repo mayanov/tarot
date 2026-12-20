@@ -64,7 +64,7 @@ const BackupView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     <h2 className="text-[18px] font-bold text-text-light">Download backup</h2>
                     <p className="mt-1 flex-1 text-[14px] leading-relaxed text-text-subtle">One file with everything below. Keep it in Google Drive; the bell reminds you every two weeks.</p>
                     <button type="button" onClick={() => get('backup')} disabled={!!busy}
-                        className="mt-5 self-start rounded-xl bg-lilac text-white px-6 py-3 text-[15px] font-semibold hover:bg-lilac/90 transition-colors disabled:opacity-60">
+                        className="mt-5 self-start inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90">
                         {busy === 'backup' ? 'Preparing…' : 'Download backup'}
                     </button>
                 </section>
@@ -72,7 +72,7 @@ const BackupView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     <h2 className="text-[18px] font-bold text-text-light">Bookings for Google Sheets</h2>
                     <p className="mt-1 flex-1 text-[14px] leading-relaxed text-text-subtle">Just your bookings, one per row, to look through or sort in Google Sheets. Not a backup.</p>
                     <button type="button" onClick={() => get('sheet')} disabled={!!busy}
-                        className="mt-5 self-start rounded-xl border border-adm-line-2 bg-surface-1 px-5 py-3 text-[15px] font-semibold text-text-light hover:bg-adm-hover transition-colors disabled:opacity-60">
+                        className="mt-5 self-start inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">
                         {busy === 'sheet' ? 'Preparing…' : 'Download for Sheets'}
                     </button>
                 </section>

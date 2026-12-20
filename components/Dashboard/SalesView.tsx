@@ -160,7 +160,7 @@ const SalesView: React.FC = () => {
     const dayOf = (iso?: string) => {
         if (!iso) return '—';
         const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-        return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+        return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     };
 
     // the not-paid ones first (they're what needs doing), then the rest by month
@@ -221,7 +221,7 @@ const SalesView: React.FC = () => {
 
     // Date · Customer · Service · Sub-service · Amount · Payment · Booking · Next. On a smaller
     // screen the sub-service goes under the service, and Payment and Booking share a column.
-    const COLS = 'sm:grid-cols-[4.5rem_6rem_minmax(0,1.1fr)_minmax(0,1fr)_7.5rem_6.5rem_10rem] xl:grid-cols-[5rem_6.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_8rem_6.5rem_7rem_10rem]';
+    const COLS = 'sm:grid-cols-[6.5rem_6rem_minmax(0,1.1fr)_minmax(0,1fr)_7.5rem_6.5rem_10rem] xl:grid-cols-[6.5rem_6.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_8rem_6.5rem_7rem_10rem]';
     const row = (b: Booking) => {
         const a = amountOf(b);
         const paid = b.paymentStatus === 'paid';

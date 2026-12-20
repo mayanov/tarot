@@ -237,7 +237,7 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
   const qrRetry = qrFailed && (
     <button type="button" title="Copy the QRIS picture, to paste it in the chat"
       onClick={(e) => { e.stopPropagation(); copyQris().then((ok) => { setQrFailed(!ok); onNote?.(ok ? 'QRIS copied: paste it in the chat.' : 'Couldn’t copy the QRIS on this browser.', ok ? 'ok' : 'err'); }); }}
-      className="inline-flex items-center px-2.5 py-1 rounded-md border border-adm-line-2 text-[12.5px] font-medium text-text-light hover:bg-adm-hover-2 whitespace-nowrap">Copy QRIS</button>
+      className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-8 px-3 text-[13px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Copy QRIS</button>
   );
   // direct 'confirm': one button that sends the confirmation (Sales, for a paid booking)
   if (direct === 'confirm') return (
@@ -266,8 +266,8 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
         <button type="button" disabled={busy || paid} onClick={(e) => { e.stopPropagation(); send('pay'); }}
           title={asked ? `${asked} · click to ask again (opens WhatsApp with the total, BCA and QRIS)` : 'Opens WhatsApp with the total, BCA and QRIS'}
           aria-label={iconOnly ? (asked ? `${asked}, ask again on WhatsApp` : 'Ask to pay on WhatsApp') : undefined}
-          className={iconOnly ? `inline-flex items-center justify-center h-9 w-9 rounded-[10px] transition-colors disabled:opacity-50 ${asked ? 'text-text-subtle hover:text-lilac hover:bg-adm-hover-2' : 'bg-lilac/10 text-lilac hover:bg-lilac/20'}`
-            : asked ? 'inline-flex items-center gap-1.5 h-9 px-2.5 rounded-[10px] text-[14px] whitespace-nowrap text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors disabled:opacity-50' : SOFT_BTN}>
+          className={iconOnly ? `inline-flex items-center justify-center h-8 w-8 rounded-lg border border-adm-line-2 bg-surface-1 hover:bg-adm-hover transition-colors disabled:opacity-50 ${asked ? 'text-text-subtle' : 'text-text-light'}`
+            : asked ? 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[13px] whitespace-nowrap text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors disabled:opacity-50' : SOFT_BTN}>
           <FaWhatsapp size={iconOnly ? 16 : 14} />
           {!iconOnly && (asked || (short ? 'WhatsApp' : 'Ask to pay'))}
         </button>

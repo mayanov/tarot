@@ -81,15 +81,14 @@ export const TimePill: React.FC<{ tone: 'ok' | 'soon' | 'late'; children: React.
     <span className={`inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap tabular-nums ${tone === 'late' ? 'bg-red-500/10 due-late-text' : tone === 'soon' ? 'bg-amber-500/15 due-soon-text' : 'bg-lilac/10 text-lilac'} ${className}`}>{children}</span>
 );
 
-// the two statuses as soft pills, in the same colours as the status button: green is
-// settled, amber is waiting on something, blue is finished, red is cancelled
-const soft = (c: string): React.CSSProperties => ({ background: `color-mix(in srgb, ${c} 13%, transparent)`, color: c });
-const pillCls = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold whitespace-nowrap';
-/** the booking's status as a pill: Pending, Confirmed, Done, Cancelled */
-export const StatusBadge: React.FC<{ status: Booking['status'] }> = ({ status }) => (
-    <span className={pillCls} style={soft(SOLID[status])}>{NAME[status]}</span>
+// the two statuses as plain coloured words (no pill), in the same colours as the status
+// button: green is settled, amber is waiting on something, blue is finished, red is cancelled
+const wordCls = 'inline-block text-[13px] font-semibold whitespace-nowrap';
+/** the booking's status as a coloured word: Pending, Confirmed, Done, Cancelled */
+export const StatusBadge: React.FC<{ status: Booking['status']; className?: string }> = ({ status, className = '' }) => (
+    <span className={`${wordCls} ${className}`} style={{ color: SOLID[status] }}>{NAME[status]}</span>
 );
-/** the payment as a pill: Paid, Not paid, or DP paid (an event's deposit in, the rest owed) */
-export const PayBadge: React.FC<{ paid: boolean; dp?: boolean }> = ({ paid, dp }) => (
-    <span className={pillCls} style={soft(paid ? SOLID.confirmed : SOLID.pending)}>{paid ? 'Paid' : dp ? 'DP paid' : 'Not paid'}</span>
+/** the payment as a coloured word: Paid, Not paid, or DP paid (an event's deposit in, the rest owed) */
+export const PayBadge: React.FC<{ paid: boolean; dp?: boolean; className?: string }> = ({ paid, dp, className = '' }) => (
+    <span className={`${wordCls} ${className}`} style={{ color: paid ? SOLID.confirmed : SOLID.pending }}>{paid ? 'Paid' : dp ? 'DP paid' : 'Not paid'}</span>
 );

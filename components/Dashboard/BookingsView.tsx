@@ -396,15 +396,15 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
             footer={!serviceId ? (
                 <div className="flex w-full items-center gap-2">
                     <div className="flex-1 text-[12.5px] text-text-subtle">Pick a service first.</div>
-                    <button type="button" onClick={onClose} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
+                    <button type="button" onClick={onClose} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Cancel</button>
                 </div>
             ) : eventForm ? (<>
                 <div className="flex-1 min-w-[10rem] text-[12.5px] text-text-subtle" aria-live="polite">
                     {['Event', evValidDate ? parseISO(evDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '', EV_PAY.find((p) => p.id === evPay)!.label].filter(Boolean).join(' · ')}
                 </div>
                 <div className="flex justify-end gap-2 shrink-0">
-                    <button type="button" onClick={onClose} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
-                    <button type="submit" form="add-booking" disabled={busy || !evReady} className="px-5 py-2 rounded-full bg-lilac text-white text-sm font-semibold hover:bg-lilac-dark hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                    <button type="button" onClick={onClose} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Cancel</button>
+                    <button type="submit" form="add-booking" disabled={busy || !evReady} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90">
                         {busy ? 'Adding…' : 'Add event'}
                     </button>
                 </div>
@@ -417,8 +417,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {' · '}{payment === 'paid' ? 'Paid' : 'Not paid'}
                 </div>
                 <div className="flex justify-end gap-2 shrink-0">
-                    <button type="button" onClick={onClose} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
-                    <button type="submit" form="add-booking" disabled={busy || !ready} className="px-5 py-2 rounded-full bg-lilac text-white text-sm font-semibold hover:bg-lilac-dark hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                    <button type="button" onClick={onClose} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Cancel</button>
+                    <button type="submit" form="add-booking" disabled={busy || !ready} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90">
                         {busy ? 'Adding…' : fromEntry ? 'Turn into booking' : 'Add booking'}
                     </button>
                 </div>
@@ -1212,7 +1212,7 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
             </div>}
             {err && <p className="text-[12.5px] due-late-text">{err}</p>}
             <div className="flex justify-end gap-2">
-                <button type="button" onClick={onCancel} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
+                <button type="button" onClick={onCancel} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Cancel</button>
                 <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
             </div>
         </form>
@@ -1239,7 +1239,7 @@ const PriceEdit: React.FC<{ b: Booking; onSaved: (b: Booking) => void; onCancel:
             <span className="text-text-subtle">{b.market === 'ID' ? 'Rp' : '$'}</span>
             <input type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus
                 className="w-32 rounded-lg border border-adm-line-2 bg-surface-1 px-2.5 py-1 text-[14px] text-text-light focus:outline-none focus:ring-2 focus:ring-lilac/40" />
-            <button type="submit" disabled={busy} className="rounded-lg bg-lilac text-white px-3 py-1 text-[13px] font-semibold disabled:opacity-50">{busy ? 'Saving…' : 'Save'}</button>
+            <button type="submit" disabled={busy} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-lilac text-white hover:bg-lilac/90">{busy ? 'Saving…' : 'Save'}</button>
             <button type="button" onClick={onCancel} className="text-[13px] text-text-subtle hover:text-text-light">Cancel</button>
             {err && <span className="w-full text-[12.5px] due-late-text">{err}</span>}
         </form>
@@ -1379,9 +1379,9 @@ export const AskToPay: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
         + `&su=${encodeURIComponent('Your booking with Mayanov Tarot')}&body=${encodeURIComponent(paymentRequestText(b))}`;
     return (
         <a href={href} target="_blank" rel="noopener noreferrer" title={`Opens a Gmail draft to ${email} with the total`}
-            className={big && secondary ? 'w-full h-[42px] inline-flex items-center justify-center gap-2 rounded-[10px] border border-adm-line-2 bg-surface-1 text-text-light px-4 text-[14px] font-semibold hover:bg-adm-hover transition-colors'
-                : big ? 'w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac text-white px-4 py-3 text-[14px] font-semibold hover:bg-lilac/90 transition-colors'
-                : iconOnly ? 'inline-flex items-center justify-center h-9 w-9 rounded-[10px] bg-lilac/10 text-lilac hover:bg-lilac/20 transition-colors'
+            className={big && secondary ? 'w-full h-10 inline-flex items-center justify-center gap-2 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light px-4 text-[14px] font-semibold hover:bg-adm-hover transition-colors'
+                : big ? 'w-full h-10 inline-flex items-center justify-center gap-2 rounded-lg bg-lilac text-white px-4 text-[14px] font-semibold hover:bg-lilac/90 transition-colors'
+                : iconOnly ? 'inline-flex items-center justify-center h-8 w-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover transition-colors disabled:opacity-50'
                 : SOFT_BTN} aria-label={iconOnly ? 'Ask to pay by email' : undefined}>
             <Mail size={big ? 16 : 14} />{iconOnly ? null : big && secondary ? 'Send payment details' : big ? `Ask ${(b.name || '').trim().split(/\s+/)[0] || 'them'} to pay by email` : short ? 'Email' : 'Ask to pay'}
         </a>
@@ -1695,7 +1695,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                         <IconButton onClick={load} title="Refresh" aria-label="Refresh"><RefreshCcw size={16} className={loading ? 'animate-spin' : ''} /></IconButton>
-                        <button type="button" onClick={() => setShowAdd(true)} className="inline-flex items-center gap-2 rounded-xl bg-lilac text-white px-4 sm:px-5 py-3 text-[14px] font-semibold hover:bg-lilac/90 transition-colors">
+                        <button type="button" onClick={() => setShowAdd(true)} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90">
                             <Plus size={17} /><span className="hidden sm:inline">New booking</span>
                         </button>
                     </div>
@@ -2445,7 +2445,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     <div className="rounded-[14px] border border-adm-line-2 px-4 py-3.5 flex items-center justify-between gap-3">
                                         <span><span className={`${boxHead} block`}>Reading</span>
                                             <span className="text-[13.5px] text-text-subtle">{nyr?.texts?.filter((t) => t.trim()).length === 8 ? 'PDF ready (8 of 8 parts)' : nyDraft || 'Not written here'}</span></span>
-                                        <button type="button" onClick={openNy} className="shrink-0 inline-flex items-center gap-2 rounded-[10px] border border-adm-line-2 px-3.5 h-9 text-[13.5px] font-semibold text-text-light hover:bg-adm-hover"><PenLine size={15} />Open reading</button>
+                                        <button type="button" onClick={openNy} className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover"><PenLine size={15} />Open reading</button>
                                     </div>
                                 )}
                                 {b.serviceId === 'bundle' && (

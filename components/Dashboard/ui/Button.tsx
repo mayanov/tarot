@@ -7,13 +7,13 @@ type Size = 'sm' | 'md';
 
 const VARIANT: Record<Variant, string> = {
     primary: 'bg-lilac text-white hover:bg-lilac/90',
-    secondary: 'border border-adm-line-2 text-text-light hover:border-adm-line-3 hover:text-text-light',
-    ghost: 'text-text-subtle hover:text-text-light',
-    danger: 'bg-coral/15 text-coral-deep border border-coral/40 hover:bg-coral/25',
+    secondary: 'border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover',
+    ghost: 'text-text-subtle hover:text-text-light hover:bg-adm-hover',
+    danger: 'border border-coral/40 bg-surface-1 text-coral-deep hover:bg-coral/10',
 };
 const SIZE: Record<Size, string> = {
-    sm: 'px-3 py-1.5 text-[12.5px]',
-    md: 'px-4 py-2 text-sm',
+    sm: 'h-8 px-3 text-[13px]',
+    md: 'h-9 px-4 text-[13.5px]',
 };
 
 interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -23,21 +23,23 @@ interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const Button: React.FC<Props> = ({ variant = 'primary', size = 'md', className = '', children, ...rest }) => (
     <button
-        className={`inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT[variant]} ${SIZE[size]} ${className}`}
+        className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT[variant]} ${SIZE[size]} ${className}`}
         {...rest}
     >
         {children}
     </button>
 );
 
-// The one button a row gets (Reply on WhatsApp, Send by email, Ask to pay, Mark paid): a soft
-// accent fill, no border, so a list of them reads calm next to the page's one main button.
-export const SOFT_BTN = 'inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-[10px] bg-lilac/10 text-lilac text-[12.5px] font-semibold whitespace-nowrap hover:bg-lilac/20 transition-colors disabled:opacity-50';
+// The one standard look for buttons across the admin (as on a customer's popup): white with a
+// thin border, rounded corners, a dark word. A row's action (Reply on WhatsApp, Send by email,
+// Ask to pay, Mark paid) uses it too; the page's one main action is Button variant primary.
+export const BTN = 'inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] font-semibold text-text-light whitespace-nowrap hover:bg-adm-hover transition-colors disabled:opacity-50';
+export const SOFT_BTN = BTN;
 
 // Circular icon-only button (the refresh control pattern).
 export const IconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = ({ className = '', children, ...rest }) => (
     <button
-        className={`p-2.5 rounded-full border border-adm-line-2 text-text-subtle hover:text-text-light hover:border-adm-line-3 transition-colors focus:outline-none disabled:opacity-50 ${className}`}
+        className={`grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors focus:outline-none disabled:opacity-50 ${className}`}
         {...rest}
     >
         {children}

@@ -13,6 +13,7 @@ import { getAllBookings, updateBookingDetails, Booking, BOOKINGS_CHANGED } from 
 import { InlineLoader } from './ui/InlineLoader';
 import { amountForBooking, paymentParts, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle, serviceGroup, subServiceOf } from './lib/format';
 import { colorFor } from './lib/serviceColor';
+import { PayBadge, StatusBadge } from './lib/status';
 import { extractPhone, normPhone, extractEmail, contactTokens, groupBookings, moneyLabel, eventNames, type Money } from './lib/customers';
 import { firstNameKey } from './lib/calendarEntry';
 import { OPEN_CUSTOMER, takePendingCustomer } from './lib/nav';
@@ -123,8 +124,8 @@ const EditCustomer: React.FC<{ c: Customer; dob: string; onSaved: (firstId: stri
             <p className="text-[12.5px] text-text-subtle">{c.bookings.length === 1 ? 'Changes their booking too.' : `Changes all ${c.bookings.length} of their bookings too.`}</p>
             {err && <p className="text-[12.5px] due-late-text">{err}</p>}
             <div className="flex justify-end gap-2">
-                <button type="button" onClick={onCancel} className="px-4 py-2 rounded-full text-sm text-text-subtle hover:text-text-light transition-colors">Cancel</button>
-                <button type="submit" disabled={busy} className="px-4 py-2 rounded-full bg-lilac text-white text-sm font-semibold hover:bg-lilac/90 disabled:opacity-50">{busy ? 'Saving…' : 'Save'}</button>
+                <button type="button" onClick={onCancel} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Cancel</button>
+                <button type="submit" disabled={busy} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90">{busy ? 'Saving…' : 'Save'}</button>
             </div>
         </form>
     );
@@ -520,11 +521,6 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                 const page = Math.min(histPage, pages - 1);
                                 const shown = items.slice(page * PER, page * PER + PER);
                                 const COLS = 'grid grid-cols-[minmax(0,1fr)_auto_auto] md:grid-cols-[7rem_6.5rem_minmax(0,1.1fr)_minmax(0,1fr)_7.5rem_5.5rem_6rem] gap-x-4 items-center';
-                                const payText = (b: Booking) => b.paymentStatus === 'paid' ? { w: 'Paid', c: 'text-sage' } : { w: b.deposit ? 'DP paid' : 'Not paid', c: 'due-soon-text' };
-                                const BOOK: Record<Booking['status'], { w: string; c: string }> = {
-                                    pending: { w: 'Pending', c: 'text-coral-deep' }, confirmed: { w: 'Confirmed', c: 'text-sage' },
-                                    done: { w: 'Done', c: 'text-blue' }, cancelled: { w: 'Cancelled', c: 'due-late-text' },
-                                };
                                 const arrow = (label: string, to: number, off: boolean, ch: string) => (
                                     <button type="button" aria-label={label} disabled={off} onClick={() => setHistPage(to)}
                                         className="grid place-items-center w-[30px] h-[30px] rounded-lg border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light hover:bg-adm-hover disabled:text-text-subtle/50 disabled:hover:bg-surface-1">{ch}</button>
@@ -539,7 +535,6 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                                 const amt = amountForBooking(b);
                                                 const day = b.date || jktDay(b.createdAt);
                                                 const off = b.status === 'cancelled';
-                                                const pay = payText(b); const st = BOOK[b.status];
                                                 return (
                                                     <li key={b.id}>
                                                         <button type="button" onClick={() => setOpenBooking(b.id)}
@@ -556,8 +551,8 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                                             </span>
                                                             <span className="hidden md:block text-text-subtle truncate">{subServiceOf(b) || '—'}</span>
                                                             <span className={`text-right tabular-nums whitespace-nowrap ${off ? 'text-text-subtle line-through decoration-1' : 'text-text-light'}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
-                                                            <span className={`hidden md:block text-[13px] font-semibold whitespace-nowrap ${pay.c} ${off ? 'opacity-50' : ''}`}>{pay.w}</span>
-                                                            <span className={`text-[13px] font-semibold whitespace-nowrap ${st.c}`}>{st.w}</span>
+                                                            <span className={`hidden md:block ${off ? 'opacity-50' : ''}`}><PayBadge paid={b.paymentStatus === 'paid'} dp={!!b.deposit} /></span>
+                                                            <span><StatusBadge status={b.status} /></span>
                                                         </button>
                                                     </li>
                                                 );
