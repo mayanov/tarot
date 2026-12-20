@@ -8,7 +8,7 @@ import InlineLoader from './ui/InlineLoader';
 import { CONTROL, SearchInput, Select } from './ui/Field';
 import { FilterBar, ViewTabs } from './ui/Filters';
 import { SortHead, useSort, compare } from './ui/SortHead';
-import { PaymentPill } from './lib/status';
+import { PayBadge } from './lib/status';
 import { takePendingPaper } from './lib/nav';
 import Segmented from './ui/Segmented';
 import { getAllBookings, type Booking } from '../../services/booking';
@@ -151,10 +151,10 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
 
     const draft = useMemo(() => { const d = kept(); return !d.id && hasContent(d) ? d : null; }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
     // sorted by a column heading (newest first to begin with)
-    const [sort, onSort] = useSort<'date' | 'customer' | 'event' | 'paper' | 'amount' | 'owed' | 'status'>({ key: 'date', dir: 'desc' });
+    const [sort, onSort] = useSort<'date' | 'customer' | 'event' | 'paper' | 'amount' | 'status'>({ key: 'date', dir: 'desc' });
     const STATE_ORDER: Record<string, number> = { none: 0, unpaid: 1, dp: 2, paid: 3 };
     const sortVal = (x: Paper): string | number => sort.key === 'date' ? x.issued : sort.key === 'customer' ? x.client.name
-        : sort.key === 'event' ? x.client.event : sort.key === 'owed' ? (x.type === 'invoice' ? Math.max(0, totalOf(x) - coveredOf(x, papers)) : x.type === 'receipt' ? owedOf(x) : 0) * (x.currency === 'USD' ? 16000 : 1)
+        : sort.key === 'event' ? x.client.event
         : sort.key === 'paper' ? `${x.type} ${x.no || ''}` : sort.key === 'amount' ? (x.type === 'receipt' ? receivedOf(x) : totalOf(x)) * (x.currency === 'USD' ? 16000 : 1)
         : STATE_ORDER[paperState(x, papers)] ?? 9;
     const shown = papers.filter((x) => (filter === 'all' || x.type === filter) && matchesSearch(q, x.client.name, x.client.event, x.client.contact, x.no))
@@ -162,12 +162,19 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     const count = (t: PaperType) => papers.filter((x) => x.type === t).length;
 
     // ---- the list ----------------------------------------------------------------------
-    // one fact per column: Date · Customer · Event (wide screens) · Paper · Amount · To pay · Status · Action
-    const COLS = 'sm:grid-cols-[5rem_minmax(0,1.2fr)_minmax(0,1fr)_8rem_7.5rem_8rem_9rem] xl:grid-cols-[5rem_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_8rem_7.5rem_8rem_9rem]';
+    // one fact per column: Date · Customer · Event (the widest: names can be long; from lg) · Paper · Amount · Status · Action
+    const COLS = 'sm:grid-cols-[5rem_minmax(0,1fr)_minmax(0,1fr)_8rem_9.5rem_9rem] lg:grid-cols-[5rem_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)_8rem_9.5rem_9rem]';
     /** where a paper stands: a quotation nothing; an invoice paid, DP paid or not paid; a receipt paid or DP */
-    const statusOf = (x: Paper) => {
+    const statusOf = (x: Paper, owed: number) => {
         const st = paperState(x, papers);
-        return st === 'none' ? <span className="px-2 text-[14px] text-text-subtle">—</span> : <PaymentPill paid={st === 'paid'} dp={st === 'dp'} />;
+        if (st === 'none') return <span className="text-[14px] text-text-subtle">—</span>;
+        // partly paid: the pill, and what's still to pay under it
+        return (
+            <span className="flex flex-col items-start gap-0.5">
+                <PayBadge paid={st === 'paid'} dp={st === 'dp'} />
+                {st !== 'paid' && owed > 0 && <span className="text-[12.5px] tabular-nums text-text-subtle whitespace-nowrap">{money(owed, x.currency)} left</span>}
+            </span>
+        );
     };
     if (!editing) return (
         <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
@@ -206,7 +213,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
 
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
-                    <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" /><SortHead label="Customer" k="customer" sort={sort} onSort={onSort} /><SortHead label="Event" k="event" sort={sort} onSort={onSort} className="hidden xl:inline-flex" /><SortHead label="Paper" k="paper" sort={sort} onSort={onSort} /><SortHead label="Amount" k="amount" sort={sort} onSort={onSort} first="desc" align="right" /><SortHead label="To pay" k="owed" sort={sort} onSort={onSort} first="desc" align="right" /><SortHead label="Status" k="status" sort={sort} onSort={onSort} /><span className="text-right font-semibold">Action</span>
+                    <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" /><SortHead label="Customer" k="customer" sort={sort} onSort={onSort} /><SortHead label="Event" k="event" sort={sort} onSort={onSort} className="hidden lg:inline-flex" /><SortHead label="Paper" k="paper" sort={sort} onSort={onSort} /><SortHead label="Amount" k="amount" sort={sort} onSort={onSort} first="desc" align="right" /><SortHead label="Status" k="status" sort={sort} onSort={onSort} /><span className="text-right font-semibold">Action</span>
                 </div>
                 {!loaded && <InlineLoader />}
                 {loaded && shown.length === 0 && (
@@ -228,7 +235,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                             <span className="min-w-0 truncate text-[14px] text-text-light">{x.client.name || 'No name'}</span>
                             {/* (on a phone the amount sits beside the name) */}
                             <span className="sm:hidden text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{amount}</span>
-                            <span className="hidden xl:block min-w-0 truncate text-[14px] text-text-light">{x.client.event || '—'}</span>
+                            <span className="hidden lg:block min-w-0 text-[14px] text-text-light leading-snug">{x.client.event || '—'}</span>
                             <span className="hidden sm:flex min-w-0 items-center gap-2 text-[14px] text-text-light">
                                 <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: TYPE_COLOR[x.type] }} />
                                 <span className="truncate tabular-nums">{paper}</span>
@@ -238,8 +245,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                                 <span className="truncate">{[paper, shortDay(x.issued), owed > 0 ? `${money(owed, x.currency)} to pay` : ''].filter(Boolean).join(' · ')}</span>
                             </span>
                             <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{amount}</span>
-                            <span className={`hidden sm:block text-[14px] text-right tabular-nums whitespace-nowrap ${owed > 0 ? 'due-soon-text font-semibold' : 'text-text-subtle'}`}>{owed > 0 ? money(owed, x.currency) : '—'}</span>
-                            <span className="hidden sm:block">{statusOf(x)}</span>
+                            <span className="hidden sm:block">{statusOf(x, owed)}</span>
                             <span className="col-span-2 sm:col-span-1 mt-1.5 sm:mt-0 flex items-center sm:justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                                 {x.type === 'quotation' && <button type="button" className={SOFT_BTN} onClick={() => makeFrom(x)}>Make invoice</button>}
                                 {x.type === 'invoice' && !settled && <button type="button" className={SOFT_BTN} onClick={() => makeFrom(x)}>Make receipt</button>}
