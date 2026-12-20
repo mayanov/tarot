@@ -1043,13 +1043,30 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
     }, [q, clients]);
 
     const imported = b.source === 'import';
-    const family = SESSION_SVCS.includes(b.serviceId) ? SESSION_SVCS : MESSAGE_SVCS.includes(b.serviceId) ? MESSAGE_SVCS : [];
-    const canService = !imported && !b.bundleRef && family.length > 0;
-    const [svc, setSvc] = useState<string>(b.serviceId);
+    // the service and its sub-service, grouped as Sales shows them: a session (Call, Meetup)
+    // or a reading (Chat, New Year Reading, Email reading, Pay as you like). Email reading's
+    // sub-services are the spreads; the others' are their packages (30 min, 1 question…).
+    const groups: { key: string; name: string; ids: string[] }[] = SESSION_SVCS.includes(b.serviceId)
+        ? SESSION_SVCS.map((id) => ({ key: id, name: SERVICE_NAME[id as ServiceId] || id, ids: [id] }))
+        : MESSAGE_SVCS.includes(b.serviceId)
+            ? [{ key: 'chat', name: 'Chat', ids: ['chat'] }, { key: 'newyear', name: 'New Year Reading', ids: ['newyear'] },
+                { key: 'email', name: 'Email reading', ids: ['3card', '5card'] }, { key: 'payl', name: 'Pay as you like', ids: ['payl'] }]
+            : [];
+    const canService = !imported && !b.bundleRef && groups.length > 0;
     // (not the add-on extra time: that's added from the booking itself)
-    const opts = (SERVICE_OPTIONS[svc] || []).filter((o) => (b.currency === 'USD') === (o.currency === 'USD') && !/^Tambahan/.test(o.label));
-    const curLabel = opts.findIndex((o) => (b.serviceName || '').endsWith(o.label));
-    const [optIdx, setOptIdx] = useState(curLabel);
+    const optsFor = (id: string) => (SERVICE_OPTIONS[id] || []).filter((o) => (b.currency === 'USD') === (o.currency === 'USD') && !/^Tambahan/.test(o.label));
+    type Sub = { key: string; id: string; opt?: SvcOpt; label: string };
+    const subsOf = (g?: { ids: string[] }): Sub[] => (g?.ids || []).flatMap((id) => {
+        const os = optsFor(id);
+        if (g!.ids.length > 1) return [{ key: id, id, opt: os[0], label: SERVICE_NAME[id as ServiceId] || id }];
+        return os.filter((o) => o.label !== (SERVICE_NAME[id as ServiceId] || '')).map((o, i) => ({ key: `${id}:${i}`, id, opt: o, label: packageEn(o.label) }));
+    });
+    const startGroup = groups.find((g) => g.ids.includes(b.serviceId));
+    const startSub = subsOf(startGroup).find((x) => x.id === b.serviceId && (!x.opt || startGroup!.ids.length > 1 || (b.serviceName || '').endsWith(x.opt.label)))?.key || '';
+    const [grp, setGrp] = useState(startGroup?.key || '');
+    const [subKey, setSubKey] = useState(startSub);
+    const group = groups.find((g) => g.key === grp);
+    const subs = subsOf(group);
     const timed = !!(b.date && b.time) && !imported && b.serviceId !== 'event';
     const [date, setDate] = useState(b.date || '');
     const [time, setTime] = useState(b.time || '');
@@ -1058,21 +1075,28 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
     const [amount, setAmount] = useState(cur ? String(cur.amount) : '');
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
-    const pickSvc = (id: string) => { setSvc(id); setOptIdx(-1); };
-    const pickOpt = (i: number) => { setOptIdx(i); const o = opts[i]; if (o) setAmount(String(o.amount)); };
+    const pickGroup = (k: string) => {
+        setGrp(k);
+        const only = subsOf(groups.find((g) => g.key === k));
+        setSubKey(only.length === 1 ? only[0].key : '');
+        if (only.length === 1 && only[0].opt) setAmount(String(only[0].opt.amount));
+    };
+    const pickSub = (x: Sub) => { setSubKey(x.key); if (x.opt) setAmount(String(x.opt.amount)); };
 
     const save = async (e: React.FormEvent) => {
         e.preventDefault();
         const f: { name?: string; contact?: string; amount?: number; serviceId?: ServiceId; serviceName?: string } = {};
         if (client.name && client.name !== b.name) f.name = client.name;
         if (client.contact !== (b.contact || '')) f.contact = client.contact;
-        const o = opts[optIdx];
-        const svcChanged = canService && (svc !== b.serviceId || (optIdx >= 0 && optIdx !== curLabel));
+        const sub = subs.find((x) => x.key === subKey);
+        const svcChanged = canService && (grp !== startGroup?.key || subKey !== startSub);
+        const o = sub?.opt;
         if (svcChanged) {
-            if (opts.length > 1 && !o) { setErr('Pick a package.'); return; }
-            const base = MANUAL_SERVICES.find((x) => x.id === svc)!;
-            f.serviceId = svc as ServiceId;
-            f.serviceName = svc === 'call' && b.currency === 'USD' ? 'Live Session' : o && o.label !== base.name ? `${base.name} · ${o.label}` : base.name;
+            if (subs.length > 0 && !sub) { setErr('Pick a sub-service.'); return; }
+            const id = sub?.id || group!.ids[0];
+            const base = MANUAL_SERVICES.find((x) => x.id === id)!;
+            f.serviceId = id as ServiceId;
+            f.serviceName = id === 'call' && b.currency === 'USD' ? 'Live Session' : o && o.label !== base.name ? `${base.name} · ${o.label}` : base.name;
         }
         const amt = Number(amount);
         if (canPrice && amount !== '' && Number.isFinite(amt) && amt >= 0 && amt !== cur?.amount) f.amount = amt;
@@ -1135,20 +1159,23 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
             {canService && <div>
                 <label className={LBL}>Service</label>
                 <div className="flex flex-wrap gap-1.5">
-                    {family.map((id) => (
-                        <button key={id} type="button" onClick={() => pickSvc(id)} aria-pressed={svc === id} className={chip(svc === id)}>
-                            <span className="text-sm text-text-light">{SERVICE_NAME[id as ServiceId] || id}</span>
+                    {groups.map((g) => (
+                        <button key={g.key} type="button" onClick={() => pickGroup(g.key)} aria-pressed={grp === g.key} className={chip(grp === g.key)}>
+                            <span className="text-sm text-text-light">{g.name}</span>
                         </button>
                     ))}
                 </div>
-                {opts.length > 1 && <div className="mt-2 flex flex-wrap gap-1.5">
-                    {opts.map((o, i) => (
-                        <button key={i} type="button" onClick={() => pickOpt(i)} aria-pressed={optIdx === i} className={chip(optIdx === i)}>
-                            <div className="text-sm text-text-light">{packageEn(o.label)}</div>
-                            <div className="text-[12.5px] text-text-subtle tabular-nums">{fmtMoney(o.amount, o.currency)}</div>
+            </div>}
+            {canService && subs.length > 0 && <div>
+                <label className={LBL}>Sub-service</label>
+                <div className="flex flex-wrap gap-1.5">
+                    {subs.map((x) => (
+                        <button key={x.key} type="button" onClick={() => pickSub(x)} aria-pressed={subKey === x.key} className={chip(subKey === x.key)}>
+                            <div className="text-sm text-text-light">{x.label}</div>
+                            {x.opt && <div className="text-[12.5px] text-text-subtle tabular-nums">{fmtMoney(x.opt.amount, x.opt.currency)}</div>}
                         </button>
                     ))}
-                </div>}
+                </div>
             </div>}
 
             {timed && <div className="grid grid-cols-2 gap-3">
