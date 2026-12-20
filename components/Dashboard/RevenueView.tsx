@@ -29,7 +29,7 @@ const daysBetween = (a: string, b: string) => Math.round((parseISO(b).getTime() 
 const rangeLabel = (a: string, b: string) => {
     const y = new Date().getFullYear();
     const one = (iso: string, withYear: boolean) => { const d = parseISO(iso); return `${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })}${withYear ? ` ${d.getFullYear()}` : ''}`; };
-    const showYear = parseISO(a).getFullYear() !== y || parseISO(b).getFullYear() !== y;
+    const showYear = true; void y; // dates always carry the year
     return a === b ? one(a, showYear) : `${one(a, showYear)} – ${one(b, showYear)}`;
 };
 // an axis label: '360rb', '1.2jt', '$45' (the currency is in the chart's title)
@@ -262,7 +262,9 @@ const RevenueView: React.FC = () => {
             .filter((x) => x.ago >= 90 && x.ago <= 365)
             .sort((a, b) => a.ago - b.ago);
 
-        const best = series.reduce((m, x) => ((x.total as number) > m.value ? { label: x.label, value: x.total as number } : m), { label: '—', value: 0 });
+        // (the best day or week said with its year, unlike the chart's short axis labels)
+        const withYear = (x: { key?: unknown; label: string }) => typeof x.key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.key) ? `${x.label.replace(/^0/, '')} ${x.key.slice(0, 4)}` : x.label;
+        const best = series.reduce((m, x) => ((x.total as number) > m.value ? { label: withYear(x as { key?: unknown; label: string }), value: x.total as number } : m), { label: '—', value: 0 });
         return {
             currency, services, count, total, avg, series, monthlySeries, monthSvc, thisMonth, yearTotal, best,
             earners, customers, top, prev, freshMoney, backMoney, comeBack, backRate, regulars, winBack,
@@ -396,7 +398,7 @@ const RevenueView: React.FC = () => {
                     return <span><span className={d > 0 ? 'text-emerald-600' : d < 0 ? 'text-coral-deep' : ''}>{txt}</span> {before}</span>;
                 };
                 const ago = (days: number) => `${Math.max(1, Math.round(days / 30.4))} mo`;
-                const shortDay = (iso: string) => { const d = parseISO(iso); return `${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })}${d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : ''}`; };
+                const shortDay = (iso: string) => { const d = parseISO(iso); return `${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })} ${d.getFullYear()}`; };
                 return (<>
             <StatStrip layout="four" stats={[
                 { label: 'Total revenue', lines: [{ key: r.currency, value: fmtMoney(r.total, r.currency), note: vs(r.total, r.prev?.total, true) }] },

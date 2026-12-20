@@ -109,7 +109,7 @@ export const paymentRequestText = (b: Booking) => {
 };
 
 const sentLabel = (iso: string) =>
-  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
 
 // The QRIS sticker (public/payment-qris-full.jpg) as a PNG, the one picture type every
 // browser can put on the clipboard. Made once, ahead of the click, so copying it is instant.

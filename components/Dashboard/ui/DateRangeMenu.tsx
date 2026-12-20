@@ -29,7 +29,7 @@ export const QUICK_RANGES: { label: string; range: () => [string, string] }[] = 
 export const quickRangeOf = (from: string, to: string) =>
     QUICK_RANGES.find((q) => { const [f, t] = q.range(); return f === from && t === to; })?.label;
 
-const shortDate = (s: string) => new Date(s + 'T00:00:00').toLocaleDateString('en-US', { day: '2-digit', month: 'short' });
+const shortDate = (s: string) => new Date(s + 'T00:00:00').toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
 
 /** the dates in words, as the menu's word shows them: "This month", "01 Nov – 30 Nov", "Any date" */
 export const dateRangeLabel = (from: string, to: string) => quickRangeOf(from, to)

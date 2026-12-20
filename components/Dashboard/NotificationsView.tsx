@@ -89,7 +89,7 @@ const NotificationsView: React.FC<{
         </li>
     );
 
-    const stepTime = (t: number) => (dayHeading(t, now) === 'Today' ? clock(t) : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' }));
+    const stepTime = (t: number) => (dayHeading(t, now) === 'Today' ? clock(t) : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }));
     // one booking: who and what, its status with the amount, and a three-step track
     const feedItem = (n: Note) => {
         const Icon = ICON[n.kind];

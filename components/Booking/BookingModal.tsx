@@ -633,7 +633,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
   const timeRange = (start: string) => (durationMin ? `${start}–${addMinutes(start, durationMin)}` : start);
   // the session on the visitor's clock, with their day ('Mon, 16 Nov · 9:00–9:30 PM GMT-5')
   const localRange = (iso: string, start: string) => {
-    const day = instantOf(iso, start).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    const day = instantOf(iso, start).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
     const from = localClock(iso, start);
     const to = localClock(iso, addMinutes(start, durationMin || 30));
     return `${day} · ${from.replace(/ (AM|PM)$/, (m) => (to.endsWith(m.trim()) ? '' : m))}–${to} ${localZone(iso)}`;

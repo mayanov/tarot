@@ -29,7 +29,7 @@ const KEEP = 'mt:paper-draft:v1';
 const INPUT = `w-full px-3 py-2 ${CONTROL}`;
 const LABEL = 'flex flex-col gap-1.5 text-[12.5px] font-medium text-text-subtle';
 const H2 = 'text-sm font-semibold text-text-light';
-const shortDay = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
+const shortDay = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 const kept = (): Paper => {
     try { const p = JSON.parse(localStorage.getItem(KEEP) || 'null'); if (p?.items) return { ...blankPaper(), ...p }; } catch { /* none */ }

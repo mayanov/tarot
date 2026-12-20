@@ -109,7 +109,7 @@ export const fmtDate = (iso?: string, withYear = false): string => {
     const [y, m, d] = day.split('-').map(Number);
     if (!y || !m || !d) return '—';
     const mon = new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short' });
-    return y === new Date().getFullYear() && !withYear ? `${d} ${mon}` : `${d} ${mon} ${y}`;
+    return `${d} ${mon} ${y}`; // always with the year (withYear kept for callers)
 };
 
 /** a day said the short way: "today", "tomorrow", "yesterday", "Fri 13 Nov" (Jakarta days) */

@@ -166,7 +166,7 @@ export function orderTodo(b: Booking, now: number): Todo {
     const r = readingTodo(b, now);
     const c = orderClock(b);
     const when = c.kind === 'due' ? `due ${whenLabel(c.due, now)}`
-        : `ordered ${new Date(Date.parse(b.createdAt || '') || now).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}`;
+        : `ordered ${new Date(Date.parse(b.createdAt || '') || now).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })}`;
     return {
         ...(r || { b, kind: 'reading' as const, at: Infinity, pill: 'Not paid yet', tone: 'calm' as const }),
         title: serviceLabel(b),
@@ -211,5 +211,5 @@ export const dayHeading = (t: number, now: number) => {
     const d = dayKey(t);
     if (d === dayKey(now)) return 'Today';
     if (d === dayKey(now - DAY)) return 'Yesterday';
-    return new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' });
+    return new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
 };

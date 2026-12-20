@@ -125,7 +125,7 @@ const SECTION = 'text-[11px] font-semibold uppercase tracking-[0.12em] text-text
 type Client = { key: string; name: string; contact: string; phone: string; email: string; count: number; events: string[] };
 // a phone written any way (0812…, 62812…, +62 812…) → the same digits
 const phoneTail = (p: string) => normPhone(p).replace(/^(62|0)/, '');
-const dayShort = (iso: string) => parseISO(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const dayShort = (iso: string) => parseISO(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 // what's still owed: an event with its DP in asks for the rest
 const restLabel = (b: Booking) => {
     if (!b.deposit) return amountLabel(b);
@@ -135,7 +135,7 @@ const restLabel = (b: Booking) => {
 // '12 Oct' (a payment's day)
 const fmtDayMon = (iso: string) => {
     const t = Date.parse(iso);
-    return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' }) : '';
+    return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }) : '';
 };
 const bookingsWord = (n: number) => `${n} booking${n === 1 ? '' : 's'}`;
 
@@ -400,7 +400,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                 </div>
             ) : eventForm ? (<>
                 <div className="flex-1 min-w-[10rem] text-[12.5px] text-text-subtle" aria-live="polite">
-                    {['Event', evValidDate ? parseISO(evDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '', EV_PAY.find((p) => p.id === evPay)!.label].filter(Boolean).join(' · ')}
+                    {['Event', evValidDate ? parseISO(evDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '', EV_PAY.find((p) => p.id === evPay)!.label].filter(Boolean).join(' · ')}
                 </div>
                 <div className="flex justify-end gap-2 shrink-0">
                     <button type="button" onClick={onClose} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Cancel</button>
@@ -785,7 +785,7 @@ const ownEntries = (events: CalEvent[], bookings: Booking[]) => {
 const dayLabel = (iso: string, todayISO: string) => {
     const d = parseISO(iso);
     const rel = iso === todayISO ? 'Today' : iso === toISO(addDays(parseISO(todayISO), 1)) ? 'Tomorrow' : '';
-    const date = d.toLocaleDateString('en-GB', { weekday: rel ? 'short' : 'long', day: 'numeric', month: 'short' });
+    const date = d.toLocaleDateString('en-GB', { weekday: rel ? 'short' : 'long', day: 'numeric', month: 'short', year: 'numeric' });
     return rel ? `${rel} · ${date}` : date;
 };
 // The Schedule's colours (index.css): the colour is the service, the style is the status
@@ -1352,7 +1352,7 @@ const detailDue = (b: Booking, now: number): { text: string; cls: string } | nul
     if ((b.date && b.time) || b.extraFor || b.status === 'done' || b.status === 'cancelled') return null;
     const c = orderClock(b);
     if (c.kind === 'unpaid') return null;
-    const fmt = (t: number) => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace(/,(?= \d{2}:)/, ',');
+    const fmt = (t: number) => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace(/,(?= \d{2}:)/, ',');
     if (c.kind === 'waiting') {
         const late = now - c.since > 24 * 3_600_000;
         return { text: `Waiting ${leftLabel(now - c.since)} · paid ${fmt(c.since)}`, cls: late ? 'due-soon-text' : 'text-text-subtle' };
@@ -1674,7 +1674,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
     const selectedBooking = useMemo(() => bookings.find((b) => b.id === selectedId) || null, [bookings, selectedId]);
     const todayISO = toISO(new Date());
-    const weekLabel = `${weekDays[0].toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – ${weekDays[6].toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    const weekLabel = `${weekDays[0].toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} – ${weekDays[6].toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
     // the status as one pill; pick another from its menu
     const StatusControl: React.FC<{ b: Booking }> = ({ b }) => (
@@ -1928,7 +1928,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const dueText = (t: Todo): React.ReactNode => {
                     if (!Number.isFinite(t.at)) return t.pill;
                     const d = dayOf(t.at);
-                    const day = d === todayISO ? '' : `${d === tomorrowISO ? 'tomorrow' : parseISO(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} `;
+                    const day = d === todayISO ? '' : `${d === tomorrowISO ? 'tomorrow' : parseISO(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} `;
                     const left = t.at - now;
                     return left <= 0
                         ? <>Was due {day}{clock(t.at)} <TimePill tone="late" className="ml-1">{spanLabel(-left)} late</TimePill></>
@@ -2057,7 +2057,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             <section aria-label="Your day" className="order-2 lg:order-1 min-w-0">
                                 {/* the heading sits above the panel, like To do's */}
                                 <h2 className="flex items-baseline gap-2 text-[18px] font-semibold text-text-light">Today
-                                    <span className="font-normal text-text-subtle">{parseISO(todayISO).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span></h2>
+                                    <span className="font-normal text-text-subtle">{parseISO(todayISO).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></h2>
                                 <div className="mt-3 rounded-2xl bg-surface-1 p-4 sm:p-5">
                                 {todaySlots.length === 0 ? (() => {
                                     // no sessions at all today: a drawing instead of an empty grid, and when the next one is
@@ -2391,7 +2391,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const confirmSent = b.market === 'ID' ? !!b.waConfirmSentAt : !!b.paidEmailSentAt;
                 const askPay = <AskToPay big secondary b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} />;
                 const nextStep: { title: string; buttons: React.ReactNode[] } | null = cancelled || b.extraFor || b.bundleRef ? null
-                    : isEv ? (evOwed > 0 ? { title: b.deposit ? `Get the final payment${b.eventDate ? ` by ${parseISO(b.eventDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}` : `Get ${first}'s payment`,
+                    : isEv ? (evOwed > 0 ? { title: b.deposit ? `Get the final payment${b.eventDate ? ` by ${parseISO(b.eventDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}` : `Get ${first}'s payment`,
                         buttons: [<RecordPayment key={`rp-${b.id}-${evOwed}`} b={b} owed={evOwed} currency={amountForBooking(b)?.currency || 'IDR'} busy={payBusy === b.id}
                             onFull={() => togglePaid(b)} onSaved={(u, msg) => { replaceBooking(u); flash(msg, 'ok'); }} />] } : null)
                     : b.serviceId === 'bundle' ? (!paid ? { title: `Get ${first}'s payment`, buttons: [<button key="p" type="button" onClick={() => togglePaid(b)} disabled={payBusy === b.id} className={primary}>Mark paid</button>, <div key="a">{askPay}</div>] } : null)
