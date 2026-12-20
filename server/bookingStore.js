@@ -669,6 +669,16 @@ export async function bookingChanges(after) {
 // Marking a call / meetup / live session paid also sends its held-back invite (below).
 export const updatePayment = (id, paymentStatus, { by } = {}) =>
   logged(id, by, paymentStatus === 'paid' ? 'marked paid' : 'marked unpaid', () => _updatePayment(id, paymentStatus));
+// an event paid in parts: what's been paid so far (every part added up) and when the latest
+// part came in, kept as its DP; the rest (pelunasan) stays owed until it's marked paid
+export const recordPartPayment = (id, paidSoFar, { by } = {}) =>
+  logged(id, by, 'recorded a part payment', async () => {
+    const b = await getBooking(id);
+    if (!b) return null;
+    const deposit = { amount: paidSoFar, paidAt: new Date().toISOString() };
+    await patch(id, { deposit });
+    return { ...b, deposit };
+  });
 async function _updatePayment(id, paymentStatus) {
   const ps = paymentStatus === 'paid' ? 'paid' : 'unpaid';
   let b;

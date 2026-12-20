@@ -258,6 +258,21 @@ export async function updatePaymentStatus(id: string, paymentStatus: 'unpaid' | 
   return await res.json();
 }
 
+/** an event's payment came in: added to what's paid so far (short of the price: a DP; reaching it: paid) */
+export async function recordPayment(id: string, amount: number, token?: string): Promise<Booking> {
+  const res = await fetch(`${API_BASE}/api/admin/bookings/${encodeURIComponent(id)}/record-payment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    credentials: 'include',
+    body: JSON.stringify({ amount }),
+  });
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({}));
+    throw new Error(j.error || `HTTP_${res.status}`);
+  }
+  return await res.json();
+}
+
 export const SLOT_TIMES = [
   '11:00', '11:30', '12:00', '12:30', '13:00', '13:30', '14:00', '14:30',
   '15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00', '18:30', '19:00', '19:30',

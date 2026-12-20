@@ -1447,6 +1447,40 @@ app.post('/api/admin/bookings/:id/payment', verifyToken, async (req, res) => {
     }
 });
 
+// Admin: an event's payment came in (a DP, another part, or the rest): added to what's paid
+// so far. Short of the price, it's kept as the DP and the rest stays owed; reaching the
+// price, the event is marked paid. Events only (Sasa, 2026-12-20).
+const priceOf = (b) => {
+    if (typeof b.amount === 'number' && Number.isFinite(b.amount)) return b.amount;
+    if (Number(b.amountDue) > 0) return Number(b.amountDue);
+    const m = String(b.price || '').replace(/\./g, '').match(/(\d+(?:,\d+)?)/);
+    return m ? Number(m[1].replace(',', '.')) : 0;
+};
+app.post('/api/admin/bookings/:id/record-payment', verifyToken, async (req, res) => {
+    const amount = Number((req.body || {}).amount);
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Invalid amount' });
+    try {
+        const b = await bookingStore.getBooking(req.params.id);
+        if (!b) return res.status(404).json({ error: 'Not found' });
+        if (b.serviceId !== 'event') return res.status(400).json({ error: 'EVENTS_ONLY' });
+        if (b.status === 'cancelled') return res.status(409).json({ error: 'CANCELLED' });
+        if (b.paymentStatus === 'paid') return res.status(409).json({ error: 'ALREADY_PAID' });
+        const total = priceOf(b);
+        if (!(total > 0)) return res.status(409).json({ error: 'NO_PRICE' });
+        const usd = b.currency === 'USD' || b.market === 'Global';
+        const before = b.deposit && b.deposit.amount > 0 ? b.deposit.amount : 0;
+        const after = usd ? Math.round((before + amount) * 100) / 100 : Math.round(before + amount);
+        if (after > total) return res.status(400).json({ error: 'MORE_THAN_OWED', owed: total - before });
+        const updated = after >= total
+            ? await bookingStore.updatePayment(b.id, 'paid', { by: adminOf(req) })
+            : await bookingStore.recordPartPayment(b.id, after, { by: adminOf(req) });
+        res.json(updated);
+    } catch (e) {
+        console.error('record payment failed:', e);
+        res.status(500).json({ error: 'Failed to record the payment' });
+    }
+});
+
 // Admin: the booking confirmation was sent from Mayanov's own WhatsApp (dashboard button,
 // a wa.me link — an ordinary message, so nothing is charged). Only records when.
 app.post('/api/admin/bookings/:id/wa-confirmed', verifyToken, async (req, res) => {

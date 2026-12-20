@@ -9,7 +9,7 @@ import QuietDay from './ui/QuietDay';
 import Button, { IconButton, SOFT_BTN } from './ui/Button';
 import Card from './ui/Card';
 import { FilterBar, ViewTabs } from './ui/Filters';
-import { getAllBookings, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, addExtraTime, payExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed, type ServiceId } from '../../services/booking';
+import { getAllBookings, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, recordPayment, addExtraTime, payExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed, type ServiceId } from '../../services/booking';
 import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
@@ -1195,6 +1195,56 @@ const PriceEdit: React.FC<{ b: Booking; onSaved: (b: Booking) => void; onCancel:
     );
 };
 
+// An event's payment: "Record payment" opens a box for the amount that came in (what's still
+// owed to begin with). Less than that: kept as a part payment, the rest stays owed; all of
+// it: paid. "Paid in full" beside it skips the typing.
+const RecordPayment: React.FC<{ b: Booking; owed: number; currency: 'IDR' | 'USD'; busy: boolean; onFull: () => void; onSaved: (b: Booking, msg: string) => void }> = ({ b, owed, currency, busy, onFull, onSaved }) => {
+    const [open, setOpen] = useState(false);
+    const [amount, setAmount] = useState(String(owed));
+    const [saving, setSaving] = useState(false);
+    const [err, setErr] = useState('');
+    const btn = 'h-[42px] w-full inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-colors disabled:opacity-50';
+    if (!open) return (
+        <div className="grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => { setAmount(String(owed)); setErr(''); setOpen(true); }} className={`${btn} bg-lilac text-white hover:bg-lilac/90`}>Record payment</button>
+            <button type="button" onClick={onFull} disabled={busy} className={`${btn} border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`}>Paid in full</button>
+        </div>
+    );
+    const save = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const amt = Number(amount);
+        if (!Number.isFinite(amt) || amt <= 0) { setErr('Type the amount that came in.'); return; }
+        if (amt > owed) { setErr(`That's more than what's left (${fmtMoney(owed, currency)}).`); return; }
+        setSaving(true); setErr('');
+        try {
+            const saved = await recordPayment(b.id, amt, localStorage.getItem('authToken') || undefined);
+            onSaved(saved, amt >= owed ? 'Paid in full.' : `${fmtMoney(amt, currency)} recorded. ${fmtMoney(owed - amt, currency)} still to pay.`);
+            setOpen(false);
+        } catch { setErr('Could not save it. Try again.'); }
+        finally { setSaving(false); }
+    };
+    const left = owed - (Number(amount) || 0);
+    return (
+        <form onSubmit={save} className="grid gap-2">
+            <label className="text-[13px] font-semibold text-text-subtle">Amount received
+                <span className="mt-1 flex items-center gap-2">
+                    <span className="text-[14px] text-text-subtle">{currency === 'IDR' ? 'Rp' : '$'}</span>
+                    <input type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus
+                        className="w-full rounded-lg border border-adm-line-2 bg-surface-1 px-3 py-2 text-[15px] tabular-nums text-text-light focus:outline-none focus:ring-2 focus:ring-lilac/40" />
+                </span>
+            </label>
+            <span className="text-[12.5px] text-text-subtle tabular-nums">
+                {left > 0 && left < owed ? `${fmtMoney(left, currency)} will still be to pay.` : left === 0 ? 'This pays it in full.' : `Still to pay now: ${fmtMoney(owed, currency)}.`}
+            </span>
+            {err && <span className="text-[12.5px] due-late-text">{err}</span>}
+            <div className="grid gap-2 sm:grid-cols-2">
+                <button type="submit" disabled={saving} className={`${btn} bg-lilac text-white hover:bg-lilac/90`}>{saving ? 'Saving…' : 'Save payment'}</button>
+                <button type="button" onClick={() => setOpen(false)} className={`${btn} border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`}>Cancel</button>
+            </div>
+        </form>
+    );
+};
+
 // A private note on a booking, only shown here ("prefers English", "follow up in March"):
 // the note and an Edit beside its name; editing, a box to type in (opened from "+ Note").
 const PrivateNote: React.FC<{ b: Booking; onSaved: (b: Booking) => void; open: boolean; setOpen: (v: boolean) => void }> = ({ b, onSaved, open, setOpen }) => {
@@ -2290,7 +2340,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const askPay = <AskToPay big secondary b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} />;
                 const nextStep: { title: string; buttons: React.ReactNode[] } | null = cancelled || b.extraFor || b.bundleRef ? null
                     : isEv ? (evOwed > 0 ? { title: b.deposit ? `Get the final payment${b.eventDate ? ` by ${parseISO(b.eventDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}` : `Get ${first}'s payment`,
-                        buttons: [<button key="p" type="button" onClick={() => togglePaid(b)} disabled={payBusy === b.id} className={primary}>Mark paid</button>] } : null)
+                        buttons: [<RecordPayment key={`rp-${b.id}-${evOwed}`} b={b} owed={evOwed} currency={amountForBooking(b)?.currency || 'IDR'} busy={payBusy === b.id}
+                            onFull={() => togglePaid(b)} onSaved={(u, msg) => { replaceBooking(u); flash(msg, 'ok'); }} />] } : null)
                     : b.serviceId === 'bundle' ? (!paid ? { title: `Get ${first}'s payment`, buttons: [<button key="p" type="button" onClick={() => togglePaid(b)} disabled={payBusy === b.id} className={primary}>Mark paid</button>, <div key="a">{askPay}</div>] } : null)
                     : !paid ? { title: `Get ${first}'s payment`, buttons: [<button key="p" type="button" onClick={() => togglePaid(b)} disabled={payBusy === b.id} className={primary}>Mark paid</button>, <div key="a">{askPay}</div>] }
                     : owed > 0 ? { title: b.serviceId === 'meetup' ? 'Collect the extra hour' : 'Collect the extra time', buttons: [<button key="p" type="button" onClick={payOwed} className={primary}>Mark paid</button>] }
