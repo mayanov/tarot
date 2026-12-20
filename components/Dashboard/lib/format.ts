@@ -161,12 +161,18 @@ export const serviceTitle = (b: Booking) => SERVICE_NAME[b.serviceId] || namePar
 // For tables, a booking as its service (each of the eight under its own name) and what was
 // picked within it: its package or length.
 /** the service a table's Service column shows: "Chat", "Call", "New Year Reading", … */
-export const serviceGroup = (b: Booking) => serviceTitle(b);
+// 3-Card and 5-Card are both readings sent by email: one service, "Email reading", with the
+// spread as its sub-service (Sasa, 2026-12-20)
+const EMAIL_SPREADS: Record<string, string> = { '3card': '3-Card Spread', '5card': '5-Card Deep' };
+export const serviceGroup = (b: Booking) => (EMAIL_SPREADS[b.serviceId] ? 'Email reading' : serviceTitle(b));
 /** the eight services on offer as the Service column names them (a session's lengths and a
     chat's packages show up as sub-services with their orders) */
-export const ALL_SERVICES: { name: string; subs: string[] }[] = OFFERED_SERVICE_IDS.map((id) => ({ name: SERVICE_NAME[id], subs: [] }));
+export const ALL_SERVICES: { name: string; subs: string[] }[] = [
+    ...OFFERED_SERVICE_IDS.filter((id) => !EMAIL_SPREADS[id]).map((id) => ({ name: SERVICE_NAME[id], subs: [] as string[] })),
+    { name: 'Email reading', subs: Object.values(EMAIL_SPREADS) },
+];
 /** what was picked within it, for the Sub-service column: "1 question", "30 min", or '' */
-export const subServiceOf = (b: Booking) => (b.serviceId === 'newyear' ? '' : detailOf(b));
+export const subServiceOf = (b: Booking) => (EMAIL_SPREADS[b.serviceId] || (b.serviceId === 'newyear' ? '' : detailOf(b)));
 
 /** what was bought, short: a session by its length ("Call · 30 min", "Meetup · 1 h"),
     anything else as serviceLabel ("Chat · 1 question", "3-Card Spread") */
