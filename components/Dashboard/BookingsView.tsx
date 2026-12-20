@@ -2298,9 +2298,12 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         ? { title: `Finish the reading${nyDraft ? ` · ${nyDraft.replace(/^Draft · /, 'draft, ')}` : ''}`, buttons: [<button key="n" type="button" onClick={openNy} className={primary}><PenLine size={16} />{nyDraft ? 'Continue' : 'Write reading'}</button>] }
                         : { title: b.serviceId === '3card' || b.serviceId === '5card' ? 'Send the reading by email' : `Answer ${service && /\d/.test(service) ? service : 'the question'} on WhatsApp`.replace('1 questions', '1 question'),
                             buttons: [<button key="d" type="button" onClick={markSent} className={primary}><Check size={16} />{doneWord.replace('✓ ', 'Mark ').replace('Answered', 'answered').replace('Sent', 'sent').replace('Done', 'done')}</button>,
-                                ...(reply ? [<a key="r" href={reply.href} target="_blank" rel="noopener noreferrer" className={secondary}>{reply.kind === 'email' ? <Mail size={16} /> : <FaWhatsapp size={16} />}{reply.kind === 'email' ? 'Open email' : 'Open WhatsApp'}</a>] : [])] })
+                                ...(reply ? [reply.kind === 'email'
+                                    ? <a key="r" href={reply.href} target="_blank" rel="noopener noreferrer" className={secondary}><Mail size={16} />Open email</a>
+                                    // WhatsApp: a menu to pick what to send (the chat as it is, the confirmation, ask to pay)
+                                    : <div key="r"><WaConfirmButton big secondary withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] })
                     : timed && !over && canConfirm && !confirmSent ? { title: 'Send the confirmation', buttons: [<div key="c">{b.market === 'ID'
-                        ? <WaConfirmButton big b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} />
+                        ? <WaConfirmButton big withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} />
                         : <EmailConfirmButton b={b} onSent={(t) => markEmailSent(b.id, t)} />}</div>] }
                     : null;
                 const boxHead = 'text-[12px] font-semibold text-text-subtle';

@@ -5,6 +5,7 @@ import type { Todo } from './lib/notifications';
 import { replyLink } from './lib/reply';
 import { colorFor } from './lib/serviceColor';
 import { SOFT_BTN } from './ui/Button';
+import { TimePill } from './lib/status';
 
 // One thing to do, as a card: a reading or chat to send (ticked off on its circle, with a
 // button to where it's answered), or a session coming up (its day and time). Used by the
@@ -49,7 +50,9 @@ const TodoCard: React.FC<{
                     {fresh && !done && <span aria-label="new" className="inline-block align-middle mr-1.5 -mt-0.5 h-2 w-2 rounded-full bg-lilac" />}{t.title}
                 </span>
                 <span className="block text-[12.5px] leading-snug text-text-subtle mt-0.5">
-                    {t.detail} · <span className={unpaid && t.kind === 'reading' ? 'due-soon-text font-semibold' : TONE[t.tone]}>{done ? 'Done' : t.pill}</span>{badge && !done && <> · {badge}</>}
+                    {t.detail} · {!done && / (left|late)$/.test(t.pill) && !(unpaid && t.kind === 'reading')
+                        ? <TimePill tone={t.tone === 'calm' ? 'ok' : t.tone}>{t.pill}</TimePill>
+                        : <span className={unpaid && t.kind === 'reading' ? 'due-soon-text font-semibold' : TONE[t.tone]}>{done ? 'Done' : t.pill}</span>}{badge && !done && <> · {badge}</>}
                 </span>
                 {!done && (footer || reply) && (
                     <span className="mt-2 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>

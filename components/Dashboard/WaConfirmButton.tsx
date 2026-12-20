@@ -148,7 +148,7 @@ export type WaField = (typeof KIND)[Kind]['field'];
  *  button itself shows the latest one sent. The menu is fixed to the screen, so a table
  *  that clips its rows doesn't cut it off. */
 // direct 'pay': no menu, the button itself sends Ask to pay (Today's Not paid yet)
-const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote?: (text: string, kind: 'ok' | 'err') => void; compact?: boolean; direct?: 'pay'; big?: boolean; short?: boolean; secondary?: boolean }> = ({ b, onSent, onNote, direct, big, short, secondary }) => {
+const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote?: (text: string, kind: 'ok' | 'err') => void; compact?: boolean; direct?: 'pay'; big?: boolean; short?: boolean; secondary?: boolean; withOpen?: boolean }> = ({ b, onSent, onNote, direct, big, short, secondary, withOpen }) => {
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<{ top: number; left: number; up: boolean } | null>(null);
   const [qrFailed, setQrFailed] = useState(false);
@@ -203,7 +203,7 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
     e.stopPropagation();
     if (menu) { setMenu(null); return; }
     const r = btnRef.current!.getBoundingClientRect();
-    const W = 288, H = paid ? 112 : 172;
+    const W = 288, H = (paid ? 112 : 172) + (withOpen ? 60 : 0);
     const up = r.bottom + H + 8 > window.innerHeight;
     setMenu({ top: up ? r.top - 6 : r.bottom + 6, left: Math.max(8, Math.min(r.right - W, window.innerWidth - W - 8)), up });
   };
@@ -267,15 +267,24 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
     );
   }
 
+  // just the chat, nothing typed (to answer a question, send a voice note)
+  const openChat = () => { setMenu(null); window.open(`https://api.whatsapp.com/send?phone=${number}`, '_blank', 'noopener'); };
+  const trigger = big
+    ? <button ref={btnRef} type="button" onClick={open} onMouseDown={(e) => e.stopPropagation()} disabled={busy} aria-haspopup="menu" aria-expanded={!!menu}
+        title="Pick a message to send on WhatsApp"
+        className={`w-full h-[42px] inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-colors disabled:opacity-50 ${secondary ? 'border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover' : 'bg-lilac text-white hover:bg-lilac/90'}`}>
+        <FaWhatsapp size={16} />WhatsApp<ChevronDown size={14} className={`transition-transform ${menu ? 'rotate-180' : ''}`} />
+      </button>
+    : null;
   return (
     <>
-      <button ref={btnRef} type="button" onClick={open} onMouseDown={(e) => e.stopPropagation()} disabled={busy} aria-haspopup="menu" aria-expanded={!!menu}
+      {trigger || <button ref={btnRef} type="button" onClick={open} onMouseDown={(e) => e.stopPropagation()} disabled={busy} aria-haspopup="menu" aria-expanded={!!menu}
         title={last ? `${last} · click to send a message` : 'Send a WhatsApp message: ask to pay, or the confirmation'}
         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12.5px] whitespace-nowrap transition-colors disabled:opacity-50 ${last ? 'text-text-subtle hover:text-text-light hover:bg-adm-hover-2' : 'border border-adm-line-2 text-text-light font-medium hover:bg-adm-hover-2'}`}>
         <span className={last ? '' : 'text-[#1fae55]'}><FaWhatsapp size={13} /></span>
         {last || 'WhatsApp'}
         <ChevronDown size={12} className={`transition-transform ${menu ? 'rotate-180' : ''}`} />
-      </button>
+      </button>}
       {qrRetry}
       {menu && (
         <div role="menu" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
@@ -286,6 +295,16 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
             <span className="truncate">Message {(b.name || '').trim().split(/\s+/)[0] || 'them'}</span>
           </div>
           <div className="p-1.5">
+            {withOpen && (
+              <button type="button" role="menuitem" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); openChat(); }}
+                className="w-full flex items-start gap-3 text-left px-3 py-2.5 rounded-lg hover:bg-adm-hover-2 focus-visible:bg-adm-hover-2 outline-none transition-colors">
+                <span className="mt-0.5 shrink-0 grid place-items-center w-7 h-7 rounded-full bg-[#25D366]/15 text-[#1fae55]"><FaWhatsapp size={15} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-text-light">Open the chat</span>
+                  <span className="block text-[12.5px] leading-snug text-text-subtle mt-0.5">Nothing typed: to answer, or send a voice note</span>
+                </span>
+              </button>
+            )}
             {!paid && <Item kind="pay" />}
             <Item kind="confirm" />
           </div>
