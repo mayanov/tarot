@@ -1531,7 +1531,7 @@ app.post('/api/admin/bookings/:id/email-confirm', verifyToken, async (req, res) 
 // Admin: fix a booking's details after it's saved: the customer's name, contact and date of
 // birth, the service, the price, and a private note only the dashboard shows (adminNote). Only the fields sent change.
 app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
-    const { name, contact, amount, adminNote, dob, question, serviceId, serviceName } = req.body || {};
+    const { name, contact, amount, adminNote, dob, question, serviceId, serviceName, unschedule } = req.body || {};
     const fields = {};
     if (dob !== undefined) {
         if (dob !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(dob))) return res.status(400).json({ error: 'Invalid date of birth' });
@@ -1560,7 +1560,12 @@ app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
             fields.price = b.market === 'ID' ? 'Rp ' + Math.round(amt) : '$' + amt;
             fields.amountDue = null;
         }
-        const updated = await bookingStore.updateDetails(req.params.id, fields, { by: adminOf(req) });
+        // a session changed into a reading: its date and time go too
+        const toReading = unschedule === true && fields.serviceId && !['call', 'meetup'].includes(fields.serviceId);
+        if (unschedule === true && !toReading) return res.status(400).json({ error: 'Only a reading has no time' });
+        const updated = toReading
+            ? await bookingStore.unscheduleToReading(req.params.id, fields, { by: adminOf(req) })
+            : await bookingStore.updateDetails(req.params.id, fields, { by: adminOf(req) });
         if (!updated) return res.status(404).json({ error: 'Not found' });
         res.json(updated);
     } catch (e) {

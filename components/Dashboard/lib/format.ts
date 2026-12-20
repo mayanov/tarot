@@ -102,14 +102,14 @@ export const fmtMoney = (v: number, c: Cur, compact = false) => (c === 'IDR' ? f
 // Date formatting: "7 Oct", or "7 Oct 2025" when it isn't this year. Takes a date-only ISO
 // or a full timestamp (slices to the date), and builds from the parts so it never drifts a
 // day across time zones.
-export const fmtDate = (iso?: string): string => {
+export const fmtDate = (iso?: string, withYear = false): string => {
     if (!iso) return '—';
     // a full timestamp is read as the day in Jakarta (an evening order in UTC is the next day there)
     const day = iso.length > 10 && Number.isFinite(Date.parse(iso)) ? new Date(Date.parse(iso)).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) : iso.slice(0, 10);
     const [y, m, d] = day.split('-').map(Number);
     if (!y || !m || !d) return '—';
     const mon = new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short' });
-    return y === new Date().getFullYear() ? `${d} ${mon}` : `${d} ${mon} ${y}`;
+    return y === new Date().getFullYear() && !withYear ? `${d} ${mon}` : `${d} ${mon} ${y}`;
 };
 
 /** a day said the short way: "today", "tomorrow", "yesterday", "Fri 13 Nov" (Jakarta days) */

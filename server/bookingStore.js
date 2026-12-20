@@ -913,6 +913,22 @@ export async function deleteNewYearPhoto(id) {
 }
 
 /** Admin edits: a booking's name, contact, price or private note (fields already checked) */
+// A session changed into a reading (its Edit: Call → Chat…): no date, time or length any
+// more, so its slot is free again; its calendar entry becomes the reading's (when it's due)
+// and a meetup's travel blocks go.
+export async function unscheduleToReading(id, fields, { by } = {}) {
+  const current = await getBooking(id);
+  if (!current) return null;
+  await patch(id, withMoney(current, { ...fields, date: '', time: '', durationMin: 0, gcalTransportIds: null }));
+  const after = await getBooking(id);
+  await logChange(current, after, by, 'edited');
+  try {
+    if (current.gcalTransportIds?.length) await gcal.deleteEvents(current.gcalTransportIds);
+    if (after?.gcalEventId) await gcal.syncReading(after.gcalEventId, after);
+  } catch (e) { console.error('[bookings] calendar after session → reading failed:', e.message); }
+  return after;
+}
+
 export async function updateDetails(id, fields, { by } = {}) {
   const current = await getBooking(id);
   if (!current) return null;

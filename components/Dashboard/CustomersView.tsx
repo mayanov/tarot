@@ -309,7 +309,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
             {/* list (on a big screen it reaches the bottom) */}
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 {/* one line per person; their history is in their details */}
-                <div className="hidden lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_7.5rem_7rem] gap-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line">
+                <div className="hidden lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_8rem_7.5rem] gap-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line">
                     <SortHead label="ID" k="id" sort={sortBy} onSort={onSort} />
                     <SortHead label="Customer" k="name" sort={sortBy} onSort={onSort} />
                     <SortHead label="WhatsApp" k="phone" sort={sortBy} onSort={onSort} />
@@ -325,7 +325,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                     const count = liveCount(c);
                     return (
                         <button key={c.key} onClick={() => setSelected(c)}
-                            className="w-full block lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_7.5rem_7rem] lg:gap-4 px-4 lg:px-5 py-3 lg:py-3.5 text-left border-b border-adm-line last:border-0 hover:bg-adm-hover transition-colors items-center">
+                            className="w-full block lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_8rem_7.5rem] lg:gap-4 px-4 lg:px-5 py-3 lg:py-3.5 text-left border-b border-adm-line last:border-0 hover:bg-adm-hover transition-colors items-center">
                             {/* narrow screens: name and what they paid, then one grey line with the rest */}
                             <div className="lg:hidden">
                                 <div className="flex items-baseline justify-between gap-3">
@@ -334,7 +334,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                 </div>
                                 {eventNames(c.bookings).length > 0 && <div className="text-[12.5px] text-text-subtle truncate">Event · {eventNames(c.bookings).join(', ')}</div>}
                                 <div className="mt-0.5 flex items-baseline justify-between gap-3 text-[12.5px] text-text-subtle">
-                                    <span className="truncate tabular-nums">{[c.clientId, c.phone ? fmtPhone(c.phone) : c.email, `${count} booking${count === 1 ? '' : 's'}`, `since ${fmtDate(c.since)}`].filter(Boolean).join(' · ')}</span>
+                                    <span className="truncate tabular-nums">{[c.clientId, c.phone ? fmtPhone(c.phone) : c.email, `${count} booking${count === 1 ? '' : 's'}`, `since ${fmtDate(c.since, true)}`].filter(Boolean).join(' · ')}</span>
                                     {owedLabel(c) && <span className="whitespace-nowrap">{owedLabel(c)} unpaid</span>}
                                 </div>
                             </div>
@@ -352,8 +352,8 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                 {/* what they still owe, only when they do */}
                                 {owedLabel(c) && <div className="text-[14px]">{owedLabel(c)} unpaid</div>}
                             </div>
-                            <div className="hidden lg:block lg:text-right text-[14px] text-text-light tabular-nums">{fmtDate(c.since)}</div>
-                            <div className="hidden lg:block lg:text-right text-[14px] text-text-light tabular-nums">{fmtDate(c.lastSeen)}</div>
+                            <div className="hidden lg:block lg:text-right text-[14px] text-text-light tabular-nums">{fmtDate(c.since, true)}</div>
+                            <div className="hidden lg:block lg:text-right text-[14px] text-text-light tabular-nums">{fmtDate(c.lastSeen, true)}</div>
                         </button>
                     );
                 })}
@@ -455,8 +455,8 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                             <div className="grid grid-cols-[104px_1fr] gap-x-3 gap-y-2 items-baseline text-[14px]">
                                 <span className="text-[13px] text-text-subtle">Date of birth</span>
                                 <span className="text-text-light tabular-nums">{birth ? <>{birth.text}{birth.age > 0 && <span className="ml-2 text-text-subtle">{birth.age} years</span>}</> : <span className="text-text-subtle">—</span>}</span>
-                                {selected.since && <><span className="text-[13px] text-text-subtle">Customer since</span><span className="text-text-light tabular-nums">{fmtDate(selected.since)}</span></>}
-                                {selected.lastSeen && <><span className="text-[13px] text-text-subtle">Last booking</span><span className="text-text-light tabular-nums">{fmtDate(selected.lastSeen)}</span></>}
+                                {selected.since && <><span className="text-[13px] text-text-subtle">Customer since</span><span className="text-text-light tabular-nums">{fmtDate(selected.since, true)}</span></>}
+                                {selected.lastSeen && <><span className="text-[13px] text-text-subtle">Last booking</span><span className="text-text-light tabular-nums">{fmtDate(selected.lastSeen, true)}</span></>}
                             </div>
                             {/* different names on the same number or email: kept apart, shown here */}
                             {shared.length > 0 && (

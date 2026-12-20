@@ -1062,12 +1062,13 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
     // the service and its sub-service, grouped as Sales shows them: a session (Call, Meetup)
     // or a reading (Chat, New Year Reading, Email reading, Pay as you like). Email reading's
     // sub-services are the spreads; the others' are their packages (30 min, 1 question…).
-    const groups: { key: string; name: string; ids: string[] }[] = SESSION_SVCS.includes(b.serviceId)
-        ? SESSION_SVCS.map((id) => ({ key: id, name: SERVICE_NAME[id as ServiceId] || id, ids: [id] }))
-        : MESSAGE_SVCS.includes(b.serviceId)
-            ? [{ key: 'chat', name: 'Chat', ids: ['chat'] }, { key: 'newyear', name: 'New Year Reading', ids: ['newyear'] },
-                { key: 'email', name: 'Email reading', ids: ['3card', '5card'] }, { key: 'payl', name: 'Pay as you like', ids: ['payl'] }]
-            : [];
+    // every service on offer (not an event or a bundle): a session can become a reading and
+    // back; a session needs a date and time, a reading drops them
+    const groups: { key: string; name: string; ids: string[] }[] = [...SESSION_SVCS, ...MESSAGE_SVCS].includes(b.serviceId)
+        ? [{ key: 'call', name: SERVICE_NAME.call, ids: ['call'] }, { key: 'meetup', name: SERVICE_NAME.meetup, ids: ['meetup'] },
+            { key: 'chat', name: 'Chat', ids: ['chat'] }, { key: 'newyear', name: 'New Year Reading', ids: ['newyear'] },
+            { key: 'email', name: 'Email reading', ids: ['3card', '5card'] }, { key: 'payl', name: 'Pay as you like', ids: ['payl'] }]
+        : [];
     const canService = !imported && !b.bundleRef && groups.length > 0;
     // (not the add-on extra time: that's added from the booking itself)
     const optsFor = (id: string) => (SERVICE_OPTIONS[id] || []).filter((o) => (b.currency === 'USD') === (o.currency === 'USD') && !/^Tambahan/.test(o.label));
@@ -1083,7 +1084,10 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
     const [subKey, setSubKey] = useState(startSub);
     const group = groups.find((g) => g.key === grp);
     const subs = subsOf(group);
-    const timed = !!(b.date && b.time) && !imported && b.serviceId !== 'event';
+    // a session (Call, Meetup) has a date and time; a reading hasn't
+    const wasTimed = !!(b.date && b.time) && !imported && b.serviceId !== 'event';
+    const timed = canService ? SESSION_SVCS.includes(group?.ids[0] || '') : wasTimed;
+    const toReading = canService && wasTimed && !timed;
     const [date, setDate] = useState(b.date || '');
     const [time, setTime] = useState(b.time || '');
     const cur = amountForBooking(b);
@@ -1101,7 +1105,7 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
 
     const save = async (e: React.FormEvent) => {
         e.preventDefault();
-        const f: { name?: string; contact?: string; amount?: number; serviceId?: ServiceId; serviceName?: string } = {};
+        const f: { name?: string; contact?: string; amount?: number; serviceId?: ServiceId; serviceName?: string; unschedule?: boolean } = {};
         if (client.name && client.name !== b.name) f.name = client.name;
         if (client.contact !== (b.contact || '')) f.contact = client.contact;
         const sub = subs.find((x) => x.key === subKey);
@@ -1117,7 +1121,8 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
         const amt = Number(amount);
         if (canPrice && amount !== '' && Number.isFinite(amt) && amt >= 0 && amt !== cur?.amount) f.amount = amt;
         const newDur = svcChanged && o?.durationMin && timed ? o.durationMin : undefined;
-        const moved = timed && (date !== b.date || time !== b.time || (!!newDur && newDur !== b.durationMin));
+        const moved = timed && (!wasTimed || date !== b.date || time !== b.time || (!!newDur && newDur !== b.durationMin));
+        if (toReading) f.unschedule = true;
         if (moved && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time))) { setErr('Pick a date and a time.'); return; }
         if (!Object.keys(f).length && !moved) { onCancel(); return; }
         setBusy(true); setErr('');
@@ -1125,7 +1130,8 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
         try {
             let out = b;
             if (moved) out = await rescheduleBooking(b.id, date, time, newDur || b.durationMin || undefined, token);
-            if (Object.keys(f).length) out = await updateBookingDetails(b.id, f, token);
+            // (a move gives a session a new id: the details go on the booking as it is now)
+            if (Object.keys(f).length) out = await updateBookingDetails(out.id, f, token);
             onSaved(out);
         } catch (x) {
             setErr(x instanceof Error && x.message === 'SLOT_TAKEN' ? 'That time is already taken.' : 'Could not save. Try again.');
@@ -1182,6 +1188,8 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
                     ))}
                 </div>
             </div>}
+            {toReading && <p className="-mt-2 text-[12.5px] text-text-subtle">A reading has no time: its date and time are taken off and the slot is free again.</p>}
+            {canService && timed && !wasTimed && <p className="-mt-2 text-[12.5px] text-text-subtle">A session needs a date and time: pick them below.</p>}
             {canService && subs.length > 0 && <div>
                 <label className={LBL}>Sub-service</label>
                 <div className="flex flex-wrap gap-1.5">

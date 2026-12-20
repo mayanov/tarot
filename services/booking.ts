@@ -152,7 +152,7 @@ export async function setBookingStatus(id: string, status: BookingStatus, token?
 
 // Admin — fix a booking's details after it's saved (only the fields given change).
 export async function updateBookingDetails(
-  id: string, fields: { name?: string; contact?: string; amount?: number; adminNote?: string; dob?: string; question?: string; serviceId?: ServiceId; serviceName?: string }, token?: string,
+  id: string, fields: { name?: string; contact?: string; amount?: number; adminNote?: string; dob?: string; question?: string; serviceId?: ServiceId; serviceName?: string; unschedule?: boolean }, token?: string,
 ): Promise<Booking> {
   const res = await fetch(`${API_BASE}/api/admin/bookings/${encodeURIComponent(id)}/details`, {
     method: 'POST',
