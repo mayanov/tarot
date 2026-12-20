@@ -2533,12 +2533,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         <li key={b.id} role="button" tabIndex={0} onClick={() => setSelectedId(b.id)}
                             onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setSelectedId(b.id); }}
                             className={`${card} px-3.5 py-3 cursor-pointer hover:border-adm-line-3 transition-all ${cancelled ? 'opacity-75' : ''} ${ticked ? 'opacity-50' : ''}`}>
-                            {/* the name with its ID after it in grey (as a helpdesk ticket shows its number), the time (or day) on the right */}
                             <div className="flex items-baseline justify-between gap-3">
-                                <span className="min-w-0 flex items-baseline gap-2">
-                                    <span className="min-w-0 truncate text-[14px] font-semibold text-text-light">{nameOf(b)}</span>
-                                    {b.ref && <span className="shrink-0 text-[12.5px] text-text-subtle tabular-nums">{b.ref}</span>}
-                                </span>
+                                <span className="min-w-0 truncate text-[14px] font-semibold text-text-light">{nameOf(b)}</span>
                                 <span className="shrink-0 text-[12.5px] tabular-nums whitespace-nowrap">{tag}</span>
                             </div>
                             <div className="mt-1 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
@@ -2548,7 +2544,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             {note && <div className={`mt-0.5 text-[12.5px] ${lane === 'done' ? 'due-soon-text' : 'text-text-subtle'}`}>{note}</div>}
                             {draft && <div className="mt-0.5 pl-4 text-[12.5px] text-text-subtle">{draft}</div>}
                             {t && (
-                                <div className="mt-3 flex items-center gap-2" onClick={(ev) => ev.stopPropagation()}>
+                                <div className="mt-3 flex flex-wrap items-center gap-2" onClick={(ev) => ev.stopPropagation()}>
                                     {reply && (
                                         <a href={reply.href} target="_blank" rel="noopener noreferrer" className={SOFT_BTN}
                                             title={reply.kind === 'email' ? `Open ${reply.to}'s emails in Gmail` : `Open ${b.name || 'their'} WhatsApp chat`}>
@@ -2566,13 +2562,15 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                             <Check size={13} />Mark done
                                         </button>
                                     )}
-                                    <span className="ml-auto">
-                                        {b.market === 'ID'
-                                            ? <WaConfirmButton compact b={b} onSent={(f, at) => markWa(b.id, f, at)} onNote={flash} />
-                                            : <EmailConfirmButton hideIdle b={b} onSent={(at) => markEmailSent(b.id, at)} />}
-                                    </span>
+                                    {b.market === 'ID'
+                                        ? <WaConfirmButton compact b={b} onSent={(f, at) => markWa(b.id, f, at)} onNote={flash} />
+                                        : <EmailConfirmButton hideIdle b={b} onSent={(at) => markEmailSent(b.id, at)} />}
+                                    {/* the booking ID: small and grey, at the right end of the buttons (its own line under them when they fill the card) */}
+                                    {b.ref && <span className="ml-auto text-[11.5px] text-text-subtle tabular-nums whitespace-nowrap">{b.ref}</span>}
                                 </div>
                             )}
+                            {/* (no buttons: the ID alone, bottom right) */}
+                            {!t && b.ref && <div className="mt-1 text-right text-[11.5px] text-text-subtle tabular-nums">{b.ref}</div>}
                         </li>
                     );
                 };
