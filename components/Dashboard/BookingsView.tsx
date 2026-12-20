@@ -15,7 +15,7 @@ import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from '.
 import EmailConfirmButton from './EmailConfirmButton';
 import BookingHistory from './BookingHistory';
 import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
-import { StatusSelect, StatusButton, PaymentPill } from './lib/status';
+import { StatusSelect, StatusButton, PaymentPill, TimePill } from './lib/status';
 import { sameCustomer, groupBookings, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf, openNewYearReading, newYearDraftNote } from './lib/nav';
 import BookingPapers from './BookingPapers';
@@ -693,7 +693,11 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
 // waiting over a day, red once late). The exact date is in the details.
 const ClockNote: React.FC<{ b: Booking; now: number }> = ({ b, now }) => {
     const d = dueText(b, now);
-    return <div className={`text-sm tabular-nums whitespace-nowrap ${d.cls}`}>{d.text}</div>;
+    // the time left (or late) as a pill, the day after it in grey
+    const [head, ...rest] = d.text.split(' · ');
+    if (!/ (left|late)$/.test(head)) return <div className={`text-sm tabular-nums whitespace-nowrap ${d.cls}`}>{d.text}</div>;
+    const tone = d.cls.includes('late') ? 'late' : d.cls.includes('soon') ? 'soon' : 'ok';
+    return <div className="text-sm tabular-nums whitespace-nowrap text-text-subtle"><TimePill tone={tone}>{head}</TimePill>{rest.length > 0 && <span className="ml-1.5">{rest.join(' · ')}</span>}</div>;
 };
 // rounded, the way you'd say it: '45 min', '21 h' (under two days), then '3 d'
 const leftLabel = (ms: number) => {
@@ -1819,12 +1823,14 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     dropPending(id);
                 };
                 // a deadline said as a time: "Due by 14:56 · 2 h left", "Was due Sat 14 Nov 14:56 · 2 d late"
-                const dueText = (t: Todo) => {
+                const dueText = (t: Todo): React.ReactNode => {
                     if (!Number.isFinite(t.at)) return t.pill;
                     const d = dayOf(t.at);
                     const day = d === todayISO ? '' : `${d === tomorrowISO ? 'tomorrow' : parseISO(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} `;
                     const left = t.at - now;
-                    return left <= 0 ? `Was due ${day}${clock(t.at)} · ${spanLabel(-left)} late` : `Due by ${day}${clock(t.at)} · ${spanLabel(left)} left`;
+                    return left <= 0
+                        ? <>Was due {day}{clock(t.at)} <TimePill tone="late" className="ml-1">{spanLabel(-left)} late</TimePill></>
+                        : <>Due by {day}{clock(t.at)} <TimePill tone={t.tone === 'soon' ? 'soon' : 'ok'} className="ml-1">{spanLabel(left)} left</TimePill></>;
                 };
                 const dot = (id?: string, dashed = false) => dashed
                     ? <span aria-hidden className="mt-[7px] w-2.5 h-2.5 shrink-0 rounded-full border-2 border-dashed" style={{ borderColor: colorFor(id) }} />
@@ -1843,7 +1849,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             key: t.b.id, b: t.b, done: 'sent',
                             rank: t.tone === 'late' ? 0 : t.tone === 'soon' ? 1 : 2,
                             title: t.title,
-                            when: <><span className={t.tone === 'late' ? 'due-late-text font-semibold' : t.tone === 'soon' ? 'due-soon-text font-semibold' : ''}>{dueText(t)}</span>{draft && ` · ${draft}`}</>,
+                            when: <><span>{dueText(t)}</span>{draft && ` · ${draft}`}</>,
                             actions: ny ? <button type="button" onClick={() => openNewYearReading(t.b)} className={SOFT_BTN}>
                                 <PenLine size={14} />{draft ? 'Continue' : 'Write reading'}
                             </button> : reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={SOFT_BTN}
@@ -2253,7 +2259,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const facts: { k: string; v: React.ReactNode; aside?: React.ReactNode }[] = [];
                 if (timed || (isEv && b.eventDate)) facts.push({ k: 'When', v: isEv ? `${wday(b.eventDate!)}${b.time ? `, ${b.time}${endStr ? ` – ${endStr}` : ''}` : ''}` : whenLong });
                 else if (imported && b.date && b.serviceId !== 'bundle') facts.push({ k: 'When', v: whenLong });
-                if (dueMs && !cancelled) facts.push({ k: 'Due', v: <>{at(new Date(dueMs).toISOString()).replace(/^/, new Date(dueMs).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'Asia/Jakarta' }) + ' ')}{!done && (left >= 0 ? tag(`${leftWords(left)} left`, 'time') : tag(`${leftWords(-left)} late`, 'owed'))}</> });
+                if (dueMs && !cancelled) facts.push({ k: 'Due', v: <>{at(new Date(dueMs).toISOString()).replace(/^/, new Date(dueMs).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'Asia/Jakarta' }) + ' ')}{!done && <TimePill className="ml-2" tone={left < 0 ? 'late' : left < soonMs(b.serviceId) ? 'soon' : 'ok'}>{left >= 0 ? `${leftWords(left)} left` : `${leftWords(-left)} late`}</TimePill>}</> });
                 if (b.durationMin && (session || isEv)) facts.push({ k: 'Duration', v: durLabel(b.durationMin).replace(/^1 h$/, '1 hour').replace(/^(\d+) h$/, '$1 hours'),
                     aside: canExtra && !extraOpen ? <button type="button" onClick={() => setExtraOpen(true)} className="text-[13px] font-semibold text-lilac hover:underline">Add extra time</button> : undefined });
                 // a paid booking can be set back to not paid (a mistake, a payment that bounced)
@@ -2413,7 +2419,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     const unpaid = b.paymentStatus !== 'paid';
                     // top right: To do, how close it's due (or Not paid); Done and Cancelled, the day
                     const tag = t
-                        ? (unpaid ? <span className="due-soon-text font-semibold">Not paid</span> : <span className={TONE_CLS[t.tone]}>{t.pill}</span>)
+                        ? (unpaid ? <TimePill tone="soon">Not paid</TimePill>
+                            : / (left|late)$/.test(t.pill) ? <TimePill tone={t.tone === 'calm' ? 'ok' : t.tone}>{t.pill}</TimePill>
+                            : <span className={TONE_CLS[t.tone]}>{t.pill}</span>)
                         : <span className="text-text-subtle">{cancelled && b.date ? fmtDate(b.date) : fmtDate(b.createdAt)}</span>;
                     const note = cancelled ? (b.cancelReason === 'unpaid' ? 'Not paid within 1 hour' : '')
                         : lane === 'done' && unpaid ? 'Not paid' : '';

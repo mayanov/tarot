@@ -61,16 +61,22 @@ const SOLID: Record<Booking['status'], string> = { pending: '#B26B12', confirmed
 
 /** the status as a solid coloured button (white word on the status colour); click it to pick another */
 export const StatusButton: React.FC<{ status: Booking['status']; onChange: (s: Booking['status']) => void }> = ({ status, onChange }) => (
-    <span className="relative inline-flex items-center rounded-full text-white shadow-sm" style={{ background: SOLID[status] }} onClick={(e) => e.stopPropagation()} title="Change status">
-        <span className="absolute left-3 w-2 h-2 rounded-full bg-white/90 pointer-events-none" />
+    <span className="relative inline-flex items-center rounded-full text-white" style={{ background: SOLID[status] }} onClick={(e) => e.stopPropagation()} title="Change status">
+        <span className="absolute left-2.5 w-1.5 h-1.5 rounded-full bg-white/90 pointer-events-none" />
         <select
             value={status}
             onChange={(e) => onChange(e.target.value as Booking['status'])}
             aria-label="Status"
-            className="appearance-none cursor-pointer bg-transparent pl-7 pr-8 py-1.5 rounded-full text-[14px] font-bold text-white focus:outline-none focus:ring-2 focus:ring-white/60"
+            className="appearance-none cursor-pointer bg-transparent pl-5 pr-6 py-0.5 rounded-full text-[12.5px] font-semibold text-white focus:outline-none focus:ring-2 focus:ring-white/60"
         >
             {STATUSES.map((s) => <option key={s} value={s} style={{ color: '#222' }}>{NAME[s]}</option>)}
         </select>
-        <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-white" />
+        <ChevronDown size={12} className="pointer-events-none absolute right-2 text-white" />
     </span>
+);
+
+/** how long is left, or how late: a small pill, lilac while there's time, amber when it's
+ *  close, red once late (the same pill on a booking, in Orders and on Today) */
+export const TimePill: React.FC<{ tone: 'ok' | 'soon' | 'late'; children: React.ReactNode; className?: string }> = ({ tone, children, className = '' }) => (
+    <span className={`inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap tabular-nums ${tone === 'late' ? 'bg-red-500/10 due-late-text' : tone === 'soon' ? 'bg-amber-500/15 due-soon-text' : 'bg-lilac/12 text-lilac'} ${className}`}>{children}</span>
 );
