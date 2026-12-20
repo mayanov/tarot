@@ -453,11 +453,11 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                 </span>
                             </div>
                         </div>}>
-                        {/* two columns on a wide screen: who they are on the left, everything they've
-                            booked on the right (scrolling on its own, as tall as the popup); on a phone
-                            one after the other, the whole sheet scrolling */}
-                        <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden" data-lenis-prevent>
-                        <div className="md:w-[32rem] shrink-0 divide-y divide-adm-line md:overflow-y-auto md:border-r md:border-adm-line">
+                        {/* one column, the whole sheet scrolling: who they are (the facts on the left,
+                            their next session and what they book on the right), then everything
+                            they've booked under it, across the full width */}
+                        <div className="flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
+                        <div className="grid md:grid-cols-2 md:divide-x divide-adm-line border-b border-adm-line">
                         {/* who they are and how to reach them */}
                         {editOpen ? <EditCustomer key={`edit-${selected.key}`} c={selected} dob={dob || ''} onCancel={() => setEditOpen(false)}
                             onSaved={(firstId) => { setEditOpen(false); pendingRef.current = firstId; load(); }} /> :
@@ -492,6 +492,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                             )}
                         </div>}
 
+                        <div className="divide-y divide-adm-line border-t border-adm-line md:border-t-0">
                         {/* their next session, the thing to know first */}
                         {next && (
                             <Section className="shrink-0 !py-4">
@@ -516,10 +517,11 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                             </Section>
                         )}
                         </div>
+                        </div>
                         {/* everything they've booked, newest first */}
                         <Section title={boxTitle('Booking history')}
-                            className="flex-1 min-w-0 md:min-h-0 flex flex-col !pt-5 !pb-0 border-t border-adm-line md:border-t-0">
-                            <div className="flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pb-4 space-y-3" data-lenis-prevent>
+                            className="min-w-0 !pt-5 !pb-0">
+                            <div className="-mx-5 sm:-mx-6 px-5 sm:px-6 pb-4 space-y-3">
                                 {months.map((m) => (
                                     <div key={m.key}>
                                         {/* the month stays at the top while its bookings scroll under it */}
@@ -540,7 +542,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                                         {/* one line: booked on · service · amount · how it stands; a second
                                                             only for a session's time or the day a reading was sent */}
                                                         <button type="button" onClick={() => setOpenBooking(b.id)}
-                                                            className="w-full grid grid-cols-[3.25rem_minmax(0,1fr)_auto_7.25rem] items-baseline gap-x-3 rounded-lg px-2 py-2 -mx-2 text-left hover:bg-adm-hover transition-colors">
+                                                            className="w-full grid grid-cols-[3.25rem_minmax(0,1fr)_auto_7.25rem] md:grid-cols-[4rem_minmax(0,1.3fr)_minmax(0,1fr)_8rem_7rem] items-baseline gap-x-3 md:gap-x-5 rounded-lg px-2 py-2 -mx-2 text-left hover:bg-adm-hover transition-colors">
                                                             <span className="text-[12.5px] tabular-nums text-text-subtle whitespace-nowrap" title="Booked on">{p ? `${p.n} ${p.mon}` : '–'}</span>
                                                             <span className="min-w-0 flex items-baseline gap-1.5">
                                                                 <span className={`text-[14px] truncate ${off ? 'text-text-subtle' : 'text-text-light'}`}>{serviceLabel(b)}</span>
@@ -550,10 +552,11 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                                                     </span>
                                                                 )}
                                                             </span>
+                                                            <span className="hidden md:block min-w-0 truncate text-[13px] text-text-subtle tabular-nums">{second ? <>{second.label} <span className={off ? '' : 'text-text-light'}>{second.text}</span></> : '—'}</span>
                                                             <span className={`text-[14px] tabular-nums whitespace-nowrap text-right ${off ? 'text-text-subtle line-through decoration-1' : 'text-text-light'}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
                                                             <span className={`justify-self-end whitespace-nowrap text-[12.5px] ${st.cls}`}>{st.word}</span>
                                                             {second && (
-                                                                <span className="col-start-2 col-span-3 mt-0.5 text-[12.5px] text-text-subtle tabular-nums truncate">
+                                                                <span className="md:hidden col-start-2 col-span-3 mt-0.5 text-[12.5px] text-text-subtle tabular-nums truncate">
                                                                     {second.label} <span className={off ? '' : 'text-text-light'}>{second.text}</span>
                                                                 </span>
                                                             )}
