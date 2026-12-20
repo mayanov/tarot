@@ -14,7 +14,7 @@ type Kind = 'auto' | 'you' | 'paid' | 'cancel' | 'ask';
 const BOX: Record<Kind, string> = {
     auto: 'bg-adm-hover border-transparent',
     you: 'bg-surface-1 border-lilac',
-    paid: 'bg-sage/12 border-sage',
+    paid: 'bg-sage/15 border-sage',
     cancel: 'bg-red-500/10 border-transparent',
     ask: 'bg-surface-1 border-dashed border-adm-line-3',
 };

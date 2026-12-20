@@ -2242,7 +2242,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 // the facts: a label on the left, the value on the right, only what this booking has
                 const canExtra = timed && !cancelled && !imported && !b.bundleRef && !!EXTRA[b.serviceId] && b.market !== 'Global' && (!b.currency || b.currency === 'IDR');
                 const tag = (text: string, kind: 'paid' | 'owed' | 'time') => (
-                    <span className={`ml-2 rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap ${kind === 'paid' ? 'bg-sage/15 text-sage' : kind === 'owed' ? 'bg-amber-500/15 due-soon-text' : 'bg-lilac/12 text-lilac'}`}>{text}</span>
+                    <span className={`ml-2 rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap ${kind === 'paid' ? 'bg-sage/15 text-sage' : kind === 'owed' ? 'bg-amber-500/15 due-soon-text' : 'bg-lilac/10 text-lilac'}`}>{text}</span>
                 );
                 const left = dueMs ? dueMs - now : 0;
                 const leftWords = (ms: number) => {

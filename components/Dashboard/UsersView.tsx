@@ -134,7 +134,7 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                                     <button type="button" onClick={() => open({ kind: 'person', user: u })} aria-label={`Open ${callName(u)}`}
                                         className="w-full text-left grid grid-cols-[1fr_32px] md:grid-cols-[1.3fr_1.5fr_1fr_1fr_32px] gap-x-4 gap-y-0.5 items-center px-5 py-3 hover:bg-adm-hover transition-colors">
                                         <div className="flex items-center gap-3 min-w-0">
-                                            <span aria-hidden className="w-9 h-9 shrink-0 rounded-full bg-lilac/12 grid place-items-center text-sm font-bold text-lilac">{callName(u).charAt(0).toUpperCase()}</span>
+                                            <span aria-hidden className="w-9 h-9 shrink-0 rounded-full bg-lilac/10 grid place-items-center text-sm font-bold text-lilac">{callName(u).charAt(0).toUpperCase()}</span>
                                             <div className="min-w-0">
                                                 {u.name
                                                     ? <span className="text-[14px] font-semibold text-text-light">{u.name}</span>

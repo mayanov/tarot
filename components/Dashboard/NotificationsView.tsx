@@ -17,11 +17,11 @@ const ICON: Record<NoteKind, React.ComponentType<{ size?: number; className?: st
     new: Sparkles, awaiting: Wallet, cancelled: XCircle, dueSoon: Clock, overdue: AlertCircle, session: CalendarClock, done: CheckCircle2,
 };
 const TONE: Record<Note['tone'], { icon: string; pill: string }> = {
-    accent: { icon: 'text-lilac bg-lilac/12', pill: 'text-lilac bg-lilac/12' },
-    soon: { icon: 'due-soon-text bg-gold-accent/12', pill: 'due-soon-text bg-gold-accent/12' },
+    accent: { icon: 'text-lilac bg-lilac/10', pill: 'text-lilac bg-lilac/10' },
+    soon: { icon: 'due-soon-text bg-gold-accent/15', pill: 'due-soon-text bg-gold-accent/15' },
     late: { icon: 'due-late-text bg-red-500/10', pill: 'due-late-text bg-red-500/10' },
     quiet: { icon: 'text-text-subtle bg-adm-hover', pill: 'text-text-subtle bg-adm-hover' },
-    ok: { icon: 'text-sage bg-sage/12', pill: 'text-sage bg-sage/12' },
+    ok: { icon: 'text-sage bg-sage/15', pill: 'text-sage bg-sage/15' },
 };
 const STEP_BAR: Record<NoteStep['state'], string> = {
     done: 'bg-sage', now: 'bg-lilac', next: 'bg-adm-line-2', late: 'bg-red-500/80',
@@ -153,7 +153,7 @@ const NotificationsView: React.FC<{
                 {/* the database's free reads for today running low (they start again at 15:00) */}
                 {reads && (
                     <div className="flex items-center gap-3 px-4 py-3.5 bg-surface-1 border-b border-adm-line">
-                        <span className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-amber-600 bg-amber-500/12"><DatabaseBackup size={16} /></span>
+                        <span className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-amber-600 bg-amber-500/15"><DatabaseBackup size={16} /></span>
                         <span className="min-w-0 flex-1">
                             <span className="block text-[14px] font-semibold text-text-light">Database: {Math.round((reads.used / reads.limit) * 100)}% of today's free reads used</span>
                             <span className="block text-[12.5px] text-text-subtle">
@@ -165,7 +165,7 @@ const NotificationsView: React.FC<{
                 {/* one quiet line: time for a backup (gone once it's downloaded) */}
                 {backup && (
                     <div className="flex items-center gap-3 px-4 py-3.5 bg-surface-1 border-b border-adm-line">
-                        <span className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-lilac bg-lilac/12"><DatabaseBackup size={16} /></span>
+                        <span className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-lilac bg-lilac/10"><DatabaseBackup size={16} /></span>
                         <span className="min-w-0 flex-1">
                             <span className="block text-[14px] font-semibold text-text-light">Time for a backup</span>
                             <span className="block text-[12.5px] text-text-subtle">{backup.days === null ? 'No backup yet' : `Last one ${backup.days === 1 ? 'yesterday' : `${backup.days} days ago`}`}</span>

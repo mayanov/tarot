@@ -78,5 +78,5 @@ export const StatusButton: React.FC<{ status: Booking['status']; onChange: (s: B
 /** how long is left, or how late: a small pill, lilac while there's time, amber when it's
  *  close, red once late (the same pill on a booking, in Orders and on Today) */
 export const TimePill: React.FC<{ tone: 'ok' | 'soon' | 'late'; children: React.ReactNode; className?: string }> = ({ tone, children, className = '' }) => (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap tabular-nums ${tone === 'late' ? 'bg-red-500/10 due-late-text' : tone === 'soon' ? 'bg-amber-500/15 due-soon-text' : 'bg-lilac/12 text-lilac'} ${className}`}>{children}</span>
+    <span className={`inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap tabular-nums ${tone === 'late' ? 'bg-red-500/10 due-late-text' : tone === 'soon' ? 'bg-amber-500/15 due-soon-text' : 'bg-lilac/10 text-lilac'} ${className}`}>{children}</span>
 );
