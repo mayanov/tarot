@@ -186,9 +186,6 @@ const SalesView: React.FC = () => {
         subFilter !== 'all' ? subFilter : '',
         q.trim() ? `“${q.trim()}”` : '',
     ].filter(Boolean).join(' · ');
-    const SUM_COLS = curs.length > 1
-        ? 'grid-cols-[minmax(4.5rem,1fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)]'
-        : 'grid-cols-[minmax(4.5rem,1fr)_minmax(0,1.4fr)_minmax(0,0.7fr)]';
     // Sorting by a column heading. Newest first is the usual view: not paid at the top, then
     // month by month. Any other order is one plain list.
     type SKey = 'date' | 'customer' | 'service' | 'amount' | 'payment' | 'booking';
@@ -276,33 +273,37 @@ const SalesView: React.FC = () => {
                 (the same as the payment filter); picked again, it shows all of them. Solid
                 plum with light type (the deep accent: plum in light mode, violet in dark), so it
                 stands apart from the list. */}
-            <div className="rounded-2xl bg-lilac-dark text-[#E9E3F5] px-4 sm:px-6 pt-4 pb-2">
-                {/* its title (what it covers) the largest, then the amounts, then the small column names */}
-                <h2 className="text-[20px] sm:text-[24px] font-semibold tracking-[-0.01em] leading-tight text-white truncate" title={scopeWords}>{scopeWords}</h2>
-                <div className={`mt-2 grid ${SUM_COLS} gap-x-4 py-2 text-[12.5px] text-white/60 border-b border-white/15`}>
-                    <span />
-                    {curs.map((c) => <span key={c} className="text-right">{c === 'IDR' ? 'Rupiah' : 'Dollars'}</span>)}
-                    <span className="text-right">Orders</span>
-                </div>
-                {summary.map((r) => {
-                    const due = r.id === 'unpaid' && r.count > 0;
-                    const on = r.id !== 'all' && payFilter === r.id;
-                    return (
-                        <button key={r.id} type="button" aria-pressed={on}
-                            onClick={() => setPayFilter(r.id === 'all' || on ? 'all' : (r.id as 'paid' | 'unpaid'))}
-                            title={r.id === 'all' ? 'Show every order' : on ? 'Show every order' : `Show only ${r.label.toLowerCase()} orders`}
-                            className={`text-left grid ${SUM_COLS} gap-x-4 items-baseline -mx-2 px-2 py-2.5 rounded-lg tabular-nums transition-colors ${on ? 'bg-white/15' : 'hover:bg-white/10'} ${r.id === 'all' ? 'border-t border-white/15 rounded-t-none' : ''}`}
-                            style={{ width: 'calc(100% + 1rem)' }}>
-                            <span className={`text-[14px] ${due ? 'text-amber-300 font-semibold' : r.id === 'all' ? 'font-semibold text-white' : 'text-white/85'}`}>{r.label}</span>
-                            {curs.map((c) => (
-                                <span key={c} className={`text-right text-[14px] sm:text-[18px] font-semibold tracking-[-0.01em] whitespace-nowrap ${r.money[c] ? 'text-white' : 'text-white/45'}`}>
-                                    {fmtMoney(r.money[c], c)}
+            <div className="rounded-2xl bg-lilac-dark text-[#E9E3F5] px-4 sm:px-6 py-4 sm:py-5">
+                {/* what it covers, then three tiles side by side: paid, unpaid, total. Each says
+                    how many orders and the money: rupiah big, dollars under it only when there
+                    are any (a zero isn't worth a line). A tile shows just its orders below;
+                    picked again, all of them. */}
+                <h2 className="text-[13px] font-semibold uppercase tracking-[0.12em] text-white/60 truncate" title={scopeWords}>{scopeWords}</h2>
+                <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
+                    {summary.map((r) => {
+                        const due = r.id === 'unpaid' && r.count > 0;
+                        const on = r.id !== 'all' && payFilter === r.id;
+                        const lines = curs.filter((c) => r.money[c] > 0);
+                        return (
+                            <button key={r.id} type="button" aria-pressed={on}
+                                onClick={() => setPayFilter(r.id === 'all' || on ? 'all' : (r.id as 'paid' | 'unpaid'))}
+                                title={r.id === 'all' || on ? 'Show every order' : `Show only ${r.label.toLowerCase()} orders`}
+                                className={`flex flex-col justify-start text-left rounded-xl px-3 sm:px-4 py-3 tabular-nums transition-colors ${on ? 'bg-white/20 ring-1 ring-white/40' : 'bg-white/[0.07] hover:bg-white/[0.12]'}`}>
+                                <span className="flex items-baseline justify-between gap-2">
+                                    <span className={`text-[13px] font-semibold ${due ? 'text-amber-300' : 'text-white/75'}`}>{r.label}</span>
+                                    <span className="text-[12.5px] text-white/55 whitespace-nowrap">{r.count} order{r.count === 1 ? '' : 's'}</span>
                                 </span>
-                            ))}
-                            <span className={`text-right text-[14px] ${r.count ? 'text-white' : 'text-white/45'}`}>{r.count}</span>
-                        </button>
-                    );
-                })}
+                                {lines.length === 0
+                                    ? <span className="mt-1 block text-[20px] sm:text-[26px] font-bold tracking-[-0.01em] text-white/40">{fmtMoney(0, curs[0])}</span>
+                                    : lines.map((c, k) => (
+                                        <span key={c} className={`block whitespace-nowrap tracking-[-0.01em] ${k === 0 ? 'mt-1 text-[20px] sm:text-[26px] font-bold text-white' : 'text-[14px] sm:text-[15px] font-semibold text-white/85'}`}>
+                                            {k > 0 && '+ '}{fmtMoney(r.money[c], c)}
+                                        </span>
+                                    ))}
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
 
             {/* which orders (tabs, left), then the filters (right) */}
