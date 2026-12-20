@@ -9,7 +9,7 @@ const CONTROL = 'rounded-lg border border-adm-line-2 bg-bg-dark text-sm text-tex
 export const SearchInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({ className = '', ...rest }) => (
     <div className="relative flex-1">
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-subtle" />
-        <input className={`w-full pl-9 pr-3 py-2 ${CONTROL} ${className}`} {...rest} />
+        <input className={`w-full h-8 pl-9 pr-3 py-0 ${CONTROL} ${className}`} {...rest} />
     </div>
 );
 
