@@ -467,7 +467,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                                     onMouseDown={(e) => { e.preventDefault(); evPick(c); }} onMouseEnter={() => setEvHi(i)}
                                                     className={`px-3 py-2 cursor-pointer ${evHi === i ? 'bg-adm-hover' : ''}`}>
                                                     <div className="text-sm text-text-light truncate">{c.name}</div>
-                                                    <div className="text-[12.5px] text-text-subtle truncate">{[c.phone ? fmtPhone(c.phone) : c.email, c.events.length ? `Event · ${c.events.join(', ')}` : bookingsWord(c.count)].filter(Boolean).join(' · ')}</div>
+                                                    <div className="text-[12.5px] text-text-subtle truncate">{c.phone ? fmtPhone(c.phone) : c.email}</div>
                                                 </li>
                                             ))}
                                         </ul>
@@ -476,7 +476,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                 {row('WhatsApp', <input type="tel" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={60} placeholder="0812…" aria-label="WhatsApp" className={F8} />)}
                             </>) : picked ? row('Name', (
                                 <div className="flex-1 min-w-0 flex items-center justify-between gap-3 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1">
-                                    <span className="min-w-0 truncate text-sm text-text-light">{picked.name} <span className="text-text-subtle">· {[picked.phone ? fmtPhone(picked.phone) : picked.email, bookingsWord(picked.count)].filter(Boolean).join(' · ')}</span></span>
+                                    <span className="min-w-0 truncate text-sm text-text-light">{picked.name}{(picked.phone || picked.email) && <span className="text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
                                     <button type="button" onClick={change} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Change</button>
                                 </div>
                             ), true) : creating ? (<>
@@ -501,11 +501,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                                 <li key={c.key} role="option" aria-selected={hi === i}
                                                     onMouseDown={(e) => { e.preventDefault(); choose(c); }} onMouseEnter={() => setHi(i)}
                                                     className={`px-3 py-2 cursor-pointer flex items-baseline justify-between gap-3 ${hi === i ? 'bg-adm-hover' : ''}`}>
-                                                    <span className="min-w-0 truncate">
-                                                        <span className="text-sm text-text-light">{c.name}</span>
-                                                        {c.events.length > 0 && <span className="text-[12.5px] text-text-subtle"> · Event · {c.events.join(', ')}</span>}
-                                                    </span>
-                                                    <span className="text-[12.5px] text-text-subtle whitespace-nowrap">{[c.phone ? fmtPhone(c.phone) : c.email, bookingsWord(c.count)].filter(Boolean).join(' · ')}</span>
+                                                    <span className="min-w-0 truncate text-sm text-text-light">{c.name}</span>
+                                                    <span className="text-[13px] text-text-subtle whitespace-nowrap tabular-nums">{c.phone ? fmtPhone(c.phone) : c.email}</span>
                                                 </li>
                                             ))}
                                             <li role="option" aria-selected={hi === results.length}
