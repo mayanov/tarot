@@ -435,25 +435,24 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                     <DialogIconButton label="Close" onClick={() => setSelected(null)}><X size={18} /></DialogIconButton>
                                 </span>
                             </div>
-                            <div className="mt-2 flex flex-wrap items-center gap-2.5 font-serif text-[26px] sm:text-[28px] font-bold leading-tight">
-                                <span className="rounded-xl px-3.5 py-0.5 text-white" style={{ background: PLUM }}>{nameOf(selected)}</span>
+                            <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+                                <span className="font-serif text-[26px] sm:text-[28px] font-bold leading-tight rounded-xl px-3.5 py-0.5 text-white" style={{ background: PLUM }}>{nameOf(selected)}</span>
+                                {/* their numbers in the band, beside the name (as a profile's header shows them) */}
+                                <span className="flex divide-x divide-black/10 dark:divide-white/10 rounded-[14px] py-2" style={glass}>
+                                    {[
+                                        { k: 'Bookings', v: <>{liveCount(selected)}</> },
+                                        { k: 'Paid', v: lines(spentLabel(selected)) },
+                                        { k: 'Unpaid', v: owedLabel(selected) ? <span className="due-soon-text">{lines(owedLabel(selected))}</span> : <span className="text-text-subtle">—</span> },
+                                        { k: 'Last booking', v: <>{selected.lastSeen ? fmtDate(selected.lastSeen, true) : '—'}</> },
+                                    ].map((t) => (
+                                        <span key={t.k} className="px-4 min-w-0">
+                                            <span className="block text-[12px] font-semibold text-text-subtle whitespace-nowrap">{t.k}</span>
+                                            <span className="block mt-0.5 text-[15px] font-semibold tabular-nums text-text-light whitespace-nowrap leading-snug">{t.v}</span>
+                                        </span>
+                                    ))}
+                                </span>
                             </div>
                         </div>}>
-                        {/* the numbers first, in a row of tiles across the whole width */}
-                        <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3 px-5 sm:px-6 py-4 border-b border-adm-line">
-                            {[
-                                { k: 'Bookings', v: <>{liveCount(selected)}</>, sub: selected.bookings.length > liveCount(selected) ? `+${selected.bookings.length - liveCount(selected)} cancelled` : '' },
-                                { k: 'Paid', v: lines(spentLabel(selected)), sub: '' },
-                                { k: 'Unpaid', v: owedLabel(selected) ? <span className="text-coral-deep">{lines(owedLabel(selected))}</span> : <span className="text-text-subtle">—</span>, sub: '' },
-                                { k: 'Last booking', v: <>{selected.lastSeen ? fmtDate(selected.lastSeen, true) : '—'}</>, sub: '' },
-                            ].map((t) => (
-                                <div key={t.k} className="rounded-[14px] border border-adm-line-2 px-4 py-3">
-                                    <div className="text-[12px] font-semibold text-text-subtle">{t.k}</div>
-                                    <div className="mt-1 text-[16px] font-semibold tabular-nums text-text-light leading-snug">{t.v}</div>
-                                    {t.sub && <div className="text-[12px] text-text-subtle">{t.sub}</div>}
-                                </div>
-                            ))}
-                        </div>
                         {/* two columns on a wide screen: who they are on the left, everything they've
                             booked on the right (scrolling on its own, as tall as the popup); on a phone
                             one after the other, the whole sheet scrolling */}
