@@ -519,58 +519,42 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                         )}
                         </div>
                         </div>
-                        {/* everything they've booked, newest first: a small table like Sales (column
-                            headings, the service with its dot and sub-service, payment and booking as pills) */}
-                        <Section title={boxTitle('Booking history')} className="min-w-0 !pt-5 !pb-2">
+                        {/* everything they've booked, newest first: one plain line each, four columns
+                            (when · what · how much · where it stands), one pill per booking */}
+                        <Section title={boxTitle(`Booking history · ${selected.bookings.length}`)} className="min-w-0 !pt-5 !pb-2">
                             {(() => {
-                                const COLS = 'grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[4.5rem_minmax(0,1.3fr)_minmax(0,1.1fr)_7.5rem_6rem_6.5rem] gap-x-4 md:gap-x-5';
+                                const COLS = 'grid grid-cols-[minmax(0,1fr)_auto_auto] md:grid-cols-[7.5rem_minmax(0,1fr)_8rem_7rem] gap-x-4 md:gap-x-6 items-center';
+                                // the one thing to know about it: cancelled, not paid (or DP), else how the booking stands
+                                const pill = (b: Booking) => b.status === 'cancelled' ? <StatusBadge status="cancelled" />
+                                    : b.paymentStatus !== 'paid' ? <PayBadge paid={false} dp={!!b.deposit} /> : <StatusBadge status={b.status} />;
+                                const items = months.flatMap((m) => m.items);
                                 return (<>
-                                    <div className={`hidden md:grid ${COLS} pt-1 pb-2 text-[12px] font-semibold text-text-subtle border-b border-adm-line`}>
-                                        <span>Booked</span><span>Service</span><span>Session / sent</span><span className="text-right">Amount</span><span>Payment</span><span>Booking</span>
+                                    <div className={`hidden md:grid ${COLS} pb-2 text-[12px] font-semibold text-text-subtle border-b border-adm-line`}>
+                                        <span>Date</span><span>Service</span><span className="text-right">Amount</span><span>Status</span>
                                     </div>
-                                    {months.map((m) => (
-                                        <div key={m.key}>
-                                            <div className="pt-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle">{m.label}</div>
-                                            <ol className="divide-y divide-adm-line border-y border-adm-line">
-                                                {m.items.map((b) => {
-                                                    const amt = amountForBooking(b);
-                                                    const booked = jktDay(b.createdAt);
-                                                    const p = booked ? dayParts(booked) : null;
-                                                    const second = secondDate(b);
-                                                    const off = b.status === 'cancelled';
-                                                    const sub = subServiceOf(b);
-                                                    // their question (or Mayanov's note) stays in the booking; here an icon shows it on pointing
-                                                    const said = b.question ? `“${b.question}”` : b.adminNote || '';
-                                                    return (
-                                                        <li key={b.id}>
-                                                            <button type="button" onClick={() => setOpenBooking(b.id)}
-                                                                className={`w-full ${COLS} gap-y-1 items-center py-2.5 text-left hover:bg-adm-hover transition-colors ${off ? 'opacity-60' : ''}`}>
-                                                                <span className="hidden md:block text-[13px] tabular-nums text-text-subtle whitespace-nowrap">{p ? `${p.n} ${p.mon}` : '—'}</span>
-                                                                <span className="min-w-0 flex items-center gap-2">
-                                                                    <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
-                                                                    <span className="min-w-0">
-                                                                        <span className="flex items-center gap-1.5 text-[14px] font-medium text-text-light">
-                                                                            <span className="truncate">{serviceGroup(b)}</span>
-                                                                            {said && <span className="shrink-0 text-text-subtle" title={said}><MessageSquareText size={13} aria-hidden /><span className="sr-only">{b.question ? 'Their question: ' : 'Note: '}{said}</span></span>}
-                                                                        </span>
-                                                                        {sub && <span className="block truncate text-[12.5px] text-text-subtle">{sub}</span>}
-                                                                        {/* (on a phone: when, under it) */}
-                                                                        <span className="md:hidden block truncate text-[12.5px] text-text-subtle tabular-nums">{[p ? `Booked ${p.n} ${p.mon}` : '', second ? `${second.label} ${second.text}` : ''].filter(Boolean).join(' · ')}</span>
-                                                                    </span>
-                                                                </span>
-                                                                <span className="hidden md:block min-w-0 truncate text-[13px] text-text-light tabular-nums">{second ? second.text : <span className="text-text-subtle">—</span>}</span>
-                                                                <span className={`text-[14px] tabular-nums whitespace-nowrap text-right ${off ? 'line-through decoration-1' : 'text-text-light'}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
-                                                                <span className="col-span-2 md:col-span-1 flex md:contents gap-1.5">
-                                                                    <span><PayBadge paid={b.paymentStatus === 'paid'} dp={!!b.deposit} /></span>
-                                                                    <span><StatusBadge status={b.status} /></span>
-                                                                </span>
-                                                            </button>
-                                                        </li>
-                                                    );
-                                                })}
-                                            </ol>
-                                        </div>
-                                    ))}
+                                    <ol className="divide-y divide-adm-line">
+                                        {items.map((b) => {
+                                            const amt = amountForBooking(b);
+                                            const day = b.date || jktDay(b.createdAt);
+                                            const off = b.status === 'cancelled';
+                                            const what = [serviceGroup(b), subServiceOf(b)].filter(Boolean).join(' · ');
+                                            return (
+                                                <li key={b.id}>
+                                                    <button type="button" onClick={() => setOpenBooking(b.id)}
+                                                        className={`w-full ${COLS} py-2.5 text-left hover:bg-adm-hover transition-colors ${off ? 'opacity-60' : ''}`}>
+                                                        <span className="hidden md:block text-[13px] tabular-nums text-text-subtle whitespace-nowrap">{day ? fmtDate(day, true) : '—'}</span>
+                                                        <span className="min-w-0 flex items-center gap-2 text-[14px] text-text-light">
+                                                            <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
+                                                            <span className="truncate">{what}</span>
+                                                            <span className="md:hidden shrink-0 text-[12.5px] text-text-subtle tabular-nums">{day ? fmtDate(day) : ''}</span>
+                                                        </span>
+                                                        <span className={`text-[14px] tabular-nums whitespace-nowrap text-right text-text-light ${off ? 'line-through decoration-1' : ''}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
+                                                        <span>{pill(b)}</span>
+                                                    </button>
+                                                </li>
+                                            );
+                                        })}
+                                    </ol>
                                 </>);
                             })()}
                         </Section>
