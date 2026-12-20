@@ -2533,6 +2533,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         <li key={b.id} role="button" tabIndex={0} onClick={() => setSelectedId(b.id)}
                             onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setSelectedId(b.id); }}
                             className={`${card} px-3.5 py-3 cursor-pointer hover:border-adm-line-3 transition-all ${cancelled ? 'opacity-75' : ''} ${ticked ? 'opacity-50' : ''}`}>
+                            {b.ref && <div className="text-[11.5px] tracking-[0.04em] text-text-subtle tabular-nums">{b.ref}</div>}
                             <div className="flex items-baseline justify-between gap-3">
                                 <span className="min-w-0 truncate text-[14px] font-semibold text-text-light">{nameOf(b)}</span>
                                 <span className="shrink-0 text-[12.5px] tabular-nums whitespace-nowrap">{tag}</span>
@@ -2540,7 +2541,6 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             <div className="mt-1 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
                                 <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                                 <span className="truncate">{[service, detail].filter(Boolean).join(' · ')}</span>
-                                {b.ref && <span className="ml-auto shrink-0 font-mono text-[11.5px]">{b.ref}</span>}
                             </div>
                             {note && <div className={`mt-0.5 text-[12.5px] ${lane === 'done' ? 'due-soon-text' : 'text-text-subtle'}`}>{note}</div>}
                             {draft && <div className="mt-0.5 pl-4 text-[12.5px] text-text-subtle">{draft}</div>}
