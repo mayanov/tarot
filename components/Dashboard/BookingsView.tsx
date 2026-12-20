@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './ui/EmptyState';
-import { ChevronLeft, ChevronRight, Plus, ArrowRight, Pencil, Mail, Check, RefreshCcw, CalendarDays, Send, Wallet, PenLine, Phone, Users, MessageSquare, Copy, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, Plus, ArrowRight, Pencil, Mail, Check, RefreshCcw, CalendarDays, Send, Wallet, PenLine, Phone, Users, MessageSquare, Copy, X } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import Dialog, { DialogIconButton, Section } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
@@ -163,12 +163,11 @@ const searchClients = (q: string, clients: Client[], max = 6): Client[] => {
 // No time, no calendar entry, no emails.
 const rupiah = (digits: string) => (digits ? `Rp ${Number(digits).toLocaleString('id-ID')}` : '');
 const onlyDigits = (v: string) => v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
-const EV_LBL = 'block text-[13px] font-semibold text-text-light mb-1.5';
-// Add booking's pickers, in the admin's one look: a choice is a white bordered box that turns
-// lilac when picked (as a set filter does); a two-to-three-way switch is a segmented control
-const CHOICE = (on: boolean) => `rounded-lg border px-3 py-2 text-left transition-colors ${on ? 'border-lilac/60 bg-lilac/10' : 'border-adm-line-2 bg-surface-1 hover:bg-adm-hover'}`;
-const SEG_WRAP = 'inline-flex rounded-lg border border-adm-line-2 bg-surface-1 p-0.5';
-const SEG = (on: boolean) => `h-8 px-3 rounded-md text-[13px] font-semibold whitespace-nowrap transition-colors ${on ? 'bg-lilac/10 text-lilac' : 'text-text-subtle hover:text-text-light'}`;
+// (the add-booking board: sections with a 17px title, fields 32px tall like the filters, choices as filter buttons)
+const SEC = 'px-5 sm:px-6 pt-5 pb-2';
+const SEC_T = 'text-[17px] font-bold text-text-light';
+const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none';
+const CHIP = (on: boolean) => `inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`;
 type EvPay = 'unpaid' | 'dp' | 'paid';
 const EV_PAY: { id: EvPay; label: string }[] = [
     { id: 'unpaid', label: 'Not paid yet' }, { id: 'dp', label: 'DP paid' }, { id: 'paid', label: 'Paid in full' },
@@ -204,7 +203,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const [evDp, setEvDp] = useState('');
     const [evOpen, setEvOpen] = useState(false);
     const [evHi, setEvHi] = useState(-1);
-    const [more, setMore] = useState(false);
+    const [showNote, setShowNote] = useState(false);
+    const [showDate, setShowDate] = useState(false);
     const [schedule, setSchedule] = useState(Boolean(fromEntry) || TIMED.has(serviceId));
     const [date, setDate] = useState(fromEntry?.date || today);
     const [time, setTime] = useState(fromEntry?.time || '11:00');
@@ -389,8 +389,17 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
         }
     };
 
+    // the board's layout: a section is a 17px title over rows of grey label left, field right
+    const optLabel = serviceId === 'chat' ? 'Questions' : serviceId === 'call' || serviceId === 'meetup' ? 'Length' : 'Option';
+    const row = (label: string, field: React.ReactNode, first = false) => (
+        <div className={`grid grid-cols-[6.5rem_minmax(0,1fr)] sm:grid-cols-[7rem_minmax(0,1fr)] gap-x-4 items-center py-3 ${first ? '' : 'border-t border-adm-line'}`}>
+            <span className="text-[13px] text-text-subtle">{label}</span>
+            <div className="min-w-0 flex flex-wrap items-center gap-2">{field}</div>
+        </div>
+    );
+
     return (
-        <Dialog size="lg" onClose={onClose}
+        <Dialog size="wide" onClose={onClose}
             title={fromEntry ? 'Turn into a booking' : 'Add booking'}
             footer={<>
                 <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
@@ -398,86 +407,61 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {busy ? 'Adding…' : eventForm ? 'Add event' : fromEntry ? 'Turn into booking' : 'Add booking'}
                 </Button>
             </>}>
-                <form id="add-booking" onSubmit={eventForm ? submitEvent : submit} className="px-5 sm:px-6 py-5 space-y-5">
+                <form id="add-booking" onSubmit={eventForm ? submitEvent : submit} className="divide-y divide-adm-line">
                     {fromEntry && (
-                        <div className="rounded-lg bg-adm-hover border border-adm-line-2 px-3 py-2.5 text-[12.5px] text-text-subtle leading-relaxed">
+                        <div className="px-5 sm:px-6 py-4 text-[13px] text-text-subtle leading-relaxed">
                             <div className="text-sm text-text-light font-medium">“{fromEntry.title}”</div>
                             <div className="mt-0.5">{fmtDate(fromEntry.date)} · {fromEntry.time}–{fromEntry.endTime || toHHMM(toMin(fromEntry.time || '00:00') + entryMin)} ({entryMin} min)</div>
-                            <div className="mt-1.5">Your calendar entry stays as it is; it becomes this booking's entry, so nothing new is added to your calendar. It then counts in Sales, Revenue and Customers.</div>
+                            <div className="mt-1.5">Your calendar entry stays as it is and becomes this booking's entry.</div>
                         </div>
                     )}
 
-                    {/* Service, then its package (or the amount, for Pay as you like) */}
-                    <section>
-                        <label htmlFor="add-service" className={EV_LBL}>Service</label>
-                        <select id="add-service" value={EMAIL_IDS.includes(serviceId) ? 'email' : serviceId} onChange={(e) => pickService(e.target.value === 'email' ? '3card' : e.target.value)} autoFocus={!serviceId}
-                            className={`${FLD} ${serviceId ? '' : 'text-text-subtle'}`}>
-                            {!serviceId && <option value="" disabled>Choose a service</option>}
-                            {MANUAL_SERVICES.filter((s) => s.id !== '5card').map((s) => s.id === '3card'
-                                ? <option key="email" value="email" className="text-text-light">Email reading</option>
-                                : <option key={s.id} value={s.id} className="text-text-light">{SERVICE_LONG[s.id] || s.name}</option>)}
-                        </select>
-                        {serviceId && !eventForm && (<>
-                        {isEvent && (
-                            <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100}
-                                placeholder="Which event, e.g. FOMO Market, Halloween at Ciputra" aria-label="Event name" className={`${FLD} mt-3`} />
-                        )}
-                        {/* Email reading: which spread (its sub-service) */}
-                        {EMAIL_IDS.includes(serviceId) && (
-                            <div className="mt-3 grid grid-cols-2 gap-2">
-                                {EMAIL_IDS.map((id) => { const o = SERVICE_OPTIONS[id]?.[0]; return (
-                                    <button key={id} type="button" onClick={() => pickService(id)} aria-pressed={serviceId === id}
-                                        className={CHOICE(serviceId === id)}>
-                                        <div className="text-[13.5px] font-semibold text-text-light">{SERVICE_NAME[id as ServiceId]}</div>
-                                        {o && <div className="text-[12.5px] text-text-subtle tabular-nums">{fmtOptPrice(o)}</div>}
-                                    </button>
-                                ); })}
-                            </div>
-                        )}
-                        {payl ? (
-                            <div className="mt-3 flex items-center gap-2">
-                                <div className={`${SEG_WRAP} shrink-0`} role="group" aria-label="Currency">
-                                    {(['IDR', 'USD'] as const).map((c) => (
-                                        <button key={c} type="button" onClick={() => setCustomCur(c)} aria-pressed={customCur === c}
-                                            className={SEG(customCur === c)}>{c === 'IDR' ? 'Rp' : '$'}</button>
-                                    ))}
-                                </div>
-                                <input type="number" min="0" step={customCur === 'USD' ? '0.01' : '1000'} inputMode="decimal" value={customAmount}
-                                    onChange={(e) => setCustomAmount(e.target.value)} placeholder={customCur === 'USD' ? 'Amount they pay, e.g. 30' : isEvent ? 'Amount for the event, e.g. 1500000' : 'Amount they pay, e.g. 200000'}
-                                    aria-label="Amount they pay" className={FLD} />
-                            </div>
-                        ) : opts.length > 1 ? (
-                            <div className="mt-3 grid grid-cols-2 gap-2">
-                                {opts.map((o, i) => (
-                                    <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i}
-                                        className={CHOICE(detailIdx === i)}>
-                                        <div className="text-[13.5px] font-semibold text-text-light">{packageEn(o.label)}</div>
-                                        <div className="text-[12.5px] text-text-subtle tabular-nums">{fmtOptPrice(o)}</div>
-                                    </button>
-                                ))}
-                            </div>
-                        ) : opt && !EMAIL_IDS.includes(serviceId) ? (
-                            <div className="mt-2 text-[12.5px] text-text-subtle">{packageEn(opt.label)} · {fmtOptPrice(opt)}</div>
-                        ) : null}
+                    {/* Service */}
+                    <section className={SEC}>
+                        <div className={SEC_T}>Service</div>
+                        <div className="relative py-3">
+                            {serviceId && <span aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full pointer-events-none" style={{ background: colorFor(serviceId) }} />}
+                            <select id="add-service" value={EMAIL_IDS.includes(serviceId) ? 'email' : serviceId} onChange={(e) => pickService(e.target.value === 'email' ? '3card' : e.target.value)} autoFocus={!serviceId}
+                                className={`${F8} pr-8 appearance-none cursor-pointer ${serviceId ? 'pl-7' : 'text-text-subtle'}`}>
+                                {!serviceId && <option value="" disabled>Choose a service</option>}
+                                {MANUAL_SERVICES.filter((s) => s.id !== '5card').map((s) => s.id === '3card'
+                                    ? <option key="email" value="email" className="text-text-light">Email reading</option>
+                                    : <option key={s.id} value={s.id} className="text-text-light">{SERVICE_LONG[s.id] || s.name}</option>)}
+                            </select>
+                            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-text-subtle pointer-events-none" />
+                        </div>
+                        {isEvent && row('Event', <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100} autoFocus={eventForm}
+                            placeholder="e.g. Halloween at Hotel Ciputra" aria-label="Event name" className={F8} />)}
+                        {EMAIL_IDS.includes(serviceId) && row('Spread', <>
+                            {EMAIL_IDS.map((id) => { const o = SERVICE_OPTIONS[id]?.[0]; return (
+                                <button key={id} type="button" onClick={() => pickService(id)} aria-pressed={serviceId === id} className={CHIP(serviceId === id)}>
+                                    {SERVICE_NAME[id as ServiceId]}{o && <span className="ml-1.5 font-normal opacity-80 tabular-nums">{fmtOptPrice(o)}</span>}
+                                </button>
+                            ); })}
+                        </>)}
+                        {!eventForm && !payl && opts.length > 1 && row(optLabel, <>
+                            {opts.map((o, i) => (
+                                <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i} className={CHIP(detailIdx === i)}>
+                                    {packageEn(o.label)}<span className="ml-1.5 font-normal opacity-80 tabular-nums">{fmtOptPrice(o)}</span>
+                                </button>
+                            ))}
                         </>)}
                     </section>
 
-                    {eventForm && (
-                        <div className="space-y-4">
-                            <label className="block">
-                                <span className={EV_LBL}>Event</span>
-                                <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100} autoFocus
-                                    placeholder="e.g. Halloween at Hotel Ciputra" className={FLD} />
-                            </label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div className="relative">
-                                    <label className={EV_LBL} htmlFor="ev-name">Customer name</label>
+                    {!serviceId && <div className="px-5 sm:px-6 py-4 text-[13px] text-text-subtle">The rest appears once a service is picked.</div>}
+
+                    {/* Customer */}
+                    {serviceId && (
+                        <section className={SEC}>
+                            <div className={SEC_T}>Customer</div>
+                            {eventForm ? (<>
+                                {row('Name', <div className="relative flex-1 min-w-0">
                                     <input id="ev-name" value={name} autoComplete="off" maxLength={120}
                                         onChange={(e) => { setName(e.target.value); setEvOpen(true); setEvHi(-1); }}
                                         onFocus={() => setEvOpen(true)} onBlur={() => setEvOpen(false)} onKeyDown={onEvNameKey}
-                                        role="combobox" aria-expanded={evOpen && evResults.length > 0} aria-controls="ev-customer-list" className={FLD} />
+                                        role="combobox" aria-expanded={evOpen && evResults.length > 0} aria-controls="ev-customer-list" aria-label="Customer name" className={F8} />
                                     {evOpen && evResults.length > 0 && (
-                                        <ul id="ev-customer-list" role="listbox" className="absolute z-20 left-0 right-0 sm:right-auto sm:w-[min(26rem,80vw)] mt-1 max-h-64 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
+                                        <ul id="ev-customer-list" role="listbox" className="absolute z-20 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
                                             {evResults.map((c, i) => (
                                                 <li key={c.key} role="option" aria-selected={evHi === i}
                                                     onMouseDown={(e) => { e.preventDefault(); evPick(c); }} onMouseEnter={() => setEvHi(i)}
@@ -488,188 +472,127 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                             ))}
                                         </ul>
                                     )}
+                                </div>, true)}
+                                {row('WhatsApp', <input type="tel" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={60} placeholder="0812…" aria-label="WhatsApp" className={F8} />)}
+                            </>) : picked ? row('Name', (
+                                <div className="flex-1 min-w-0 flex items-center justify-between gap-3 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1">
+                                    <span className="min-w-0 truncate text-sm text-text-light">{picked.name} <span className="text-text-subtle">· {[picked.phone ? fmtPhone(picked.phone) : picked.email, bookingsWord(picked.count)].filter(Boolean).join(' · ')}</span></span>
+                                    <button type="button" onClick={change} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Change</button>
                                 </div>
-                                <label className="block">
-                                    <span className={EV_LBL}>Phone number</span>
-                                    <input type="tel" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={60} placeholder="0812…" className={FLD} />
-                                </label>
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <label className="block">
-                                <span className={EV_LBL}>Date</span>
-                                <input type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} className={FLD} />
-                            </label>
-                            <label className="block">
-                                <span className={EV_LBL}>Price</span>
-                                <input inputMode="numeric" value={rupiah(onlyDigits(customAmount))} onChange={(e) => setCustomAmount(onlyDigits(e.target.value))} placeholder="Rp 3.000.000" className={`${FLD} tabular-nums`} />
-                            </label>
-                            </div>
-                            <div>
-                                <span className={EV_LBL}>Payment</span>
-                                <div className={SEG_WRAP} role="group" aria-label="Payment">
-                                    {EV_PAY.map((p) => (
-                                        <button key={p.id} type="button" onClick={() => setEvPay(p.id)} aria-pressed={evPay === p.id}
-                                            className={SEG(evPay === p.id)}>{p.label}</button>
-                                    ))}
-                                </div>
-                                {evPay === 'dp' && (
-                                    <div className="mt-2.5 flex flex-wrap items-center gap-2.5 text-sm text-text-subtle">
-                                        <span>DP</span>
-                                        <input inputMode="numeric" value={rupiah(evDp)} onChange={(e) => setEvDp(onlyDigits(e.target.value))} autoFocus
-                                            placeholder="Rp 1.500.000" aria-label="DP amount" className={`${FLD} !w-44 tabular-nums`} />
-                                        {evTotal > 0 && <span className={evDpNum >= evTotal ? 'due-late-text' : ''}>{evDpNum >= evTotal ? '· more than the price' : `· rest ${rupiah(String(evRest))} due`}</span>}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
-
-                    {serviceId && !eventForm && (<>
-                    {/* Customer */}
-                    <section>
-                        <div className={EV_LBL}>Customer</div>
-                        {picked ? (
-                            <div className="flex items-center gap-3 rounded-lg border border-adm-line-2 bg-surface-1 px-3 py-2.5">
-                                <div className="min-w-0 flex-1">
-                                    <div className="text-sm font-medium text-text-light truncate">{picked.name}</div>
-                                    <div className="text-[12.5px] text-text-subtle truncate">{[picked.phone ? fmtPhone(picked.phone) : picked.email, bookingsWord(picked.count)].filter(Boolean).join(' · ')}</div>
-                                </div>
-                                <button type="button" onClick={change} className={`${SOFT_BTN} shrink-0`}>Change</button>
-                            </div>
-                        ) : creating ? (
-                            <div className="space-y-2">
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                    <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" aria-label="Name" autoFocus={!name} className={FLD} />
-                                    <input value={contact} onChange={(e) => setContact(e.target.value)} autoFocus={Boolean(name)}
-                                        placeholder={currency === 'USD' ? 'Email' : 'WhatsApp, 0812…'} aria-label={currency === 'USD' ? 'Email' : 'WhatsApp'} className={FLD} />
-                                </div>
-                                <div className="flex items-center justify-between text-[12.5px]">
-                                    <span className="text-text-subtle">New customer</span>
-                                    <button type="button" onClick={change} className="text-lilac hover:underline">Find an existing one</button>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="relative">
-                                {guessed && <div className="mb-1.5 text-[12.5px] text-text-subtle">From your calendar: <span className="text-text-light">“{guess}”</span>. Pick who it is, or add them.</div>}
-                                <input value={query} autoFocus autoComplete="off" placeholder="Search name or number, or add a new one" aria-label="Search or add customer"
-                                    onChange={(e) => { setQuery(e.target.value); setGuessed(false); setOpen(true); setHi(0); }}
-                                    onFocus={(e) => { setOpen(true); if (guessed) e.currentTarget.select(); }}
-                                    onBlur={() => setOpen(false)} onKeyDown={onSearchKey}
-                                    role="combobox" aria-expanded={open} aria-controls="mt-customer-list" className={FLD} />
-                                {open && (
-                                    <ul id="mt-customer-list" role="listbox" className="absolute z-20 left-0 right-0 mt-1 max-h-72 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
-                                        {!query.trim() && results.length > 0 && <li className="px-3 pt-1 pb-0.5 text-[11px] uppercase tracking-wider text-text-subtle">Recent</li>}
-                                        {results.map((c, i) => (
-                                            <li key={c.key} role="option" aria-selected={hi === i}
-                                                onMouseDown={(e) => { e.preventDefault(); choose(c); }} onMouseEnter={() => setHi(i)}
-                                                className={`px-3 py-2 cursor-pointer flex items-baseline justify-between gap-3 ${hi === i ? 'bg-adm-hover' : ''}`}>
-                                                <span className="min-w-0 truncate">
-                                                    <span className="text-sm text-text-light">{c.name}</span>
-                                                    {c.events.length > 0 && <span className="text-[12.5px] text-text-subtle"> · Event · {c.events.join(', ')}</span>}
-                                                </span>
-                                                <span className="text-[12.5px] text-text-subtle whitespace-nowrap">{[c.phone ? fmtPhone(c.phone) : c.email, bookingsWord(c.count)].filter(Boolean).join(' · ')}</span>
+                            ), true) : creating ? (<>
+                                {row('Name', <div className="flex-1 min-w-0 flex items-center gap-3">
+                                    <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" aria-label="Name" autoFocus={!name} className={F8} />
+                                    <button type="button" onClick={change} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Find existing</button>
+                                </div>, true)}
+                                {row(currency === 'USD' ? 'Email' : 'WhatsApp', <input value={contact} onChange={(e) => setContact(e.target.value)} autoFocus={Boolean(name)}
+                                    placeholder={currency === 'USD' ? 'name@email.com' : '0812…'} aria-label={currency === 'USD' ? 'Email' : 'WhatsApp'} className={F8} />)}
+                            </>) : row('Name', (
+                                <div className="relative flex-1 min-w-0">
+                                    {guessed && <div className="mb-1.5 text-[12.5px] text-text-subtle">From your calendar: <span className="text-text-light">“{guess}”</span>. Pick who it is, or add them.</div>}
+                                    <input value={query} autoFocus autoComplete="off" placeholder="Search name or number, or add a new one" aria-label="Search or add customer"
+                                        onChange={(e) => { setQuery(e.target.value); setGuessed(false); setOpen(true); setHi(0); }}
+                                        onFocus={(e) => { setOpen(true); if (guessed) e.currentTarget.select(); }}
+                                        onBlur={() => setOpen(false)} onKeyDown={onSearchKey}
+                                        role="combobox" aria-expanded={open} aria-controls="mt-customer-list" className={F8} />
+                                    {open && (
+                                        <ul id="mt-customer-list" role="listbox" className="absolute z-20 left-0 right-0 mt-1 max-h-72 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
+                                            {!query.trim() && results.length > 0 && <li className="px-3 pt-1 pb-0.5 text-[12px] text-text-subtle">Recent</li>}
+                                            {results.map((c, i) => (
+                                                <li key={c.key} role="option" aria-selected={hi === i}
+                                                    onMouseDown={(e) => { e.preventDefault(); choose(c); }} onMouseEnter={() => setHi(i)}
+                                                    className={`px-3 py-2 cursor-pointer flex items-baseline justify-between gap-3 ${hi === i ? 'bg-adm-hover' : ''}`}>
+                                                    <span className="min-w-0 truncate">
+                                                        <span className="text-sm text-text-light">{c.name}</span>
+                                                        {c.events.length > 0 && <span className="text-[12.5px] text-text-subtle"> · Event · {c.events.join(', ')}</span>}
+                                                    </span>
+                                                    <span className="text-[12.5px] text-text-subtle whitespace-nowrap">{[c.phone ? fmtPhone(c.phone) : c.email, bookingsWord(c.count)].filter(Boolean).join(' · ')}</span>
+                                                </li>
+                                            ))}
+                                            <li role="option" aria-selected={hi === results.length}
+                                                onMouseDown={(e) => { e.preventDefault(); choose(null); }} onMouseEnter={() => setHi(results.length)}
+                                                className={`px-3 py-2 cursor-pointer text-sm text-lilac flex items-center gap-1.5 ${results.length ? 'border-t border-adm-line' : ''} ${hi === results.length ? 'bg-adm-hover' : ''}`}>
+                                                <Plus size={14} className="shrink-0" /><span className="truncate">New customer{query.trim() ? <> “<span className="font-medium">{query.trim()}</span>”</> : ''}</span>
                                             </li>
-                                        ))}
-                                        <li role="option" aria-selected={hi === results.length}
-                                            onMouseDown={(e) => { e.preventDefault(); choose(null); }} onMouseEnter={() => setHi(results.length)}
-                                            className={`px-3 py-2 cursor-pointer text-sm text-lilac flex items-center gap-1.5 ${results.length ? 'border-t border-adm-line' : ''} ${hi === results.length ? 'bg-adm-hover' : ''}`}>
-                                            <Plus size={14} className="shrink-0" /><span className="truncate">New customer{query.trim() ? <> “<span className="font-medium">{query.trim()}</span>”</> : ''}</span>
-                                        </li>
-                                    </ul>
-                                )}
-                            </div>
-                        )}
-                    </section>
-
-                    {/* When: sessions only (a calendar entry already has its time, shown above) */}
-                    {showWhen && (
-                        <section>
-                            <div className="flex items-center justify-between mb-2">
-                                <div className={EV_LBL.replace(' mb-1.5', '')}>When</div>
-                                <label className="flex items-center gap-1.5 text-[12.5px] text-text-subtle cursor-pointer select-none">
-                                    <input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} className="accent-lilac w-3.5 h-3.5" />
-                                    Put on the calendar
-                                </label>
-                            </div>
-                            {schedule ? (
-                                <div className="grid grid-cols-[1fr_auto_auto] gap-2">
-                                    <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className={FLD} />
-                                    <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={`${FLD} w-28`} />
-                                    <div className="relative">
-                                        <input type="number" min="15" step="15" value={durationMin} onChange={(e) => setDurationMin(e.target.value)} aria-label="Minutes" className={`${FLD} w-24 pr-10`} />
-                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[12.5px] text-text-subtle pointer-events-none">min</span>
-                                    </div>
+                                        </ul>
+                                    )}
                                 </div>
-                            ) : (
-                                <div className="text-[12.5px] text-text-subtle">{payl ? 'No session time.' : 'Not on the calendar (e.g. a session already held).'}</div>
-                            )}
+                            ), true)}
                         </section>
                     )}
 
-                    {/* Payment */}
-                    <section>
-                        <div className={EV_LBL}>Payment</div>
-                        <div className="flex flex-wrap items-center gap-3">
-                            <div className={SEG_WRAP} role="group" aria-label="Payment">
-                                {(['paid', 'unpaid'] as const).map((p) => (
-                                    <button key={p} type="button" onClick={() => setPayment(p)} aria-pressed={payment === p}
-                                        className={SEG(payment === p)}>
-                                        {p === 'paid' ? 'Paid' : 'Not paid yet'}
-                                    </button>
-                                ))}
-                            </div>
-                            <div className="ml-auto flex items-center gap-2">
-                                {showTip ? (
-                                    <span className="mr-2 flex items-center gap-1.5 text-[13px] text-text-subtle">
-                                        Tip
-                                        <input type="number" min="0" step="any" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" autoFocus
-                                            className="w-24 h-8 rounded-lg border border-adm-line-2 bg-bg-dark px-2 text-sm text-text-light focus:border-lilac focus:outline-none" aria-label="Tip" />
+                    {/* When: an event's day; a session's day, time and length (a calendar entry already has its own) */}
+                    {serviceId && (eventForm || showWhen) && (
+                        <section className={SEC}>
+                            <div className={SEC_T}>When</div>
+                            {eventForm ? row('Date', <input type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} aria-label="Date" className={`${F8} !w-52`} />, true) : (<>
+                                {schedule && row('Date', <>
+                                    <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className={`${F8} !w-48`} />
+                                    <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={`${F8} !w-32`} />
+                                    <span className="relative">
+                                        <input type="number" min="15" step="15" value={durationMin} onChange={(e) => setDurationMin(e.target.value)} aria-label="Minutes" className={`${F8} !w-24 pr-10`} />
+                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-text-subtle pointer-events-none">min</span>
                                     </span>
-                                ) : (
-                                    <button type="button" onClick={() => setShowTip(true)} className="mr-2 text-[13px] font-semibold text-lilac hover:underline">+ Tip</button>
+                                </>, true)}
+                                {row('Calendar', <>
+                                    <button type="button" onClick={() => setSchedule(true)} aria-pressed={schedule} className={CHIP(schedule)}>Put on the calendar</button>
+                                    <button type="button" onClick={() => setSchedule(false)} aria-pressed={!schedule} className={CHIP(!schedule)}>{payl ? 'No session time' : 'Not on the calendar'}</button>
+                                </>, !schedule)}
+                            </>)}
+                        </section>
+                    )}
+
+                    {/* Payment and status */}
+                    {serviceId && (
+                        <section className={SEC}>
+                            <div className={SEC_T}>Payment and status</div>
+                            {eventForm ? (<>
+                                {row('Price', <input inputMode="numeric" value={rupiah(onlyDigits(customAmount))} onChange={(e) => setCustomAmount(onlyDigits(e.target.value))} placeholder="Rp 3.000.000" aria-label="Price" className={`${F8} !w-52 tabular-nums`} />, true)}
+                                {row('Payment', <>{EV_PAY.map((p) => (
+                                    <button key={p.id} type="button" onClick={() => setEvPay(p.id)} aria-pressed={evPay === p.id} className={CHIP(evPay === p.id)}>{p.label}</button>
+                                ))}</>)}
+                                {evPay === 'dp' && row('DP', <>
+                                    <input inputMode="numeric" value={rupiah(evDp)} onChange={(e) => setEvDp(onlyDigits(e.target.value))} autoFocus
+                                        placeholder="Rp 1.500.000" aria-label="DP amount" className={`${F8} !w-52 tabular-nums`} />
+                                    {evTotal > 0 && <span className={`text-[13px] ${evDpNum >= evTotal ? 'due-late-text' : 'text-text-subtle'}`}>{evDpNum >= evTotal ? 'More than the price' : `${rupiah(String(evRest))} left to pay`}</span>}
+                                </>)}
+                            </>) : (<>
+                                {row('Price', payl ? <>
+                                    <span className="inline-flex rounded-lg border border-adm-line-2 bg-surface-1 p-0.5 shrink-0" role="group" aria-label="Currency">
+                                        {(['IDR', 'USD'] as const).map((c) => (
+                                            <button key={c} type="button" onClick={() => setCustomCur(c)} aria-pressed={customCur === c}
+                                                className={`h-[26px] px-2.5 rounded-md text-[13px] font-semibold transition-colors ${customCur === c ? 'bg-lilac/10 text-lilac' : 'text-text-subtle hover:text-text-light'}`}>{c === 'IDR' ? 'Rp' : '$'}</button>
+                                        ))}
+                                    </span>
+                                    <input type="number" min="0" step={customCur === 'USD' ? '0.01' : '1000'} inputMode="decimal" value={customAmount}
+                                        onChange={(e) => setCustomAmount(e.target.value)} placeholder={customCur === 'USD' ? 'e.g. 30' : 'e.g. 200000'}
+                                        aria-label="Amount they pay" className={`${F8} !w-44 tabular-nums`} />
+                                    {tipNum > 0 && <span className="text-[13px] text-text-subtle tabular-nums">total {fmtAmt(total, currency)}</span>}
+                                </> : <span className="text-sm font-semibold text-text-light tabular-nums">{fmtAmt(total, currency)}{tipNum > 0 && <span className="font-normal text-text-subtle"> · incl. tip {fmtAmt(tipNum, currency)}</span>}</span>, true)}
+                                {showTip && row('Tip', <input type="number" min="0" step="any" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" autoFocus aria-label="Tip" className={`${F8} !w-32 tabular-nums`} />)}
+                                {row('Payment', <>{(['paid', 'unpaid'] as const).map((p) => (
+                                    <button key={p} type="button" onClick={() => setPayment(p)} aria-pressed={payment === p} className={CHIP(payment === p)}>{p === 'paid' ? 'Paid' : 'Not paid yet'}</button>
+                                ))}</>)}
+                                {row('Booking', <>{(['confirmed', 'pending', 'done'] as const).map((st) => (
+                                    <button key={st} type="button" onClick={() => setStatusSet(st)} aria-pressed={status === st} className={CHIP(status === st)}>{STATUS_LABEL[st]}</button>
+                                ))}</>)}
+                                {showDate && row('Booked on', <>
+                                    <input type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} aria-label="Booking date" className={`${F8} !w-48`} />
+                                    <span className="text-[13px] text-text-subtle">revenue counts on this day</span>
+                                </>)}
+                                {showNote && row('Note', <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} autoFocus placeholder="Anything to remember about this booking" aria-label="Note"
+                                    className="w-full rounded-lg border border-adm-line-2 bg-surface-1 px-3 py-1.5 text-sm text-text-light focus:border-lilac focus:outline-none" />)}
+                                {(!showTip || !showNote || !showDate) && (
+                                    <div className="flex flex-wrap gap-4 pt-2.5 pb-1">
+                                        {!showTip && <button type="button" onClick={() => setShowTip(true)} className="text-[13px] font-semibold text-lilac hover:underline">+ Tip</button>}
+                                        {!showNote && <button type="button" onClick={() => setShowNote(true)} className="text-[13px] font-semibold text-lilac hover:underline">+ Note</button>}
+                                        {!showDate && <button type="button" onClick={() => setShowDate(true)} className="text-[13px] font-semibold text-lilac hover:underline">+ Booked on another day</button>}
+                                    </div>
                                 )}
-                                <span className="text-[13px] text-text-subtle">Total</span><span className="text-[16px] font-semibold text-text-light tabular-nums whitespace-nowrap">{fmtAmt(total, currency)}</span>
-                            </div>
-                        </div>
-                    </section>
+                            </>)}
+                        </section>
+                    )}
 
-                    {/* The rest is the same nearly every time: folded away, its values shown */}
-                    <section>
-                        <button type="button" onClick={() => setMore(!more)} className="w-full flex items-center justify-between gap-3 text-left">
-                            <span className={EV_LBL.replace(' mb-1.5', '')}>More options</span>
-                            <span className="text-[12.5px] text-text-subtle truncate flex items-center gap-1">
-                                {!more && <>Booked {orderDate === today ? 'today' : dayShort(orderDate)} · {STATUS_LABEL[status]}{question.trim() ? ' · note' : ''}</>}
-                                <ChevronRight size={14} className={`transition-transform ${more ? 'rotate-90' : ''}`} />
-                            </span>
-                        </button>
-                        {more && (
-                            <div className="mt-3 space-y-3">
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div>
-                                        <label className={EV_LBL}>Booking date</label>
-                                        <input type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} className={FLD} />
-                                    </div>
-                                    <div>
-                                        <label className={EV_LBL}>Status</label>
-                                        <select value={status} onChange={(e) => setStatusSet(e.target.value as 'confirmed' | 'done' | 'pending')} className={FLD}>
-                                            <option value="confirmed">Confirmed</option>
-                                            <option value="done">Done</option>
-                                            <option value="pending">Pending</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <p className="-mt-1 text-[12.5px] text-text-subtle">The day they booked: revenue is counted on it.</p>
-                                <div>
-                                    <label className={EV_LBL}>Note</label>
-                                    <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} placeholder="Anything to remember about this booking" className={FLD} />
-                                </div>
-                            </div>
-                        )}
-                    </section>
-
-                    </>)}
-
-                    {err && <div className="text-sm text-coral-deep bg-coral/10 border border-coral/30 rounded-lg px-3 py-2">{err}</div>}
+                    {err && <div className="px-5 sm:px-6 py-3"><div className="text-sm text-coral-deep bg-coral/10 border border-coral/30 rounded-lg px-3 py-2">{err}</div></div>}
 
                 </form>
         </Dialog>
