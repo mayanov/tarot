@@ -18,7 +18,7 @@ import { Check, ChevronDown } from 'lucide-react';
 export const FilterBar: React.FC<{ tabs?: React.ReactNode; children?: React.ReactNode; className?: string }> = ({ tabs, children, className = '' }) => (
     <div className={`flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-adm-line ${className}`}>
         {tabs ?? <span />}
-        {children && <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pb-1.5">{children}</div>}
+        {children && <div className="flex flex-wrap items-center gap-2 pb-2">{children}</div>}
     </div>
 );
 
@@ -89,7 +89,7 @@ export const FilterMenu: React.FC<{
     return (
         <div ref={ref} className="relative">
             <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-                className={`inline-flex items-center gap-1 py-2 text-[14px] whitespace-nowrap transition-colors ${active ? 'font-semibold text-text-light' : 'font-medium text-text-subtle hover:text-text-light'}`}>
+                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors ${active ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>
                 {icon}{label}<ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
             </button>
             {open && (
