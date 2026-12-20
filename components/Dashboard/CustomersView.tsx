@@ -421,27 +421,43 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                 const lines = (label: string) => label.split(' + ').map((x, i) => <span key={i} className="block truncate">{x}</span>);
                 return (
                     <Dialog size="xl" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`} title={nameOf(selected)} accent={PLUM}
-                        head={<div>
-                            {/* like a booking's header: its id and pills, Edit and close on the right */}
-                            <div className="flex items-center justify-between gap-3 min-h-9">
-                                <span className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                    <button type="button" onClick={() => copy(selected.clientId)} title="Copy customer id" className="font-mono text-[12px] text-text-subtle hover:text-lilac mr-1">{selected.clientId}</button>
-                                    {[...selected.markets].sort().reverse().map((m) => <span key={m} className={hPill} style={glass}>{m === 'ID' ? 'Indonesia' : 'Global'}</span>)}
-                                    <span className={hPill} style={glass}>Customer</span>
+                        head={<div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                            {/* one compact row, as a SaaS customer page: their initial, the name with
+                                its id and where they're from under it; how to reach them, Edit and
+                                close on the right */}
+                            <span aria-hidden className="grid place-items-center w-12 h-12 shrink-0 rounded-full text-white text-[18px] font-bold" style={{ background: PLUM }}>
+                                {(nameOf(selected).trim().charAt(0) || '?').toUpperCase()}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                                <span className="block text-[22px] font-bold leading-tight tracking-[-0.01em] text-text-light truncate">{nameOf(selected)}</span>
+                                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-text-subtle">
+                                    <button type="button" onClick={() => copy(selected.clientId)} title="Copy customer id" className="inline-flex items-center gap-1 tabular-nums hover:text-lilac">{selected.clientId}<Copy size={11} /></button>
+                                    {[...selected.markets].sort().reverse().map((m) => <span key={m}>· {m === 'ID' ? 'Indonesia' : 'Global'}</span>)}
+                                    {selected.since && <span>· Customer since {fmtDate(selected.since, true)}</span>}
                                 </span>
-                                <span className="flex items-center gap-1 -mr-2 shrink-0">
-                                    {!editOpen && <button type="button" onClick={() => setEditOpen(true)} className="px-2 py-1 text-[13px] font-semibold text-lilac hover:underline">Edit</button>}
-                                    <DialogIconButton label="Close" onClick={() => setSelected(null)}><X size={18} /></DialogIconButton>
-                                </span>
-                            </div>
-                            <div className="mt-2 flex flex-wrap items-center gap-2.5 font-serif text-[26px] sm:text-[28px] font-bold leading-tight">
-                                <span className="rounded-xl px-3.5 py-0.5 text-white" style={{ background: PLUM }}>{nameOf(selected)}</span>
-                            </div>
-                            {(selected.phone || selected.email) && <div className="mt-2.5 flex flex-wrap gap-2">
+                            </span>
+                            <span className="flex flex-wrap items-center gap-2">
                                 {selected.phone && <ContactChip kind="WhatsApp" text={fmtPhone(selected.phone)} onCopy={() => copy(normPhone(selected.phone))} wa={normPhone(selected.phone)} />}
                                 {selected.email && <ContactChip kind="Email" text={selected.email} onCopy={() => copy(selected.email)} />}
-                            </div>}
+                                {!editOpen && <button type="button" onClick={() => setEditOpen(true)} className="h-9 px-3.5 rounded-full border border-adm-line-2 text-[13px] font-semibold text-text-light hover:bg-adm-hover">Edit</button>}
+                                <DialogIconButton label="Close" onClick={() => setSelected(null)}><X size={18} /></DialogIconButton>
+                            </span>
                         </div>}>
+                        {/* the numbers first, in a row of tiles across the whole width */}
+                        <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3 px-5 sm:px-6 py-4 border-b border-adm-line">
+                            {[
+                                { k: 'Bookings', v: <>{liveCount(selected)}</>, sub: selected.bookings.length > liveCount(selected) ? `+${selected.bookings.length - liveCount(selected)} cancelled` : '' },
+                                { k: 'Paid', v: lines(spentLabel(selected)), sub: '' },
+                                { k: 'Unpaid', v: owedLabel(selected) ? <span className="text-coral-deep">{lines(owedLabel(selected))}</span> : <span className="text-text-subtle">—</span>, sub: '' },
+                                { k: 'Last booking', v: <>{selected.lastSeen ? fmtDate(selected.lastSeen, true) : '—'}</>, sub: '' },
+                            ].map((t) => (
+                                <div key={t.k} className="rounded-xl border border-adm-line-2 bg-surface-1 px-4 py-3">
+                                    <div className="text-[12.5px] text-text-subtle">{t.k}</div>
+                                    <div className="mt-1 text-[18px] font-bold tabular-nums text-text-light leading-snug">{t.v}</div>
+                                    {t.sub && <div className="text-[12px] text-text-subtle">{t.sub}</div>}
+                                </div>
+                            ))}
+                        </div>
                         {/* two columns on a wide screen: who they are on the left, everything they've
                             booked on the right (scrolling on its own, as tall as the popup); on a phone
                             one after the other, the whole sheet scrolling */}
@@ -455,8 +471,6 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                             <div className="grid grid-cols-[104px_1fr] gap-x-3 gap-y-2 items-baseline text-[14px]">
                                 <span className="text-[13px] text-text-subtle">Date of birth</span>
                                 <span className="text-text-light tabular-nums">{birth ? <>{birth.text}{birth.age > 0 && <span className="ml-2 text-text-subtle">{birth.age} years</span>}</> : <span className="text-text-subtle">—</span>}</span>
-                                {selected.since && <><span className="text-[13px] text-text-subtle">Customer since</span><span className="text-text-light tabular-nums">{fmtDate(selected.since, true)}</span></>}
-                                {selected.lastSeen && <><span className="text-[13px] text-text-subtle">Last booking</span><span className="text-text-light tabular-nums">{fmtDate(selected.lastSeen, true)}</span></>}
                             </div>
                             {/* different names on the same number or email: kept apart, shown here */}
                             {shared.length > 0 && (
@@ -487,13 +501,6 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                             </Section>
                         )}
 
-                        <Section className="shrink-0 !py-5" title={boxTitle('Summary')}>
-                            <div className="pt-1 grid grid-cols-[0.7fr_1fr_1fr] divide-x divide-adm-line">
-                                <Stat label="Bookings" sub={selected.bookings.length > liveCount(selected) ? <span className="text-text-subtle">+{selected.bookings.length - liveCount(selected)} cancelled</span> : undefined}>{liveCount(selected)}</Stat>
-                                <Stat label="Paid">{lines(spentLabel(selected))}</Stat>
-                                <Stat label="Unpaid">{owedLabel(selected) ? <span className="text-coral-deep">{lines(owedLabel(selected))}</span> : <span className="text-text-subtle font-normal">—</span>}</Stat>
-                            </div>
-                        </Section>
 
                         {/* what they come for: each service, how often (cancelled ones left out), most first */}
                         {tastes.length > 0 && (
