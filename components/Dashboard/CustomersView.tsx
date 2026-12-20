@@ -6,14 +6,12 @@ import { SortHead, useSort, compare } from './ui/SortHead';
 
 const WHERE = { all: 'Anywhere', ID: 'Indonesia', Global: 'Abroad' } as const;
 const SORT = { name: 'A–Z', spent: 'Top spenders', bookings: 'Most bookings', recent: 'Most recent' } as const;
-import Dialog, { Section, KV, DialogIconButton } from './ui/Dialog';
-import { ShareBar } from './ui/ShareChart';
+import Dialog, { DialogIconButton } from './ui/Dialog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronRight, MessageSquareText, Copy, X } from 'lucide-react';
+import { CalendarDays, ChevronRight, Copy, X } from 'lucide-react';
 import { getAllBookings, updateBookingDetails, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
 import { amountForBooking, paymentParts, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle, serviceGroup, subServiceOf } from './lib/format';
-import { PayBadge, StatusBadge } from './lib/status';
 import { colorFor } from './lib/serviceColor';
 import { extractPhone, normPhone, extractEmail, contactTokens, groupBookings, moneyLabel, eventNames, type Money } from './lib/customers';
 import { firstNameKey } from './lib/calendarEntry';
@@ -152,6 +150,9 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
     const [openBooking, setOpenBooking] = useState<string | null>(null);
     // the customer's name / WhatsApp / email being changed (on every booking of theirs)
     const [editOpen, setEditOpen] = useState(false);
+    // booking history page in the customer popup (7 a page), back to the first for each customer
+    const [histPage, setHistPage] = useState(0);
+    useEffect(() => { setHistPage(0); }, [selectedKey]);
     useEffect(() => { setEditOpen(false); }, [selectedKey]);
     // a booking's details asked for its customer ("Rina · 2 bookings →"): the booking id
     const pendingRef = useRef<string | null>(takePendingCustomer());
@@ -365,25 +366,14 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
             {selected && (() => {
                 const next = nextOf(selected);
                 const shared = sharing(selected);
-                // the header, drawn like a booking's: tinted, its pills, the name as a filled label
-                const glass = { background: 'color-mix(in srgb, var(--adm-surface-1) 65%, transparent)' };
-                const hPill = 'inline-block rounded-full border border-adm-line-2 px-2.5 py-px text-[12px] text-text-subtle';
                 const copy = (text: string) => { navigator.clipboard?.writeText(text).catch(() => {}); };
-                const boxTitle = (t: string) => <span className="normal-case tracking-normal text-[12px]">{t}</span>;
+                const BTN = 'inline-flex items-center h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] font-semibold text-text-light hover:bg-adm-hover';
+                const CARD = 'rounded-xl border border-adm-line bg-surface-1';
                 const initials = selected.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
-                // one figure of the summary, in a row split by hairlines
-                const Stat: React.FC<{ label: string; children: React.ReactNode; sub?: React.ReactNode }> = ({ label, children, sub }) => (
-                    <div className="min-w-0 px-4 first:pl-0 last:pr-0">
-                        <div className="text-[12.5px] text-text-subtle">{label}</div>
-                        <div className="mt-0.5 text-[18px] font-bold tracking-[-0.01em] text-text-light tabular-nums leading-snug truncate">{children}</div>
-                        {sub && <div className="text-[12.5px] leading-snug tabular-nums mt-0.5">{sub}</div>}
-                    </div>
-                );
                 // Booking history: grouped by the month it was booked, each row with its booking
                 // date (as plain text), the service, the session's own date (or when a
                 // reading was sent), the amount and one word for how it stands.
                 const jktDay = (iso?: string | null) => (iso && Number.isFinite(Date.parse(iso)) ? new Date(Date.parse(iso)).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) : '');
-                const dayParts = (day: string) => { const d = new Date(day + 'T00:00:00'); return { n: d.getDate(), mon: d.toLocaleDateString('en-US', { month: 'short' }), wk: d.toLocaleDateString('en-GB', { weekday: 'short' }) }; };
                 const history = [...selected.bookings].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
                 const months: { key: string; label: string; items: Booking[] }[] = [];
                 history.forEach((b) => {
@@ -396,20 +386,6 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                     }
                     m.items.push(b);
                 });
-                // one word: cancelled, not paid, or where it's at (paid is the norm, so it goes unsaid)
-                const standing = (b: Booking) => b.status === 'cancelled'
-                    ? { word: b.paymentStatus === 'paid' ? 'Cancelled · paid' : 'Cancelled', cls: 'due-late rounded-full px-2 py-0.5 -my-0.5 text-[12.5px] font-semibold' }
-                    : b.paymentStatus !== 'paid' ? { word: 'Not paid', cls: 'due-soon-text font-semibold' }
-                        : b.status === 'done' ? { word: 'Done', cls: 'text-text-subtle' }
-                            : b.status === 'confirmed' ? { word: 'Confirmed', cls: 'text-sage font-medium' }
-                                : { word: 'Pending', cls: 'text-coral-deep font-medium' };
-                // the second date: the session's day and time, or the day a reading was sent
-                const secondDate = (b: Booking) => {
-                    if (b.date && b.time) { const p = dayParts(b.date); return { label: 'Session', text: `${p.wk} ${p.n} ${p.mon} · ${sessionWhen(b).split(' · ')[1] || b.time}` }; }
-                    const sent = b.status === 'done' ? jktDay(b.doneAt) : '';
-                    if (sent) { const p = dayParts(sent); return { label: b.serviceId === 'chat' ? 'Answered' : 'Sent', text: `${p.wk} ${p.n} ${p.mon}` }; }
-                    return null;
-                };
                 // date of birth, as given on their newest booking that has one (with their age today)
                 const dob = [...selected.bookings].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
                     .map((b) => (b.dob || '').slice(0, 10)).find((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
@@ -421,143 +397,187 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                     .sort((a, b) => b[1] - a[1]);
                 const lines = (label: string) => label.split(' + ').map((x, i) => <span key={i} className="block truncate">{x}</span>);
                 return (
-                    <Dialog size="xl" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`} title={nameOf(selected)} accent={PLUM}
+                    <Dialog size="xl" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`} title={nameOf(selected)}
                         head={<div>
-                            {/* the same header as a booking's: its id and pills, Edit and close on the
-                                right, then the name as the label. Everything else is in the body. */}
-                            <div className="flex items-center justify-between gap-3 min-h-9">
-                                <span className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                    <button type="button" onClick={() => copy(selected.clientId)} title="Copy customer id" className="font-mono text-[12px] text-text-subtle hover:text-lilac mr-1">{selected.clientId}</button>
-                                    {[...selected.markets].sort().reverse().map((m) => <span key={m} className={hPill} style={glass}>{m === 'ID' ? 'Indonesia' : 'Global'}</span>)}
-                                    <span className={hPill} style={glass}>Customer</span>
-                                </span>
-                                <span className="flex items-center gap-1 -mr-2 shrink-0">
-                                    {!editOpen && <button type="button" onClick={() => setEditOpen(true)} className="px-2 py-1 text-[13px] font-semibold text-lilac hover:underline">Edit</button>}
+                            {/* who they are: their initials, the name with where they're from, the id and
+                                since when under it; how to reach them, Edit and close on the right */}
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                                <span aria-hidden className="grid place-items-center w-14 h-14 shrink-0 rounded-full text-white font-serif text-[22px] font-bold"
+                                    style={{ background: 'linear-gradient(135deg,#8E63C7,#5B3590)' }}>{initials}</span>
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                                        <span className="font-serif text-[24px] sm:text-[28px] font-bold leading-tight text-text-light truncate">{nameOf(selected)}</span>
+                                        {[...selected.markets].sort().reverse().map((m) => (
+                                            <span key={m} className="rounded-full bg-adm-hover px-2.5 py-0.5 text-[12px] font-semibold text-text-subtle">{m === 'ID' ? 'Indonesia' : 'Global'}</span>
+                                        ))}
+                                    </div>
+                                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-text-subtle tabular-nums">
+                                        <button type="button" onClick={() => copy(selected.clientId)} title="Copy customer id" className="inline-flex items-center gap-1 hover:text-lilac">{selected.clientId}<Copy size={11} /></button>
+                                        {selected.since && <span>· customer since {fmtDate(selected.since, true)}</span>}
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    {selected.phone && (
+                                        <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer" title="Open WhatsApp"
+                                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#25D366] hover:bg-[#1fbe5b] text-white text-[13px] font-semibold"><FaWhatsapp size={15} />WhatsApp</a>
+                                    )}
+                                    {selected.email && (
+                                        <a href={`mailto:${selected.email}`} className={BTN}>Email</a>
+                                    )}
+                                    {!editOpen && <button type="button" onClick={() => setEditOpen(true)} className={BTN}>Edit</button>}
                                     <DialogIconButton label="Close" onClick={() => setSelected(null)}><X size={18} /></DialogIconButton>
-                                </span>
+                                </div>
                             </div>
-                            <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-                                <span className="font-serif text-[26px] sm:text-[28px] font-bold leading-tight rounded-xl px-3.5 py-0.5 text-white" style={{ background: PLUM }}>{nameOf(selected)}</span>
-                                {/* their numbers in the band, beside the name (as a profile's header shows them) */}
-                                <span className="flex divide-x divide-black/10 dark:divide-white/10 rounded-[14px] py-2" style={glass}>
-                                    {[
-                                        { k: 'Bookings', v: <>{liveCount(selected)}</> },
-                                        { k: 'Paid', v: lines(spentLabel(selected)) },
-                                        { k: 'Unpaid', v: owedLabel(selected) ? <span className="due-soon-text">{lines(owedLabel(selected))}</span> : <span className="text-text-subtle">—</span> },
-                                        { k: 'Last booking', v: <>{selected.lastSeen ? fmtDate(selected.lastSeen, true) : '—'}</> },
-                                    ].map((t) => (
-                                        <span key={t.k} className="px-4 min-w-0">
-                                            <span className="block text-[12px] font-semibold text-text-subtle whitespace-nowrap">{t.k}</span>
-                                            <span className="block mt-0.5 text-[15px] font-semibold tabular-nums text-text-light whitespace-nowrap leading-snug">{t.v}</span>
-                                        </span>
-                                    ))}
-                                </span>
+                            {/* their four numbers in a strip, split by hairlines */}
+                            <div className="mt-5 -mb-5 grid grid-cols-2 sm:grid-cols-4 border-t border-adm-line">
+                                {[
+                                    { k: 'Bookings', v: <>{liveCount(selected)}</> },
+                                    { k: 'Paid', v: lines(spentLabel(selected)) },
+                                    { k: 'Not paid', v: owedLabel(selected) ? <span className="due-soon-text">{lines(owedLabel(selected))}</span> : <span className="text-text-subtle">—</span> },
+                                    { k: 'Last booking', v: <>{selected.lastSeen ? fmtDate(selected.lastSeen, true) : '—'}</> },
+                                ].map((t, i) => (
+                                    <div key={t.k} className={`min-w-0 py-3.5 ${i % 2 ? 'pl-5 border-l border-adm-line' : i ? 'sm:pl-5 sm:border-l border-adm-line' : ''}`}>
+                                        <div className="text-[12.5px] text-text-subtle">{t.k}</div>
+                                        <div className="mt-1 text-[18px] font-bold tabular-nums text-text-light leading-snug">{t.v}</div>
+                                    </div>
+                                ))}
                             </div>
                         </div>}>
-                        {/* one column, the whole sheet scrolling: who they are (the facts on the left,
-                            their next session and what they book on the right), then everything
-                            they've booked under it, across the full width */}
                         <div className="flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
-                        <div className="grid md:grid-cols-2 md:divide-x divide-adm-line border-b border-adm-line">
-                        {/* who they are and how to reach them */}
-                        {editOpen ? <EditCustomer key={`edit-${selected.key}`} c={selected} dob={dob || ''} onCancel={() => setEditOpen(false)}
-                            onSaved={(firstId) => { setEditOpen(false); pendingRef.current = firstId; load(); }} /> :
-                        <div className="shrink-0 px-5 sm:px-6 py-4">
-                            {/* the facts, as on a booking: a label on the left, the value on the right */}
-                            <div className="grid grid-cols-[104px_1fr] gap-x-3 gap-y-2 items-baseline text-[14px]">
-                                <span className="text-[13px] text-text-subtle">WhatsApp</span>
-                                <span className="flex items-baseline justify-between gap-3 text-text-light tabular-nums min-w-0">{selected.phone ? <>
-                                    <span className="truncate">{fmtPhone(selected.phone)}</span>
-                                    <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer" title="Open WhatsApp"
-                                        className="shrink-0 self-center inline-flex items-center gap-1 rounded-full bg-[#25D366] text-[#0b2e17] px-2.5 py-0.5 text-[12.5px] font-semibold hover:bg-[#1fbe5b]"><FaWhatsapp size={13} />Chat</a>
-                                </> : <span className="text-text-subtle">—</span>}</span>
-                                <span className="text-[13px] text-text-subtle">Email</span>
-                                <span className="flex items-baseline justify-between gap-3 text-text-light min-w-0">{selected.email ? <>
-                                    <span className="break-all">{selected.email}</span>
-                                    <button type="button" onClick={() => copy(selected.email)} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Copy</button>
-                                </> : <span className="text-text-subtle">—</span>}</span>
-                                {selected.since && <><span className="text-[13px] text-text-subtle">Customer since</span><span className="text-text-light tabular-nums">{fmtDate(selected.since, true)}</span></>}
-                                <span className="text-[13px] text-text-subtle">Date of birth</span>
-                                <span className="text-text-light tabular-nums">{birth ? <>{birth.text}{birth.age > 0 && <span className="ml-2 text-text-subtle">{birth.age} years</span>}</> : <span className="text-text-subtle">—</span>}</span>
-                            </div>
-                            {/* different names on the same number or email: kept apart, shown here */}
-                            {shared.length > 0 && (
-                                <p className="mt-3 text-[12.5px] text-text-subtle">
-                                    Same {shared.some((o) => o.contacts.some((t) => t.startsWith('p:') && selected.contacts.includes(t))) ? 'number' : 'email'} as{' '}
-                                    {shared.map((o, i) => (
-                                        <React.Fragment key={o.key}>{i > 0 && ', '}
-                                            <button type="button" onClick={() => setSelected(o)} className="text-lilac hover:underline">{o.name}</button>
-                                        </React.Fragment>
-                                    ))}
-                                </p>
-                            )}
-                        </div>}
-
-                        <div className="divide-y divide-adm-line border-t border-adm-line md:border-t-0">
-                        {/* their next session, the thing to know first */}
-                        {next && (
-                            <Section className="shrink-0 !py-4">
+                        {/* overview, on a soft tint: their details and what they book, side by side */}
+                        <div className="border-t border-adm-line px-5 sm:px-6 py-5 space-y-4" style={{ background: `color-mix(in srgb, ${PLUM} 4%, var(--adm-surface-1))` }}>
+                            {next && (
                                 <button type="button" onClick={() => setOpenBooking(next.id)}
-                                    className="group w-full flex items-center gap-3 rounded-xl border border-adm-line-2 p-3.5 text-left hover:bg-adm-hover transition-colors">
+                                    className="group w-full flex items-center gap-3 rounded-xl border border-adm-line bg-surface-1 px-4 py-3 text-left hover:bg-adm-hover transition-colors">
                                     <span className="grid place-items-center w-9 h-9 shrink-0 rounded-lg bg-lilac/15 text-lilac"><CalendarDays size={16} /></span>
                                     <span className="min-w-0 flex-1">
-                                        <span className="block text-[12px] font-semibold text-text-subtle">Next session</span>
-                                        <span className="block mt-1 text-[15px] font-semibold text-text-light tabular-nums">{sessionWhen(next)}</span>
-                                        <span className="block text-[12.5px] text-text-subtle truncate">{serviceLabel(next)}</span>
+                                        <span className="block text-[12.5px] text-text-subtle">Next session</span>
+                                        <span className="block text-[14px] font-semibold text-text-light tabular-nums truncate">{sessionWhen(next)} · {serviceLabel(next)}</span>
                                     </span>
                                     <ChevronRight size={16} className="shrink-0 text-text-subtle group-hover:text-lilac transition-colors" />
                                 </button>
-                            </Section>
-                        )}
-
-
-                        {/* what they come for: each service, how often (cancelled ones left out), most first */}
-                        {tastes.length > 0 && (
-                            <Section className="shrink-0 !py-5" title={boxTitle('What they book')}>
-                                <div className="pt-1"><ShareBar label="Bookings by service" items={tastes.map(([name, n]) => ({ name, n, color: colorFor(svcOf.get(name) || '') }))} /></div>
-                            </Section>
-                        )}
+                            )}
+                            {editOpen ? (
+                                <div className={CARD}>
+                                    <EditCustomer key={`edit-${selected.key}`} c={selected} dob={dob || ''} onCancel={() => setEditOpen(false)}
+                                        onSaved={(firstId) => { setEditOpen(false); pendingRef.current = firstId; load(); }} />
+                                </div>
+                            ) : (
+                            <div className="grid md:grid-cols-2 gap-4">
+                                <div className={`${CARD} px-4 py-3.5`}>
+                                    <div className="mb-1.5 text-[14px] font-bold text-text-light">Details</div>
+                                    {[
+                                        { k: 'WhatsApp', v: selected.phone ? fmtPhone(selected.phone) : '' },
+                                        { k: 'Email', v: selected.email || '' },
+                                        { k: 'Date of birth', v: birth ? `${birth.text}${birth.age > 0 ? ` · ${birth.age}` : ''}` : '' },
+                                    ].map((r, i) => (
+                                        <div key={r.k} className={`flex items-baseline justify-between gap-3 py-2.5 ${i ? 'border-t border-adm-line' : ''}`}>
+                                            <span className="shrink-0 text-[13px] text-text-subtle">{r.k}</span>
+                                            <span className="min-w-0 text-right text-[14px] text-text-light tabular-nums break-all">{r.v || <span className="text-text-subtle">—</span>}</span>
+                                        </div>
+                                    ))}
+                                    {/* different names on the same number or email: kept apart, shown here */}
+                                    {shared.length > 0 && (
+                                        <p className="pt-2.5 border-t border-adm-line text-[12.5px] text-text-subtle">
+                                            Same {shared.some((o) => o.contacts.some((t) => t.startsWith('p:') && selected.contacts.includes(t))) ? 'number' : 'email'} as{' '}
+                                            {shared.map((o, i) => (
+                                                <React.Fragment key={o.key}>{i > 0 && ', '}
+                                                    <button type="button" onClick={() => setSelected(o)} className="text-lilac hover:underline">{o.name}</button>
+                                                </React.Fragment>
+                                            ))}
+                                        </p>
+                                    )}
+                                </div>
+                                <div className={`${CARD} px-4 py-3.5`}>
+                                    <div className="mb-2.5 text-[14px] font-bold text-text-light">What they book</div>
+                                    {tastes.length ? (() => {
+                                        const total = tastes.reduce((n, [, x]) => n + x, 0);
+                                        return (<>
+                                            <div className="flex h-4 rounded-full overflow-hidden gap-[3px]" role="img" aria-label="Bookings by service">
+                                                {tastes.map(([name, n]) => <span key={name} style={{ flex: n, background: colorFor(svcOf.get(name) || '') }} />)}
+                                            </div>
+                                            <div className="mt-2.5">
+                                                {tastes.map(([name, n], i) => (
+                                                    <div key={name} className={`grid grid-cols-[10px_minmax(0,1fr)_2rem_2.75rem] items-center gap-x-2.5 py-1.5 text-[13px] ${i ? 'border-t border-adm-line' : ''}`}>
+                                                        <span className="w-2 h-2 rounded-full" style={{ background: colorFor(svcOf.get(name) || '') }} />
+                                                        <span className="truncate text-text-light">{name}</span>
+                                                        <span className="text-right tabular-nums text-text-light">{n}</span>
+                                                        <span className="text-right tabular-nums text-text-subtle">{Math.round((n / total) * 100)}%</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </>);
+                                    })() : <p className="text-[13px] text-text-subtle">Nothing booked yet.</p>}
+                                </div>
+                            </div>
+                            )}
                         </div>
-                        </div>
-                        {/* everything they've booked, newest first: one plain line each, four columns
-                            (when · what · how much · where it stands), one pill per booking */}
-                        <Section title={boxTitle(`Booking history · ${selected.bookings.length}`)} className="min-w-0 !pt-5 !pb-2">
+                        {/* booking history: its own white section under a full-width line */}
+                        <div className="border-t border-adm-line px-5 sm:px-6 pt-5 pb-6">
+                            <div className="mb-3.5 text-[17px] font-bold text-text-light">Booking history <span className="font-normal text-text-subtle">· {selected.bookings.length}</span></div>
                             {(() => {
-                                const COLS = 'grid grid-cols-[minmax(0,1fr)_auto_auto] md:grid-cols-[7.5rem_minmax(0,1fr)_8rem_7rem] gap-x-4 md:gap-x-6 items-center';
-                                // the one thing to know about it: cancelled, not paid (or DP), else how the booking stands
-                                const pill = (b: Booking) => b.status === 'cancelled' ? <StatusBadge status="cancelled" />
-                                    : b.paymentStatus !== 'paid' ? <PayBadge paid={false} dp={!!b.deposit} /> : <StatusBadge status={b.status} />;
+                                const PER = 7;
                                 const items = months.flatMap((m) => m.items);
-                                return (<>
-                                    <div className={`hidden md:grid ${COLS} pb-2 text-[12px] font-semibold text-text-subtle border-b border-adm-line`}>
-                                        <span>Date</span><span>Service</span><span className="text-right">Amount</span><span>Status</span>
+                                const pages = Math.max(1, Math.ceil(items.length / PER));
+                                const page = Math.min(histPage, pages - 1);
+                                const shown = items.slice(page * PER, page * PER + PER);
+                                const COLS = 'grid grid-cols-[minmax(0,1fr)_auto_auto] md:grid-cols-[7rem_6.5rem_minmax(0,1.1fr)_minmax(0,1fr)_7.5rem_5.5rem_6rem] gap-x-4 items-center';
+                                const payText = (b: Booking) => b.paymentStatus === 'paid' ? { w: 'Paid', c: 'text-sage' } : { w: b.deposit ? 'DP paid' : 'Not paid', c: 'due-soon-text' };
+                                const BOOK: Record<Booking['status'], { w: string; c: string }> = {
+                                    pending: { w: 'Pending', c: 'text-coral-deep' }, confirmed: { w: 'Confirmed', c: 'text-sage' },
+                                    done: { w: 'Done', c: 'text-blue' }, cancelled: { w: 'Cancelled', c: 'due-late-text' },
+                                };
+                                const arrow = (label: string, to: number, off: boolean, ch: string) => (
+                                    <button type="button" aria-label={label} disabled={off} onClick={() => setHistPage(to)}
+                                        className="grid place-items-center w-[30px] h-[30px] rounded-lg border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light hover:bg-adm-hover disabled:text-text-subtle/50 disabled:hover:bg-surface-1">{ch}</button>
+                                );
+                                return (
+                                    <div className={`${CARD} overflow-hidden`}>
+                                        <div className={`hidden md:grid ${COLS} px-5 py-3 border-b border-adm-line text-[12.5px] font-semibold text-text-subtle`} style={{ background: `color-mix(in srgb, ${PLUM} 4%, var(--adm-surface-1))` }}>
+                                            <span className="text-text-light">Date ↓</span><span>ID</span><span>Service</span><span>Sub-service</span><span className="text-right">Amount</span><span>Payment</span><span>Booking</span>
+                                        </div>
+                                        <ol className="divide-y divide-adm-line">
+                                            {shown.map((b) => {
+                                                const amt = amountForBooking(b);
+                                                const day = b.date || jktDay(b.createdAt);
+                                                const off = b.status === 'cancelled';
+                                                const pay = payText(b); const st = BOOK[b.status];
+                                                return (
+                                                    <li key={b.id}>
+                                                        <button type="button" onClick={() => setOpenBooking(b.id)}
+                                                            className={`w-full ${COLS} px-5 py-2.5 md:py-0 md:h-12 text-left text-[14px] hover:bg-adm-hover transition-colors`}>
+                                                            <span className="hidden md:block text-text-subtle tabular-nums whitespace-nowrap">{day ? fmtDate(day, true) : '—'}</span>
+                                                            <span className="hidden md:block text-text-subtle truncate">{b.ref || '—'}</span>
+                                                            <span className={`min-w-0 flex items-center gap-2 ${off ? 'text-text-subtle' : 'text-text-light'}`}>
+                                                                <span aria-hidden className={`w-2 h-2 shrink-0 rounded-full ${off ? 'opacity-50' : ''}`} style={{ background: colorFor(b.serviceId) }} />
+                                                                <span className="min-w-0">
+                                                                    <span className="block truncate">{serviceGroup(b)}</span>
+                                                                    {/* (on a phone: the sub-service and date under it) */}
+                                                                    <span className="md:hidden block truncate text-[12.5px] text-text-subtle tabular-nums">{[subServiceOf(b), day ? fmtDate(day, true) : ''].filter(Boolean).join(' · ')}</span>
+                                                                </span>
+                                                            </span>
+                                                            <span className="hidden md:block text-text-subtle truncate">{subServiceOf(b) || '—'}</span>
+                                                            <span className={`text-right tabular-nums whitespace-nowrap ${off ? 'text-text-subtle line-through decoration-1' : 'text-text-light'}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
+                                                            <span className={`hidden md:block text-[13px] font-semibold whitespace-nowrap ${pay.c} ${off ? 'opacity-50' : ''}`}>{pay.w}</span>
+                                                            <span className={`text-[13px] font-semibold whitespace-nowrap ${st.c}`}>{st.w}</span>
+                                                        </button>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ol>
+                                        {pages > 1 && (
+                                            <div className="flex items-center justify-between px-5 py-2.5 border-t border-adm-line text-[13px] text-text-subtle" style={{ background: `color-mix(in srgb, ${PLUM} 4%, var(--adm-surface-1))` }}>
+                                                <span><b className="font-semibold text-text-light tabular-nums">{page * PER + 1}–{Math.min(items.length, page * PER + PER)}</b> of {items.length}</span>
+                                                <span className="flex items-center gap-1.5">
+                                                    {arrow('Newer bookings', page - 1, page === 0, '‹')}
+                                                    {arrow('Older bookings', page + 1, page >= pages - 1, '›')}
+                                                </span>
+                                            </div>
+                                        )}
                                     </div>
-                                    <ol className="divide-y divide-adm-line">
-                                        {items.map((b) => {
-                                            const amt = amountForBooking(b);
-                                            const day = b.date || jktDay(b.createdAt);
-                                            const off = b.status === 'cancelled';
-                                            const what = [serviceGroup(b), subServiceOf(b)].filter(Boolean).join(' · ');
-                                            return (
-                                                <li key={b.id}>
-                                                    <button type="button" onClick={() => setOpenBooking(b.id)}
-                                                        className={`w-full ${COLS} py-2.5 text-left hover:bg-adm-hover transition-colors ${off ? 'opacity-60' : ''}`}>
-                                                        <span className="hidden md:block text-[13px] tabular-nums text-text-subtle whitespace-nowrap">{day ? fmtDate(day, true) : '—'}</span>
-                                                        <span className="min-w-0 flex items-center gap-2 text-[14px] text-text-light">
-                                                            <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
-                                                            <span className="truncate">{what}</span>
-                                                            <span className="md:hidden shrink-0 text-[12.5px] text-text-subtle tabular-nums">{day ? fmtDate(day) : ''}</span>
-                                                        </span>
-                                                        <span className={`text-[14px] tabular-nums whitespace-nowrap text-right text-text-light ${off ? 'line-through decoration-1' : ''}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
-                                                        <span>{pill(b)}</span>
-                                                    </button>
-                                                </li>
-                                            );
-                                        })}
-                                    </ol>
-                                </>);
+                                );
                             })()}
-                        </Section>
+                        </div>
                         </div>
                     </Dialog>
                 );
