@@ -435,15 +435,29 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {/* Service, then its package (or the amount, for Pay as you like) */}
                     <section>
                         <label htmlFor="add-service" className={EV_LBL}>Service</label>
-                        <select id="add-service" value={serviceId} onChange={(e) => pickService(e.target.value)} autoFocus={!serviceId}
+                        <select id="add-service" value={EMAIL_IDS.includes(serviceId) ? 'email' : serviceId} onChange={(e) => pickService(e.target.value === 'email' ? '3card' : e.target.value)} autoFocus={!serviceId}
                             className={`${FLD} ${serviceId ? '' : 'text-text-subtle'}`}>
                             {!serviceId && <option value="" disabled>Choose a service</option>}
-                            {MANUAL_SERVICES.map((s) => <option key={s.id} value={s.id} className="text-text-light">{SERVICE_LONG[s.id] || s.name}</option>)}
+                            {MANUAL_SERVICES.filter((s) => s.id !== '5card').map((s) => s.id === '3card'
+                                ? <option key="email" value="email" className="text-text-light">Email reading</option>
+                                : <option key={s.id} value={s.id} className="text-text-light">{SERVICE_LONG[s.id] || s.name}</option>)}
                         </select>
                         {serviceId && !eventForm && (<>
                         {isEvent && (
                             <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100}
                                 placeholder="Which event, e.g. FOMO Market, Halloween at Ciputra" aria-label="Event name" className={`${FLD} mt-3`} />
+                        )}
+                        {/* Email reading: which spread (its sub-service) */}
+                        {EMAIL_IDS.includes(serviceId) && (
+                            <div className="mt-3 flex flex-wrap gap-1.5">
+                                {EMAIL_IDS.map((id) => { const o = SERVICE_OPTIONS[id]?.[0]; return (
+                                    <button key={id} type="button" onClick={() => pickService(id)} aria-pressed={serviceId === id}
+                                        className={`rounded-lg border px-3 py-1.5 text-left transition-colors ${serviceId === id ? 'border-lilac bg-lilac/10' : 'border-adm-line-2 hover:border-lilac/60'}`}>
+                                        <div className="text-sm text-text-light">{SERVICE_NAME[id as ServiceId]}</div>
+                                        {o && <div className="text-[12.5px] text-text-subtle tabular-nums">{fmtOptPrice(o)}</div>}
+                                    </button>
+                                ); })}
+                            </div>
                         )}
                         {payl ? (
                             <div className="mt-3 flex items-center gap-2">
@@ -467,7 +481,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                     </button>
                                 ))}
                             </div>
-                        ) : opt ? (
+                        ) : opt && !EMAIL_IDS.includes(serviceId) ? (
                             <div className="mt-2 text-[12.5px] text-text-subtle">{packageEn(opt.label)} · {fmtOptPrice(opt)}</div>
                         ) : null}
                         </>)}
@@ -1028,6 +1042,8 @@ type ClientOpt = { label: string; name: string; contact: string };
 // the services a booking can be switched between: sessions among sessions (they have a time
 // in the calendar), readings and chats among themselves
 const SESSION_SVCS = ['call', 'meetup'];
+// the two spreads read by email: one service, Email reading, with the spread as its sub-service
+const EMAIL_IDS = ['3card', '5card'];
 // a contact as it reads: the number spaced out, or the email
 const showContact = (c: string) => { const t = c.replace(/^(WA|Email):\s*/i, '').trim(); return /^[+\d][\d\s-]{6,}$/.test(t) ? fmtPhone(t) : t; };
 const MESSAGE_SVCS = ['chat', 'newyear', '3card', '5card', 'payl'];
@@ -2350,7 +2366,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         {b.tip ? <span className="text-[13px] text-text-subtle">Tip <span className="text-text-light tabular-nums">{fmtMoney(b.tip, amountForBooking(b)?.currency || 'IDR')}</span></span> : null}
                         {canUnpay && <button type="button" disabled={payBusy === b.id} onClick={() => { if (window.confirm(`Mark ${first}'s booking as not paid?`)) togglePaid(b); }} className="text-[13px] font-semibold text-lilac hover:underline disabled:opacity-50">Mark not paid</button>}
                     </span> : undefined });
-                if (service) facts.push({ k: 'Service', v: service });
+                if (service) facts.push({ k: 'Sub-service', v: service });
 
                 // the next step: what to do now and its buttons (none when nothing is left)
                 const btn = 'h-[42px] w-full inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-colors disabled:opacity-50';
@@ -2523,6 +2539,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             <div className="mt-1 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
                                 <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                                 <span className="truncate">{[service, detail].filter(Boolean).join(' · ')}</span>
+                                {b.ref && <span className="ml-auto shrink-0 font-mono text-[11.5px]">{b.ref}</span>}
                             </div>
                             {note && <div className={`mt-0.5 text-[12.5px] ${lane === 'done' ? 'due-soon-text' : 'text-text-subtle'}`}>{note}</div>}
                             {draft && <div className="mt-0.5 pl-4 text-[12.5px] text-text-subtle">{draft}</div>}

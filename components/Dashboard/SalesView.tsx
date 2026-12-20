@@ -188,12 +188,12 @@ const SalesView: React.FC = () => {
     ].filter(Boolean).join(' · ');
     // Sorting by a column heading. Newest first is the usual view: not paid at the top, then
     // month by month. Any other order is one plain list.
-    type SKey = 'date' | 'customer' | 'service' | 'amount' | 'payment' | 'booking';
+    type SKey = 'date' | 'ref' | 'customer' | 'service' | 'amount' | 'payment' | 'booking';
     const [sort, onSort] = useSort<SKey>({ key: 'date', dir: 'desc' });
     const grouped = sort.key === 'date' && sort.dir === 'desc';
     const BOOK_ORDER = { pending: 0, confirmed: 1, done: 2, cancelled: 3 } as const;
     const sortedRows = useMemo(() => {
-        const val = (b: Booking): string | number => sort.key === 'date' ? b.createdAt || ''
+        const val = (b: Booking): string | number => sort.key === 'date' ? b.createdAt || '' : sort.key === 'ref' ? b.ref || ''
             : sort.key === 'customer' ? nameOf(b)
             : sort.key === 'service' ? `${serviceGroup(b)} ${subServiceOf(b) || ''}`
             // (dollars counted at about Rp 16.000, only to put them in order with the rupiah)
@@ -221,7 +221,7 @@ const SalesView: React.FC = () => {
 
     // Date · Customer · Service · Sub-service · Amount · Payment · Booking · Next. On a smaller
     // screen the sub-service goes under the service, and Payment and Booking share a column.
-    const COLS = 'sm:grid-cols-[4.5rem_minmax(0,1.1fr)_minmax(0,1fr)_7.5rem_6.5rem_13rem] xl:grid-cols-[5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_8rem_6.5rem_7rem_13rem]';
+    const COLS = 'sm:grid-cols-[4.5rem_6rem_minmax(0,1.1fr)_minmax(0,1fr)_7.5rem_6.5rem_13rem] xl:grid-cols-[5rem_6.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_8rem_6.5rem_7rem_13rem]';
     const row = (b: Booking) => {
         const a = amountOf(b);
         const paid = b.paymentStatus === 'paid';
@@ -231,13 +231,14 @@ const SalesView: React.FC = () => {
             <div key={b.id} onClick={() => setOpenId(b.id)}
                 className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-5 gap-y-1.5 items-center px-4 sm:px-5 py-3 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
                 <span className="hidden sm:block text-[13px] text-text-subtle tabular-nums">{dayOf(b.createdAt)}</span>
+                <span className="hidden sm:block font-mono text-[12.5px] text-text-subtle truncate">{b.ref || '—'}</span>
                 <span className="min-w-0 truncate text-[14px] font-semibold text-text-light">{nameOf(b)}</span>
                 {/* (on a phone the amount sits beside the name) */}
                 <span className="sm:hidden text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
                 <span className="col-span-2 sm:col-span-1 min-w-0 flex items-center gap-2 text-[14px] text-text-light">
                     <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                     <span className="min-w-0">
-                        <span className="block truncate">{serviceGroup(b)}<span className="sm:hidden text-text-subtle">{detail ? ` · ${detail}` : ''} · {dayOf(b.createdAt)}</span></span>
+                        <span className="block truncate">{serviceGroup(b)}<span className="sm:hidden text-text-subtle">{detail ? ` · ${detail}` : ''} · {dayOf(b.createdAt)}{b.ref ? ` · ${b.ref}` : ''}</span></span>
                         {detail && <span className="hidden sm:block xl:hidden truncate text-[12.5px] text-text-subtle">{detail}</span>}
                     </span>
                 </span>
@@ -355,6 +356,7 @@ const SalesView: React.FC = () => {
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 <div className={`hidden sm:grid ${COLS} gap-x-5 px-5 py-3 text-[12.5px] text-text-subtle border-b border-adm-line`}>
                     <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" />
+                    <SortHead label="ID" k="ref" sort={sort} onSort={onSort} />
                     <SortHead label="Customer" k="customer" sort={sort} onSort={onSort} />
                     <SortHead label="Service" k="service" sort={sort} onSort={onSort} />
                     <span className="hidden xl:block font-semibold">Sub-service</span>
