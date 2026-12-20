@@ -2533,12 +2533,14 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         <li key={b.id} role="button" tabIndex={0} onClick={() => setSelectedId(b.id)}
                             onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setSelectedId(b.id); }}
                             className={`${card} px-3.5 py-3 cursor-pointer hover:border-adm-line-3 transition-all ${cancelled ? 'opacity-75' : ''} ${ticked ? 'opacity-50' : ''}`}>
-                            {/* as on a ticket board: the ID top-left, the time (or day) top-right, the name under them */}
-                            <div className="flex items-center justify-between gap-3">
-                                <span className="text-[12px] text-text-subtle tabular-nums">{b.ref || ''}</span>
+                            {/* the name with its ID after it in grey (as a helpdesk ticket shows its number), the time (or day) on the right */}
+                            <div className="flex items-baseline justify-between gap-3">
+                                <span className="min-w-0 flex items-baseline gap-2">
+                                    <span className="min-w-0 truncate text-[14px] font-semibold text-text-light">{nameOf(b)}</span>
+                                    {b.ref && <span className="shrink-0 text-[12.5px] text-text-subtle tabular-nums">{b.ref}</span>}
+                                </span>
                                 <span className="shrink-0 text-[12.5px] tabular-nums whitespace-nowrap">{tag}</span>
                             </div>
-                            <div className="mt-1 truncate text-[14px] font-semibold text-text-light">{nameOf(b)}</div>
                             <div className="mt-1 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
                                 <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                                 <span className="truncate">{[service, detail].filter(Boolean).join(' · ')}</span>
