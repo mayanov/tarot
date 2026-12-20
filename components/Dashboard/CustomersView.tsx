@@ -8,7 +8,7 @@ const WHERE = { all: 'Anywhere', ID: 'Indonesia', Global: 'Abroad' } as const;
 const SORT = { name: 'A–Z', spent: 'Top spenders', bookings: 'Most bookings', recent: 'Most recent' } as const;
 import Dialog, { DialogIconButton } from './ui/Dialog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronRight, Copy, X } from 'lucide-react';
+import { ChevronRight, Copy, X } from 'lucide-react';
 import { getAllBookings, updateBookingDetails, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
 import { amountForBooking, paymentParts, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle, serviceGroup, subServiceOf } from './lib/format';
@@ -397,7 +397,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                     .sort((a, b) => b[1] - a[1]);
                 const lines = (label: string) => label.split(' + ').map((x, i) => <span key={i} className="block truncate">{x}</span>);
                 return (
-                    <Dialog size="xl" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`} title={nameOf(selected)}
+                    <Dialog size="page" fixedBody onClose={() => setSelected(null)} label={`Customer ${selected.name}`} title={nameOf(selected)}
                         head={<div>
                             {/* who they are: their initials, the name with where they're from, the id and
                                 since when under it; how to reach them, Edit and close on the right */}
@@ -436,7 +436,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                     { k: 'Not paid', v: owedLabel(selected) ? <span className="due-soon-text">{lines(owedLabel(selected))}</span> : <span className="text-text-subtle">—</span> },
                                     { k: 'Last booking', v: <>{selected.lastSeen ? fmtDate(selected.lastSeen, true) : '—'}</> },
                                 ].map((t, i) => (
-                                    <div key={t.k} className={`min-w-0 py-3.5 ${i % 2 ? 'pl-5 border-l border-adm-line' : i ? 'sm:pl-5 sm:border-l border-adm-line' : ''}`}>
+                                    <div key={t.k} className={`min-w-0 py-3 ${i % 2 ? 'pl-5 border-l border-adm-line' : i ? 'sm:pl-5 sm:border-l border-adm-line' : ''}`}>
                                         <div className="text-[12.5px] text-text-subtle">{t.k}</div>
                                         <div className="mt-1 text-[18px] font-bold tabular-nums text-text-light leading-snug">{t.v}</div>
                                     </div>
@@ -445,18 +445,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                         </div>}>
                         <div className="flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
                         {/* overview, on a soft tint: their details and what they book, side by side */}
-                        <div className="border-t border-adm-line px-5 sm:px-6 py-5 space-y-4" style={{ background: `color-mix(in srgb, ${PLUM} 4%, var(--adm-surface-1))` }}>
-                            {next && (
-                                <button type="button" onClick={() => setOpenBooking(next.id)}
-                                    className="group w-full flex items-center gap-3 rounded-xl border border-adm-line bg-surface-1 px-4 py-3 text-left hover:bg-adm-hover transition-colors">
-                                    <span className="grid place-items-center w-9 h-9 shrink-0 rounded-lg bg-lilac/15 text-lilac"><CalendarDays size={16} /></span>
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block text-[12.5px] text-text-subtle">Next session</span>
-                                        <span className="block text-[14px] font-semibold text-text-light tabular-nums truncate">{sessionWhen(next)} · {serviceLabel(next)}</span>
-                                    </span>
-                                    <ChevronRight size={16} className="shrink-0 text-text-subtle group-hover:text-lilac transition-colors" />
-                                </button>
-                            )}
+                        <div className="border-t border-adm-line px-5 sm:px-6 py-4" style={{ background: `color-mix(in srgb, ${PLUM} 4%, var(--adm-surface-1))` }}>
                             {editOpen ? (
                                 <div className={CARD}>
                                     <EditCustomer key={`edit-${selected.key}`} c={selected} dob={dob || ''} onCancel={() => setEditOpen(false)}
@@ -465,17 +454,25 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                             ) : (
                             <div className="grid md:grid-cols-2 gap-4">
                                 <div className={`${CARD} px-4 py-3.5`}>
-                                    <div className="mb-1.5 text-[14px] font-bold text-text-light">Details</div>
+                                    <div className="mb-1 text-[17px] font-bold text-text-light">Details</div>
                                     {[
                                         { k: 'WhatsApp', v: selected.phone ? fmtPhone(selected.phone) : '' },
                                         { k: 'Email', v: selected.email || '' },
                                         { k: 'Date of birth', v: birth ? `${birth.text}${birth.age > 0 ? ` · ${birth.age}` : ''}` : '' },
                                     ].map((r, i) => (
-                                        <div key={r.k} className={`flex items-baseline justify-between gap-3 py-2.5 ${i ? 'border-t border-adm-line' : ''}`}>
+                                        <div key={r.k} className={`flex items-baseline justify-between gap-3 py-2 ${i ? 'border-t border-adm-line' : ''}`}>
                                             <span className="shrink-0 text-[13px] text-text-subtle">{r.k}</span>
                                             <span className="min-w-0 text-right text-[14px] text-text-light tabular-nums break-all">{r.v || <span className="text-text-subtle">—</span>}</span>
                                         </div>
                                     ))}
+                                    {/* their next session, a click away */}
+                                    {next && (
+                                        <button type="button" onClick={() => setOpenBooking(next.id)}
+                                            className="group w-full flex items-baseline justify-between gap-3 py-2 border-t border-adm-line text-left">
+                                            <span className="shrink-0 text-[13px] text-text-subtle">Next session</span>
+                                            <span className="min-w-0 inline-flex items-center gap-1 text-[14px] font-semibold text-lilac tabular-nums truncate group-hover:underline">{sessionWhen(next)}<ChevronRight size={14} className="shrink-0" /></span>
+                                        </button>
+                                    )}
                                     {/* different names on the same number or email: kept apart, shown here */}
                                     {shared.length > 0 && (
                                         <p className="pt-2.5 border-t border-adm-line text-[12.5px] text-text-subtle">
@@ -489,7 +486,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                     )}
                                 </div>
                                 <div className={`${CARD} px-4 py-3.5`}>
-                                    <div className="mb-2.5 text-[14px] font-bold text-text-light">What they book</div>
+                                    <div className="mb-3 text-[17px] font-bold text-text-light">What they book</div>
                                     {tastes.length ? (() => {
                                         const total = tastes.reduce((n, [, x]) => n + x, 0);
                                         return (<>
@@ -513,10 +510,11 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                             )}
                         </div>
                         {/* booking history: its own white section under a full-width line */}
-                        <div className="border-t border-adm-line px-5 sm:px-6 pt-5 pb-6">
-                            <div className="mb-3.5 text-[17px] font-bold text-text-light">Booking history <span className="font-normal text-text-subtle">· {selected.bookings.length}</span></div>
+                        <div className="border-t border-adm-line px-5 sm:px-6 pt-4 pb-5">
+                            <div className="mb-3 text-[17px] font-bold text-text-light">Booking history <span className="font-normal text-text-subtle">· {selected.bookings.length}</span></div>
                             {(() => {
-                                const PER = 7;
+                                // as many rows as fit the screen with the page arrows still in view (7 at most)
+                                const PER = Math.max(4, Math.min(7, Math.floor(((typeof window !== 'undefined' ? window.innerHeight : 900) * 0.96 - 520) / 42)));
                                 const items = months.flatMap((m) => m.items);
                                 const pages = Math.max(1, Math.ceil(items.length / PER));
                                 const page = Math.min(histPage, pages - 1);
@@ -545,7 +543,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                                 return (
                                                     <li key={b.id}>
                                                         <button type="button" onClick={() => setOpenBooking(b.id)}
-                                                            className={`w-full ${COLS} px-5 py-2.5 md:py-0 md:h-12 text-left text-[14px] hover:bg-adm-hover transition-colors`}>
+                                                            className={`w-full ${COLS} px-5 py-2.5 md:py-0 md:h-11 text-left text-[14px] hover:bg-adm-hover transition-colors`}>
                                                             <span className="hidden md:block text-text-subtle tabular-nums whitespace-nowrap">{day ? fmtDate(day, true) : '—'}</span>
                                                             <span className="hidden md:block text-text-subtle truncate">{b.ref || '—'}</span>
                                                             <span className={`min-w-0 flex items-center gap-2 ${off ? 'text-text-subtle' : 'text-text-light'}`}>
