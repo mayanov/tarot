@@ -121,7 +121,6 @@ const SERVICE_LONG: Record<string, string> = {
 };
 const chipCls = (on: boolean) =>
     `rounded-full border px-3 py-1.5 text-sm transition-colors ${on ? 'border-lilac bg-lilac text-white' : 'border-adm-line-2 text-text-light hover:border-lilac/60'}`;
-const SECTION = 'text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle mb-2.5';
 type Client = { key: string; name: string; contact: string; phone: string; email: string; count: number; events: string[] };
 // a phone written any way (0812…, 62812…, +62 812…) → the same digits
 const phoneTail = (p: string) => normPhone(p).replace(/^(62|0)/, '');
@@ -165,6 +164,11 @@ const searchClients = (q: string, clients: Client[], max = 6): Client[] => {
 const rupiah = (digits: string) => (digits ? `Rp ${Number(digits).toLocaleString('id-ID')}` : '');
 const onlyDigits = (v: string) => v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
 const EV_LBL = 'block text-[13px] font-semibold text-text-light mb-1.5';
+// Add booking's pickers, in the admin's one look: a choice is a white bordered box that turns
+// lilac when picked (as a set filter does); a two-to-three-way switch is a segmented control
+const CHOICE = (on: boolean) => `rounded-lg border px-3 py-2 text-left transition-colors ${on ? 'border-lilac/60 bg-lilac/10' : 'border-adm-line-2 bg-surface-1 hover:bg-adm-hover'}`;
+const SEG_WRAP = 'inline-flex rounded-lg border border-adm-line-2 bg-surface-1 p-0.5';
+const SEG = (on: boolean) => `h-8 px-3 rounded-md text-[13px] font-semibold whitespace-nowrap transition-colors ${on ? 'bg-lilac/10 text-lilac' : 'text-text-subtle hover:text-text-light'}`;
 type EvPay = 'unpaid' | 'dp' | 'paid';
 const EV_PAY: { id: EvPay; label: string }[] = [
     { id: 'unpaid', label: 'Not paid yet' }, { id: 'dp', label: 'DP paid' }, { id: 'paid', label: 'Paid in full' },
@@ -305,9 +309,6 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const status = statusSet || ((sessionDate && sessionDate < today) || (isEvent && !sessionDate) ? 'done' : 'confirmed');
     const STATUS_LABEL = { confirmed: 'Confirmed', done: 'Done', pending: 'Pending' } as const;
 
-    const svcName = SERVICE_NAME[serviceId] || serviceId;
-    const pkg = isEvent ? eventName.trim() : !payl && opt && opts.length > 1 ? packageEn(opt.label) : '';
-    const when = fromEntry ? `${dayShort(fromEntry.date)} ${fromEntry.time}` : schedule && showWhen ? `${dayShort(date)} ${time}` : '';
     const ready = Boolean(customerName) && baseAmount > 0;
 
     // ── An event (the "Add an event" board): the event, who, its day, the price, and how
@@ -390,40 +391,14 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
 
     return (
         <Dialog size="lg" onClose={onClose}
-            eyebrow={fromEntry ? 'From your calendar' : 'New booking'}
             title={fromEntry ? 'Turn into a booking' : 'Add booking'}
-            subtitle={fromEntry ? undefined : 'Taken on WhatsApp, by phone or in person'}
-            footer={!serviceId ? (
-                <div className="flex w-full items-center gap-2">
-                    <div className="flex-1 text-[12.5px] text-text-subtle">Pick a service first.</div>
-                    <button type="button" onClick={onClose} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Cancel</button>
-                </div>
-            ) : eventForm ? (<>
-                <div className="flex-1 min-w-[10rem] text-[12.5px] text-text-subtle" aria-live="polite">
-                    {['Event', evValidDate ? parseISO(evDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '', EV_PAY.find((p) => p.id === evPay)!.label].filter(Boolean).join(' · ')}
-                </div>
-                <div className="flex justify-end gap-2 shrink-0">
-                    <button type="button" onClick={onClose} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Cancel</button>
-                    <button type="submit" form="add-booking" disabled={busy || !evReady} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90">
-                        {busy ? 'Adding…' : 'Add event'}
-                    </button>
-                </div>
-            </>) : <>
-                <div className="flex-1 min-w-[12rem] text-[12.5px] text-text-subtle leading-relaxed" aria-live="polite">
-                    <span className={customerName ? 'text-text-light font-medium' : ''}>{customerName || 'No customer yet'}</span>
-                    {' · '}{svcName}{pkg ? ` ${pkg}` : ''}
-                    {when ? ` · ${when}` : ''}
-                    {' · '}{baseAmount > 0 ? fmtAmt(total, currency) : payl ? 'no amount yet' : '—'}
-                    {' · '}{payment === 'paid' ? 'Paid' : 'Not paid'}
-                </div>
-                <div className="flex justify-end gap-2 shrink-0">
-                    <button type="button" onClick={onClose} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Cancel</button>
-                    <button type="submit" form="add-booking" disabled={busy || !ready} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90">
-                        {busy ? 'Adding…' : fromEntry ? 'Turn into booking' : 'Add booking'}
-                    </button>
-                </div>
+            footer={<>
+                <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+                <Button type="submit" form="add-booking" disabled={busy || !serviceId || (eventForm ? !evReady : !ready)}>
+                    {busy ? 'Adding…' : eventForm ? 'Add event' : fromEntry ? 'Turn into booking' : 'Add booking'}
+                </Button>
             </>}>
-                <form id="add-booking" onSubmit={eventForm ? submitEvent : submit} className="px-5 sm:px-6 py-5 space-y-6">
+                <form id="add-booking" onSubmit={eventForm ? submitEvent : submit} className="px-5 sm:px-6 py-5 space-y-5">
                     {fromEntry && (
                         <div className="rounded-lg bg-adm-hover border border-adm-line-2 px-3 py-2.5 text-[12.5px] text-text-subtle leading-relaxed">
                             <div className="text-sm text-text-light font-medium">“{fromEntry.title}”</div>
@@ -449,11 +424,11 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         )}
                         {/* Email reading: which spread (its sub-service) */}
                         {EMAIL_IDS.includes(serviceId) && (
-                            <div className="mt-3 flex flex-wrap gap-1.5">
+                            <div className="mt-3 grid grid-cols-2 gap-2">
                                 {EMAIL_IDS.map((id) => { const o = SERVICE_OPTIONS[id]?.[0]; return (
                                     <button key={id} type="button" onClick={() => pickService(id)} aria-pressed={serviceId === id}
-                                        className={`rounded-lg border px-3 py-1.5 text-left transition-colors ${serviceId === id ? 'border-lilac bg-lilac/10' : 'border-adm-line-2 hover:border-lilac/60'}`}>
-                                        <div className="text-sm text-text-light">{SERVICE_NAME[id as ServiceId]}</div>
+                                        className={CHOICE(serviceId === id)}>
+                                        <div className="text-[13.5px] font-semibold text-text-light">{SERVICE_NAME[id as ServiceId]}</div>
                                         {o && <div className="text-[12.5px] text-text-subtle tabular-nums">{fmtOptPrice(o)}</div>}
                                     </button>
                                 ); })}
@@ -461,10 +436,10 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         )}
                         {payl ? (
                             <div className="mt-3 flex items-center gap-2">
-                                <div className="inline-flex rounded-lg border border-adm-line-2 overflow-hidden shrink-0" role="group" aria-label="Currency">
+                                <div className={`${SEG_WRAP} shrink-0`} role="group" aria-label="Currency">
                                     {(['IDR', 'USD'] as const).map((c) => (
                                         <button key={c} type="button" onClick={() => setCustomCur(c)} aria-pressed={customCur === c}
-                                            className={`px-3 py-2 text-sm ${customCur === c ? 'bg-lilac text-white' : 'text-text-subtle hover:text-text-light'}`}>{c === 'IDR' ? 'Rp' : '$'}</button>
+                                            className={SEG(customCur === c)}>{c === 'IDR' ? 'Rp' : '$'}</button>
                                     ))}
                                 </div>
                                 <input type="number" min="0" step={customCur === 'USD' ? '0.01' : '1000'} inputMode="decimal" value={customAmount}
@@ -472,11 +447,11 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                     aria-label="Amount they pay" className={FLD} />
                             </div>
                         ) : opts.length > 1 ? (
-                            <div className="mt-3 flex flex-wrap gap-1.5">
+                            <div className="mt-3 grid grid-cols-2 gap-2">
                                 {opts.map((o, i) => (
                                     <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i}
-                                        className={`rounded-lg border px-3 py-1.5 text-left transition-colors ${detailIdx === i ? 'border-lilac bg-lilac/10' : 'border-adm-line-2 hover:border-lilac/60'}`}>
-                                        <div className="text-sm text-text-light">{packageEn(o.label)}</div>
+                                        className={CHOICE(detailIdx === i)}>
+                                        <div className="text-[13.5px] font-semibold text-text-light">{packageEn(o.label)}</div>
                                         <div className="text-[12.5px] text-text-subtle tabular-nums">{fmtOptPrice(o)}</div>
                                     </button>
                                 ))}
@@ -519,6 +494,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                     <input type="tel" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={60} placeholder="0812…" className={FLD} />
                                 </label>
                             </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <label className="block">
                                 <span className={EV_LBL}>Date</span>
                                 <input type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} className={FLD} />
@@ -527,12 +503,13 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                 <span className={EV_LBL}>Price</span>
                                 <input inputMode="numeric" value={rupiah(onlyDigits(customAmount))} onChange={(e) => setCustomAmount(onlyDigits(e.target.value))} placeholder="Rp 3.000.000" className={`${FLD} tabular-nums`} />
                             </label>
+                            </div>
                             <div>
                                 <span className={EV_LBL}>Payment</span>
-                                <div className="flex flex-wrap gap-2" role="group" aria-label="Payment">
+                                <div className={SEG_WRAP} role="group" aria-label="Payment">
                                     {EV_PAY.map((p) => (
                                         <button key={p.id} type="button" onClick={() => setEvPay(p.id)} aria-pressed={evPay === p.id}
-                                            className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${evPay === p.id ? 'bg-lilac text-white' : 'bg-adm-hover text-text-light hover:bg-adm-hover-2'}`}>{p.label}</button>
+                                            className={SEG(evPay === p.id)}>{p.label}</button>
                                     ))}
                                 </div>
                                 {evPay === 'dp' && (
@@ -550,14 +527,14 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {serviceId && !eventForm && (<>
                     {/* Customer */}
                     <section>
-                        <div className={SECTION}>Customer</div>
+                        <div className={EV_LBL}>Customer</div>
                         {picked ? (
-                            <div className="flex items-center gap-3 rounded-lg border border-adm-line-2 bg-adm-hover px-3 py-2.5">
+                            <div className="flex items-center gap-3 rounded-lg border border-adm-line-2 bg-surface-1 px-3 py-2.5">
                                 <div className="min-w-0 flex-1">
                                     <div className="text-sm font-medium text-text-light truncate">{picked.name}</div>
                                     <div className="text-[12.5px] text-text-subtle truncate">{[picked.phone ? fmtPhone(picked.phone) : picked.email, bookingsWord(picked.count)].filter(Boolean).join(' · ')}</div>
                                 </div>
-                                <button type="button" onClick={change} className="text-[12.5px] text-lilac hover:underline shrink-0">Change</button>
+                                <button type="button" onClick={change} className={`${SOFT_BTN} shrink-0`}>Change</button>
                             </div>
                         ) : creating ? (
                             <div className="space-y-2">
@@ -608,7 +585,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {showWhen && (
                         <section>
                             <div className="flex items-center justify-between mb-2">
-                                <div className={SECTION.replace(' mb-2', '')}>When</div>
+                                <div className={EV_LBL.replace(' mb-1.5', '')}>When</div>
                                 <label className="flex items-center gap-1.5 text-[12.5px] text-text-subtle cursor-pointer select-none">
                                     <input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} className="accent-lilac w-3.5 h-3.5" />
                                     Put on the calendar
@@ -631,27 +608,27 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
 
                     {/* Payment */}
                     <section>
-                        <div className={SECTION}>Payment</div>
+                        <div className={EV_LBL}>Payment</div>
                         <div className="flex flex-wrap items-center gap-3">
-                            <div className="inline-flex rounded-full border border-adm-line-2 p-0.5" role="group" aria-label="Payment">
+                            <div className={SEG_WRAP} role="group" aria-label="Payment">
                                 {(['paid', 'unpaid'] as const).map((p) => (
                                     <button key={p} type="button" onClick={() => setPayment(p)} aria-pressed={payment === p}
-                                        className={`px-3.5 py-1 rounded-full text-sm transition-colors ${payment === p ? (p === 'paid' ? 'bg-lilac text-white' : 'bg-adm-hover text-text-light') : 'text-text-subtle hover:text-text-light'}`}>
+                                        className={SEG(payment === p)}>
                                         {p === 'paid' ? 'Paid' : 'Not paid yet'}
                                     </button>
                                 ))}
                             </div>
                             <div className="ml-auto flex items-center gap-2">
                                 {showTip ? (
-                                    <span className="flex items-center gap-1.5 text-[12.5px] text-text-subtle">
-                                        tip
+                                    <span className="mr-2 flex items-center gap-1.5 text-[13px] text-text-subtle">
+                                        Tip
                                         <input type="number" min="0" step="any" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" autoFocus
-                                            className="w-24 rounded-md border border-adm-line-2 bg-bg-dark px-2 py-1 text-sm text-text-light focus:border-lilac focus:outline-none" aria-label="Tip" />
+                                            className="w-24 h-8 rounded-lg border border-adm-line-2 bg-bg-dark px-2 text-sm text-text-light focus:border-lilac focus:outline-none" aria-label="Tip" />
                                     </span>
                                 ) : (
-                                    <button type="button" onClick={() => setShowTip(true)} className="text-[12.5px] text-lilac hover:underline">+ tip</button>
+                                    <button type="button" onClick={() => setShowTip(true)} className="mr-2 text-[13px] font-semibold text-lilac hover:underline">+ Tip</button>
                                 )}
-                                <span className="text-[18px] font-bold text-text-light tabular-nums whitespace-nowrap">{fmtAmt(total, currency)}</span>
+                                <span className="text-[13px] text-text-subtle">Total</span><span className="text-[16px] font-semibold text-text-light tabular-nums whitespace-nowrap">{fmtAmt(total, currency)}</span>
                             </div>
                         </div>
                     </section>
@@ -659,7 +636,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {/* The rest is the same nearly every time: folded away, its values shown */}
                     <section>
                         <button type="button" onClick={() => setMore(!more)} className="w-full flex items-center justify-between gap-3 text-left">
-                            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">More options</span>
+                            <span className={EV_LBL.replace(' mb-1.5', '')}>More options</span>
                             <span className="text-[12.5px] text-text-subtle truncate flex items-center gap-1">
                                 {!more && <>Booked {orderDate === today ? 'today' : dayShort(orderDate)} · {STATUS_LABEL[status]}{question.trim() ? ' · note' : ''}</>}
                                 <ChevronRight size={14} className={`transition-transform ${more ? 'rotate-90' : ''}`} />
@@ -669,11 +646,11 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                             <div className="mt-3 space-y-3">
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
-                                        <label className={LBL}>Booking date</label>
+                                        <label className={EV_LBL}>Booking date</label>
                                         <input type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} className={FLD} />
                                     </div>
                                     <div>
-                                        <label className={LBL}>Status</label>
+                                        <label className={EV_LBL}>Status</label>
                                         <select value={status} onChange={(e) => setStatusSet(e.target.value as 'confirmed' | 'done' | 'pending')} className={FLD}>
                                             <option value="confirmed">Confirmed</option>
                                             <option value="done">Done</option>
@@ -683,7 +660,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                 </div>
                                 <p className="-mt-1 text-[12.5px] text-text-subtle">The day they booked: revenue is counted on it.</p>
                                 <div>
-                                    <label className={LBL}>Note</label>
+                                    <label className={EV_LBL}>Note</label>
                                     <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} placeholder="Anything to remember about this booking" className={FLD} />
                                 </div>
                             </div>
