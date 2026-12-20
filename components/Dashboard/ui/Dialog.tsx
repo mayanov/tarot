@@ -20,7 +20,7 @@ export const Dialog: React.FC<{
     subtitle?: React.ReactNode;
     actions?: React.ReactNode;     // small buttons beside the close button (Edit)
     footer?: React.ReactNode;      // the main buttons
-    size?: 'sm' | 'md' | 'lg' | 'xl'; // xl: wide and tall, for a popup in two columns (a customer)
+    size?: 'sm' | 'md' | 'lg' | 'wide' | 'xl'; // wide: a booking's details // xl: wide and tall, for a popup in two columns (a customer)
     children: React.ReactNode;
     label?: string;                // for screen readers when the title isn't plain text
     accent?: string;               // a colour to tint the header with (a booking's service)
@@ -52,7 +52,7 @@ export const Dialog: React.FC<{
     }, []);
     // the admin's colours (light or dark) live on its wrapper; the popup takes the same
     const theme = document.querySelector('.admin-shell[data-theme]')?.getAttribute('data-theme') || 'light';
-    const width = size === 'sm' ? 'sm:max-w-sm' : size === 'lg' ? 'sm:max-w-lg' : size === 'xl' ? 'sm:max-w-lg md:max-w-[66rem] md:h-[min(40rem,88vh)]' : 'sm:max-w-md';
+    const width = size === 'sm' ? 'sm:max-w-sm' : size === 'lg' ? 'sm:max-w-lg' : size === 'wide' ? 'sm:max-w-[42rem]' : size === 'xl' ? 'sm:max-w-lg md:max-w-[66rem] md:h-[min(40rem,88vh)]' : 'sm:max-w-md';
     return createPortal(
         // (z-[90]: the bell's panel checks for it before closing on Escape)
         <div className="admin-shell fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-4 text-text-light font-sans" data-theme={theme} role="presentation">

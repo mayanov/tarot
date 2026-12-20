@@ -2164,8 +2164,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 {contactShown && <>
                                     <span className="text-[13px] text-text-subtle">{phone ? 'WhatsApp' : 'Email'}</span>
                                     <span className="truncate">{contactShown}</span>
-                                    <button type="button" onClick={() => copy(phone ? normPhone(phone) : email, phone ? 'Number' : 'Email')} aria-label="Copy" title="Copy"
-                                        className="grid place-items-center pl-1.5 pr-1 border-l border-adm-line-2 text-text-subtle hover:text-lilac"><Copy size={13} /></button>
+                                    {phone
+                                        ? <a href={`https://wa.me/${waNumber(phone)}`} target="_blank" rel="noopener noreferrer" aria-label="Open WhatsApp" title="Open WhatsApp"
+                                            className="inline-flex items-center gap-1 rounded-full bg-[#25D366] text-[#0b2e17] px-2.5 py-0.5 text-[12.5px] font-semibold hover:bg-[#1fbe5b]"><FaWhatsapp size={13} />Chat</a>
+                                        : <button type="button" onClick={() => copy(email, 'Email')} aria-label="Copy" title="Copy"
+                                            className="grid place-items-center pl-1.5 pr-1 border-l border-adm-line-2 text-text-subtle hover:text-lilac"><Copy size={13} /></button>}
                                 </>}
                             </div>
                         )}
@@ -2297,7 +2300,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const boxHead = 'text-[12px] font-semibold text-text-subtle';
                 return (
                     <Dialog onClose={() => setSelectedId(null)} label={`${kindLabel} ${isEv ? evName : b.name || ''}`}
-                        size="lg" title={kindLabel} accent={tone} head={head}>
+                        size="wide" title={kindLabel} accent={tone} head={head}>
                         {editBooking ? (
                             <BookingEdit key={`edit-${b.id}`} b={b} clients={clientOpts} onCancel={() => setEditBooking(false)}
                                 onSaved={(u) => { replaceBooking(u); setEditBooking(false); flash('Saved.', 'ok'); load(); }} />

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import EmptyState from './ui/EmptyState';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
@@ -149,9 +149,13 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
     useEffect(() => { if (activeView === 'newyear' && !newYearFor) setActiveView('orders'); }, [activeView, newYearFor]);
     // (the menu marks the screen the maker was opened from)
     const menuView: View = activeView === 'newyear' ? newYearBack : activeView;
-    // a booking's details link to its customer: go to Customers (it opens them)
+    // a booking's details link to its customer: their details open
+    const [customerPop, setCustomerPop] = useState(0);
+    const viewRef = useRef(activeView);
+    viewRef.current = activeView;
     useEffect(() => {
-        const go = () => { setActiveView('customers'); setNotesOpen(false); };
+        // on Customers it opens there; anywhere else it opens as a popup over the screen
+        const go = () => { if (viewRef.current !== 'customers') setCustomerPop((n) => n + 1); setNotesOpen(false); };
         window.addEventListener(OPEN_CUSTOMER, go);
         return () => window.removeEventListener(OPEN_CUSTOMER, go);
     }, []);
@@ -491,6 +495,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
             <main className="flex-1 overflow-y-auto relative bg-bg-deep" data-lenis-prevent>
                 {/* Mobile Header (Hamburger would go here if we were doing mobile fully, keeping simple for now) */}
                 {/* MAIN CONTENT SWITCHER */}
+                {/* a customer opened from a booking, over the screen it was opened on */}
+                {customerPop > 0 && activeView !== 'customers' && <CustomersView key={customerPop} popup onClosed={() => setCustomerPop(0)} />}
                 {activeView === 'today' || activeView === 'schedule' || activeView === 'orders' ? (
                     <BookingsView view={activeView === 'orders' ? 'orders' : activeView === 'today' ? 'today' : 'calendar'}
                         onOpen={(v) => setActiveView(v === 'orders' ? 'orders' : 'schedule')} />

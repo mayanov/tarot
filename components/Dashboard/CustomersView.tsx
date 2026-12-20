@@ -59,12 +59,15 @@ const ORDER_RATE = 16_000;
 // a customer's colour: the admin's plum (a booking takes its service's colour)
 const PLUM = '#4A3482';
 // a WhatsApp number or email in the header, with a copy button (as on a booking)
-const ContactChip: React.FC<{ kind: string; text: string; onCopy: () => void }> = ({ kind, text, onCopy }) => (
+const ContactChip: React.FC<{ kind: string; text: string; onCopy: () => void; wa?: string }> = ({ kind, text, onCopy, wa }) => (
     <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-adm-line-2 py-1 pl-3 pr-1.5 text-[14px] text-text-light tabular-nums"
         style={{ background: 'color-mix(in srgb, var(--adm-surface-1) 65%, transparent)' }}>
         <span className="text-[13px] text-text-subtle">{kind}</span>
         <span className="truncate">{text}</span>
-        <button type="button" onClick={onCopy} aria-label="Copy" title="Copy" className="grid place-items-center pl-1.5 pr-1 border-l border-adm-line-2 text-text-subtle hover:text-lilac"><Copy size={13} /></button>
+        {wa
+            ? <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" aria-label="Open WhatsApp" title="Open WhatsApp"
+                className="inline-flex items-center gap-1 rounded-full bg-[#25D366] text-[#0b2e17] px-2.5 py-0.5 text-[12.5px] font-semibold hover:bg-[#1fbe5b]"><FaWhatsapp size={13} />Chat</a>
+            : <button type="button" onClick={onCopy} aria-label="Copy" title="Copy" className="grid place-items-center pl-1.5 pr-1 border-l border-adm-line-2 text-text-subtle hover:text-lilac"><Copy size={13} /></button>}
     </span>
 );
 
@@ -127,7 +130,9 @@ const EditCustomer: React.FC<{ c: Customer; dob: string; onSaved: (firstId: stri
     );
 };
 
-const CustomersView: React.FC = () => {
+// popup: only the customer's details, over whatever screen asked for them (a booking's
+// client name), closing back to it; otherwise the whole Customers screen
+const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ popup, onClosed }) => {
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -135,7 +140,7 @@ const CustomersView: React.FC = () => {
     const [sort, setSort] = useState<keyof typeof SORT>('name');
     // the open customer, by key so it stays open when the bookings load again
     const [selectedKey, setSelectedKey] = useState<string | null>(null);
-    const setSelected = (c: Customer | null) => setSelectedKey(c ? c.key : null);
+    const setSelected = (c: Customer | null) => { setSelectedKey(c ? c.key : null); if (!c && popup) onClosed?.(); };
     // a booking opened from their history, in the same details as Orders and Schedule
     const [openBooking, setOpenBooking] = useState<string | null>(null);
     // the customer's name / WhatsApp / email being changed (on every booking of theirs)
@@ -264,7 +269,8 @@ const CustomersView: React.FC = () => {
     );
 
     return (
-        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
+        <div className={popup ? '' : 'space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col'}>
+            {!popup && <>
             <PageHeader
                 title="Customers"
                 tone="people"
@@ -345,6 +351,7 @@ const CustomersView: React.FC = () => {
                 })}
             </div>
 
+            </>}
             {/* detail modal */}
             {selected && (() => {
                 const next = nextOf(selected);
@@ -423,7 +430,7 @@ const CustomersView: React.FC = () => {
                                 <span className="rounded-xl px-3.5 py-0.5 text-white" style={{ background: PLUM }}>{nameOf(selected)}</span>
                             </div>
                             {(selected.phone || selected.email) && <div className="mt-2.5 flex flex-wrap gap-2">
-                                {selected.phone && <ContactChip kind="WhatsApp" text={fmtPhone(selected.phone)} onCopy={() => copy(normPhone(selected.phone))} />}
+                                {selected.phone && <ContactChip kind="WhatsApp" text={fmtPhone(selected.phone)} onCopy={() => copy(normPhone(selected.phone))} wa={normPhone(selected.phone)} />}
                                 {selected.email && <ContactChip kind="Email" text={selected.email} onCopy={() => copy(selected.email)} />}
                             </div>}
                         </div>}>
@@ -443,7 +450,6 @@ const CustomersView: React.FC = () => {
                                 <span className="text-[13px] text-text-subtle">WhatsApp</span>
                                 <span className="flex items-baseline justify-between gap-3 text-text-light tabular-nums">{selected.phone ? <>
                                     <span>{fmtPhone(selected.phone)}</span>
-                                    <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] font-semibold text-lilac hover:underline"><FaWhatsapp size={13} />Message</a>
                                 </> : <span className="text-text-subtle">—</span>}</span>
                                 <span className="text-[13px] text-text-subtle">Email</span>
                                 <span className="flex items-baseline justify-between gap-3 text-text-light min-w-0">{selected.email ? <>
