@@ -139,7 +139,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
     const [error, setError] = useState('');
     const [q, setQ] = useState('');
     // sorted by a column heading (or, on a small screen, the menu): which column and which way
-    type CKey = 'name' | 'phone' | 'email' | 'bookings' | 'spent' | 'since' | 'recent';
+    type CKey = 'id' | 'name' | 'phone' | 'email' | 'bookings' | 'spent' | 'since' | 'recent';
     const [sortBy, onSort, setSortBy] = useSort<CKey>({ key: 'name', dir: 'asc' });
     const sort: keyof typeof SORT | '' = sortBy.key === 'name' && sortBy.dir === 'asc' ? 'name' : sortBy.key === 'spent' && sortBy.dir === 'desc' ? 'spent'
         : sortBy.key === 'bookings' && sortBy.dir === 'desc' ? 'bookings' : sortBy.key === 'recent' && sortBy.dir === 'desc' ? 'recent' : '';
@@ -256,7 +256,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
         if (needle) list = list.filter((c) =>
             // (and the events they booked: 'FOMO' finds whoever booked the FOMO Market)
             matchesSearch(needle, c.name, c.phone, c.email, ...c.bookings.map((b) => b.contact), ...c.bookings.map((b) => b.adminNote), ...eventNames(c.bookings)));
-        const val = (c: Customer): string | number => sortBy.key === 'name' ? nameOf(c) : sortBy.key === 'phone' ? c.phone
+        const val = (c: Customer): string | number => sortBy.key === 'id' ? c.clientId : sortBy.key === 'name' ? nameOf(c) : sortBy.key === 'phone' ? c.phone
             : sortBy.key === 'email' ? c.email : sortBy.key === 'bookings' ? liveCount(c)
             : sortBy.key === 'spent' ? rank(c.paid) : sortBy.key === 'since' ? c.since : c.lastSeen;
         return [...list].sort((a, b) => compare(val(a), val(b), sortBy.dir) || nameOf(a).localeCompare(nameOf(b), 'id', { sensitivity: 'base' }));
@@ -278,7 +278,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
             {!popup && <>
             <PageHeader
                 title="Customers"
-                tone="people"
+                tone="money"
                 onRefresh={load}
                 refreshing={loading}
             />
@@ -309,7 +309,8 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
             {/* list (on a big screen it reaches the bottom) */}
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 {/* one line per person; their history is in their details */}
-                <div className="hidden lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_7.5rem_7rem] gap-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line">
+                <div className="hidden lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_7.5rem_7rem] gap-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line">
+                    <SortHead label="ID" k="id" sort={sortBy} onSort={onSort} />
                     <SortHead label="Customer" k="name" sort={sortBy} onSort={onSort} />
                     <SortHead label="WhatsApp" k="phone" sort={sortBy} onSort={onSort} />
                     <SortHead label="Email" k="email" sort={sortBy} onSort={onSort} />
@@ -324,7 +325,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                     const count = liveCount(c);
                     return (
                         <button key={c.key} onClick={() => setSelected(c)}
-                            className="w-full block lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_7.5rem_7rem] lg:gap-4 px-4 lg:px-5 py-3 lg:py-3.5 text-left border-b border-adm-line last:border-0 hover:bg-adm-hover transition-colors items-center">
+                            className="w-full block lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_7.5rem_7rem] lg:gap-4 px-4 lg:px-5 py-3 lg:py-3.5 text-left border-b border-adm-line last:border-0 hover:bg-adm-hover transition-colors items-center">
                             {/* narrow screens: name and what they paid, then one grey line with the rest */}
                             <div className="lg:hidden">
                                 <div className="flex items-baseline justify-between gap-3">
@@ -333,10 +334,11 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                 </div>
                                 {eventNames(c.bookings).length > 0 && <div className="text-[12.5px] text-text-subtle truncate">Event · {eventNames(c.bookings).join(', ')}</div>}
                                 <div className="mt-0.5 flex items-baseline justify-between gap-3 text-[12.5px] text-text-subtle">
-                                    <span className="truncate tabular-nums">{[c.phone ? fmtPhone(c.phone) : c.email, `${count} booking${count === 1 ? '' : 's'}`, `since ${fmtDate(c.since)}`].filter(Boolean).join(' · ')}</span>
+                                    <span className="truncate tabular-nums">{[c.clientId, c.phone ? fmtPhone(c.phone) : c.email, `${count} booking${count === 1 ? '' : 's'}`, `since ${fmtDate(c.since)}`].filter(Boolean).join(' · ')}</span>
                                     {owedLabel(c) && <span className="whitespace-nowrap">{owedLabel(c)} unpaid</span>}
                                 </div>
                             </div>
+                            <div className="hidden lg:block text-[13px] text-text-subtle tabular-nums truncate">{c.clientId}</div>
                             <div className="hidden lg:block min-w-0">
                                 <span className="block text-[14px] text-text-light truncate">{nameOf(c)}</span>
                                 {/* who booked an event: which one(s), in a grey line under the name */}
@@ -453,15 +455,6 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                             <div className="grid grid-cols-[104px_1fr] gap-x-3 gap-y-2 items-baseline text-[14px]">
                                 <span className="text-[13px] text-text-subtle">Date of birth</span>
                                 <span className="text-text-light tabular-nums">{birth ? <>{birth.text}{birth.age > 0 && <span className="ml-2 text-text-subtle">{birth.age} years</span>}</> : <span className="text-text-subtle">—</span>}</span>
-                                <span className="text-[13px] text-text-subtle">WhatsApp</span>
-                                <span className="flex items-baseline justify-between gap-3 text-text-light tabular-nums">{selected.phone ? <>
-                                    <span>{fmtPhone(selected.phone)}</span>
-                                </> : <span className="text-text-subtle">—</span>}</span>
-                                <span className="text-[13px] text-text-subtle">Email</span>
-                                <span className="flex items-baseline justify-between gap-3 text-text-light min-w-0">{selected.email ? <>
-                                    <span className="break-all">{selected.email}</span>
-                                    <a href={`mailto:${selected.email}`} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Write</a>
-                                </> : <span className="text-text-subtle">—</span>}</span>
                                 {selected.since && <><span className="text-[13px] text-text-subtle">Customer since</span><span className="text-text-light tabular-nums">{fmtDate(selected.since)}</span></>}
                                 {selected.lastSeen && <><span className="text-[13px] text-text-subtle">Last booking</span><span className="text-text-light tabular-nums">{fmtDate(selected.lastSeen)}</span></>}
                             </div>

@@ -126,8 +126,8 @@ const EventsView: React.FC = () => {
     return (
         <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 pb-16">
             <PageHeader
-                title="Events"
-                tone="site"
+                title="Site events"
+                tone="admin"
                 note="Events and collaborations, as listed on the website. Changes go live right away."
                 onRefresh={load}
                 refreshing={loading}

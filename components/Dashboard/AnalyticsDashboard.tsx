@@ -42,7 +42,7 @@ interface AnalyticsDashboardProps {
 // operations → money → insights → admin). Data-driven so it stays tidy.
 type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events' | 'rules' | 'backup' | 'newyear' | 'papers';
 // Grouped by the job each page is for, each group with its own colour (lib/sections):
-// the day's work first, then money, people, the website, admin. A hover hint says what
+// the day's work first, then clients and their payments, the reports, the settings. A hover hint says what
 // each page is for.
 const NAV_GROUPS: { label: string; tone: Tone; items: { id: View; name: string; hint: string; icon: React.ComponentType<{ size?: number; className?: string }> }[] }[] = [
     { label: 'Daily work', tone: 'work', items: [
@@ -50,19 +50,17 @@ const NAV_GROUPS: { label: string; tone: Tone; items: { id: View; name: string; 
         { id: 'schedule', name: 'Schedule', hint: 'Every session with a time', icon: Calendar },
         { id: 'orders', name: 'Orders', hint: 'Readings and chats to send', icon: Inbox },
     ] },
-    { label: 'Money', tone: 'money', items: [
+    { label: 'Clients & payments', tone: 'money', items: [
         { id: 'sales', name: 'Sales', hint: 'Mark payments as they come in', icon: Receipt },
         { id: 'papers', name: 'Quotes & invoices', hint: 'Make a quotation or invoice PDF', icon: FileText },
-        { id: 'revenue', name: 'Money report', hint: 'How much came in, and is it growing?', icon: Wallet },
-    ] },
-    { label: 'People', tone: 'people', items: [
         { id: 'customers', name: 'Customers', hint: 'Who books, and who comes back', icon: Contact },
     ] },
-    { label: 'Website', tone: 'site', items: [
+    { label: 'Reports', tone: 'site', items: [
+        { id: 'revenue', name: 'Money report', hint: 'How much came in, and is it growing?', icon: Wallet },
         { id: 'analytics', name: 'Site visits', hint: 'How people find and use the site', icon: BarChart2 },
-        { id: 'events', name: 'Events', hint: "What the site's Events section shows", icon: Sparkles },
     ] },
-    { label: 'Admin', tone: 'admin', items: [
+    { label: 'Settings', tone: 'admin', items: [
+        { id: 'events', name: 'Site events', hint: "What the site's Events section shows", icon: Sparkles },
         { id: 'rules', name: 'Order rules', hint: 'What happens to bookings by itself', icon: BookOpen },
         { id: 'users', name: 'Manage users', hint: 'Who can sign in here', icon: Users },
         { id: 'backup', name: 'Backup', hint: 'Your own copy of everything', icon: DatabaseBackup },

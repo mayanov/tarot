@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Mail } from 'lucide-react';
+import { Mail, Check } from 'lucide-react';
+import { SOFT_BTN } from './ui/Button';
 import type { Booking } from '../../services/booking';
 import { emailOf } from './lib/format';
 
@@ -18,12 +19,14 @@ const ERRORS: Record<string, string> = {
   NOT_SENT: 'The email could not be sent. Try again later.',
 };
 
-// `hideIdle`: in a table, show nothing when there's nothing to do yet (no email, not paid)
-const EmailConfirmButton: React.FC<{ b: Booking; onSent: (at: string) => void; hideIdle?: boolean }> = ({ b, onSent, hideIdle }) => {
+// `hideIdle`: in a table, show nothing when there's nothing to do yet (no email, not paid).
+// `soft`: the table's own look (the same soft button as its other actions, "✓ Sent 19 Dec" once sent)
+const EmailConfirmButton: React.FC<{ b: Booking; onSent: (at: string) => void; hideIdle?: boolean; soft?: boolean }> = ({ b, onSent, hideIdle, soft }) => {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const quiet = 'inline-flex items-center gap-1.5 px-2.5 py-1 text-[12.5px] text-text-subtle whitespace-nowrap';
   if (b.paidEmailSentAt) {
+    if (soft) return <span className="inline-flex items-center gap-1.5 text-[12.5px] text-text-subtle whitespace-nowrap" title={`Confirmation emailed ${fullLabel(b.paidEmailSentAt)}`}><Check size={13} />Sent {dayLabel(b.paidEmailSentAt)}</span>;
     return <span className={quiet} title={`Confirmation emailed ${fullLabel(b.paidEmailSentAt)}`}><Mail size={13} />Emailed {dayLabel(b.paidEmailSentAt)}</span>;
   }
   const email = emailOf(b.contact);
@@ -44,6 +47,11 @@ const EmailConfirmButton: React.FC<{ b: Booking; onSent: (at: string) => void; h
       else setErr(ERRORS[data.error] || 'Could not send. Try again.');
     } catch { setErr('Could not send. Try again.'); } finally { setBusy(false); }
   };
+  if (soft) return (
+    <button type="button" onClick={(e) => { e.stopPropagation(); send(); }} disabled={busy} title={err || `Email the booking confirmation to ${email}`} className={SOFT_BTN}>
+      <Mail size={14} />{busy ? 'Sending…' : err ? 'Try again' : 'Send confirmation'}
+    </button>
+  );
   return (
     <button type="button" onClick={(e) => { e.stopPropagation(); send(); }} disabled={busy}
       title={err || `Email the booking confirmation to ${email}`}

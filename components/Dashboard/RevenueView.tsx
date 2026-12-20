@@ -358,7 +358,7 @@ const RevenueView: React.FC = () => {
         <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
             <PageHeader
                 title="Money report"
-                tone="money"
+                tone="site"
                 note="Bookings marked paid (cancelled left out), counted on the day they were ordered. Indonesia (rupiah) and Global (dollars) each on their own tab, never added together. Marking payments is under Sales; who your customers are is under Customers."
                 onRefresh={load}
                 refreshing={loading}
