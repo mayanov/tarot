@@ -71,8 +71,10 @@ export const FilterMenu: React.FC<{
     /** a wider menu (e.g. one holding a calendar) */
     menuClassName?: string;
     icon?: React.ReactNode;
+    /** as a form's field (full width, the label on the left, the arrow on the right) */
+    field?: boolean;
     children: React.ReactNode;
-}> = ({ label, active = false, align = 'start', menuClassName = 'w-56', icon, children }) => {
+}> = ({ label, active = false, align = 'start', menuClassName = 'w-56', icon, field = false, children }) => {
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -87,13 +89,15 @@ export const FilterMenu: React.FC<{
     // to its left, so none runs off the screen)
     const edge = align === 'start' ? 'left-0 sm:left-auto sm:right-0' : 'right-0';
     return (
-        <div ref={ref} className="relative">
+        <div ref={ref} className={field ? 'relative w-full' : 'relative'}>
             <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors ${active ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>
-                {icon}{label}<ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+                className={field
+                    ? `w-full flex items-center justify-between gap-2 h-8 px-3 rounded-lg border bg-surface-1 text-sm text-left transition-colors ${open ? 'border-lilac' : 'border-adm-line-2 hover:bg-adm-hover'} ${active ? 'text-text-light' : 'text-text-subtle'}`
+                    : `inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors ${active ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>
+                <span className="min-w-0 truncate inline-flex items-center gap-1.5">{icon}{label}</span><ChevronDown size={14} className={`shrink-0 transition-transform ${field ? 'text-text-subtle' : ''} ${open ? 'rotate-180' : ''}`} />
             </button>
             {open && (
-                <div role="menu" className={`absolute z-30 top-full mt-1 ${edge} max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-xl border border-adm-line-2 bg-surface-1 shadow-lg p-1.5 ${menuClassName}`}>
+                <div role="menu" className={`${field ? 'relative mt-1 w-full' : `absolute z-30 top-full mt-1 ${edge} max-w-[calc(100vw-2rem)]`} max-h-[70vh] overflow-y-auto rounded-xl border border-adm-line-2 bg-surface-1 shadow-lg p-1.5 ${menuClassName}`}>
                     <CloseMenu.Provider value={() => setOpen(false)}>{children}</CloseMenu.Provider>
                 </div>
             )}

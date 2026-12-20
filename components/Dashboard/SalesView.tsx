@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './ui/EmptyState';
-import { RefreshCcw, Check } from 'lucide-react';
+import { RefreshCcw, Check, Plus } from 'lucide-react';
 import { getAllBookings, updatePaymentStatus, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
 import { amountForBooking as amountOf, paymentParts, matchesSearch, fmtMoney, serviceLabel, serviceTitle, nameOf, serviceGroup, subServiceOf, ALL_SERVICES } from './lib/format';
-import BookingsView, { AskToPay } from './BookingsView';
+import BookingsView, { AskToPay, AddBookingModal } from './BookingsView';
 import WaConfirmButton from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
 import { PayBadge, StatusBadge } from './lib/status';
@@ -25,6 +25,9 @@ const SOURCE = { all: 'Any way', booking: 'Booked on the site', manual: 'Added b
 const SalesView: React.FC = () => {
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(true);
+    const [showAdd, setShowAdd] = useState(false);
+    const [added, setAdded] = useState('');
+    useEffect(() => { if (!added) return; const t = setTimeout(() => setAdded(''), 3500); return () => clearTimeout(t); }, [added]);
     const [error, setError] = useState('');
     const [q, setQ] = useState('');
     const [payFilter, setPayFilter] = useState<'all' | 'paid' | 'unpaid'>('all');
@@ -263,10 +266,18 @@ const SalesView: React.FC = () => {
                     <h1 className="text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Sales</h1>
                 </div>
                 <div className="flex items-center gap-2">
+                    <Button onClick={() => setShowAdd(true)} title="Add booking">
+                        <Plus size={16} /> <span className="hidden sm:inline">Add booking</span>
+                    </Button>
                     <IconButton onClick={load} title="Refresh" aria-label="Refresh"><RefreshCcw size={16} className={loading ? 'animate-spin' : ''} /></IconButton>
                 </div>
             </div>
 
+            {showAdd && (
+                <AddBookingModal bookings={bookings} onClose={() => setShowAdd(false)}
+                    onCreated={(msg) => { setShowAdd(false); setAdded(msg); load(); }} />
+            )}
+            {added && <div role="status" className="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-[60] px-3 py-2.5 rounded-xl shadow-lg text-sm border bg-sage/15 border-sage/40 text-sage">{added}</div>}
             {error && <div className="text-sm due-late-text bg-red-500/10 border border-red-500/25 rounded-xl px-3 py-2.5">{error}</div>}
 
             {/* the money at a glance for what the filters pick: paid, unpaid and total, rupiah

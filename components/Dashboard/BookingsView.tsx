@@ -8,7 +8,7 @@ import { useFitRoom, fitHour } from './lib/useFitHour';
 import QuietDay from './ui/QuietDay';
 import Button, { IconButton, SOFT_BTN } from './ui/Button';
 import Card from './ui/Card';
-import { FilterBar, ViewTabs } from './ui/Filters';
+import { FilterBar, ViewTabs, FilterMenu, MenuOption } from './ui/Filters';
 import { getAllBookings, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, recordPayment, addExtraTime, payExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed, type ServiceId } from '../../services/booking';
 import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from './WaConfirmButton';
@@ -419,16 +419,20 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {/* Service */}
                     <section className={SEC}>
                         <div className={SEC_T}>Service</div>
-                        <div className="relative py-3">
-                            {serviceId && <span aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full pointer-events-none" style={{ background: colorFor(serviceId) }} />}
-                            <select id="add-service" value={EMAIL_IDS.includes(serviceId) ? 'email' : serviceId} onChange={(e) => pickService(e.target.value === 'email' ? '3card' : e.target.value)} autoFocus={!serviceId}
-                                className={`${F8} pr-8 appearance-none cursor-pointer ${serviceId ? 'pl-7' : 'text-text-subtle'}`}>
-                                {!serviceId && <option value="" disabled>Choose a service</option>}
-                                {MANUAL_SERVICES.filter((s) => s.id !== '5card').map((s) => s.id === '3card'
-                                    ? <option key="email" value="email" className="text-text-light">Email reading</option>
-                                    : <option key={s.id} value={s.id} className="text-text-light">{SERVICE_LONG[s.id] || s.name}</option>)}
-                            </select>
-                            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-text-subtle pointer-events-none" />
+                        <div className="py-3" id="add-service">
+                            <FilterMenu field active={Boolean(serviceId)} menuClassName="" label={serviceId
+                                ? <><span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(serviceId) }} />{EMAIL_IDS.includes(serviceId) ? 'Email reading' : SERVICE_LONG[serviceId] || SERVICE_NAME[serviceId] || serviceId}</>
+                                : 'Choose a service'}>
+                                {MANUAL_SERVICES.filter((s) => s.id !== '5card').map((sv) => {
+                                    const id = sv.id === '3card' ? 'email' : sv.id;
+                                    const on = id === 'email' ? EMAIL_IDS.includes(serviceId) : serviceId === sv.id;
+                                    return (
+                                        <MenuOption key={id} on={on} onPick={() => pickService(id === 'email' ? (EMAIL_IDS.includes(serviceId) ? serviceId : '3card') : sv.id)}>
+                                            <span className="inline-flex items-center gap-2"><span aria-hidden className="w-2 h-2 rounded-full" style={{ background: colorFor(id === 'email' ? '3card' : sv.id) }} />{id === 'email' ? 'Email reading' : SERVICE_LONG[sv.id] || sv.name}</span>
+                                        </MenuOption>
+                                    );
+                                })}
+                            </FilterMenu>
                         </div>
                         {isEvent && row('Event', <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100} autoFocus={eventForm}
                             placeholder="e.g. Halloween at Hotel Ciputra" aria-label="Event name" className={F8} />)}
