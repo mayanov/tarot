@@ -222,28 +222,30 @@ const SalesView: React.FC = () => {
         return <WaConfirmButton direct="confirm" b={b} onSent={markWa(b.id)} />;
     };
 
-    // Date · Customer (the service under the name) · Amount · Payment · Booking · Action.
-    // On a smaller screen Payment and Booking share a column, one over the other.
-    const COLS = 'sm:grid-cols-[4.5rem_minmax(0,1fr)_7.5rem_6.5rem_13rem] xl:grid-cols-[5rem_minmax(0,1fr)_8rem_6.5rem_7rem_13rem]';
+    // Date · Customer · Service · Sub-service · Amount · Payment · Booking · Next. On a smaller
+    // screen the sub-service goes under the service, and Payment and Booking share a column.
+    const COLS = 'sm:grid-cols-[4.5rem_minmax(0,1.1fr)_minmax(0,1fr)_7.5rem_6.5rem_13rem] xl:grid-cols-[5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_8rem_6.5rem_7rem_13rem]';
     const row = (b: Booking) => {
         const a = amountOf(b);
         const paid = b.paymentStatus === 'paid';
         const detail = subServiceOf(b);
-        const svc = [serviceGroup(b), detail].filter(Boolean).join(' · ');
         const act = actionOf(b);
         return (
             <div key={b.id} onClick={() => setOpenId(b.id)}
                 className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-5 gap-y-1.5 items-center px-4 sm:px-5 py-3 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
                 <span className="hidden sm:block text-[13px] text-text-subtle tabular-nums">{dayOf(b.createdAt)}</span>
-                {/* who, and under it what they bought */}
-                <span className="min-w-0">
-                    <span className="block truncate text-[14px] font-semibold text-text-light">{nameOf(b)}</span>
-                    <span className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[12.5px] text-text-subtle">
-                        <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
-                        <span className="truncate">{svc}<span className="sm:hidden"> · {dayOf(b.createdAt)}</span></span>
+                <span className="min-w-0 truncate text-[14px] font-semibold text-text-light">{nameOf(b)}</span>
+                {/* (on a phone the amount sits beside the name) */}
+                <span className="sm:hidden text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
+                <span className="col-span-2 sm:col-span-1 min-w-0 flex items-center gap-2 text-[14px] text-text-light">
+                    <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
+                    <span className="min-w-0">
+                        <span className="block truncate">{serviceGroup(b)}<span className="sm:hidden text-text-subtle">{detail ? ` · ${detail}` : ''} · {dayOf(b.createdAt)}</span></span>
+                        {detail && <span className="hidden sm:block xl:hidden truncate text-[12.5px] text-text-subtle">{detail}</span>}
                     </span>
                 </span>
-                <span className="text-[14px] text-right tabular-nums text-text-light whitespace-nowrap self-start sm:self-center">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
+                <span className="hidden xl:block min-w-0 truncate text-[14px] text-text-light">{detail || '—'}</span>
+                <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
                 <span className="col-span-2 sm:col-span-1 flex sm:flex-col xl:contents items-start gap-1.5">
                     <span className="xl:block"><PayBadge paid={paid} dp={!!b.deposit} /></span>
                     <span className="xl:block"><StatusBadge status={b.status} /></span>
@@ -352,7 +354,9 @@ const SalesView: React.FC = () => {
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 <div className={`hidden sm:grid ${COLS} gap-x-5 px-5 py-3 text-[12.5px] text-text-subtle border-b border-adm-line`}>
                     <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" />
-                    <SortHead label="Customer · service" k="customer" sort={sort} onSort={onSort} />
+                    <SortHead label="Customer" k="customer" sort={sort} onSort={onSort} />
+                    <SortHead label="Service" k="service" sort={sort} onSort={onSort} />
+                    <span className="hidden xl:block font-semibold">Sub-service</span>
                     <SortHead label="Amount" k="amount" sort={sort} onSort={onSort} first="desc" align="right" />
                     <span className="xl:hidden flex flex-col items-start gap-0.5">
                         <SortHead label="Payment" k="payment" sort={sort} onSort={onSort} />
