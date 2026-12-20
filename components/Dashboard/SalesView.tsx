@@ -7,7 +7,7 @@ import { amountForBooking as amountOf, paymentParts, matchesSearch, fmtMoney, se
 import BookingsView, { AskToPay } from './BookingsView';
 import WaConfirmButton from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
-import { PaymentPill } from './lib/status';
+import { PaymentPill, StatusPill } from './lib/status';
 import Button, { IconButton, SOFT_BTN } from './ui/Button';
 import { colorFor } from './lib/serviceColor';
 import { SearchInput, Select } from './ui/Field';
@@ -189,7 +189,9 @@ const SalesView: React.FC = () => {
         ? 'grid-cols-[minmax(4.5rem,1fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)]'
         : 'grid-cols-[minmax(4.5rem,1fr)_minmax(0,1.4fr)_minmax(0,0.7fr)]';
     // one column per fact on a computer; on a phone, name and amount, then the rest under it
-    const COLS = 'sm:grid-cols-[4.5rem_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.8fr)_7.5rem_6rem_14.5rem]';
+    // …, Amount, Payment (paid or not), Booking (pending, confirmed, done, cancelled), Action
+    // (on a smaller screen: no Sub-service, and Payment and Booking in one column, one over the other)
+    const COLS = 'sm:grid-cols-[4.5rem_minmax(0,1.2fr)_minmax(0,1fr)_7rem_6.5rem_14.5rem] xl:grid-cols-[4.5rem_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.8fr)_7.5rem_6rem_6.5rem_14.5rem]';
     const row = (b: Booking) => {
         const a = amountOf(b);
         const paid = b.paymentStatus === 'paid';
@@ -206,14 +208,18 @@ const SalesView: React.FC = () => {
                     <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                     <span className="truncate">{service}</span>
                 </span>
-                <span className="hidden sm:block min-w-0 truncate text-[14px] text-text-light">{detail || '—'}</span>
+                <span className="hidden xl:block min-w-0 truncate text-[14px] text-text-light">{detail || '—'}</span>
                 <span className="sm:hidden col-span-2 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
                     <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                     <span className="truncate">{[service, detail, dayOf(b.createdAt)].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
-                <span className="hidden sm:block" onClick={(e) => e.stopPropagation()}>
-                    <PaymentPill paid={paid} dp={!!b.deposit} onToggle={() => togglePaid(b)} busy={savingId === b.id} />
+                <span className="hidden sm:flex xl:contents flex-col items-start">
+                    <span className="xl:block" onClick={(e) => e.stopPropagation()}>
+                        <PaymentPill paid={paid} dp={!!b.deposit} onToggle={() => togglePaid(b)} busy={savingId === b.id} />
+                    </span>
+                    {/* the booking's own status (changed in its details) */}
+                    <span className="xl:block pl-2 xl:pl-0"><StatusPill status={b.status} /></span>
                 </span>
                 <span className="col-span-2 sm:col-span-1 mt-1.5 sm:mt-0 flex flex-wrap sm:flex-nowrap items-center sm:justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                     {paid ? (b.market === 'ID'
@@ -325,7 +331,7 @@ const SalesView: React.FC = () => {
             {/* one list: not paid first, then month by month (on a big screen it reaches the bottom) */}
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
-                    <span>Date</span><span>Customer</span><span>Service</span><span>Sub-service</span><span className="text-right">Amount</span><span>Status</span><span className="text-right">Action</span>
+                    <span>Date</span><span>Customer</span><span>Service</span><span className="hidden xl:block">Sub-service</span><span className="text-right">Amount</span><span className="xl:hidden">Payment · Booking</span><span className="hidden xl:block">Payment</span><span className="hidden xl:block">Booking</span><span className="text-right">Action</span>
                 </div>
                 {loading && filtered.length === 0 && <InlineLoader />}
                 {!loading && filtered.length === 0 && <div className="lg:flex-1 lg:grid lg:place-items-center"><EmptyState art="search" title={q.trim() ? `No orders match “${q.trim()}”` : 'No orders in these dates'} note="Try other dates or filters, or Any date to see everything." /></div>}
