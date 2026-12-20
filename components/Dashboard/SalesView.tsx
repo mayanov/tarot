@@ -275,8 +275,8 @@ const SalesView: React.FC = () => {
                 stands apart from the list. */}
             <div className="rounded-2xl bg-lilac-dark text-[#E9E3F5] px-4 sm:px-6 py-4 sm:py-5">
                 {/* what it covers, then three tiles side by side: paid, unpaid, total. Each says
-                    how many orders and the money: rupiah big, dollars under it only when there
-                    are any (a zero isn't worth a line). A tile shows just its orders below;
+                    how many orders and the money: rupiah and dollars the same size, one under the
+                    other, each only when there is some (a zero isn't worth a line). A tile shows just its orders below;
                     picked again, all of them. */}
                 <h2 className="text-[13px] font-semibold uppercase tracking-[0.12em] text-white/60 truncate" title={scopeWords}>{scopeWords}</h2>
                 <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
@@ -296,8 +296,8 @@ const SalesView: React.FC = () => {
                                 {lines.length === 0
                                     ? <span className="mt-1 block text-[20px] sm:text-[26px] font-bold tracking-[-0.01em] text-white/40">{fmtMoney(0, curs[0])}</span>
                                     : lines.map((c, k) => (
-                                        <span key={c} className={`block whitespace-nowrap tracking-[-0.01em] ${k === 0 ? 'mt-1 text-[20px] sm:text-[26px] font-bold text-white' : 'text-[14px] sm:text-[15px] font-semibold text-white/85'}`}>
-                                            {k > 0 && '+ '}{fmtMoney(r.money[c], c)}
+                                        <span key={c} className={`block whitespace-nowrap tracking-[-0.01em] text-[20px] sm:text-[26px] font-bold text-white leading-tight ${k === 0 ? 'mt-1' : ''}`}>
+                                            {fmtMoney(r.money[c], c)}
                                         </span>
                                     ))}
                             </button>
