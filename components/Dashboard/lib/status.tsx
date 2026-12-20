@@ -57,7 +57,7 @@ export const PaymentPill: React.FC<{ paid: boolean; onToggle?: () => void; busy?
 };
 
 // solid colours for the big status button in a booking's header, so the status is seen at a glance
-const SOLID: Record<Booking['status'], string> = { pending: '#B26B12', confirmed: '#2F7A4F', done: '#2C6493', cancelled: '#C2412D' };
+export const SOLID: Record<Booking['status'], string> = { pending: '#B26B12', confirmed: '#2F7A4F', done: '#2C6493', cancelled: '#C2412D' };
 
 /** the status as a solid coloured button (white word on the status colour); click it to pick another */
 export const StatusButton: React.FC<{ status: Booking['status']; onChange: (s: Booking['status']) => void }> = ({ status, onChange }) => (
@@ -79,4 +79,17 @@ export const StatusButton: React.FC<{ status: Booking['status']; onChange: (s: B
  *  close, red once late (the same pill on a booking, in Orders and on Today) */
 export const TimePill: React.FC<{ tone: 'ok' | 'soon' | 'late'; children: React.ReactNode; className?: string }> = ({ tone, children, className = '' }) => (
     <span className={`inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap tabular-nums ${tone === 'late' ? 'bg-red-500/10 due-late-text' : tone === 'soon' ? 'bg-amber-500/15 due-soon-text' : 'bg-lilac/10 text-lilac'} ${className}`}>{children}</span>
+);
+
+// the two statuses as soft pills, in the same colours as the status button: green is
+// settled, amber is waiting on something, blue is finished, red is cancelled
+const soft = (c: string): React.CSSProperties => ({ background: `color-mix(in srgb, ${c} 13%, transparent)`, color: c });
+const pillCls = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold whitespace-nowrap';
+/** the booking's status as a pill: Pending, Confirmed, Done, Cancelled */
+export const StatusBadge: React.FC<{ status: Booking['status'] }> = ({ status }) => (
+    <span className={pillCls} style={soft(SOLID[status])}>{NAME[status]}</span>
+);
+/** the payment as a pill: Paid, Not paid, or DP paid (an event's deposit in, the rest owed) */
+export const PayBadge: React.FC<{ paid: boolean; dp?: boolean }> = ({ paid, dp }) => (
+    <span className={pillCls} style={soft(paid ? SOLID.confirmed : SOLID.pending)}>{paid ? 'Paid' : dp ? 'DP paid' : 'Not paid'}</span>
 );

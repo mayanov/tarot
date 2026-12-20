@@ -148,7 +148,7 @@ export type WaField = (typeof KIND)[Kind]['field'];
  *  button itself shows the latest one sent. The menu is fixed to the screen, so a table
  *  that clips its rows doesn't cut it off. */
 // direct 'pay': no menu, the button itself sends Ask to pay (Today's Not paid yet)
-const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote?: (text: string, kind: 'ok' | 'err') => void; compact?: boolean; direct?: 'pay'; big?: boolean; short?: boolean; secondary?: boolean; withOpen?: boolean }> = ({ b, onSent, onNote, direct, big, short, secondary, withOpen }) => {
+const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote?: (text: string, kind: 'ok' | 'err') => void; compact?: boolean; direct?: 'pay' | 'confirm'; big?: boolean; short?: boolean; secondary?: boolean; withOpen?: boolean }> = ({ b, onSent, onNote, direct, big, short, secondary, withOpen }) => {
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<{ top: number; left: number; up: boolean } | null>(null);
   const [qrFailed, setQrFailed] = useState(false);
@@ -238,6 +238,13 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
     <button type="button" title="Copy the QRIS picture, to paste it in the chat"
       onClick={(e) => { e.stopPropagation(); copyQris().then((ok) => { setQrFailed(!ok); onNote?.(ok ? 'QRIS copied: paste it in the chat.' : 'Couldn’t copy the QRIS on this browser.', ok ? 'ok' : 'err'); }); }}
       className="inline-flex items-center px-2.5 py-1 rounded-md border border-adm-line-2 text-[12.5px] font-medium text-text-light hover:bg-adm-hover-2 whitespace-nowrap">Copy QRIS</button>
+  );
+  // direct 'confirm': one button that sends the confirmation (Sales, for a paid booking)
+  if (direct === 'confirm') return (
+    <button type="button" disabled={busy} onClick={(e) => { e.stopPropagation(); send('confirm'); }}
+      title="Opens WhatsApp with the confirmation typed in" className={SOFT_BTN}>
+      <FaWhatsapp size={14} />Send confirmation
+    </button>
   );
   if (direct === 'pay') {
     const asked = b.waPayAskSentAt ? `Asked ${sentLabel(b.waPayAskSentAt).split(',')[0]}` : '';

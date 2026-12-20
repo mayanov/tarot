@@ -7,7 +7,8 @@ import { amountForBooking as amountOf, paymentParts, matchesSearch, fmtMoney, se
 import BookingsView, { AskToPay } from './BookingsView';
 import WaConfirmButton from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
-import { PaymentPill, StatusPill } from './lib/status';
+import { PayBadge, StatusBadge } from './lib/status';
+import { SortHead, useSort, compare } from './ui/SortHead';
 import Button, { IconButton, SOFT_BTN } from './ui/Button';
 import { colorFor } from './lib/serviceColor';
 import { SearchInput, Select } from './ui/Field';
@@ -188,48 +189,67 @@ const SalesView: React.FC = () => {
     const SUM_COLS = curs.length > 1
         ? 'grid-cols-[minmax(4.5rem,1fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)]'
         : 'grid-cols-[minmax(4.5rem,1fr)_minmax(0,1.4fr)_minmax(0,0.7fr)]';
-    // one column per fact on a computer; on a phone, name and amount, then the rest under it
-    // …, Amount, Payment (paid or not), Booking (pending, confirmed, done, cancelled), Action
-    // (on a smaller screen: no Sub-service, and Payment and Booking in one column, one over the other)
-    const COLS = 'sm:grid-cols-[4.5rem_minmax(0,1.2fr)_minmax(0,1fr)_7rem_6.5rem_14.5rem] xl:grid-cols-[4.5rem_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.8fr)_7.5rem_6rem_6.5rem_14.5rem]';
+    // Sorting by a column heading. Newest first is the usual view: not paid at the top, then
+    // month by month. Any other order is one plain list.
+    type SKey = 'date' | 'customer' | 'service' | 'amount' | 'payment' | 'booking';
+    const [sort, onSort] = useSort<SKey>({ key: 'date', dir: 'desc' });
+    const grouped = sort.key === 'date' && sort.dir === 'desc';
+    const BOOK_ORDER = { pending: 0, confirmed: 1, done: 2, cancelled: 3 } as const;
+    const sortedRows = useMemo(() => {
+        const val = (b: Booking): string | number => sort.key === 'date' ? b.createdAt || ''
+            : sort.key === 'customer' ? nameOf(b)
+            : sort.key === 'service' ? `${serviceGroup(b)} ${subServiceOf(b) || ''}`
+            // (dollars counted at about Rp 16.000, only to put them in order with the rupiah)
+            : sort.key === 'amount' ? ((a) => (a ? a.amount * (a.currency === 'USD' ? 16000 : 1) : -1))(amountOf(b))
+            : sort.key === 'payment' ? (b.paymentStatus === 'paid' ? 2 : b.deposit ? 1 : 0)
+            : BOOK_ORDER[b.status] ?? 9;
+        return [...filtered].sort((a, b) => compare(val(a), val(b), sort.dir) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+    }, [filtered, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // The one thing to do for an order, from both its statuses:
+    //  not paid → ask to pay, mark paid · done → nothing · a session that's over → nothing ·
+    //  paid and still to come → send the confirmation (WhatsApp in Indonesia, email abroad),
+    //  or, once it's sent, when it went out
+    const actionOf = (b: Booking): React.ReactNode => {
+        if (b.paymentStatus !== 'paid') return <>
+            <AskToPay b={b} onSent={markWa(b.id)} onNote={() => {}} />
+            <button type="button" onClick={() => togglePaid(b)} disabled={savingId === b.id} className={SOFT_BTN}>{b.deposit ? 'Mark rest paid' : 'Mark paid'}</button>
+        </>;
+        if (b.status === 'done' || b.serviceId === 'event' || b.source === 'import') return null;
+        if (b.date && b.time && Date.parse(`${b.date}T${b.time}:00+07:00`) < Date.now()) return null;
+        if (b.market !== 'ID') return <EmailConfirmButton hideIdle b={b} onSent={(at) => setBookings((prev) => prev.map((x) => (x.id === b.id ? { ...x, paidEmailSentAt: at } : x)))} />;
+        if (b.waConfirmSentAt) return <span className="text-[12.5px] text-text-subtle whitespace-nowrap">Confirmation sent {dayOf(b.waConfirmSentAt)}</span>;
+        return <WaConfirmButton direct="confirm" b={b} onSent={markWa(b.id)} />;
+    };
+
+    // Date · Customer (the service under the name) · Amount · Payment · Booking · Action.
+    // On a smaller screen Payment and Booking share a column, one over the other.
+    const COLS = 'sm:grid-cols-[4.5rem_minmax(0,1fr)_7.5rem_6.5rem_13rem] xl:grid-cols-[5rem_minmax(0,1fr)_8rem_6.5rem_7rem_13rem]';
     const row = (b: Booking) => {
         const a = amountOf(b);
         const paid = b.paymentStatus === 'paid';
-        const service = serviceGroup(b);
         const detail = subServiceOf(b);
+        const svc = [serviceGroup(b), detail].filter(Boolean).join(' · ');
+        const act = actionOf(b);
         return (
             <div key={b.id} onClick={() => setOpenId(b.id)}
-                className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-4 gap-y-1 items-center px-4 sm:px-5 py-3.5 border-b border-adm-line last:border-0 cursor-pointer transition-colors ${paid ? 'hover:bg-adm-hover' : 'bg-amber-400/[0.07] hover:bg-amber-400/[0.12]'}`}>
-                <span className="hidden sm:block text-[14px] text-text-light tabular-nums">{dayOf(b.createdAt)}</span>
-                <span className="min-w-0 truncate text-[14px] text-text-light">{nameOf(b)}</span>
-                {/* (on a phone the amount sits beside the name) */}
-                <span className="sm:hidden text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
-                <span className="hidden sm:flex min-w-0 items-center gap-2 text-[14px] text-text-light">
-                    <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
-                    <span className="truncate">{service}</span>
-                </span>
-                <span className="hidden xl:block min-w-0 truncate text-[14px] text-text-light">{detail || '—'}</span>
-                <span className="sm:hidden col-span-2 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
-                    <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
-                    <span className="truncate">{[service, detail, dayOf(b.createdAt)].filter(Boolean).join(' · ')}</span>
-                </span>
-                <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
-                <span className="hidden sm:flex xl:contents flex-col items-start">
-                    <span className="xl:block" onClick={(e) => e.stopPropagation()}>
-                        <PaymentPill paid={paid} dp={!!b.deposit} onToggle={() => togglePaid(b)} busy={savingId === b.id} />
+                className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-5 gap-y-1.5 items-center px-4 sm:px-5 py-3 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
+                <span className="hidden sm:block text-[13px] text-text-subtle tabular-nums">{dayOf(b.createdAt)}</span>
+                {/* who, and under it what they bought */}
+                <span className="min-w-0">
+                    <span className="block truncate text-[14px] font-semibold text-text-light">{nameOf(b)}</span>
+                    <span className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[12.5px] text-text-subtle">
+                        <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
+                        <span className="truncate">{svc}<span className="sm:hidden"> · {dayOf(b.createdAt)}</span></span>
                     </span>
-                    {/* the booking's own status (changed in its details) */}
-                    <span className="xl:block pl-2 xl:pl-0"><StatusPill status={b.status} /></span>
                 </span>
-                <span className="col-span-2 sm:col-span-1 mt-1.5 sm:mt-0 flex flex-wrap sm:flex-nowrap items-center sm:justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                    {paid ? (b.market === 'ID'
-                        ? <WaConfirmButton compact b={b} onSent={markWa(b.id)} />
-                        : <EmailConfirmButton hideIdle b={b} onSent={(at) => setBookings((prev) => prev.map((x) => (x.id === b.id ? { ...x, paidEmailSentAt: at } : x)))} />
-                    ) : <>
-                        <AskToPay b={b} onSent={markWa(b.id)} onNote={() => {}} />
-                        <button type="button" onClick={() => togglePaid(b)} disabled={savingId === b.id}
-                            className={SOFT_BTN}>{b.deposit ? 'Mark rest paid' : 'Mark paid'}</button>
-                    </>}
+                <span className="text-[14px] text-right tabular-nums text-text-light whitespace-nowrap self-start sm:self-center">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
+                <span className="col-span-2 sm:col-span-1 flex sm:flex-col xl:contents items-start gap-1.5">
+                    <span className="xl:block"><PayBadge paid={paid} dp={!!b.deposit} /></span>
+                    <span className="xl:block"><StatusBadge status={b.status} /></span>
+                </span>
+                <span className="col-span-2 sm:col-span-1 flex flex-wrap sm:flex-nowrap items-center sm:justify-end gap-2 empty:hidden" onClick={(e) => e.stopPropagation()}>
+                    {act || <span className="hidden sm:inline text-text-subtle">—</span>}
                 </span>
             </div>
         );
@@ -330,18 +350,29 @@ const SalesView: React.FC = () => {
 
             {/* one list: not paid first, then month by month (on a big screen it reaches the bottom) */}
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
-                <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
-                    <span>Date</span><span>Customer</span><span>Service</span><span className="hidden xl:block">Sub-service</span><span className="text-right">Amount</span><span className="xl:hidden">Payment · Booking</span><span className="hidden xl:block">Payment</span><span className="hidden xl:block">Booking</span><span className="text-right">Action</span>
+                <div className={`hidden sm:grid ${COLS} gap-x-5 px-5 py-3 text-[12.5px] text-text-subtle border-b border-adm-line`}>
+                    <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" />
+                    <SortHead label="Customer · service" k="customer" sort={sort} onSort={onSort} />
+                    <SortHead label="Amount" k="amount" sort={sort} onSort={onSort} first="desc" align="right" />
+                    <span className="xl:hidden flex flex-col items-start gap-0.5">
+                        <SortHead label="Payment" k="payment" sort={sort} onSort={onSort} />
+                        <SortHead label="Booking" k="booking" sort={sort} onSort={onSort} />
+                    </span>
+                    <SortHead label="Payment" k="payment" sort={sort} onSort={onSort} className="hidden xl:inline-flex" />
+                    <SortHead label="Booking" k="booking" sort={sort} onSort={onSort} className="hidden xl:inline-flex" />
+                    <span className="text-right font-semibold">Next</span>
                 </div>
                 {loading && filtered.length === 0 && <InlineLoader />}
                 {!loading && filtered.length === 0 && <div className="lg:flex-1 lg:grid lg:place-items-center"><EmptyState art="search" title={q.trim() ? `No orders match “${q.trim()}”` : 'No orders in these dates'} note="Try other dates or filters, or Any date to see everything." /></div>}
-                {unpaidRows.length > 0 && <>{groupHead(`Not paid yet · ${unpaidRows.length}`)}{unpaidRows.map(row)}</>}
-                {paidRows.map((b, i) => (
-                    <React.Fragment key={b.id}>
-                        {(i === 0 || monthOf(paidRows[i - 1]) !== monthOf(b)) && groupHead(monthName(monthOf(b)))}
-                        {row(b)}
-                    </React.Fragment>
-                ))}
+                {grouped ? <>
+                    {unpaidRows.length > 0 && <>{groupHead(`Not paid yet · ${unpaidRows.length}`)}{unpaidRows.map(row)}</>}
+                    {paidRows.map((b, i) => (
+                        <React.Fragment key={b.id}>
+                            {(i === 0 || monthOf(paidRows[i - 1]) !== monthOf(b)) && groupHead(monthName(monthOf(b)))}
+                            {row(b)}
+                        </React.Fragment>
+                    ))}
+                </> : sortedRows.map(row)}
             </div>
 
             {openId && <BookingsView view="detail" openId={openId} onClosed={() => { setOpenId(null); load(); }} />}

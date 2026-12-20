@@ -2,6 +2,7 @@ import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
 import { SearchInput } from './ui/Field';
 import { FilterBar, FilterMenu, MenuHead, MenuOption, ClearFilters } from './ui/Filters';
+import { SortHead, useSort, compare } from './ui/SortHead';
 
 const WHERE = { all: 'Anywhere', ID: 'Indonesia', Global: 'Abroad' } as const;
 const SORT = { name: 'A–Z', spent: 'Top spenders', bookings: 'Most bookings', recent: 'Most recent' } as const;
@@ -137,7 +138,12 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [q, setQ] = useState('');
-    const [sort, setSort] = useState<keyof typeof SORT>('name');
+    // sorted by a column heading (or, on a small screen, the menu): which column and which way
+    type CKey = 'name' | 'phone' | 'email' | 'bookings' | 'spent' | 'since' | 'recent';
+    const [sortBy, onSort, setSortBy] = useSort<CKey>({ key: 'name', dir: 'asc' });
+    const sort: keyof typeof SORT | '' = sortBy.key === 'name' && sortBy.dir === 'asc' ? 'name' : sortBy.key === 'spent' && sortBy.dir === 'desc' ? 'spent'
+        : sortBy.key === 'bookings' && sortBy.dir === 'desc' ? 'bookings' : sortBy.key === 'recent' && sortBy.dir === 'desc' ? 'recent' : '';
+    const setSort = (id: keyof typeof SORT) => setSortBy({ key: id, dir: id === 'name' ? 'asc' : 'desc' });
     // the open customer, by key so it stays open when the bookings load again
     const [selectedKey, setSelectedKey] = useState<string | null>(null);
     const setSelected = (c: Customer | null) => { setSelectedKey(c ? c.key : null); if (!c && popup) onClosed?.(); };
@@ -250,12 +256,11 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
         if (needle) list = list.filter((c) =>
             // (and the events they booked: 'FOMO' finds whoever booked the FOMO Market)
             matchesSearch(needle, c.name, c.phone, c.email, ...c.bookings.map((b) => b.contact), ...c.bookings.map((b) => b.adminNote), ...eventNames(c.bookings)));
-        return [...list].sort((a, b) =>
-            sort === 'name' ? nameOf(a).localeCompare(nameOf(b), 'id', { sensitivity: 'base' })
-            : sort === 'recent' ? b.lastSeen.localeCompare(a.lastSeen)
-                : sort === 'bookings' ? liveCount(b) - liveCount(a)
-                    : (rank(b.paid) - rank(a.paid)) || (rank(b.owed) - rank(a.owed)));
-    }, [inMarket, q, sort, market]); // eslint-disable-line react-hooks/exhaustive-deps
+        const val = (c: Customer): string | number => sortBy.key === 'name' ? nameOf(c) : sortBy.key === 'phone' ? c.phone
+            : sortBy.key === 'email' ? c.email : sortBy.key === 'bookings' ? liveCount(c)
+            : sortBy.key === 'spent' ? rank(c.paid) : sortBy.key === 'since' ? c.since : c.lastSeen;
+        return [...list].sort((a, b) => compare(val(a), val(b), sortBy.dir) || nameOf(a).localeCompare(nameOf(b), 'id', { sensitivity: 'base' }));
+    }, [inMarket, q, sortBy, market]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const repeatCount = useMemo(() => inMarket.filter((c) => liveCount(c) > 1).length, [inMarket]);
 
@@ -291,12 +296,13 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                         </MenuOption>
                     ))}
                 </FilterMenu>
-                <FilterMenu active={sort !== 'name'} label={SORT[sort]} align="end">
+{/* (on a big screen the column headings sort instead) */}
+                <span className="lg:hidden">                <FilterMenu active={sort !== 'name'} label={sort ? SORT[sort] : 'Sorted'} align="end">
                     <MenuHead>List them by</MenuHead>
                     {(Object.keys(SORT) as (keyof typeof SORT)[]).map((id) => (
                         <MenuOption key={id} on={sort === id} onPick={() => setSort(id)}>{SORT[id]}</MenuOption>
                     ))}
-                </FilterMenu>
+                </FilterMenu></span>
                 <ClearFilters show={market !== 'all' || sort !== 'name'} onClear={() => { setMarket('all'); setSort('name'); }} />
             </FilterBar>
 
@@ -304,13 +310,13 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 {/* one line per person; their history is in their details */}
                 <div className="hidden lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_7.5rem_7rem] gap-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line">
-                    <div>Customer</div>
-                    <div>WhatsApp</div>
-                    <div>Email</div>
-                    <div className="text-center">Bookings</div>
-                    <div className="text-right">Paid</div>
-                    <div className="text-right">Customer since</div>
-                    <div className="text-right">Last booking</div>
+                    <SortHead label="Customer" k="name" sort={sortBy} onSort={onSort} />
+                    <SortHead label="WhatsApp" k="phone" sort={sortBy} onSort={onSort} />
+                    <SortHead label="Email" k="email" sort={sortBy} onSort={onSort} />
+                    <SortHead label="Bookings" k="bookings" sort={sortBy} onSort={onSort} first="desc" align="center" />
+                    <SortHead label="Paid" k="spent" sort={sortBy} onSort={onSort} first="desc" align="right" />
+                    <SortHead label="Customer since" k="since" sort={sortBy} onSort={onSort} first="desc" align="right" />
+                    <SortHead label="Last booking" k="recent" sort={sortBy} onSort={onSort} first="desc" align="right" />
                 </div>
                 {filtered.length === 0 ? (
                     loading ? <InlineLoader /> : <div className="lg:flex-1 lg:grid lg:place-items-center"><EmptyState art="search" title={q.trim() ? `No one matches “${q.trim()}”` : 'No customers here'} note="Try another name or number, or clear the filters." /></div>

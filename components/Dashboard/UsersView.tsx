@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, ChevronRight } from 'lucide-react';
 import Dialog, { FIELD, FIELD_LABEL } from './ui/Dialog';
 import EmptyState from './ui/EmptyState';
+import { SortHead, useSort, compare } from './ui/SortHead';
 import { LoaderCard } from './ui/InlineLoader';
 import { listAdmins, addAdmin, setAdminName, setAdminPassword, removeAdmin, forgetAdminNames, type AdminUser } from '../../services/adminUsers';
 
@@ -52,6 +53,9 @@ const LINK = 'shrink-0 text-sm font-semibold text-lilac hover:text-lilac-dark';
 
 const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'error') => void }> = ({ showToast }) => {
     const [users, setUsers] = useState<AdminUser[] | null>(null);
+    // sorted by a column heading
+    const [sort, onSort] = useSort<'name' | 'email' | 'since' | 'active'>({ key: 'name', dir: 'asc' });
+    const userVal = (u: AdminUser) => sort.key === 'name' ? (u.name || u.email) : sort.key === 'email' ? u.email : sort.key === 'since' ? u.since : u.lastActive;
     const [step, setStep] = useState<Step | null>(null);
     const [mode, setMode] = useState<Mode>('view');
     const [name, setName] = useState('');
@@ -122,10 +126,10 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
             {users === null ? <LoaderCard /> : users.length === 0 ? <EmptyState art="box" title="No admins yet" /> : (
                 <div className="bg-surface-1 rounded-2xl overflow-hidden">
                     <div className="hidden md:grid grid-cols-[1.3fr_1.5fr_1fr_1fr_32px] gap-4 px-5 py-2.5 border-b border-adm-line text-[12.5px] font-semibold text-text-subtle">
-                        <span>Name</span><span>Email</span><span>Since</span><span>Last active</span><span />
+                        <SortHead label="Name" k="name" sort={sort} onSort={onSort} /><SortHead label="Email" k="email" sort={sort} onSort={onSort} /><SortHead label="Since" k="since" sort={sort} onSort={onSort} first="desc" /><SortHead label="Last active" k="active" sort={sort} onSort={onSort} first="desc" /><span />
                     </div>
                     <ul className="divide-y divide-adm-line">
-                        {users.map((u) => {
+                        {[...users].sort((a, b) => compare(userVal(a), userVal(b), sort.dir)).map((u) => {
                             const mine = u.email === me;
                             const a = activeLabel(u.lastActive);
                             return (

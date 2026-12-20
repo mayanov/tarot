@@ -7,6 +7,7 @@ import EmptyState from './ui/EmptyState';
 import InlineLoader from './ui/InlineLoader';
 import { CONTROL, SearchInput, Select } from './ui/Field';
 import { FilterBar, ViewTabs } from './ui/Filters';
+import { SortHead, useSort, compare } from './ui/SortHead';
 import { PaymentPill } from './lib/status';
 import { takePendingPaper } from './lib/nav';
 import Segmented from './ui/Segmented';
@@ -149,7 +150,14 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     };
 
     const draft = useMemo(() => { const d = kept(); return !d.id && hasContent(d) ? d : null; }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
-    const shown = papers.filter((x) => (filter === 'all' || x.type === filter) && matchesSearch(q, x.client.name, x.client.event, x.client.contact, x.no));
+    // sorted by a column heading (newest first to begin with)
+    const [sort, onSort] = useSort<'date' | 'customer' | 'paper' | 'amount' | 'status'>({ key: 'date', dir: 'desc' });
+    const STATE_ORDER: Record<string, number> = { none: 0, unpaid: 1, dp: 2, paid: 3 };
+    const sortVal = (x: Paper): string | number => sort.key === 'date' ? x.issued : sort.key === 'customer' ? x.client.name
+        : sort.key === 'paper' ? `${x.type} ${x.no || ''}` : sort.key === 'amount' ? (x.type === 'receipt' ? receivedOf(x) : totalOf(x)) * (x.currency === 'USD' ? 16000 : 1)
+        : STATE_ORDER[paperState(x, papers)] ?? 9;
+    const shown = papers.filter((x) => (filter === 'all' || x.type === filter) && matchesSearch(q, x.client.name, x.client.event, x.client.contact, x.no))
+        .sort((a, b) => compare(sortVal(a), sortVal(b), sort.dir));
     const count = (t: PaperType) => papers.filter((x) => x.type === t).length;
 
     // ---- the list ----------------------------------------------------------------------
@@ -196,7 +204,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
 
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
-                    <span>Date</span><span>Customer</span><span>Paper</span><span className="text-right">Amount</span><span>Status</span><span className="text-right">Action</span>
+                    <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" /><SortHead label="Customer" k="customer" sort={sort} onSort={onSort} /><SortHead label="Paper" k="paper" sort={sort} onSort={onSort} /><SortHead label="Amount" k="amount" sort={sort} onSort={onSort} first="desc" align="right" /><SortHead label="Status" k="status" sort={sort} onSort={onSort} /><span className="text-right font-semibold">Action</span>
                 </div>
                 {!loaded && <InlineLoader />}
                 {loaded && shown.length === 0 && (
