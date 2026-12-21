@@ -2536,7 +2536,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     const nyr = b.serviceId === 'newyear' ? b.newYearReading : null;
                     const nyWritten = (nyr?.texts || []).filter((x) => x.trim()).length;
                     const nyPoints = (nyr?.points || []).filter((x) => x.trim()).length;
-                    const meter = q ? <QuestionDots used={q.used} total={q.total} />
+                    // a booking not paid yet: when they were last asked to pay sits in Progress
+                    const askedPay = todo && unpaid && b.waPayAskSentAt ? <span className="text-[13.5px] text-text-subtle whitespace-nowrap">Asked {fmtDate(b.waPayAskSentAt)}</span> : null;
+                    const meter = askedPay ? askedPay : q ? <QuestionDots used={q.used} total={q.total} />
                         : nyr && (nyWritten || nyPoints) ? <QuestionDots used={nyWritten || nyPoints} total={8}
                             label={nyWritten ? `${nyWritten}/8 written` : `${nyPoints}/8 points`} title={draft || undefined} />
                         : null;

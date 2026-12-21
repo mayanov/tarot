@@ -281,9 +281,10 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
           title={asked ? `${asked} · click to ask again (opens WhatsApp with the total, BCA and QRIS)` : 'Opens WhatsApp with the total, BCA and QRIS'}
           aria-label={iconOnly ? (asked ? `${asked}, ask again on WhatsApp` : 'Ask to pay on WhatsApp') : undefined}
           className={iconOnly ? `inline-flex items-center justify-center h-8 w-8 rounded-lg border border-adm-line-2 bg-surface-1 hover:bg-adm-hover transition-colors disabled:opacity-50 ${asked ? 'text-text-subtle' : 'text-text-light'}`
-            : asked ? 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[13px] whitespace-nowrap text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors disabled:opacity-50' : SOFT_BTN}>
+            : asked && short ? 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[13px] whitespace-nowrap text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors disabled:opacity-50' : SOFT_BTN}>
           <FaWhatsapp size={iconOnly ? 16 : 14} />
-          {!iconOnly && (asked || (short ? 'WhatsApp' : 'Ask to pay'))}
+          {/* once asked, still a real button ("Ask again"); the date it was asked shows beside it in the row */}
+          {!iconOnly && (asked ? (short ? asked : 'Ask again') : short ? 'WhatsApp' : 'Ask to pay')}
         </button>
         {qrRetry}
       </span>
