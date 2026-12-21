@@ -70,6 +70,9 @@ const SERVICE_OPTIONS: Record<string, SvcOpt[]> = {
     '5card': [{ label: '5-Card Deep', amount: 20, currency: 'USD' }],
 };
 
+// Add booking's choices: extra time (Tambahan …) is added later, on the booking itself
+const addOptions = (id: string) => (SERVICE_OPTIONS[id] || []).filter((o) => !/^Tambahan/.test(o.label));
+
 // Pull a display phone / a canonical key out of a free-text contact field
 // (matches how CustomersView groups clients, so the two stay in sync).
 const extractPhone = (contact?: string) => {
@@ -186,7 +189,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const entryMin = fromEntry ? entryMinutes(fromEntry) : 0;
     // the package closest to the entry's length (a 60-min call, not a 30-min one)
     const entryIdx = entrySvc
-        ? Math.max(0, (SERVICE_OPTIONS[entrySvc] || []).reduce((best, o, i, arr) =>
+        ? Math.max(0, addOptions(entrySvc).reduce((best, o, i, arr) =>
             Math.abs((o.durationMin || 0) - entryMin) < Math.abs((arr[best].durationMin || 0) - entryMin) ? i : best, 0))
         : 0;
     // (nothing but the services until one is picked; a calendar entry already says which)
@@ -195,7 +198,6 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const [customAmount, setCustomAmount] = useState('');
     const [customCur, setCustomCur] = useState<'IDR' | 'USD'>('IDR');
     const [tip, setTip] = useState('');
-    const [showTip, setShowTip] = useState(false);
     const [orderDate, setOrderDate] = useState(fromEntry?.date || today);
     const [statusSet, setStatusSet] = useState<'confirmed' | 'done' | 'pending' | null>(null);
     const [payment, setPayment] = useState<'paid' | 'unpaid'>('paid');
@@ -271,7 +273,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const customerContact = picked ? picked.contact : creating ? contact.trim() : '';
 
     // ── Service and package: the price comes from the package; Pay as you like is typed in.
-    const opts = SERVICE_OPTIONS[serviceId] || [];
+    const opts = addOptions(serviceId);
     const isEvent = serviceId === 'event';
     // any amount, typed in: Pay as you like and an event
     const payl = serviceId === 'payl' || isEvent;
@@ -403,14 +405,14 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     // the board's layout: a section is a 17px title over rows of grey label left, field right
     const optLabel = serviceId === 'chat' ? 'Questions' : serviceId === 'call' || serviceId === 'meetup' ? 'Length' : 'Option';
     const row = (label: string, field: React.ReactNode, first = false) => (
-        <div className={`grid grid-cols-[6.5rem_minmax(0,1fr)] sm:grid-cols-[7rem_minmax(0,1fr)] gap-x-4 items-center py-3 ${first ? '' : 'border-t border-adm-line'}`}>
-            <span className="text-[13px] text-text-subtle">{label}</span>
+        <div className={`grid grid-cols-[6.5rem_minmax(0,1fr)] sm:grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 items-start py-3 ${first ? '' : 'border-t border-adm-line'}`}>
+            <span className="text-[13px] leading-8 text-text-subtle">{label}</span>
             <div className="min-w-0 flex flex-wrap items-center gap-2">{field}</div>
         </div>
     );
 
     return (
-        <Dialog size="wide" onClose={onClose}
+        <Dialog size={serviceId ? 'page' : 'wide'} onClose={onClose}
             title={fromEntry ? 'Turn into a booking' : 'Add booking'}
             footer={<>
                 <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
@@ -427,6 +429,9 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         </div>
                     )}
 
+                    {/* two columns on a big screen (service and who | when and payment), so it fits without scrolling */}
+                    <div className={serviceId ? 'md:grid md:grid-cols-2 md:divide-x divide-adm-line' : ''}>
+                    <div className="divide-y divide-adm-line">
                     {/* Service */}
                     <section className={SEC}>
                         <div className={SEC_T}>Service</div>
@@ -476,7 +481,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                         onFocus={() => setEvOpen(true)} onBlur={() => setEvOpen(false)} onKeyDown={onEvNameKey}
                                         role="combobox" aria-expanded={evOpen && evResults.length > 0} aria-controls="ev-customer-list" aria-label="Customer name" className={F8} />
                                     {evOpen && evResults.length > 0 && (
-                                        <ul id="ev-customer-list" role="listbox" className="absolute z-20 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
+                                        <ul id="ev-customer-list" role="listbox" className="relative mt-1 max-h-60 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
                                             {evResults.map((c, i) => (
                                                 <li key={c.key} role="option" aria-selected={evHi === i}
                                                     onMouseDown={(e) => { e.preventDefault(); evPick(c); }} onMouseEnter={() => setEvHi(i)}
@@ -510,7 +515,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                         onBlur={() => setOpen(false)} onKeyDown={onSearchKey}
                                         role="combobox" aria-expanded={open} aria-controls="mt-customer-list" className={F8} />
                                     {open && (
-                                        <ul id="mt-customer-list" role="listbox" className="absolute z-20 left-0 right-0 mt-1 max-h-72 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
+                                        <ul id="mt-customer-list" role="listbox" className="relative mt-1 max-h-80 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
                                             {!query.trim() && results.length > 0 && <li className="px-3 pt-1 pb-0.5 text-[12px] text-text-subtle">Recent</li>}
                                             {results.map((c, i) => (
                                                 <li key={c.key} role="option" aria-selected={hi === i}
@@ -532,6 +537,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         </section>
                     )}
 
+                    </div>
+                    <div className="divide-y divide-adm-line border-t md:border-t-0 border-adm-line">
                     {/* When: an event's day; a session's day, time and length (a calendar entry already has its own) */}
                     {serviceId && (eventForm || showWhen) && (
                         <section className={SEC}>
@@ -577,10 +584,15 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                     </span>
                                     <input type="number" min="0" step={customCur === 'USD' ? '0.01' : '1000'} inputMode="decimal" value={customAmount}
                                         onChange={(e) => setCustomAmount(e.target.value)} placeholder={customCur === 'USD' ? 'e.g. 30' : 'e.g. 200000'}
-                                        aria-label="Amount they pay" className={`${F8} !w-44 tabular-nums`} />
-                                    {tipNum > 0 && <span className="text-[13px] text-text-subtle tabular-nums">total {fmtAmt(total, currency)}</span>}
-                                </> : <span className="text-sm font-semibold text-text-light tabular-nums">{fmtAmt(total, currency)}{tipNum > 0 && <span className="font-normal text-text-subtle"> · incl. tip {fmtAmt(tipNum, currency)}</span>}</span>, true)}
-                                {showTip && row('Tip', <input type="number" min="0" step="any" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" autoFocus aria-label="Tip" className={`${F8} !w-32 tabular-nums`} />)}
+                                        aria-label="Amount they pay" className={`${F8} !w-32 tabular-nums`} />
+                                    <span className="ml-2 text-[13px] text-text-subtle">Tip</span>
+                                    <input type="number" min="0" step="any" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" aria-label="Tip" className={`${F8} !w-24 tabular-nums`} />
+                                </> : <>
+                                    <span className="text-sm font-semibold text-text-light tabular-nums">{fmtAmt(baseAmount, currency)}</span>
+                                    <span className="ml-2 text-[13px] text-text-subtle">Tip</span>
+                                    <input type="number" min="0" step="any" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" aria-label="Tip" className={`${F8} !w-24 tabular-nums`} />
+                                </>, true)}
+                                {tipNum > 0 && <div className="-mt-1.5 pb-2 pl-[6.25rem] text-[12.5px] text-text-subtle tabular-nums">total {fmtAmt(total, currency)}</div>}
                                 {row('Payment', <>{(['paid', 'unpaid'] as const).map((p) => (
                                     <button key={p} type="button" onClick={() => setPayment(p)} aria-pressed={payment === p} className={CHIP(payment === p)}>{p === 'paid' ? 'Paid' : 'Not paid yet'}</button>
                                 ))}</>)}
@@ -593,9 +605,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                 </>)}
                                 {showNote && row('Note', <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} autoFocus placeholder="Anything to remember about this booking" aria-label="Note"
                                     className="w-full rounded-lg border border-adm-line-2 bg-surface-1 px-3 py-1.5 text-sm text-text-light focus:border-lilac focus:outline-none" />)}
-                                {(!showTip || !showNote || !showDate) && (
+                                {(!showNote || !showDate) && (
                                     <div className="flex flex-wrap gap-4 pt-2.5 pb-1">
-                                        {!showTip && <button type="button" onClick={() => setShowTip(true)} className="text-[13px] font-semibold text-lilac hover:underline">+ Tip</button>}
                                         {!showNote && <button type="button" onClick={() => setShowNote(true)} className="text-[13px] font-semibold text-lilac hover:underline">+ Note</button>}
                                         {!showDate && <button type="button" onClick={() => setShowDate(true)} className="text-[13px] font-semibold text-lilac hover:underline">+ Booked on another day</button>}
                                     </div>
@@ -603,6 +614,9 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                             </>)}
                         </section>
                     )}
+
+                    </div>
+                    </div>
 
                     {err && <div className="px-5 sm:px-6 py-3"><div className="text-sm text-coral-deep bg-coral/10 border border-coral/30 rounded-lg px-3 py-2">{err}</div></div>}
 
