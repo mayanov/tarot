@@ -594,14 +594,14 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
 // waiting over a day, red once late). The exact date is in the details.
 // A chat bundle's questions as dots, one per question: ● used, ○ still left, then "2 left"
 // (Orders' Questions column and the booking popup's Questions box, the same everywhere)
-const QuestionDots: React.FC<{ used: number; total: number }> = ({ used, total }) => {
+const QuestionDots: React.FC<{ used: number; total: number; label?: string; title?: string }> = ({ used, total, label, title }) => {
     const left = Math.max(0, total - used);
     return (
-        <span className="inline-flex items-center gap-2 whitespace-nowrap" title={`${used} of ${total} questions used, ${left} left`}>
-            <span className="inline-flex gap-1" aria-hidden>
-                {Array.from({ length: total }, (_, i) => <span key={i} className={`w-2 h-2 rounded-full ${i < used ? 'bg-lilac' : 'border border-lilac/50'}`} />)}
+        <span className="inline-flex items-center gap-2 whitespace-nowrap" title={title || `${used} of ${total} questions used, ${left} left`}>
+            <span className={`inline-flex ${total > 5 ? 'gap-[3px]' : 'gap-1'}`} aria-hidden>
+                {Array.from({ length: total }, (_, i) => <span key={i} className={`${total > 5 ? 'w-1.5 h-1.5' : 'w-2 h-2'} rounded-full ${i < used ? 'bg-lilac' : 'border border-lilac/50'}`} />)}
             </span>
-            <span className="text-[13.5px] tabular-nums text-text-subtle">{left ? `${left} left` : 'all used'}</span>
+            <span className="text-[13.5px] tabular-nums text-text-subtle">{label ?? (left ? `${left} left` : 'all used')}</span>
         </span>
     );
 };
@@ -2514,7 +2514,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     } catch { flash('Could not send the email. Try again.', 'err'); }
                 };
                 const sentDay = (iso?: string | null) => iso ? `Sent ${new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : undefined;
-                const COLS = 'sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(9rem,0.9fr)_minmax(0,1.1fr)_7rem_6rem_12rem]';
+                const COLS = 'sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(9rem,0.9fr)_minmax(0,0.9fr)_10.5rem_6rem_12rem]';
                 const groupHead = (text: string, note?: string) => (
                     <div className="flex items-baseline justify-between gap-3 px-4 sm:px-5 pt-5 pb-2 border-b border-adm-line">
                         <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle">{text}</span>
@@ -2531,8 +2531,15 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     const draft = ny ? newYearDraftNote(b) : null;
                     const reply = todo && !unpaid && !ny ? replyLink(b) : null;
                     const busy = ticking.has(b.id) || qBusy === b.id;
-                    const sub = [subServiceOf(b), draft || ''].filter(Boolean).join(' · ');
-                    const meter = q ? <QuestionDots used={q.used} total={q.total} /> : null;
+                    const sub = subServiceOf(b);
+                    // the Progress column: a chat bundle's questions, or how far a New Year Reading is written
+                    const nyr = b.serviceId === 'newyear' ? b.newYearReading : null;
+                    const nyWritten = (nyr?.texts || []).filter((x) => x.trim()).length;
+                    const nyPoints = (nyr?.points || []).filter((x) => x.trim()).length;
+                    const meter = q ? <QuestionDots used={q.used} total={q.total} />
+                        : nyr && (nyWritten || nyPoints) ? <QuestionDots used={nyWritten || nyPoints} total={8}
+                            label={nyWritten ? `${nyWritten}/8 written` : `${nyPoints}/8 points`} title={draft || undefined} />
+                        : null;
                     // the left cell: how close it's due (To do), else the day it was done / ordered
                     const when = !todo ? <span className="text-text-subtle">{fmtDate(dayAt(b))}</span>
                         : qLeft ? <span className="text-text-subtle">—</span>
@@ -2601,7 +2608,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             <SortHead label="Customer" k="customer" sort={orderSort} onSort={onOrderSort} />
                             <SortHead label="Service" k="service" sort={orderSort} onSort={onOrderSort} />
                             <span className="font-semibold">Sub-service</span>
-                            <span className="font-semibold">Questions</span>
+                            <span className="font-semibold">Progress</span>
                             <SortHead label="ID" k="ref" sort={orderSort} onSort={onOrderSort} />
                             <span className="text-right font-semibold">{orderView === 'active' ? 'Next' : ''}</span>
                         </div>
