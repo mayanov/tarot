@@ -38,6 +38,11 @@ const GROUPS: { title: string; parts: { label: string; hint: string }[] }[] = [
     ] },
 ];
 
+// each part's short name, for "Missing: …" (e.g. Love · Advice)
+const PART_NAMES = GROUPS.flatMap((g) => g.parts.map((p) => (g.title === 'Looking back & ahead' ? (p.label.startsWith('Greatest') ? 'Lesson of the year' : 'Year ahead')
+    : `${g.title}: ${p.label.charAt(0).toLowerCase()}${p.label.slice(1)}`)));
+const STEPS = ['Points', 'Paragraphs', 'PDF & send'];
+
 interface Kept { name: string; points: string[]; texts: string[] }
 const kept = (): Kept | null => {
     try {
@@ -211,6 +216,22 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
         showToast('Your message is filled in.', 'success');
     };
 
+    // one paragraph written again (from all 8 points, so it reads like the rest); the others stay as they are
+    const [rewriting, setRewriting] = useState<number | null>(null);
+    const rewriteOne = async (i: number) => {
+        if (!points[i].trim()) { showToast('Add the points for this part first.', 'error'); return; }
+        if (texts[i].trim() && !window.confirm('Write this paragraph again? Your changes to it will be replaced.')) return;
+        setRewriting(i);
+        try {
+            const t = parseMessage(await writeOut(points)).parts;
+            if (!t[i]?.trim()) throw new Error('The writing didn’t work. Try again.');
+            setTexts((a) => a.map((x, k) => (k === i ? t[i] : x)));
+            now.current = { ...now.current, texts: now.current.texts.map((x, k) => (k === i ? t[i] : x)) };
+            saveNow();
+        } catch (e) { showToast(e instanceof Error ? e.message : 'The writing didn’t work. Try again.', 'error'); }
+        setRewriting(null);
+    };
+
     const write = async () => {
         if (written && !window.confirm('Write all 8 again? The paragraphs below will be replaced.')) return;
         setWriting(true);
@@ -283,6 +304,22 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
         setLocal(null);
     };
 
+    // where it stands: 0 points, 1 paragraphs, 2 PDF & send (3: sent)
+    const step = done ? 3 : !written ? 0 : textsDone < 8 || !name.trim() ? 1 : 2;
+    const missingPoints = points.map((x, i) => (x.trim() ? -1 : i)).filter((i) => i >= 0);
+    const missingTexts = texts.map((x, i) => (x.trim() ? -1 : i)).filter((i) => i >= 0);
+    const missing = step === 0 ? missingPoints : step === 1 ? missingTexts : [];
+    const goTo = (i: number) => {
+        const el = document.getElementById(step === 0 ? `nyr-p${i}` : `nyr-t${i}`) || document.getElementById(`nyr-p${i}`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        window.setTimeout(() => (el as HTMLElement | null)?.focus({ preventScroll: true }), 350);
+    };
+    const missingLine = missing.length > 0 && missing.length < 8 ? (
+        <span>Missing: {missing.map((i, k) => (
+            <React.Fragment key={i}>{k > 0 && <span className="mx-1.5 text-text-subtle/60">·</span>}<button type="button" onClick={() => goTo(i)} className="font-semibold text-lilac hover:underline">{PART_NAMES[i]}</button></React.Fragment>
+        ))}</span>
+    ) : null;
+
     const saveText = save === 'saving' ? 'Saving…' : save === 'saved' ? 'Saved' : null;
     const sentText = sentAt ? `Sent ${when(sentAt)}` : done ? 'Marked done' : '';
 
@@ -297,12 +334,27 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
                 <button type="button" onClick={onBack} className="-ml-1 mb-1 inline-flex items-center gap-1 rounded-lg px-1 py-0.5 text-[13.5px] font-semibold text-text-subtle hover:text-lilac transition-colors">
                     <ChevronLeft size={16} />Back to {backLabel}
                 </button>
-                <PageHeader title="New Year reading" note="Made for this booking. Type your points for each part, then Write it out. The pages show on the right; Download PDF binds them, then Mark as sent. The name, points, paragraphs and cards photo are saved with the booking as you type.">
+                <PageHeader title="New Year reading" note="Made for this booking, in 3 steps: type your points for each part, then Write it out; check the paragraphs (Rewrite redoes one); then Download PDF and Mark as sent. The name, points, paragraphs and cards photo are saved with the booking as you type.">
                     {saveText && <span className={`${SMALL} inline-flex items-center gap-1`} aria-live="polite">{save === 'saved' && <Check size={14} className="text-sage" />}{saveText}</span>}
                     {save === 'error' && <button type="button" onClick={() => saveNow()} className="text-[13px] font-semibold due-soon-text hover:underline" aria-live="polite">Not saved · Try again</button>}
                     <Button variant="secondary" onClick={clearReading}><RotateCcw size={15} />Clear reading</Button>
                 </PageHeader>
                 <p className={`mt-1 ${SMALL}`}>{[booking.name, booking.ref, booking.paymentStatus === 'paid' ? 'Paid' : 'Not paid yet', sentText].filter(Boolean).join(' · ')}</p>
+                {/* the 3 steps: where you are, and how far each is */}
+                <ol className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13.5px]" aria-label="Steps">
+                    {STEPS.map((label, k) => {
+                        const isDone = step > k, on = step === k;
+                        const count = k === 0 ? `${pointsDone}/8` : k === 1 ? `${textsDone}/8` : done ? 'sent' : downloaded ? 'downloaded' : '';
+                        return (
+                            <li key={label} className="inline-flex items-center gap-2" aria-current={on ? 'step' : undefined}>
+                                {k > 0 && <span aria-hidden className="w-6 h-px bg-adm-line-2" />}
+                                <span className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[11.5px] font-bold ${isDone ? 'bg-sage text-white' : on ? 'bg-lilac text-white' : 'border border-adm-line-2 text-text-subtle'}`}>{isDone ? <Check size={12} strokeWidth={3} /> : k + 1}</span>
+                                <span className={on ? 'font-semibold text-text-light' : isDone ? 'text-text-light' : 'text-text-subtle'}>{label}</span>
+                                {count && <span className="text-text-subtle tabular-nums">{count}</span>}
+                            </li>
+                        );
+                    })}
+                </ol>
             </div>
 
             <div className="mt-3 flex flex-col xl:flex-row gap-8 items-start">
@@ -351,18 +403,23 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
                                             <label htmlFor={`nyr-p${i}`} className={LABEL}>{part.label}</label>
                                             <textarea id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} onPaste={onPaste}
                                                 rows={2} placeholder={part.hint} className={`${INPUT} mt-1.5 resize-y`} />
-                                            {writing && (
+                                            {(writing || rewriting === i) && (
                                                 <div className="mt-3 space-y-2 py-1" aria-hidden>
                                                     <div className="h-2.5 w-[92%] rounded-full bg-lilac/20 animate-pulse" />
                                                     <div className="h-2.5 w-[85%] rounded-full bg-lilac/20 animate-pulse [animation-delay:150ms]" />
                                                     <div className="h-2.5 w-[60%] rounded-full bg-lilac/20 animate-pulse [animation-delay:300ms]" />
                                                 </div>
                                             )}
-                                            {written && !writing && (
+                                            {written && !writing && rewriting !== i && (
                                                 <div className="mt-3">
                                                     <div className={`flex items-center justify-between ${SMALL}`}>
                                                         <label htmlFor={`nyr-t${i}`} className="font-semibold">Written paragraph</label>
-                                                        <span className={words(texts[i]) > 100 ? 'text-[#A8452F]' : ''}>{texts[i].trim() ? `${words(texts[i])} words` : 'Empty'}</span>
+                                                        <span className="inline-flex items-center gap-3">
+                                                            <span className={words(texts[i]) > 100 ? 'text-[#A8452F]' : ''}>{texts[i].trim() ? `${words(texts[i])} words` : 'Empty'}</span>
+                                                            <button type="button" onClick={() => rewriteOne(i)} disabled={rewriting !== null || !points[i].trim()}
+                                                                title={points[i].trim() ? 'Write only this paragraph again, from its points' : 'Add the points first'}
+                                                                className="inline-flex items-center gap-1 font-semibold text-lilac hover:underline disabled:opacity-40 disabled:no-underline"><Sparkles size={12} />Rewrite</button>
+                                                        </span>
                                                     </div>
                                                     <textarea id={`nyr-t${i}`} value={texts[i]} onChange={(e) => setAt(setTexts, i, e.target.value)}
                                                         rows={5} placeholder="Write this paragraph here."
@@ -392,21 +449,6 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
                                 className="p-2 rounded-lg hover:bg-adm-hover disabled:opacity-30"><ChevronRight size={18} /></button>
                         </div>
 
-                        {/* after the PDF is made, Mark as sent is the one main button */}
-                        {downloaded && !done ? (
-                            <div className={`${PREVIEW_W} flex gap-2`}>
-                                <Button variant="secondary" onClick={download} disabled={!canDownload} className="flex-1 !px-3">
-                                    <Download size={16} />{busy ? 'Making…' : 'Download again'}
-                                </Button>
-                                <Button onClick={markSent} disabled={marking} className="flex-1 !px-3">
-                                    {marking ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}Mark as sent
-                                </Button>
-                            </div>
-                        ) : (
-                            <Button onClick={download} disabled={!canDownload} className={PREVIEW_W}>
-                                <Download size={16} />{busy ? 'Making the PDF…' : 'Download PDF'}
-                            </Button>
-                        )}
                         <p className={`${SMALL} text-center ${PREVIEW_W}`}>
                             {!name.trim() ? 'Add the client’s name first.'
                                 : textsDone < 8 ? `${textsDone} of 8 paragraphs written.`
@@ -423,19 +465,32 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
                 under every page, 1rem more than its tab bar, so the bar would rise that 1rem at the very end) */}
             <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 z-10 mt-8 -mb-4 lg:mb-0 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-bg-deep border-t border-adm-line-2 flex items-center justify-between gap-4">
                 <div className="min-w-0 flex-1">
-                    <p className={SMALL} aria-live="polite">{writeHint}</p>
+                    <p className={SMALL} aria-live="polite">{!writing && missingLine ? missingLine : writeHint}</p>
                     {writing && (
                         <div className="mt-1.5 h-1 w-full max-w-[220px] rounded-full bg-lilac/15 overflow-hidden" aria-hidden>
                             <div className="h-full bg-lilac transition-[width] duration-300 ease-out" style={{ width: `${writingPct}%` }} />
                         </div>
                     )}
                 </div>
+                {/* one main button: the step you're on (Write it out → Download PDF → Mark as sent) */}
                 <div className="flex items-center gap-2 shrink-0">
                     {!written && !writing && <Button variant="ghost" className="!px-2 sm:!px-4" onClick={() => setManual(true)}>Write myself</Button>}
-                    <Button onClick={write} disabled={!canWrite} aria-busy={writing} className={writing ? '!opacity-100 !cursor-wait' : ''}>
-                        {writing ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-                        {writing ? writingStep : written ? 'Write all 8 again' : 'Write it out'}
-                    </Button>
+                    {step <= 1 ? (
+                        <Button onClick={write} disabled={!canWrite || rewriting !== null} aria-busy={writing} className={writing ? '!opacity-100 !cursor-wait' : ''}>
+                            {writing ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                            {writing ? writingStep : written ? 'Write all 8 again' : 'Write it out'}
+                        </Button>
+                    ) : (<>
+                        <Button variant="ghost" className="!px-2 sm:!px-4" onClick={write} disabled={!canWrite || rewriting !== null}>
+                            {writing ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}{writing ? writingStep : 'Write all 8 again'}
+                        </Button>
+                        {downloaded || done ? (<>
+                            <Button variant="secondary" onClick={download} disabled={!canDownload}><Download size={16} />{busy ? 'Making…' : 'Download again'}</Button>
+                            {!done && <Button onClick={markSent} disabled={marking}>{marking ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}Mark as sent</Button>}
+                        </>) : (
+                            <Button onClick={download} disabled={!canDownload}><Download size={16} />{busy ? 'Making the PDF…' : 'Download PDF'}</Button>
+                        )}
+                    </>)}
                 </div>
             </div>
         </div>
