@@ -9,9 +9,12 @@ import QuietDay from './ui/QuietDay';
 import Button, { IconButton, SOFT_BTN } from './ui/Button';
 import Card from './ui/Card';
 import { FilterBar, ViewTabs, FilterMenu, MenuOption } from './ui/Filters';
+import { SortHead, useSort, compare } from './ui/SortHead';
+import { SearchInput } from './ui/Field';
+import RowMenu, { type RowMenuItem } from './ui/RowMenu';
 import { getAllBookings, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, recordPayment, addExtraTime, payExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed, type ServiceId } from '../../services/booking';
 import { LoaderCard } from './ui/InlineLoader';
-import WaConfirmButton, { waNumberOf, paymentRequestText, type WaField } from './WaConfirmButton';
+import WaConfirmButton, { waNumberOf, paymentRequestText, sendWaConfirmation, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
 import BookingHistory from './BookingHistory';
 import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
@@ -1350,6 +1353,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     const [orderView, setOrderView] = useState<'active' | 'done' | 'cancelled'>('active');
     // Orders' Done and Cancelled lanes: the latest few, or all of them
     const [laneAll, setLaneAll] = useState<Record<string, boolean>>({});
+    // Orders' table: search, service filter and sort (by how close it's due, first)
+    const [orderQ, setOrderQ] = useState('');
+    const [orderSvc, setOrderSvc] = useState('all');
+    const [orderSort, onOrderSort, setOrderSortTo] = useSort<'due' | 'customer' | 'service' | 'ref'>({ key: 'due', dir: 'asc' });
     const [notice, setNotice] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
     const [calEvents, setCalEvents] = useState<CalEvent[]>([]);
     const [showAdd, setShowAdd] = useState(false);
@@ -2453,161 +2460,163 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 );
             })()}
 
-            {/* ---------------- ORDERS (no fixed time) — one aligned list ---------------- */}
+            {/* ---------------- ORDERS (no fixed time): one table ---------------- */}
             {!initialLoading && tab === 'orders' && (() => {
-                // A board in three lanes, To do | Done | Cancelled, each order the same small card. To do
-                // leads with the most urgent; Done and Cancelled with the newest, showing the
-                // latest few until "Show all". On a phone the lanes are tabs, one at a time.
-                const LANE_MAX = 8;
-                // chat bundles with no question waiting sit apart, under To do, with no clock
-                const isLeft = (b: Booking) => orderClock(b).kind === 'left';
-                const waitingLeft = activeOrders.filter(isLeft);
-                const lanes = [
-                    { id: 'active' as const, label: 'To do', list: activeOrders.filter((b) => !isLeft(b)), empty: waitingLeft.length ? 'Nothing to answer right now.' : 'Nothing waiting. All orders are answered.' },
-                    { id: 'done' as const, label: 'Done', list: doneOrders, empty: 'No finished orders yet.' },
-                    { id: 'cancelled' as const, label: 'Cancelled', list: cancelledBookings.filter((b) => !(b.date && b.time) && !b.extraFor && !isSessionService(b)), empty: 'Nothing cancelled.' },
-                ];
-                const card = 'rounded-xl bg-surface-1 border border-adm-line';
-                // how close a to-do is, as a coloured word
-                const TONE_CLS: Record<Todo['tone'], string> = { late: 'due-late-text font-semibold', soon: 'due-soon-text font-semibold', calm: 'text-text-subtle' };
+                // One table, as on Sales. Tabs for To do / Done / Cancelled. To do is grouped by how
+                // close each order is (Late, Due today, Later), then Not paid yet and a chat
+                // bundle's Questions left. Each row has one button, the next step; the rest is in ⋯.
+                const LANE_MAX = 25;
+                const todayJkt = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+                const lists = {
+                    active: activeOrders,
+                    done: doneOrders,
+                    cancelled: cancelledBookings.filter((b) => !(b.date && b.time) && !b.extraFor && !isSessionService(b)),
+                };
+                const GROUPS = ['Late', 'Due today', 'Later', 'Not paid yet', 'Questions left'] as const;
+                type Group = (typeof GROUPS)[number];
+                const groupOf = (b: Booking): Group => {
+                    const c = orderClock(b);
+                    if (c.kind === 'unpaid') return 'Not paid yet';
+                    if (c.kind === 'left') return 'Questions left';
+                    if (c.kind !== 'due') return 'Later';
+                    if (c.due <= now) return 'Late';
+                    return new Date(c.due).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) === todayJkt ? 'Due today' : 'Later';
+                };
+                const dueAt = (b: Booking) => { const c = orderClock(b); return c.kind === 'due' ? c.due : Number.MAX_SAFE_INTEGER; };
+                const dayAt = (b: Booking) => (orderView === 'done' ? b.doneAt || b.createdAt : b.createdAt) || '';
+                const tabList = lists[orderView];
+                const svcNames = [...new Set(tabList.map((b) => serviceGroup(b)))].sort();
+                const needle = orderQ.trim().toLowerCase();
+                const rows = tabList
+                    .filter((b) => orderSvc === 'all' || serviceGroup(b) === orderSvc)
+                    .filter((b) => !needle || [nameOf(b), b.ref, b.contact].some((x) => (x || '').toLowerCase().includes(needle)))
+                    .sort((a, b) => {
+                        const d = orderSort.dir;
+                        if (orderSort.key === 'customer') return compare(nameOf(a), nameOf(b), d);
+                        if (orderSort.key === 'service') return compare(`${serviceGroup(a)} ${subServiceOf(a)}`, `${serviceGroup(b)} ${subServiceOf(b)}`, d);
+                        if (orderSort.key === 'ref') return compare(a.ref, b.ref, d);
+                        if (orderView !== 'active') return compare(dayAt(a), dayAt(b), d);
+                        const g = GROUPS.indexOf(groupOf(a)) - GROUPS.indexOf(groupOf(b));
+                        return (d === 'asc' ? 1 : -1) * (g || dueAt(a) - dueAt(b) || (a.createdAt || '').localeCompare(b.createdAt || ''));
+                    });
+                const grouped = orderView === 'active' && orderSort.key === 'due' && orderSort.dir === 'asc';
+                const all = laneAll[orderView] || orderView === 'active';
+                const shown = all ? rows : rows.slice(0, LANE_MAX);
                 const tickDone = async (b: Booking) => {
                     setTicking((x) => new Set(x).add(b.id));
-                    await new Promise((r) => setTimeout(r, 450));
                     if (await changeStatus(b.id, 'done')) flash(`${b.name || 'Order'} marked done. It's under Done.`, 'ok');
                     setTicking((x) => { const n = new Set(x); n.delete(b.id); return n; });
                 };
-                // one order, the same card in every lane: who and how much, what, when (a to-do:
-                // how close it's due), then its payment, status and buttons
-                const orderCard = (b: Booking, lane: 'active' | 'done' | 'cancelled') => {
-                    // Calm on purpose: the lane already says the status, and the price and the
-                    // payment and status controls are a click away in the details. A card says
-                    // who and what, one word on how it stands, and (To do only) what to do next.
-                    const cancelled = lane === 'cancelled';
-                    const service = serviceGroup(b);
-                    const detail = subServiceOf(b);
-                    const t = lane === 'active' ? orderTodo(b, now) : null;
-                    // a chat bundle: how many of its questions are used, and whether one is waiting
-                    const q = bundleState(b);
-                    const qLeft = !!q && !q.open && lane === 'active';
+                const emailConfirm = async (b: Booking) => {
+                    const to = emailOf(b.contact);
+                    if (!to || !window.confirm(`Email the booking confirmation to ${to}?`)) return;
+                    try {
+                        const token = localStorage.getItem('authToken');
+                        const r = await fetch(`/api/admin/bookings/${encodeURIComponent(b.id)}/email-confirm`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+                        const data = await r.json().catch(() => ({}));
+                        if (r.ok && data.paidEmailSentAt) { markEmailSent(b.id, data.paidEmailSentAt); flash('Confirmation emailed.', 'ok'); }
+                        else flash('Could not send the email. Try again.', 'err');
+                    } catch { flash('Could not send the email. Try again.', 'err'); }
+                };
+                const sentDay = (iso?: string | null) => iso ? `Sent ${new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : undefined;
+                const COLS = 'sm:grid-cols-[7rem_minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_6.5rem_12.5rem]';
+                const groupHead = (text: string, note?: string) => (
+                    <div className="flex items-baseline justify-between gap-3 px-4 sm:px-5 pt-5 pb-2 border-b border-adm-line">
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle">{text}</span>
+                        {note && <span className="text-[12.5px] text-text-subtle">{note}</span>}
+                    </div>
+                );
+                const row = (b: Booking) => {
+                    const todo = orderView === 'active';
+                    const t = todo ? orderTodo(b, now) : null;
                     const unpaid = b.paymentStatus !== 'paid';
-                    // top right: To do, how close it's due (or Not paid); Done and Cancelled, the day
-                    const tag = qLeft ? null
-                        : t
-                        ? (unpaid ? <TimePill tone="soon">Not paid</TimePill>
-                            : / (left|late)$/.test(t.pill) ? <TimePill tone={t.tone === 'calm' ? 'ok' : t.tone}>{t.pill}</TimePill>
-                            : <span className={TONE_CLS[t.tone]}>{t.pill}</span>)
-                        : <span className="text-text-subtle">{cancelled && b.date ? fmtDate(b.date) : fmtDate(b.createdAt)}</span>;
-                    const note = cancelled ? (b.cancelReason === 'unpaid' ? 'Not paid within 1 hour' : '')
-                        : lane === 'done' && unpaid ? 'Not paid' : '';
-                    // a to-do reading that's paid: where to send it (a New Year Reading: write it first,
-                    // in its reading maker, which also marks it sent)
-                    const ny = b.serviceId === 'newyear' && !!t && !unpaid;
+                    const q = bundleState(b);
+                    const qLeft = !!q && !q.open && todo;
+                    const ny = b.serviceId === 'newyear' && todo && !unpaid;
                     const draft = ny ? newYearDraftNote(b) : null;
-                    const reply = t && t.kind === 'reading' && !unpaid && !ny && !qLeft ? replyLink(b) : null;
-                    const ticked = ticking.has(b.id);
+                    const reply = todo && !unpaid && !ny ? replyLink(b) : null;
+                    const busy = ticking.has(b.id) || qBusy === b.id;
+                    const sub = [subServiceOf(b), q ? `${q.used} of ${q.total} used` : '', draft || ''].filter(Boolean).join(' · ');
+                    // the left cell: how close it's due (To do), else the day it was done / ordered
+                    const when = !todo ? <span className="text-text-subtle">{fmtDate(dayAt(b))}</span>
+                        : qLeft ? <span className="text-text-subtle">—</span>
+                        : unpaid ? <TimePill tone="soon">Not paid</TimePill>
+                        : t && / (left|late)$/.test(t.pill) ? <TimePill tone={t.tone === 'calm' ? 'ok' : t.tone}>{t.pill}</TimePill>
+                        : <span className="text-text-subtle">{t?.pill}</span>;
+                    // the one button: the next step
+                    const main: React.ReactNode = !todo ? null
+                        : unpaid ? <AskToPay b={b} onSent={(f, at) => markWa(b.id, f, at)} onNote={flash} />
+                        : ny ? <button type="button" onClick={() => openNewYearReading(b)} className={SOFT_BTN}><PenLine size={14} />{draft ? 'Continue' : 'Write reading'}</button>
+                        : q ? (q.open
+                            ? <button type="button" disabled={busy} onClick={() => questionsAct(b, 'answered')} className={SOFT_BTN} title={q.left === 1 ? 'The last question: marks the chat done' : 'Count one question as used'}><Check size={14} />Answered 1</button>
+                            : <button type="button" disabled={busy} onClick={() => questionsAct(b, 'asked')} className={SOFT_BTN} title="They asked their next question: starts the 6-hour clock"><MessageSquare size={14} />New question</button>)
+                        : reply ? <a href={reply.href} target="_blank" rel="noopener noreferrer" className={SOFT_BTN}>{reply.kind === 'email' ? <Mail size={14} /> : <FaWhatsapp size={14} />}{reply.kind === 'email' ? 'Send by email' : 'Reply'}</a>
+                        : <button type="button" disabled={busy} onClick={() => tickDone(b)} className={SOFT_BTN}><Check size={14} />Mark done</button>;
+                    // the rest, in ⋯
+                    const wa = waNumberOf(b.contact);
+                    const items: RowMenuItem[] = [];
+                    if (todo) {
+                        if (!unpaid && !ny && !q && reply) items.push({ label: 'Mark done', icon: <Check size={14} />, onSelect: () => tickDone(b), disabled: busy });
+                        if (q && reply && reply.kind !== 'email') items.push({ label: 'Open WhatsApp chat', icon: <FaWhatsapp size={14} />, href: reply.href });
+                        if (q && q.used > 0) items.push({ label: 'Undo last answer', icon: <RefreshCcw size={14} />, onSelect: () => { if (window.confirm('Take back the last answer? It counts as not answered again.')) questionsAct(b, 'undo'); } });
+                        if (unpaid) items.push({ label: 'Mark paid', icon: <Wallet size={14} />, onSelect: () => togglePaid(b), disabled: payBusy === b.id });
+                        if (unpaid && wa) items.push({ label: 'Open WhatsApp chat', icon: <FaWhatsapp size={14} />, href: `https://api.whatsapp.com/send?phone=${wa}` });
+                        if (!unpaid && b.market === 'ID' && wa) items.push({ label: 'Send confirmation', icon: <Send size={14} />, hint: sentDay(b.waConfirmSentAt),
+                            onSelect: () => { sendWaConfirmation(b).then((r) => { if (r) markWa(b.id, r.field, r.at); }); } });
+                        if (!unpaid && b.market !== 'ID' && emailOf(b.contact)) items.push({ label: 'Email confirmation', icon: <Mail size={14} />, hint: sentDay(b.paidEmailSentAt), onSelect: () => emailConfirm(b) });
+                    }
+                    items.push({ label: 'Open booking', icon: <ArrowRight size={14} />, onSelect: () => setSelectedId(b.id), divider: items.length > 0 });
                     return (
-                        <li key={b.id} role="button" tabIndex={0} onClick={() => setSelectedId(b.id)}
+                        <div key={b.id} role="button" tabIndex={0} onClick={() => setSelectedId(b.id)}
                             onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setSelectedId(b.id); }}
-                            className={`${card} px-3.5 py-3 cursor-pointer hover:border-adm-line-3 transition-all ${cancelled ? 'opacity-75' : ''} ${ticked ? 'opacity-50' : ''}`}>
-                            <div className="flex items-baseline justify-between gap-3">
-                                <span className="min-w-0 truncate text-[14px] font-semibold text-text-light">{nameOf(b)}</span>
-                                <span className="shrink-0 text-[12.5px] tabular-nums whitespace-nowrap">{tag}</span>
-                            </div>
-                            <div className="mt-1 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
+                            className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-5 gap-y-1.5 items-center px-4 sm:px-5 py-3 sm:py-2.5 sm:min-h-[52px] border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover ${busy ? 'opacity-60' : ''} ${orderView === 'cancelled' ? 'opacity-75' : ''}`}>
+                            <span className="hidden sm:block text-[14px] tabular-nums whitespace-nowrap">{when}</span>
+                            <span className="min-w-0 truncate text-[14px] text-text-light">{nameOf(b)}</span>
+                            {/* (on a phone the time sits beside the name) */}
+                            <span className="sm:hidden text-[13px] tabular-nums whitespace-nowrap text-right">{when}</span>
+                            <span className="col-span-2 sm:col-span-1 min-w-0 flex items-center gap-2 text-[14px] text-text-light">
                                 <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
-                                <span className="truncate">{[service, detail, q ? `${q.used} of ${q.total} used` : ''].filter(Boolean).join(' · ')}</span>
-                            </div>
-                            {note && <div className={`mt-0.5 text-[12.5px] ${lane === 'done' ? 'due-soon-text' : 'text-text-subtle'}`}>{note}</div>}
-                            {draft && <div className="mt-0.5 pl-4 text-[12.5px] text-text-subtle">{draft}</div>}
-                            {t && (
-                                <div className="mt-3 flex flex-wrap items-center gap-2" onClick={(ev) => ev.stopPropagation()}>
-                                    {reply && (
-                                        <a href={reply.href} target="_blank" rel="noopener noreferrer" className={SOFT_BTN}
-                                            title={reply.kind === 'email' ? `Open ${reply.to}'s emails in Gmail` : `Open ${b.name || 'their'} WhatsApp chat`}>
-                                            {reply.kind === 'email' ? <Mail size={13} /> : <FaWhatsapp size={13} />}
-                                            {reply.kind === 'email' ? 'Send by email' : 'Reply'}
-                                        </a>
-                                    )}
-                                    {ny && (
-                                        <button type="button" onClick={() => openNewYearReading(b)} className={SOFT_BTN}>
-                                            <PenLine size={13} />{draft ? 'Continue' : 'Write reading'}
-                                        </button>
-                                    )}
-                                    {!unpaid && !ny && !q && (
-                                        <button type="button" disabled={ticked} onClick={() => tickDone(b)} className={SOFT_BTN} title="Mark done (sent)">
-                                            <Check size={13} />Mark done
-                                        </button>
-                                    )}
-                                    {!unpaid && q && (q.open
-                                        ? <button type="button" disabled={qBusy === b.id} onClick={() => questionsAct(b, 'answered')} className={SOFT_BTN}
-                                            title={q.left === 1 ? 'The last question: marks the chat done' : 'Count one question as used'}>
-                                            <Check size={13} />Answered 1
-                                        </button>
-                                        : <button type="button" disabled={qBusy === b.id} onClick={() => questionsAct(b, 'asked')} className={SOFT_BTN}
-                                            title="They asked their next question: starts the 6-hour clock">
-                                            <MessageSquare size={13} />New question
-                                        </button>)}
-                                    {b.market === 'ID'
-                                        ? <WaConfirmButton compact b={b} onSent={(f, at) => markWa(b.id, f, at)} onNote={flash} />
-                                        : <EmailConfirmButton hideIdle b={b} onSent={(at) => markEmailSent(b.id, at)} />}
-                                    {/* the booking ID: small and grey, at the right end of the buttons (its own line under them when they fill the card) */}
-                                    {b.ref && <span className="ml-auto text-[11.5px] text-text-subtle tabular-nums whitespace-nowrap">{b.ref}</span>}
-                                </div>
-                            )}
-                            {/* (no buttons: the ID alone, bottom right) */}
-                            {!t && b.ref && <div className="mt-1 text-right text-[11.5px] text-text-subtle tabular-nums">{b.ref}</div>}
-                        </li>
+                                <span className="truncate">{serviceGroup(b)}<span className="sm:hidden text-text-subtle">{sub ? ` · ${sub}` : ''}{b.ref ? ` · ${b.ref}` : ''}</span></span>
+                            </span>
+                            <span className="hidden sm:block min-w-0 truncate text-[14px] text-text-subtle">{sub || '—'}</span>
+                            <span className="hidden sm:block text-[14px] text-text-subtle tabular-nums truncate">{b.ref || '—'}</span>
+                            <span className="col-span-2 sm:col-span-1 flex items-center sm:justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                                {main}
+                                {(todo || items.length > 1) && <RowMenu items={items} label={`More for ${nameOf(b)}`} />}
+                            </span>
+                        </div>
                     );
                 };
+                const empty = orderView === 'active' ? 'Nothing waiting. All orders are answered.' : orderView === 'done' ? 'No finished orders yet.' : 'Nothing cancelled.';
                 return (<>
-                    {/* on a phone, which lane to show */}
-                    <div className="lg:hidden">
-                        <FilterBar tabs={<ViewTabs label="Which orders" value={orderView} onChange={setOrderView}
-                            options={lanes.map((l) => ({ id: l.id, label: l.label, count: l.list.length, tone: l.id === 'active' ? 'due' as const : undefined }))} />} />
-                    </div>
-                    <div className="grid lg:grid-cols-3 gap-4 items-start lg:items-stretch lg:flex-1">
-                        {lanes.map((lane) => {
-                            const all = laneAll[lane.id] || lane.id === 'active';
-                            const shown = all ? lane.list : lane.list.slice(0, LANE_MAX);
-                            return (
-                                <section key={lane.id} aria-label={lane.label}
-                                    className={`${orderView === lane.id ? 'flex' : 'hidden lg:flex'} flex-col rounded-2xl bg-adm-hover p-2.5 sm:p-3 min-w-0`}>
-                                    <h2 className="hidden lg:flex items-baseline gap-2 px-1.5 pt-0.5 pb-2.5 text-[18px] font-semibold text-text-light">
-                                        {lane.label}
-                                        <span className={`text-[14px] tabular-nums ${lane.id === 'active' && lane.list.length ? 'due-soon-text' : 'text-text-subtle font-medium'}`}>{lane.list.length}</span>
-                                    </h2>
-                                    {lane.list.length === 0 ? (
-                                        <EmptyState size="sm" art={lane.id === 'active' ? 'done' : 'box'} title={lane.empty} />
-                                    ) : (
-                                        <ul className="space-y-2">
-                                            {shown.map((b) => orderCard(b, lane.id))}
-                                        </ul>
-                                    )}
-                                    {lane.id === 'active' && waitingLeft.length > 0 && (<>
-                                        <h3 className="flex items-baseline justify-between gap-2 px-1.5 pt-4 pb-2">
-                                            <span className="text-[14px] font-semibold text-text-light">Questions left <span className="font-medium text-text-subtle tabular-nums">{waitingLeft.length}</span></span>
-                                            <span className="text-[12.5px] text-text-subtle">waiting for them to ask</span>
-                                        </h3>
-                                        <ul className="space-y-2">
-                                            {waitingLeft.map((b) => orderCard(b, 'active'))}
-                                        </ul>
-                                    </>)}
-                                    {lane.list.length > LANE_MAX && lane.id !== 'active' && (
-                                        <button type="button" onClick={() => setLaneAll((x) => ({ ...x, [lane.id]: !x[lane.id] }))}
-                                            className="mt-2 py-2 text-[14px] font-medium text-lilac hover:underline">
-                                            {all ? 'Show fewer' : `Show all ${lane.list.length}`}
-                                        </button>
-                                    )}
-                                    {/* (the last 90 days are loaded; older finished ones on request) */}
-                                    {lane.id !== 'active' && !full && (all || lane.list.length <= LANE_MAX) && (
-                                        <button type="button" onClick={() => { setLaneAll((x) => ({ ...x, [lane.id]: true })); setFull(true); }} disabled={loading}
-                                            className="mt-1 py-2 text-[14px] font-medium text-text-subtle hover:text-lilac hover:underline disabled:opacity-50">
-                                            {loading ? 'Loading…' : 'Load older'}
-                                        </button>
-                                    )}
-                                </section>
-                            );
-                        })}
+                    <FilterBar tabs={<ViewTabs label="Which orders" value={orderView} onChange={(v) => { setOrderView(v); setOrderSortTo({ key: 'due', dir: v === 'active' ? 'asc' : 'desc' }); }}
+                        options={([['active', 'To do'], ['done', 'Done'], ['cancelled', 'Cancelled']] as const).map(([id, label]) => ({ id, label, count: lists[id].length, tone: id === 'active' ? 'due' as const : undefined }))} />}>
+                        <div className="w-full sm:w-60"><SearchInput value={orderQ} onChange={(e) => setOrderQ(e.target.value)} placeholder="Search name or ID" /></div>
+                        <FilterMenu active={orderSvc !== 'all'} align="end" label={orderSvc === 'all' ? 'All services' : orderSvc}>
+                            <MenuOption on={orderSvc === 'all'} onPick={() => setOrderSvc('all')}>All services</MenuOption>
+                            {svcNames.map((n) => <MenuOption key={n} on={orderSvc === n} onPick={() => setOrderSvc(n)}>{n}</MenuOption>)}
+                        </FilterMenu>
+                    </FilterBar>
+                    <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
+                        <div className={`hidden sm:grid ${COLS} gap-x-5 px-5 py-3 text-[12.5px] text-text-subtle border-b border-adm-line`}>
+                            <SortHead label={orderView === 'active' ? 'Due' : orderView === 'done' ? 'Done' : 'Ordered'} k="due" sort={orderSort} onSort={onOrderSort} first={orderView === 'active' ? 'asc' : 'desc'} />
+                            <SortHead label="Customer" k="customer" sort={orderSort} onSort={onOrderSort} />
+                            <SortHead label="Service" k="service" sort={orderSort} onSort={onOrderSort} />
+                            <span className="font-semibold">Sub-service</span>
+                            <SortHead label="ID" k="ref" sort={orderSort} onSort={onOrderSort} />
+                            <span className="text-right font-semibold">{orderView === 'active' ? 'Next' : ''}</span>
+                        </div>
+                        {rows.length === 0 && <div className="py-6 lg:flex-1 lg:grid lg:place-items-center"><EmptyState size="sm" art={needle ? 'search' : orderView === 'active' ? 'done' : 'box'} title={needle ? `No orders match “${orderQ.trim()}”` : empty} /></div>}
+                        {grouped ? GROUPS.map((g) => {
+                            const list = shown.filter((b) => groupOf(b) === g);
+                            return list.length ? <React.Fragment key={g}>{groupHead(`${g} · ${list.length}`, g === 'Questions left' ? 'waiting for them to ask' : undefined)}{list.map(row)}</React.Fragment> : null;
+                        }) : shown.map(row)}
+                        {orderView !== 'active' && (rows.length > LANE_MAX || !full) && (
+                            <div className="flex justify-center gap-6 py-3 border-t border-adm-line">
+                                {rows.length > LANE_MAX && <button type="button" onClick={() => setLaneAll((x) => ({ ...x, [orderView]: !x[orderView] }))} className="text-[14px] font-medium text-lilac hover:underline">{all ? 'Show fewer' : `Show all ${rows.length}`}</button>}
+                                {!full && <button type="button" onClick={() => { setLaneAll((x) => ({ ...x, [orderView]: true })); setFull(true); }} disabled={loading} className="text-[14px] font-medium text-text-subtle hover:text-lilac hover:underline disabled:opacity-50">{loading ? 'Loading…' : 'Load older'}</button>}
+                            </div>
+                        )}
                     </div>
                 </>);
             })()}

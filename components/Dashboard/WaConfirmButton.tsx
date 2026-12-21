@@ -140,6 +140,20 @@ const KIND = {
 } as const;
 type Kind = keyof typeof KIND;
 export type WaField = (typeof KIND)[Kind]['field'];
+/** opens WhatsApp with the confirmation typed in (in the click, so it isn't blocked as a
+ *  pop-up), then notes when it was sent; null when it couldn't be noted (WhatsApp still opened) */
+export async function sendWaConfirmation(b: Booking): Promise<{ field: WaField; at: string } | null> {
+  const number = waNumberOf(b.contact);
+  if (!number) return null;
+  const k = KIND.confirm;
+  window.open(`https://api.whatsapp.com/send?phone=${number}&text=${encodeURIComponent(k.text(b))}`, '_blank', 'noopener');
+  try {
+    const token = localStorage.getItem('authToken');
+    const r = await fetch(`/api/admin/bookings/${encodeURIComponent(b.id)}/${k.path}`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const data = await r.json().catch(() => ({}));
+    return r.ok && data[k.field] ? { field: k.field, at: data[k.field] } : null;
+  } catch { return null; }
+}
 
 /** One WhatsApp button: a click opens a little menu with the two messages, Ask to pay and
  *  Send confirmation (each says when it was last sent). Picking one opens Mayanov's
