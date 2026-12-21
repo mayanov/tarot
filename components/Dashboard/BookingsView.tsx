@@ -49,7 +49,6 @@ const SERVICE_OPTIONS: Record<string, SvcOpt[]> = {
     chat: [
         { label: '1 Pertanyaan', amount: 140000, currency: 'IDR' },
         { label: '3 Pertanyaan', amount: 315000, currency: 'IDR' },
-        { label: 'Beli 3 Dapat 5 Pertanyaan', amount: 315000, currency: 'IDR' },
     ],
     call: [
         { label: '30-Min Call', amount: 220000, currency: 'IDR', durationMin: 30 },
@@ -216,10 +215,18 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
 
-    // Everyone already in the dashboard, one per phone (or contact), newest first.
+    // Everyone who ever booked, one per phone (or contact), newest first. The page opening this
+    // may hold only recent bookings (Orders: 90 days, Sales: this month), so all of them are read here.
+    const [everyone, setEveryone] = useState<Booking[]>(bookings);
+    useEffect(() => {
+        let live = true;
+        getAllBookings(localStorage.getItem('authToken') || undefined, { maxAgeMs: 60_000 })
+            .then((all) => { if (live && all.length) setEveryone(all); }).catch(() => { /* the page's own list will do */ });
+        return () => { live = false; };
+    }, []);
     const clients = useMemo(() => {
         const map = new Map<string, Client>();
-        bookings.forEach((b) => {
+        [...everyone].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).forEach((b) => {
             if (b.extraFor) return; // extra time is part of a session, not another booking
             const phone = extractPhone(b.contact);
             const key = normPhone(phone) || (b.contact || '').trim().toLowerCase();
@@ -231,7 +238,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
             map.set(key, c);
         });
         return [...map.values()].filter((c) => c.name);
-    }, [bookings]);
+    }, [everyone]);
 
     // ── Customer: one search box. Pick someone, or "+ New customer" to type their details.
     // (a name only from an entry that looks like a session: "Finalize Website" isn't anyone)
