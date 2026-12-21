@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 
 // The admin's one way of narrowing a list, as Payments first had it: a line with the
@@ -77,9 +78,27 @@ export const FilterMenu: React.FC<{
 }> = ({ label, active = false, align = 'start', menuClassName = 'w-56', icon, field = false, children }) => {
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
+    // as a form's field, the menu floats over the form (on the popup's own layer), like a
+    // dropdown: the popup doesn't grow and the menu isn't cut off at its edge
+    const [float, setFloat] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null);
+    useLayoutEffect(() => {
+        if (!open || !field) return;
+        const place = () => {
+            const r = ref.current?.getBoundingClientRect();
+            if (!r) return;
+            const below = window.innerHeight - r.bottom;
+            const up = below < 260 && r.top > below;
+            setFloat({ top: up ? r.top - 4 : r.bottom + 4, left: r.left, width: r.width, up });
+        };
+        place();
+        window.addEventListener('resize', place);
+        window.addEventListener('scroll', place, true);
+        return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
+    }, [open, field]);
     useEffect(() => {
         if (!open) return;
-        const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+        const onDown = (e: MouseEvent) => { const t = e.target as Node; if (ref.current && !ref.current.contains(t) && !menuRef.current?.contains(t)) setOpen(false); };
         const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
         document.addEventListener('mousedown', onDown);
         document.addEventListener('keydown', onKey);
@@ -96,10 +115,17 @@ export const FilterMenu: React.FC<{
                     : `inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors ${active ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>
                 <span className="min-w-0 truncate inline-flex items-center gap-1.5">{icon}{label}</span><ChevronDown size={14} className={`shrink-0 transition-transform ${field ? 'text-text-subtle' : ''} ${open ? 'rotate-180' : ''}`} />
             </button>
-            {open && (
-                <div role="menu" className={`${field ? 'relative mt-1 w-full' : `absolute z-30 top-full mt-1 ${edge} max-w-[calc(100vw-2rem)]`} max-h-[70vh] overflow-y-auto rounded-xl border border-adm-line-2 bg-surface-1 shadow-lg p-1.5 ${menuClassName}`}>
+            {open && !field && (
+                <div role="menu" className={`absolute z-30 top-full mt-1 ${edge} max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-xl border border-adm-line-2 bg-surface-1 shadow-lg p-1.5 ${menuClassName}`}>
                     <CloseMenu.Provider value={() => setOpen(false)}>{children}</CloseMenu.Provider>
                 </div>
+            )}
+            {open && field && float && createPortal(
+                <div ref={menuRef} role="menu" style={{ top: float.top, left: float.left, width: float.width, transform: float.up ? 'translateY(-100%)' : undefined }}
+                    className={`fixed z-[130] max-h-[60vh] overflow-y-auto rounded-xl border border-adm-line-2 bg-surface-1 shadow-lg p-1.5 ${menuClassName}`}>
+                    <CloseMenu.Provider value={() => setOpen(false)}>{children}</CloseMenu.Provider>
+                </div>,
+                (ref.current?.closest('.admin-shell') as HTMLElement | null) || document.body,
             )}
         </div>
     );
