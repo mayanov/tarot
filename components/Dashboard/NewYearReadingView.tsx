@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Loader2, RotateCcw, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Loader2, RotateCcw, Check, Undo2, Mail } from 'lucide-react';
+import { FaWhatsapp } from 'react-icons/fa';
+import RowMenu from './ui/RowMenu';
+import { waNumberOf } from './WaConfirmButton';
+import { emailOf } from './lib/format';
 import PageHeader from './ui/PageHeader';
 import Card from './ui/Card';
 import Button from './ui/Button';
@@ -42,6 +46,9 @@ const GROUPS: { title: string; parts: { label: string; hint: string }[] }[] = [
 const PART_NAMES = GROUPS.flatMap((g) => g.parts.map((p) => (g.title === 'Looking back & ahead' ? (p.label.startsWith('Greatest') ? 'Lesson of the year' : 'Year ahead')
     : `${g.title}: ${p.label.charAt(0).toLowerCase()}${p.label.slice(1)}`)));
 const STEPS = ['Points', 'Paragraphs', 'PDF & send'];
+// how long a paragraph should be to fill its half of a page nicely
+const AIM_MIN = 60, AIM_MAX = 100;
+const BUSINESS_GMAIL = 'tarotreadingbymayanov@gmail.com';
 
 interface Kept { name: string; points: string[]; texts: string[] }
 const kept = (): Kept | null => {
@@ -218,6 +225,8 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
 
     // one paragraph written again (from all 8 points, so it reads like the rest); the others stay as they are
     const [rewriting, setRewriting] = useState<number | null>(null);
+    // the paragraph as it was before the last Rewrite (one Undo), until that box is typed in
+    const [undo, setUndo] = useState<{ i: number; text: string } | null>(null);
     const rewriteOne = async (i: number) => {
         if (!points[i].trim()) { showToast('Add the points for this part first.', 'error'); return; }
         if (texts[i].trim() && !window.confirm('Write this paragraph again? Your changes to it will be replaced.')) return;
@@ -225,6 +234,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
         try {
             const t = parseMessage(await writeOut(points)).parts;
             if (!t[i]?.trim()) throw new Error('The writing didn’t work. Try again.');
+            setUndo({ i, text: texts[i] });
             setTexts((a) => a.map((x, k) => (k === i ? t[i] : x)));
             now.current = { ...now.current, texts: now.current.texts.map((x, k) => (k === i ? t[i] : x)) };
             saveNow();
@@ -232,11 +242,18 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
         setRewriting(null);
     };
 
+    const undoRewrite = () => {
+        if (!undo) return;
+        setTexts((a) => a.map((x, k) => (k === undo.i ? undo.text : x)));
+        setUndo(null);
+    };
+
     const write = async () => {
         if (written && !window.confirm('Write all 8 again? The paragraphs below will be replaced.')) return;
         setWriting(true);
         try {
             const t = parseMessage(await writeOut(points)).parts;
+            setUndo(null);
             setTexts(t);
             setPage(1);
             now.current = { ...now.current, texts: t };
@@ -260,6 +277,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
     };
 
     const download = async () => {
+        if (!photo && !window.confirm('No cards photo yet, so the last page will be without it. Download anyway?')) return;
         setBusy(true);
         try {
             await downloadPdf({ name: name.trim(), texts, photo });
@@ -267,6 +285,15 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
         } catch (e) { showToast(e instanceof Error ? e.message : 'The PDF couldn’t be made. Try again.', 'error'); }
         setBusy(false);
     };
+
+    // Send: her WhatsApp chat (or a Gmail draft) with a short note typed in; the PDF is attached by hand
+    const first = ((name || booking.name || '').trim().split(/\s+/)[0]) || '';
+    const sendNote = `Hi${first ? ` ${first}` : ''}! Here is your ${YEAR} Tarot Reading ✨ I hope it brings you clarity and good energy for the year ahead. Happy New Year! 🎉`;
+    const wa = waNumberOf(booking.contact);
+    const email = emailOf(booking.contact);
+    const sendHref = wa ? `https://api.whatsapp.com/send?phone=${wa}&text=${encodeURIComponent(sendNote)}`
+        : email ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(BUSINESS_GMAIL)}&view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(`Your ${YEAR} Tarot Reading`)}&body=${encodeURIComponent(sendNote)}`
+        : '';
 
     // Mark as sent: the booking is done (the same as Orders' Mark done: no email or message goes
     // to the client; the reminder on your own calendar goes quiet), and the reading notes when
@@ -337,7 +364,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
                 <PageHeader title="New Year reading" note="Made for this booking, in 3 steps: type your points for each part, then Write it out; check the paragraphs (Rewrite redoes one); then Download PDF and Mark as sent. The name, points, paragraphs and cards photo are saved with the booking as you type.">
                     {saveText && <span className={`${SMALL} inline-flex items-center gap-1`} aria-live="polite">{save === 'saved' && <Check size={14} className="text-sage" />}{saveText}</span>}
                     {save === 'error' && <button type="button" onClick={() => saveNow()} className="text-[13px] font-semibold due-soon-text hover:underline" aria-live="polite">Not saved · Try again</button>}
-                    <Button variant="secondary" onClick={clearReading}><RotateCcw size={15} />Clear reading</Button>
+                    <RowMenu label="More for this reading" items={[{ label: 'Clear reading…', icon: <RotateCcw size={14} />, onSelect: clearReading }]} />
                 </PageHeader>
                 <p className={`mt-1 ${SMALL}`}>{[booking.name, booking.ref, booking.paymentStatus === 'paid' ? 'Paid' : 'Not paid yet', sentText].filter(Boolean).join(' · ')}</p>
                 {/* the 3 steps: where you are, and how far each is */}
@@ -360,23 +387,11 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
             <div className="mt-3 flex flex-col xl:flex-row gap-8 items-start">
                 <div className="flex-1 min-w-0 w-full space-y-5">
                     <Card className="p-5">
-                        <div className="flex flex-col sm:flex-row gap-5">
-                            <div className="flex-1 min-w-0">
+                        <div>
+                            <div className="min-w-0">
                                 <label htmlFor="nyr-name" className={LABEL}>Client’s name</label>
                                 <input id="nyr-name" value={name} onChange={(e) => setName(e.target.value)} onPaste={onPaste} onFocus={() => setPage(0)}
                                     placeholder="As it should show on the cover" className={`${INPUT} mt-1.5`} />
-                            </div>
-                            {/* the cards photo, for the last page, chosen at the start with the name */}
-                            <div className="sm:w-[200px] flex-none">
-                                <span className={LABEL}>Cards photo</span>
-                                <button type="button" onClick={() => { fileRef.current?.click(); setPage(5); }}
-                                    className="mt-1.5 w-full flex items-center gap-2.5 rounded-lg border border-adm-line-2 bg-white/60 px-2 py-1 text-left hover:border-lilac transition-colors">
-                                    {photo
-                                        ? <img src={photo.src} alt="Cards photo" className="h-9 w-9 rounded-md object-cover" />
-                                        : <span className="h-9 w-9 rounded-md bg-adm-hover flex items-center justify-center text-text-subtle"><ImagePlus size={17} /></span>}
-                                    <span className="text-[14px] font-semibold text-lilac">{photoSave === 'saving' ? 'Saving…' : photo ? 'Change photo' : 'Add photo'}</span>
-                                </button>
-                                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
                             </div>
                         </div>
                         <p className={`mt-3 ${SMALL}`}>Tip: paste your whole message (Name, then 1 to 8) into any box and every box fills in.</p>
@@ -415,13 +430,17 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
                                                     <div className={`flex items-center justify-between ${SMALL}`}>
                                                         <label htmlFor={`nyr-t${i}`} className="font-semibold">Written paragraph</label>
                                                         <span className="inline-flex items-center gap-3">
-                                                            <span className={words(texts[i]) > 100 ? 'text-[#A8452F]' : ''}>{texts[i].trim() ? `${words(texts[i])} words` : 'Empty'}</span>
+                                                            {texts[i].trim()
+                                                                ? <span className={words(texts[i]) > AIM_MAX ? 'text-[#A8452F]' : words(texts[i]) < AIM_MIN ? 'due-soon-text' : ''}
+                                                                    title={`Aim for ${AIM_MIN}–${AIM_MAX} words so it fills its part of the page`}>{words(texts[i])} {words(texts[i]) === 1 ? 'word' : 'words'} <span className="text-text-subtle/70">· aim {AIM_MIN}–{AIM_MAX}</span></span>
+                                                                : <span>Empty · aim {AIM_MIN}–{AIM_MAX} words</span>}
+                                                            {undo?.i === i && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
                                                             <button type="button" onClick={() => rewriteOne(i)} disabled={rewriting !== null || !points[i].trim()}
                                                                 title={points[i].trim() ? 'Write only this paragraph again, from its points' : 'Add the points first'}
                                                                 className="inline-flex items-center gap-1 font-semibold text-lilac hover:underline disabled:opacity-40 disabled:no-underline"><Sparkles size={12} />Rewrite</button>
                                                         </span>
                                                     </div>
-                                                    <textarea id={`nyr-t${i}`} value={texts[i]} onChange={(e) => setAt(setTexts, i, e.target.value)}
+                                                    <textarea id={`nyr-t${i}`} value={texts[i]} onChange={(e) => { setAt(setTexts, i, e.target.value); if (undo?.i === i) setUndo(null); }}
                                                         rows={5} placeholder="Write this paragraph here."
                                                         className={`${INPUT} mt-1.5 resize-y bg-lilac/[0.04] ${texts[i].trim() ? '' : 'border-[#A8452F]/50'}`} />
                                                 </div>
@@ -449,12 +468,26 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
                                 className="p-2 rounded-lg hover:bg-adm-hover disabled:opacity-30"><ChevronRight size={18} /></button>
                         </div>
 
+                        {/* the cards photo: on the last page, so it's chosen here, with the PDF */}
+                        <div className={`${PREVIEW_W} flex items-center gap-2.5`}>
+                            <button type="button" onClick={() => { fileRef.current?.click(); setPage(5); }}
+                                className="flex-1 flex items-center gap-2.5 rounded-lg border border-adm-line-2 bg-white/60 px-2 py-1 text-left hover:border-lilac transition-colors">
+                                {photo
+                                    ? <img src={photo.src} alt="Cards photo" className="h-9 w-9 rounded-md object-cover" />
+                                    : <span className="h-9 w-9 rounded-md bg-adm-hover flex items-center justify-center text-text-subtle"><ImagePlus size={17} /></span>}
+                                <span className="min-w-0">
+                                    <span className="block text-[14px] font-semibold text-lilac">{photoSave === 'saving' ? 'Saving…' : photo ? 'Change cards photo' : 'Add cards photo'}</span>
+                                    <span className="block text-[12px] text-text-subtle">For the last page</span>
+                                </span>
+                            </button>
+                            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
+                        </div>
                         <p className={`${SMALL} text-center ${PREVIEW_W}`}>
                             {!name.trim() ? 'Add the client’s name first.'
                                 : textsDone < 8 ? `${textsDone} of 8 paragraphs written.`
                                 : done ? (sentAt ? `Sent ${when(sentAt)}.` : 'This booking is marked done.')
-                                : downloaded ? 'Sent it to the client? Mark it as sent.'
-                                : photo ? 'Ready.' : 'Ready. No cards photo yet, so the last page will be without it.'}
+                                : downloaded ? `Send it to ${first || 'the client'}, then Mark as sent.`
+                                : photo ? 'Ready.' : 'Ready. No cards photo yet.'}
                         </p>
                 </div>
             </div>
@@ -474,7 +507,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
                 </div>
                 {/* one main button: the step you're on (Write it out → Download PDF → Mark as sent) */}
                 <div className="flex items-center gap-2 shrink-0">
-                    {!written && !writing && <Button variant="ghost" className="!px-2 sm:!px-4" onClick={() => setManual(true)}>Write myself</Button>}
+                    {!written && !writing && <Button variant="ghost" className="!px-2 sm:!px-4" onClick={() => setManual(true)}>I’ll write them myself</Button>}
                     {step <= 1 ? (
                         <Button onClick={write} disabled={!canWrite || rewriting !== null} aria-busy={writing} className={writing ? '!opacity-100 !cursor-wait' : ''}>
                             {writing ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
@@ -486,6 +519,12 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
                         </Button>
                         {downloaded || done ? (<>
                             <Button variant="secondary" onClick={download} disabled={!canDownload}><Download size={16} />{busy ? 'Making…' : 'Download again'}</Button>
+                            {sendHref && !done && (
+                                <a href={sendHref} target="_blank" rel="noopener noreferrer" title="Opens the chat with a short note typed in; attach the PDF you downloaded"
+                                    className="inline-flex items-center justify-center gap-2 h-10 rounded-lg border border-adm-line-2 bg-surface-1 px-4 text-[14px] font-semibold text-text-light hover:bg-adm-hover transition-colors">
+                                    {wa ? <FaWhatsapp size={16} /> : <Mail size={16} />}{wa ? 'Send on WhatsApp' : 'Send by email'}
+                                </a>
+                            )}
                             {!done && <Button onClick={markSent} disabled={marking}>{marking ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}Mark as sent</Button>}
                         </>) : (
                             <Button onClick={download} disabled={!canDownload}><Download size={16} />{busy ? 'Making the PDF…' : 'Download PDF'}</Button>
