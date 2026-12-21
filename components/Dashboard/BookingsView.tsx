@@ -2515,9 +2515,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 };
                 const sentDay = (iso?: string | null) => iso ? `Sent ${new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : undefined;
                 const COLS = 'sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(9rem,0.8fr)_minmax(0,0.9fr)_10.5rem_5.5rem_11.5rem]';
-                const groupHead = (text: string, note?: string) => (
-                    <div className="flex items-baseline justify-between gap-3 px-4 sm:px-5 pt-5 pb-2 border-b border-adm-line">
-                        <span className="text-[13px] font-semibold text-text-light">{text}</span>
+                // a group's title: a slim tinted band across the table (like Linear's grouped lists),
+                // the count in grey beside it
+                const groupHead = (text: string, count: number, note?: string) => (
+                    <div className="flex items-center justify-between gap-3 px-4 sm:px-5 h-9 bg-adm-hover border-b border-adm-line">
+                        <span className="text-[13px] font-semibold text-text-light">{text}<span className="ml-2 font-medium text-text-subtle tabular-nums">{count}</span></span>
                         {note && <span className="text-[12.5px] text-text-subtle">{note}</span>}
                     </div>
                 );
@@ -2617,7 +2619,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         {rows.length === 0 && <div className="py-6 lg:flex-1 lg:grid lg:place-items-center"><EmptyState size="sm" art={needle ? 'search' : orderView === 'active' ? 'done' : 'box'} title={needle ? `No orders match “${orderQ.trim()}”` : empty} /></div>}
                         {grouped ? GROUPS.map((g) => {
                             const list = shown.filter((b) => groupOf(b) === g);
-                            return list.length ? <React.Fragment key={g}>{groupHead(`${g} · ${list.length}`, g === 'Questions left' ? 'waiting for them to ask' : undefined)}{list.map(row)}</React.Fragment> : null;
+                            return list.length ? <React.Fragment key={g}>{groupHead(g, list.length, g === 'Questions left' ? 'waiting for them to ask' : undefined)}{list.map(row)}</React.Fragment> : null;
                         }) : shown.map(row)}
                         {orderView !== 'active' && (rows.length > LANE_MAX || !full) && (
                             <div className="flex justify-center gap-6 py-3 border-t border-adm-line">
