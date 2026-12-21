@@ -2375,9 +2375,12 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 {qs && (
                                     <div className="rounded-[14px] border border-adm-line-2 px-4 py-3.5">
                                         <div className={`${boxHead} mb-2`}>Questions</div>
-                                        <div className="flex gap-1 mb-2" aria-hidden>{Array.from({ length: qs.total }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < qs.used ? 'bg-lilac' : 'bg-adm-hover-2'}`} />)}</div>
-                                        <div className="flex items-baseline justify-between gap-3">
-                                            <span className="text-[13.5px] font-semibold text-text-light">{qs.used} of {qs.total} used · {qs.left} left</span>
+                                        <div className="flex items-center justify-between gap-3">
+                                            {/* the same meter as on Orders: one bar per question, filled = used */}
+                                            <span className="inline-flex items-center gap-2">
+                                                <span className="inline-flex gap-[3px]" aria-hidden>{Array.from({ length: qs.total }, (_, i) => <span key={i} className={`w-2.5 h-1.5 rounded-full ${i < qs.used ? 'bg-lilac' : 'bg-adm-hover-2'}`} />)}</span>
+                                                <span className="text-[13.5px] font-semibold text-text-light tabular-nums">{qs.used}/{qs.total} used · {qs.left} left</span>
+                                            </span>
                                             {qs.used > 0 && <button type="button" disabled={qBusy === b.id} onClick={() => { if (window.confirm('Take back the last answer? It counts as not answered again.')) questionsAct(b, 'undo'); }}
                                                 className="text-[13px] font-semibold text-lilac hover:underline disabled:opacity-50">Undo last</button>}
                                         </div>
