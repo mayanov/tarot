@@ -2514,7 +2514,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     } catch { flash('Could not send the email. Try again.', 'err'); }
                 };
                 const sentDay = (iso?: string | null) => iso ? `Sent ${new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : undefined;
-                const COLS = 'sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(9rem,0.9fr)_minmax(0,0.9fr)_10.5rem_6rem_12rem]';
+                const COLS = 'sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1.4fr)_10.5rem_5.5rem_12rem]';
                 const groupHead = (text: string, note?: string) => (
                     <div className="flex items-baseline justify-between gap-3 px-4 sm:px-5 pt-5 pb-2 border-b border-adm-line">
                         <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle">{text}</span>
@@ -2542,7 +2542,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         : null;
                     // the left cell: how close it's due (To do), else the day it was done / ordered
                     const when = !todo ? <span className="text-text-subtle">{fmtDate(dayAt(b))}</span>
-                        : qLeft ? <span className="text-text-subtle">—</span>
+                        : qLeft ? null
                         : unpaid ? <TimePill tone="soon">Not paid</TimePill>
                         : t && / (left|late)$/.test(t.pill) ? <TimePill tone={t.tone === 'calm' ? 'ok' : t.tone}>{t.pill}</TimePill>
                         : <span className="text-text-subtle">{t?.pill}</span>;
@@ -2579,12 +2579,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             <span className="sm:hidden text-[13px] tabular-nums whitespace-nowrap text-right">{when}</span>
                             <span className="col-span-2 sm:col-span-1 min-w-0 flex items-center gap-2 text-[14px] text-text-light">
                                 <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
-                                <span className="truncate">{serviceGroup(b)}<span className="sm:hidden text-text-subtle">{sub ? ` · ${sub}` : ''}{b.ref ? ` · ${b.ref}` : ''}</span></span>
+                                <span className="truncate">{serviceGroup(b)}{sub && <span className="text-text-subtle">{`  ·  ${sub}`}</span>}<span className="sm:hidden text-text-subtle">{b.ref ? `  ·  ${b.ref}` : ''}</span></span>
                                 {meter && <span className="sm:hidden">{meter}</span>}
                             </span>
-                            <span className="hidden sm:block min-w-0 truncate text-[14px] text-text-subtle">{sub || '—'}</span>
                             <span className="hidden sm:block">{meter}</span>
-                            <span className="hidden sm:block text-[14px] text-text-subtle tabular-nums truncate">{b.ref || '—'}</span>
+                            <span className="hidden sm:block text-[13px] text-text-subtle/80 tabular-nums truncate">{b.ref}</span>
                             <span className="col-span-2 sm:col-span-1 flex items-center sm:justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                                 {main}
                                 {(todo || items.length > 1) && <RowMenu items={items} label={`More for ${nameOf(b)}`} />}
@@ -2607,7 +2606,6 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             <SortHead label={orderView === 'active' ? 'Due' : orderView === 'done' ? 'Done' : 'Ordered'} k="due" sort={orderSort} onSort={onOrderSort} first={orderView === 'active' ? 'asc' : 'desc'} />
                             <SortHead label="Customer" k="customer" sort={orderSort} onSort={onOrderSort} />
                             <SortHead label="Service" k="service" sort={orderSort} onSort={onOrderSort} />
-                            <span className="font-semibold">Sub-service</span>
                             <span className="font-semibold">Progress</span>
                             <SortHead label="ID" k="ref" sort={orderSort} onSort={onOrderSort} />
                             <span className="text-right font-semibold">{orderView === 'active' ? 'Next' : ''}</span>
