@@ -439,6 +439,70 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {/* one column, kept compact so a booking fits without scrolling */}
                     <div className="divide-y divide-adm-line">
                     <div className="divide-y divide-adm-line">
+                    {/* Customer: first, before the service */}
+                        <section className={SEC}>
+                            <div className={SEC_T}>Customer</div>
+                            {eventForm ? (<>
+                                {row('Name', <div className="relative flex-1 min-w-0">
+                                    <input id="ev-name" value={name} autoComplete="off" maxLength={120}
+                                        onChange={(e) => { setName(e.target.value); setEvOpen(true); setEvHi(-1); }}
+                                        onFocus={() => setEvOpen(true)} onBlur={() => setEvOpen(false)} onKeyDown={onEvNameKey}
+                                        role="combobox" aria-expanded={evOpen && evResults.length > 0} aria-controls="ev-customer-list" aria-label="Customer name" className={F8} />
+                                    {evOpen && evResults.length > 0 && (
+                                        <ul id="ev-customer-list" role="listbox" className="relative mt-1 max-h-64 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
+                                            {evResults.map((c, i) => (
+                                                <li key={c.key} role="option" aria-selected={evHi === i}
+                                                    onMouseDown={(e) => { e.preventDefault(); evPick(c); }} onMouseEnter={() => setEvHi(i)}
+                                                    className={`px-3 py-2 cursor-pointer ${evHi === i ? 'bg-adm-hover' : ''}`}>
+                                                    <div className="text-sm text-text-light truncate">{c.name}</div>
+                                                    <div className="text-[12.5px] text-text-subtle truncate">{c.phone ? fmtPhone(c.phone) : c.email}</div>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>, true)}
+                                {row('WhatsApp', <input type="tel" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={60} placeholder="0812…" aria-label="WhatsApp" className={F8} />)}
+                            </>) : picked ? row('Name', (
+                                <div className="flex-1 min-w-0 flex items-center justify-between gap-3 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1">
+                                    <span className="min-w-0 truncate text-sm text-text-light">{picked.name}{(picked.phone || picked.email) && <span className="text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
+                                    <button type="button" onClick={change} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Change</button>
+                                </div>
+                            ), true) : creating ? (<>
+                                {row('Name', <div className="flex-1 min-w-0 flex items-center gap-3">
+                                    <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" aria-label="Name" autoFocus={!name} className={F8} />
+                                    <button type="button" onClick={change} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Find existing</button>
+                                </div>, true)}
+                                {row(currency === 'USD' ? 'Email' : 'WhatsApp', <input value={contact} onChange={(e) => setContact(e.target.value)} autoFocus={Boolean(name)}
+                                    placeholder={currency === 'USD' ? 'name@email.com' : '0812…'} aria-label={currency === 'USD' ? 'Email' : 'WhatsApp'} className={F8} />)}
+                            </>) : row('Name', (
+                                <div className="relative flex-1 min-w-0">
+                                    {guessed && <div className="mb-1.5 text-[12.5px] text-text-subtle">From your calendar: <span className="text-text-light">“{guess}”</span>. Pick who it is, or add them.</div>}
+                                    <input value={query} autoFocus autoComplete="off" placeholder="Search name or number, or add a new one" aria-label="Search or add customer"
+                                        onChange={(e) => { setQuery(e.target.value); setGuessed(false); setOpen(true); setHi(0); }}
+                                        onFocus={(e) => { setOpen(true); if (guessed) e.currentTarget.select(); }}
+                                        onBlur={() => setOpen(false)} onKeyDown={onSearchKey}
+                                        role="combobox" aria-expanded={open} aria-controls="mt-customer-list" className={F8} />
+                                    {open && (
+                                        <ul id="mt-customer-list" role="listbox" className="relative mt-1 max-h-72 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
+                                            {!query.trim() && results.length > 0 && <li className="px-3 pt-1 pb-0.5 text-[12px] text-text-subtle">Recent</li>}
+                                            {results.map((c, i) => (
+                                                <li key={c.key} role="option" aria-selected={hi === i}
+                                                    onMouseDown={(e) => { e.preventDefault(); choose(c); }} onMouseEnter={() => setHi(i)}
+                                                    className={`px-3 py-2 cursor-pointer flex items-baseline justify-between gap-3 ${hi === i ? 'bg-adm-hover' : ''}`}>
+                                                    <span className="min-w-0 truncate text-sm text-text-light">{c.name}</span>
+                                                    <span className="text-[13px] text-text-subtle whitespace-nowrap tabular-nums">{c.phone ? fmtPhone(c.phone) : c.email}</span>
+                                                </li>
+                                            ))}
+                                            <li role="option" aria-selected={hi === results.length}
+                                                onMouseDown={(e) => { e.preventDefault(); choose(null); }} onMouseEnter={() => setHi(results.length)}
+                                                className={`px-3 py-2 cursor-pointer text-sm text-lilac flex items-center gap-1.5 ${results.length ? 'border-t border-adm-line' : ''} ${hi === results.length ? 'bg-adm-hover' : ''}`}>
+                                                <Plus size={14} className="shrink-0" /><span className="truncate">New customer{query.trim() ? <> “<span className="font-medium">{query.trim()}</span>”</> : ''}</span>
+                                            </li>
+                                        </ul>
+                                    )}
+                                </div>
+                            ), true)}
+                        </section>
                     {/* Service */}
                     <section className={SEC}>
                         <div className={SEC_T}>Service</div>
@@ -476,73 +540,6 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     </section>
 
                     {!serviceId && <div className="px-5 sm:px-6 py-4 text-[13px] text-text-subtle">The rest appears once a service is picked.</div>}
-
-                    {/* Customer */}
-                    {serviceId && (
-                        <section className={SEC}>
-                            <div className={SEC_T}>Customer</div>
-                            {eventForm ? (<>
-                                {row('Name', <div className="relative flex-1 min-w-0">
-                                    <input id="ev-name" value={name} autoComplete="off" maxLength={120}
-                                        onChange={(e) => { setName(e.target.value); setEvOpen(true); setEvHi(-1); }}
-                                        onFocus={() => setEvOpen(true)} onBlur={() => setEvOpen(false)} onKeyDown={onEvNameKey}
-                                        role="combobox" aria-expanded={evOpen && evResults.length > 0} aria-controls="ev-customer-list" aria-label="Customer name" className={F8} />
-                                    {evOpen && evResults.length > 0 && (
-                                        <ul id="ev-customer-list" role="listbox" className="absolute z-20 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
-                                            {evResults.map((c, i) => (
-                                                <li key={c.key} role="option" aria-selected={evHi === i}
-                                                    onMouseDown={(e) => { e.preventDefault(); evPick(c); }} onMouseEnter={() => setEvHi(i)}
-                                                    className={`px-3 py-2 cursor-pointer ${evHi === i ? 'bg-adm-hover' : ''}`}>
-                                                    <div className="text-sm text-text-light truncate">{c.name}</div>
-                                                    <div className="text-[12.5px] text-text-subtle truncate">{c.phone ? fmtPhone(c.phone) : c.email}</div>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    )}
-                                </div>, true)}
-                                {row('WhatsApp', <input type="tel" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={60} placeholder="0812…" aria-label="WhatsApp" className={F8} />)}
-                            </>) : picked ? row('Name', (
-                                <div className="flex-1 min-w-0 flex items-center justify-between gap-3 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1">
-                                    <span className="min-w-0 truncate text-sm text-text-light">{picked.name}{(picked.phone || picked.email) && <span className="text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
-                                    <button type="button" onClick={change} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Change</button>
-                                </div>
-                            ), true) : creating ? (<>
-                                {row('Name', <div className="flex-1 min-w-0 flex items-center gap-3">
-                                    <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" aria-label="Name" autoFocus={!name} className={F8} />
-                                    <button type="button" onClick={change} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Find existing</button>
-                                </div>, true)}
-                                {row(currency === 'USD' ? 'Email' : 'WhatsApp', <input value={contact} onChange={(e) => setContact(e.target.value)} autoFocus={Boolean(name)}
-                                    placeholder={currency === 'USD' ? 'name@email.com' : '0812…'} aria-label={currency === 'USD' ? 'Email' : 'WhatsApp'} className={F8} />)}
-                            </>) : row('Name', (
-                                <div className="relative flex-1 min-w-0">
-                                    {guessed && <div className="mb-1.5 text-[12.5px] text-text-subtle">From your calendar: <span className="text-text-light">“{guess}”</span>. Pick who it is, or add them.</div>}
-                                    <input value={query} autoFocus autoComplete="off" placeholder="Search name or number, or add a new one" aria-label="Search or add customer"
-                                        onChange={(e) => { setQuery(e.target.value); setGuessed(false); setOpen(true); setHi(0); }}
-                                        onFocus={(e) => { setOpen(true); if (guessed) e.currentTarget.select(); }}
-                                        onBlur={() => setOpen(false)} onKeyDown={onSearchKey}
-                                        role="combobox" aria-expanded={open} aria-controls="mt-customer-list" className={F8} />
-                                    {open && (
-                                        <ul id="mt-customer-list" role="listbox" className="absolute z-20 left-0 right-0 mt-1 max-h-72 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
-                                            {!query.trim() && results.length > 0 && <li className="px-3 pt-1 pb-0.5 text-[12px] text-text-subtle">Recent</li>}
-                                            {results.map((c, i) => (
-                                                <li key={c.key} role="option" aria-selected={hi === i}
-                                                    onMouseDown={(e) => { e.preventDefault(); choose(c); }} onMouseEnter={() => setHi(i)}
-                                                    className={`px-3 py-2 cursor-pointer flex items-baseline justify-between gap-3 ${hi === i ? 'bg-adm-hover' : ''}`}>
-                                                    <span className="min-w-0 truncate text-sm text-text-light">{c.name}</span>
-                                                    <span className="text-[13px] text-text-subtle whitespace-nowrap tabular-nums">{c.phone ? fmtPhone(c.phone) : c.email}</span>
-                                                </li>
-                                            ))}
-                                            <li role="option" aria-selected={hi === results.length}
-                                                onMouseDown={(e) => { e.preventDefault(); choose(null); }} onMouseEnter={() => setHi(results.length)}
-                                                className={`px-3 py-2 cursor-pointer text-sm text-lilac flex items-center gap-1.5 ${results.length ? 'border-t border-adm-line' : ''} ${hi === results.length ? 'bg-adm-hover' : ''}`}>
-                                                <Plus size={14} className="shrink-0" /><span className="truncate">New customer{query.trim() ? <> “<span className="font-medium">{query.trim()}</span>”</> : ''}</span>
-                                            </li>
-                                        </ul>
-                                    )}
-                                </div>
-                            ), true)}
-                        </section>
-                    )}
 
                     </div>
                     <div className="divide-y divide-adm-line">
