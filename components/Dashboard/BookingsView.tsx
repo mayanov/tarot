@@ -592,6 +592,19 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
 // The Due column: one short line, the same as Today's "Readings to send" (dueText):
 // "21 h left · Tue 14:41", "Waiting 3 d", grey until it matters (amber under 6 h or a chat
 // waiting over a day, red once late). The exact date is in the details.
+// A chat bundle's questions as dots, one per question: ● used, ○ still left, then "2 left"
+// (Orders' Questions column and the booking popup's Questions box, the same everywhere)
+const QuestionDots: React.FC<{ used: number; total: number }> = ({ used, total }) => {
+    const left = Math.max(0, total - used);
+    return (
+        <span className="inline-flex items-center gap-2 whitespace-nowrap" title={`${used} of ${total} questions used, ${left} left`}>
+            <span className="inline-flex gap-1" aria-hidden>
+                {Array.from({ length: total }, (_, i) => <span key={i} className={`w-2 h-2 rounded-full ${i < used ? 'bg-lilac' : 'border border-lilac/50'}`} />)}
+            </span>
+            <span className="text-[13.5px] tabular-nums text-text-subtle">{left ? `${left} left` : 'all used'}</span>
+        </span>
+    );
+};
 const ClockNote: React.FC<{ b: Booking; now: number }> = ({ b, now }) => {
     const d = dueText(b, now);
     // the time left (or late) as a pill, the day after it in grey
@@ -2376,11 +2389,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     <div className="rounded-[14px] border border-adm-line-2 px-4 py-3.5">
                                         <div className={`${boxHead} mb-2`}>Questions</div>
                                         <div className="flex items-center justify-between gap-3">
-                                            {/* the same meter as on Orders: one bar per question, filled = used */}
-                                            <span className="inline-flex items-center gap-2">
-                                                <span className="inline-flex gap-[3px]" aria-hidden>{Array.from({ length: qs.total }, (_, i) => <span key={i} className={`w-2.5 h-1.5 rounded-full ${i < qs.used ? 'bg-lilac' : 'bg-adm-hover-2'}`} />)}</span>
-                                                <span className="text-[13.5px] font-semibold text-text-light tabular-nums">{qs.used}/{qs.total} used · {qs.left} left</span>
-                                            </span>
+                                            {/* the same dots as on Orders */}
+                                            <QuestionDots used={qs.used} total={qs.total} />
                                             {qs.used > 0 && <button type="button" disabled={qBusy === b.id} onClick={() => { if (window.confirm('Take back the last answer? It counts as not answered again.')) questionsAct(b, 'undo'); }}
                                                 className="text-[13px] font-semibold text-lilac hover:underline disabled:opacity-50">Undo last</button>}
                                         </div>
@@ -2504,7 +2514,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     } catch { flash('Could not send the email. Try again.', 'err'); }
                 };
                 const sentDay = (iso?: string | null) => iso ? `Sent ${new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : undefined;
-                const COLS = 'sm:grid-cols-[7rem_minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_6.5rem_12.5rem]';
+                const COLS = 'sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(9rem,0.9fr)_minmax(0,1.1fr)_7rem_6rem_12rem]';
                 const groupHead = (text: string, note?: string) => (
                     <div className="flex items-baseline justify-between gap-3 px-4 sm:px-5 pt-5 pb-2 border-b border-adm-line">
                         <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle">{text}</span>
@@ -2522,15 +2532,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     const reply = todo && !unpaid && !ny ? replyLink(b) : null;
                     const busy = ticking.has(b.id) || qBusy === b.id;
                     const sub = [subServiceOf(b), draft || ''].filter(Boolean).join(' · ');
-                    // a chat bundle's balance: one small bar per question (filled = used), then "1/3 used"
-                    const meter = q ? (
-                        <span className="inline-flex items-center gap-2 shrink-0" title={`${q.used} of ${q.total} questions used, ${q.left} left`}>
-                            <span className="inline-flex gap-[3px]" aria-hidden>
-                                {Array.from({ length: q.total }, (_, i) => <span key={i} className={`w-2.5 h-1.5 rounded-full ${i < q.used ? 'bg-lilac' : 'bg-adm-hover-2'}`} />)}
-                            </span>
-                            <span className="text-[13px] tabular-nums text-text-subtle">{q.used}/{q.total} used</span>
-                        </span>
-                    ) : null;
+                    const meter = q ? <QuestionDots used={q.used} total={q.total} /> : null;
                     // the left cell: how close it's due (To do), else the day it was done / ordered
                     const when = !todo ? <span className="text-text-subtle">{fmtDate(dayAt(b))}</span>
                         : qLeft ? <span className="text-text-subtle">—</span>
@@ -2573,7 +2575,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 <span className="truncate">{serviceGroup(b)}<span className="sm:hidden text-text-subtle">{sub ? ` · ${sub}` : ''}{b.ref ? ` · ${b.ref}` : ''}</span></span>
                                 {meter && <span className="sm:hidden">{meter}</span>}
                             </span>
-                            <span className="hidden sm:flex min-w-0 items-center gap-3 text-[14px] text-text-subtle"><span className="truncate">{sub || '—'}</span>{meter}</span>
+                            <span className="hidden sm:block min-w-0 truncate text-[14px] text-text-subtle">{sub || '—'}</span>
+                            <span className="hidden sm:block">{meter}</span>
                             <span className="hidden sm:block text-[14px] text-text-subtle tabular-nums truncate">{b.ref || '—'}</span>
                             <span className="col-span-2 sm:col-span-1 flex items-center sm:justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                                 {main}
@@ -2598,6 +2601,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             <SortHead label="Customer" k="customer" sort={orderSort} onSort={onOrderSort} />
                             <SortHead label="Service" k="service" sort={orderSort} onSort={onOrderSort} />
                             <span className="font-semibold">Sub-service</span>
+                            <span className="font-semibold">Questions</span>
                             <SortHead label="ID" k="ref" sort={orderSort} onSort={onOrderSort} />
                             <span className="text-right font-semibold">{orderView === 'active' ? 'Next' : ''}</span>
                         </div>
