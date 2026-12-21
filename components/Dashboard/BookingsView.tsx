@@ -409,7 +409,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     // the board's layout: a section is a 17px title over rows of grey label left, field right
     const optLabel = serviceId === 'chat' ? 'Questions' : serviceId === 'call' || serviceId === 'meetup' ? 'Length' : 'Option';
     const row = (label: string, field: React.ReactNode, first = false) => (
-        <div className={`grid grid-cols-[6.5rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)] gap-x-3 items-start py-2 ${first ? '' : 'border-t border-adm-line'}`}>
+        <div className={`grid grid-cols-[6.5rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)] gap-x-3 items-start py-1.5`}>
             <span className="text-[13px] leading-8 text-text-subtle">{label}</span>
             <div className="min-w-0 flex flex-wrap items-center gap-2">{field}</div>
         </div>
