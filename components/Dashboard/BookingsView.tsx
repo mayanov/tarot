@@ -20,6 +20,7 @@ import { sameCustomer, groupBookings, normPhone as waNumber, moneyLabel, eventNa
 import { openCustomerOf, openNewYearReading, newYearDraftNote } from './lib/nav';
 import BookingPapers from './BookingPapers';
 import { replyLink } from './lib/reply';
+import { bundleState } from '../../shared/chatBundle.js';
 import { colorFor } from './lib/serviceColor';
 import { readingTodo, orderTodo, type Todo } from './lib/notifications';
 import { isSessionTitle, nameFromTitle, entryMinutes, serviceFromTitle, matchCustomers } from './lib/calendarEntry';
@@ -1238,6 +1239,7 @@ const dueText = (b: Booking, now: number): { text: string; cls: string } => {
     const c = orderClock(b);
     if (c.kind === 'unpaid') return { text: 'Not paid yet', cls: 'text-text-subtle' };
     // a chat has no promised time: it turns amber after a day, since nothing else warns
+    if (c.kind === 'left') return { text: `${c.left} question${c.left === 1 ? '' : 's'} left`, cls: 'text-text-subtle' };
     if (c.kind === 'waiting') return { text: `Waiting ${leftLabel(now - c.since)}`, cls: now - c.since > 24 * 3_600_000 ? 'due-soon-text' : 'text-text-subtle' };
     const left = c.due - now;
     const at = new Date(c.due);
@@ -1252,7 +1254,7 @@ const dueText = (b: Booking, now: number): { text: string; cls: string } => {
 const detailDue = (b: Booking, now: number): { text: string; cls: string } | null => {
     if ((b.date && b.time) || b.extraFor || b.status === 'done' || b.status === 'cancelled') return null;
     const c = orderClock(b);
-    if (c.kind === 'unpaid') return null;
+    if (c.kind === 'unpaid' || c.kind === 'left') return null;
     const fmt = (t: number) => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace(/,(?= \d{2}:)/, ',');
     if (c.kind === 'waiting') {
         const late = now - c.since > 24 * 3_600_000;
@@ -1454,6 +1456,28 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     // a WhatsApp message went out (the confirmation, or the payment request)
     const markWa = (id: string, field: WaField, at: string) =>
         setBookings((prev) => prev.map((x) => (x.id === id ? { ...x, [field]: at } : x)));
+    // a chat bundle's questions: answered one, they asked the next, or take back the last answer
+    const [qBusy, setQBusy] = useState<string | null>(null);
+    const questionsAct = async (b: Booking, action: 'answered' | 'asked' | 'undo') => {
+        setQBusy(b.id);
+        try {
+            const token = localStorage.getItem('authToken');
+            const res = await fetch(`/api/admin/bookings/${encodeURIComponent(b.id)}/questions`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                body: JSON.stringify({ action }),
+            });
+            if (!res.ok) { flash('Could not save it. Try again.', 'err'); return; }
+            const u: Booking = await res.json();
+            setBookings((prev) => prev.map((x) => (x.id === u.id ? { ...x, ...u } : x)));
+            const q = bundleState(u);
+            const who = b.name || 'Their chat';
+            if (action === 'answered') flash(u.status === 'done' ? `${who}: all ${q?.total ?? ''} questions answered. It's under Done.`.replace('  ', ' ')
+                : `${who}: ${q?.used} of ${q?.total} used. It waits under Questions left.`, 'ok');
+            else if (action === 'asked') flash(`${who} asked a new question. The 6-hour clock is on.`, 'ok');
+            else flash('Last answer taken back.', 'ok');
+        } catch { flash('Could not save it. Try again.', 'err'); } finally { setQBusy(null); }
+    };
     const markEmailSent = (id: string, at: string) =>
         setBookings((prev) => prev.map((x) => (x.id === id ? { ...x, paidEmailSentAt: at } : x)));
 
@@ -2189,6 +2213,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 type Step = { title: string; sub: string; tone: 'done' | 'now' | 'owed' | 'later' };
                 const c = orderClock(b);
                 const dueMs = c.kind === 'due' ? c.due : 0;
+                // a chat bundle: its questions, one by one (null for anything else)
+                const qs = cancelled ? null : bundleState(b);
                 const s1: Step = { title: b.serviceId === 'bundle' ? '✓ Bought' : '✓ Booked', sub: imported ? (b.serviceId === 'bundle' && b.date ? at(b.date) : 'date unknown') : at(b.createdAt), tone: 'done' };
                 const s2: Step = b.bundleRef ? { title: '✓ Paid', sub: 'with bundle', tone: 'done' }
                     : isEv && b.deposit && evOwed > 0 ? { title: 'DP paid', sub: at(b.deposit.paidAt), tone: 'owed' }
@@ -2203,6 +2229,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     : done ? { title: doneWord, sub: imported ? (b.date ? at(b.date) : 'date unknown') : timed ? sessionAt : at(b.doneAt) || (b.date ? at(b.date) : ''), tone: 'done' }
                     : isEv ? { title: 'Event', sub: b.eventDate ? `${at(b.eventDate)}${b.time ? `, ${b.time}` : ''}` : 'no date yet', tone: s2.tone === 'done' ? 'now' : 'later' }
                     : timed ? { title: over ? '✓ Session done' : 'Session', sub: sessionAt, tone: over ? 'done' : s2.tone === 'done' ? 'now' : 'later' }
+                    : qs && !qs.open ? { title: `${qs.left} left`, sub: 'no question yet', tone: 'later' }
                     : { title: ny ? 'Write by' : b.serviceId === '3card' || b.serviceId === '5card' ? 'To send by' : 'Answer by', sub: dueMs ? at(new Date(dueMs).toISOString()) : '', tone: paid ? 'now' : 'later' };
                 const STEP_CLS: Record<Step['tone'], [string, string, string]> = {
                     done: ['bg-sage/15', 'text-sage', 'text-sage/80'],
@@ -2298,6 +2325,13 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     : b.serviceId === 'bundle' ? (!paid ? { title: `Get ${first}'s payment`, buttons: [<button key="p" type="button" onClick={() => togglePaid(b)} disabled={payBusy === b.id} className={primary}>Mark paid</button>, <div key="a">{askPay}</div>] } : null)
                     : !paid ? { title: `Get ${first}'s payment`, buttons: [<button key="p" type="button" onClick={() => togglePaid(b)} disabled={payBusy === b.id} className={primary}>Mark paid</button>, <div key="a">{askPay}</div>] }
                     : owed > 0 ? { title: b.serviceId === 'meetup' ? 'Collect the extra hour' : 'Collect the extra time', buttons: [<button key="p" type="button" onClick={payOwed} className={primary}>Mark paid</button>] }
+                    : qs && !done ? (qs.open
+                        ? { title: `Answer question ${qs.used + 1} of ${qs.total} on WhatsApp`,
+                            buttons: [<button key="d" type="button" disabled={qBusy === b.id} onClick={() => questionsAct(b, 'answered')} className={primary}><Check size={16} />Answered 1</button>,
+                                ...(reply && reply.kind !== 'email' ? [<div key="r"><WaConfirmButton big secondary withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] }
+                        : { title: `Waiting for ${first}'s next question · ${qs.left} left`,
+                            buttons: [<button key="a" type="button" disabled={qBusy === b.id} onClick={() => questionsAct(b, 'asked')} className={primary}><MessageSquare size={16} />New question</button>,
+                                ...(reply && reply.kind !== 'email' ? [<div key="r"><WaConfirmButton big secondary withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] })
                     : !timed && !done ? (ny
                         ? { title: `Finish the reading${nyDraft ? ` · ${nyDraft.replace(/^Draft · /, 'draft, ')}` : ''}`, buttons: [<button key="n" type="button" onClick={openNy} className={primary}><PenLine size={16} />{nyDraft ? 'Continue' : 'Write reading'}</button>] }
                         : { title: b.serviceId === '3card' || b.serviceId === '5card' ? 'Send the reading by email' : `Answer ${service && /\d/.test(service) ? service : 'the question'} on WhatsApp`.replace('1 questions', '1 question'),
@@ -2347,6 +2381,32 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         <span><span className={`${boxHead} block`}>Reading</span>
                                             <span className="text-[13.5px] text-text-subtle">{nyr?.texts?.filter((t) => t.trim()).length === 8 ? 'PDF ready (8 of 8 parts)' : nyDraft || 'Not written here'}</span></span>
                                         <button type="button" onClick={openNy} className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover"><PenLine size={15} />Open reading</button>
+                                    </div>
+                                )}
+                                {qs && (
+                                    <div className="rounded-[14px] border border-adm-line-2 px-4 py-3.5">
+                                        <div className={`${boxHead} mb-2`}>Questions</div>
+                                        <div className="flex gap-1 mb-2" aria-hidden>{Array.from({ length: qs.total }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < qs.used ? 'bg-lilac' : 'bg-adm-hover-2'}`} />)}</div>
+                                        <div className="flex items-baseline justify-between gap-3">
+                                            <span className="text-[13.5px] font-semibold text-text-light">{qs.used} of {qs.total} used · {qs.left} left</span>
+                                            {qs.used > 0 && <button type="button" disabled={qBusy === b.id} onClick={() => { if (window.confirm('Take back the last answer? It counts as not answered again.')) questionsAct(b, 'undo'); }}
+                                                className="text-[13px] font-semibold text-lilac hover:underline disabled:opacity-50">Undo last</button>}
+                                        </div>
+                                        <ul className="mt-2 divide-y divide-adm-line">
+                                            {Array.from({ length: qs.total }, (_, i) => {
+                                                const d = qs.done[i];
+                                                const waiting = !d && qs.open && i === qs.used;
+                                                const t = (iso?: string | null) => iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '';
+                                                return (
+                                                    <li key={i} className="flex items-center justify-between gap-3 py-2 text-[13.5px]">
+                                                        <span className={d || waiting ? 'text-text-light' : 'text-text-subtle'}>Question {i + 1}</span>
+                                                        <span className="tabular-nums text-text-subtle text-right">
+                                                            {d ? `answered ${t(d.at)}` : waiting ? `asked ${t(qs.askedAt)}${dueMs ? ` · due ${new Date(dueMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}` : ''}` : 'not asked yet'}
+                                                        </span>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
                                     </div>
                                 )}
                                 {b.serviceId === 'bundle' && (
@@ -2399,8 +2459,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 // leads with the most urgent; Done and Cancelled with the newest, showing the
                 // latest few until "Show all". On a phone the lanes are tabs, one at a time.
                 const LANE_MAX = 8;
+                // chat bundles with no question waiting sit apart, under To do, with no clock
+                const isLeft = (b: Booking) => orderClock(b).kind === 'left';
+                const waitingLeft = activeOrders.filter(isLeft);
                 const lanes = [
-                    { id: 'active' as const, label: 'To do', list: activeOrders, empty: 'Nothing waiting. All orders are answered.' },
+                    { id: 'active' as const, label: 'To do', list: activeOrders.filter((b) => !isLeft(b)), empty: waitingLeft.length ? 'Nothing to answer right now.' : 'Nothing waiting. All orders are answered.' },
                     { id: 'done' as const, label: 'Done', list: doneOrders, empty: 'No finished orders yet.' },
                     { id: 'cancelled' as const, label: 'Cancelled', list: cancelledBookings.filter((b) => !(b.date && b.time) && !b.extraFor && !isSessionService(b)), empty: 'Nothing cancelled.' },
                 ];
@@ -2423,9 +2486,13 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     const service = serviceGroup(b);
                     const detail = subServiceOf(b);
                     const t = lane === 'active' ? orderTodo(b, now) : null;
+                    // a chat bundle: how many of its questions are used, and whether one is waiting
+                    const q = bundleState(b);
+                    const qLeft = !!q && !q.open && lane === 'active';
                     const unpaid = b.paymentStatus !== 'paid';
                     // top right: To do, how close it's due (or Not paid); Done and Cancelled, the day
-                    const tag = t
+                    const tag = qLeft ? null
+                        : t
                         ? (unpaid ? <TimePill tone="soon">Not paid</TimePill>
                             : / (left|late)$/.test(t.pill) ? <TimePill tone={t.tone === 'calm' ? 'ok' : t.tone}>{t.pill}</TimePill>
                             : <span className={TONE_CLS[t.tone]}>{t.pill}</span>)
@@ -2436,7 +2503,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     // in its reading maker, which also marks it sent)
                     const ny = b.serviceId === 'newyear' && !!t && !unpaid;
                     const draft = ny ? newYearDraftNote(b) : null;
-                    const reply = t && t.kind === 'reading' && !unpaid && !ny ? replyLink(b) : null;
+                    const reply = t && t.kind === 'reading' && !unpaid && !ny && !qLeft ? replyLink(b) : null;
                     const ticked = ticking.has(b.id);
                     return (
                         <li key={b.id} role="button" tabIndex={0} onClick={() => setSelectedId(b.id)}
@@ -2448,7 +2515,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             </div>
                             <div className="mt-1 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
                                 <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
-                                <span className="truncate">{[service, detail].filter(Boolean).join(' · ')}</span>
+                                <span className="truncate">{[service, detail, q ? `${q.used} of ${q.total} used` : ''].filter(Boolean).join(' · ')}</span>
                             </div>
                             {note && <div className={`mt-0.5 text-[12.5px] ${lane === 'done' ? 'due-soon-text' : 'text-text-subtle'}`}>{note}</div>}
                             {draft && <div className="mt-0.5 pl-4 text-[12.5px] text-text-subtle">{draft}</div>}
@@ -2466,11 +2533,20 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                             <PenLine size={13} />{draft ? 'Continue' : 'Write reading'}
                                         </button>
                                     )}
-                                    {!unpaid && !ny && (
+                                    {!unpaid && !ny && !q && (
                                         <button type="button" disabled={ticked} onClick={() => tickDone(b)} className={SOFT_BTN} title="Mark done (sent)">
                                             <Check size={13} />Mark done
                                         </button>
                                     )}
+                                    {!unpaid && q && (q.open
+                                        ? <button type="button" disabled={qBusy === b.id} onClick={() => questionsAct(b, 'answered')} className={SOFT_BTN}
+                                            title={q.left === 1 ? 'The last question: marks the chat done' : 'Count one question as used'}>
+                                            <Check size={13} />Answered 1
+                                        </button>
+                                        : <button type="button" disabled={qBusy === b.id} onClick={() => questionsAct(b, 'asked')} className={SOFT_BTN}
+                                            title="They asked their next question: starts the 6-hour clock">
+                                            <MessageSquare size={13} />New question
+                                        </button>)}
                                     {b.market === 'ID'
                                         ? <WaConfirmButton compact b={b} onSent={(f, at) => markWa(b.id, f, at)} onNote={flash} />
                                         : <EmailConfirmButton hideIdle b={b} onSent={(at) => markEmailSent(b.id, at)} />}
@@ -2507,6 +2583,15 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                             {shown.map((b) => orderCard(b, lane.id))}
                                         </ul>
                                     )}
+                                    {lane.id === 'active' && waitingLeft.length > 0 && (<>
+                                        <h3 className="flex items-baseline justify-between gap-2 px-1.5 pt-4 pb-2">
+                                            <span className="text-[14px] font-semibold text-text-light">Questions left <span className="font-medium text-text-subtle tabular-nums">{waitingLeft.length}</span></span>
+                                            <span className="text-[12.5px] text-text-subtle">waiting for them to ask</span>
+                                        </h3>
+                                        <ul className="space-y-2">
+                                            {waitingLeft.map((b) => orderCard(b, 'active'))}
+                                        </ul>
+                                    </>)}
                                     {lane.list.length > LANE_MAX && lane.id !== 'active' && (
                                         <button type="button" onClick={() => setLaneAll((x) => ({ ...x, [lane.id]: !x[lane.id] }))}
                                             className="mt-2 py-2 text-[14px] font-medium text-lilac hover:underline">

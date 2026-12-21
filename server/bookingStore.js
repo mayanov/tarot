@@ -12,6 +12,7 @@ import { fileURLToPath } from 'url';
 import * as gcal from './googleCalendar.js';
 import { moneyFrom, moneyFields } from './money.js';
 import { checkFields } from '../shared/bookingFields.js';
+import { bundleState } from '../shared/chatBundle.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
@@ -187,7 +188,7 @@ async function mergeImported() {
 // What's compared: the fields a person reads or changes (not the calendar's ids, sent-at
 // stamps and the like).
 const TRACKED = ['serviceId', 'status', 'paymentStatus', 'paidAt', 'date', 'time', 'durationMin', 'serviceName', 'price', 'amount', 'currency',
-  'amountDue', 'owed', 'deposit', 'name', 'contact', 'adminNote', 'cancelReason', 'eventDate', 'slotClash'];
+  'amountDue', 'owed', 'deposit', 'name', 'contact', 'adminNote', 'cancelReason', 'eventDate', 'slotClash', 'qDone', 'qAskedAt'];
 const blank = (v) => (v === undefined || v === '' ? null : v);
 const same = (x, y) => JSON.stringify(blank(x)) === JSON.stringify(blank(y));
 /** { field: { from, to } } for each tracked field that differs */
@@ -936,6 +937,45 @@ export async function updateDetails(id, fields, { by } = {}) {
   const after = await getBooking(id);
   await logChange(current, after, by, 'edited');
   return after;
+}
+
+// A chat bundle's questions (shared/chatBundle.js): "answered" counts one used (the last one
+// marks the order done), "asked" starts the clock on the next one, "undo" takes back the last
+// answer (and brings a finished bundle back). Its calendar entry moves with the clock.
+const QUESTION_ACTIONS = { answered: 'question answered', asked: 'new question', undo: 'answer undone' };
+const badQuestion = (msg) => Object.assign(new Error(msg), { code: 'BAD_FIELD' });
+/** null: no such booking */
+export async function updateQuestions(id, action, { by } = {}) {
+  if (!QUESTION_ACTIONS[action]) throw badQuestion('Unknown action');
+  return logged(id, by, QUESTION_ACTIONS[action], async () => {
+    const b = await getBooking(id);
+    if (!b) return null;
+    const q = bundleState(b);
+    if (!q) throw badQuestion('Not a chat bundle');
+    const now = new Date().toISOString();
+    const qDone = [...q.done];
+    let qAskedAt = b.qAskedAt ?? null;
+    let status = null;
+    if (action === 'answered') {
+      if (q.used >= q.total) throw badQuestion('Every question is used');
+      qDone.push({ asked: q.used === 0 ? null : q.askedAt || null, at: now });
+      qAskedAt = null;
+      if (qDone.length >= q.total && b.status !== 'done') status = 'done';
+    } else if (action === 'asked') {
+      if (q.open || q.used >= q.total) throw badQuestion('A question is already waiting');
+      qAskedAt = now;
+    } else {
+      if (!qDone.length) throw badQuestion('Nothing to undo');
+      const last = qDone.pop();
+      qAskedAt = qDone.length ? last.asked || now : null;
+      if (b.status === 'done') status = 'confirmed';
+    }
+    await patch(id, { qDone, qAskedAt });
+    if (status) await _updateStatus(id, status);
+    const after = await getBooking(id);
+    if (!status && after) await gcal.syncReading(after.gcalEventId, after);
+    return after;
+  });
 }
 
 // Extra time on a call or meetup is part of the same order (not an order of its own): its

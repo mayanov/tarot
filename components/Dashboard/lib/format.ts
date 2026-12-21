@@ -2,6 +2,7 @@
 // These were previously copy-pasted into Sales/Customers/Revenue/Bookings; this is
 // the single source of truth so a pricing or date-format fix lands everywhere at once.
 import { Booking, type ServiceId } from '../../../services/booking';
+import { bundleState } from '../../../shared/chatBundle.js';
 import { OFFERED_SERVICE_IDS } from '../../../shared/bookingFields.js';
 
 export type Cur = 'IDR' | 'USD';
@@ -283,10 +284,14 @@ const addWorkDays = (from: number, n: number) => {
 export type OrderClock =
     | { kind: 'unpaid' }
     | { kind: 'waiting'; since: number }
-    | { kind: 'due'; since: number; due: number };
+    | { kind: 'due'; since: number; due: number }
+    // a chat bundle with no question waiting: nothing is due until they ask the next
+    | { kind: 'left'; left: number; total: number };
 export const orderClock = (b: Booking): OrderClock => {
     if (b.paymentStatus !== 'paid') return { kind: 'unpaid' };
-    const since = Date.parse(b.paidAt || b.createdAt || '') || Date.now();
+    const q = bundleState(b);
+    if (q && !q.open) return { kind: 'left', left: q.left, total: q.total };
+    const since = Date.parse((q && q.askedAt) || b.paidAt || b.createdAt || '') || Date.now();
     const p = PROMISE[b.serviceId];
     if (!p) return { kind: 'waiting', since };
     return { kind: 'due', since, due: p.workDays ? addWorkDays(since, p.workDays) : since + (p.hours || 24) * HOUR };

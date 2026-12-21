@@ -1634,6 +1634,21 @@ app.delete('/api/admin/bookings/:id/new-year-photo', verifyToken, async (req, re
 });
 
 // Admin: update a booking's status (pending | confirmed | cancelled | done).
+// Admin: a chat bundle's questions (Orders and the booking popup): answered one, they asked
+// the next, or undo the last answer
+app.post('/api/admin/bookings/:id/questions', verifyToken, async (req, res) => {
+    const { action } = req.body || {};
+    try {
+        const updated = await bookingStore.updateQuestions(req.params.id, action, { by: adminOf(req) });
+        if (!updated) return res.status(404).json({ error: 'Not found' });
+        res.json(updated);
+    } catch (e) {
+        if (e.code === 'BAD_FIELD') return res.status(400).json({ error: e.message });
+        console.error('update questions failed:', e);
+        res.status(500).json({ error: 'Failed to save' });
+    }
+});
+
 app.post('/api/admin/bookings/:id/status', verifyToken, async (req, res) => {
     const { status } = req.body || {};
     if (!STATUSES.includes(status)) {

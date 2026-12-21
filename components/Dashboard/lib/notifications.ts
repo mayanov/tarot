@@ -144,7 +144,8 @@ export function readingTodo(b: Booking, now: number): Todo | null {
     // (a call, meetup or event is a session, not a reading to send)
     if (b.extraFor || b.holdOnly || b.source === 'import' || isSessionService(b) || b.status === 'cancelled' || b.status === 'done' || (b.date && b.time)) return null;
     const c = orderClock(b);
-    if (c.kind === 'unpaid') return null;
+    // (a chat bundle waiting for their next question: nothing to do until they ask)
+    if (c.kind === 'unpaid' || c.kind === 'left') return null;
     const name = nameOf(b, 'someone');
     const pkg = packageOf(b);
     const chat = b.serviceId === 'chat';
@@ -167,8 +168,11 @@ export function orderTodo(b: Booking, now: number): Todo {
     const c = orderClock(b);
     const when = c.kind === 'due' ? `due ${whenLabel(c.due, now)}`
         : `ordered ${new Date(Date.parse(b.createdAt || '') || now).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })}`;
+    const fallback = c.kind === 'left'
+        ? { b, kind: 'reading' as const, at: Infinity, pill: `${c.left} left`, tone: 'calm' as const }
+        : { b, kind: 'reading' as const, at: Infinity, pill: 'Not paid yet', tone: 'calm' as const };
     return {
-        ...(r || { b, kind: 'reading' as const, at: Infinity, pill: 'Not paid yet', tone: 'calm' as const }),
+        ...(r || fallback),
         title: serviceLabel(b),
         // (how long is left is on the pill; an unpaid one says when it was ordered)
         detail: [nameOf(b), r ? '' : when].filter(Boolean).join(' · '),

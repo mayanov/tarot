@@ -107,6 +107,18 @@ function describe(e: HistoryEntry, i: number): Row {
             title = 'Extra time added';
             lengthLine();
             break;
+        // a chat bundle's questions (to: the answers after the change)
+        case 'question answered': {
+            const n = Array.isArray(to('qDone')) ? (to('qDone') as unknown[]).length : 0;
+            title = n ? `Question ${n} answered` : 'Question answered';
+            break;
+        }
+        case 'new question':
+            title = 'New question asked';
+            break;
+        case 'answer undone':
+            title = 'Last answer taken back';
+            break;
         case 'cancelled':
             title = e.by === 'calendar' ? 'Cancelled (removed from Google Calendar)' : 'Cancelled';
             break;
@@ -155,7 +167,7 @@ export const BookingHistory: React.FC<{ b: Booking; aside?: React.ReactNode }> =
     const [, setNamesRead] = useState(0);
     useEffect(() => { let live = true; adminNames().then((m) => { NAMES = m; if (live) setNamesRead((n) => n + 1); }); return () => { live = false; }; }, []);
     // read again when the booking itself changes (an edit made in this popup)
-    const version = JSON.stringify([b.id, b.status, b.paymentStatus, b.price, b.amount, b.date, b.time, b.durationMin, b.name, b.contact, b.adminNote, b.deposit]);
+    const version = JSON.stringify([b.id, b.status, b.paymentStatus, b.price, b.amount, b.date, b.time, b.durationMin, b.name, b.contact, b.adminNote, b.deposit, b.qDone?.length, b.qAskedAt]);
     useEffect(() => {
         let live = true;
         setFailed(false);

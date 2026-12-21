@@ -1,5 +1,6 @@
 import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
+import { bundleState } from '../../shared/chatBundle.js';
 import { SearchInput } from './ui/Field';
 import { FilterBar, FilterMenu, MenuHead, MenuOption, ClearFilters } from './ui/Filters';
 import { SortHead, useSort, compare } from './ui/SortHead';
@@ -375,6 +376,12 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                 // date (as plain text), the service, the session's own date (or when a
                 // reading was sent), the amount and one word for how it stands.
                 const jktDay = (iso?: string | null) => (iso && Number.isFinite(Date.parse(iso)) ? new Date(Date.parse(iso)).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) : '');
+                // their chat bundles' questions not used yet (oldest bundle's date)
+                const qLeft = selected.bookings.reduce((acc, b) => {
+                    const q = b.status !== 'cancelled' && b.paymentStatus === 'paid' ? bundleState(b) : null;
+                    if (!q || !q.left) return acc;
+                    return { left: acc.left + q.left, since: acc.since && acc.since < (b.paidAt || b.createdAt) ? acc.since : (b.paidAt || b.createdAt) };
+                }, { left: 0, since: '' });
                 const history = [...selected.bookings].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
                 const months: { key: string; label: string; items: Booking[] }[] = [];
                 history.forEach((b) => {
@@ -460,6 +467,8 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                         { k: 'WhatsApp', v: selected.phone ? fmtPhone(selected.phone) : '' },
                                         { k: 'Email', v: selected.email || '' },
                                         { k: 'Date of birth', v: birth ? `${birth.text}${birth.age > 0 ? ` · ${birth.age}` : ''}` : '' },
+                                        // a chat bundle with questions still to use (no expiry): seen as soon as they message
+                                        ...(qLeft.left ? [{ k: 'Questions left', v: <>{qLeft.left} <span className="text-text-subtle">· Chat, bought {fmtDate(qLeft.since, true)}</span></> }] : []),
                                     ].map((r, i) => (
                                         <div key={r.k} className={`flex items-baseline justify-between gap-3 py-2 ${i ? 'border-t border-adm-line' : ''}`}>
                                             <span className="shrink-0 text-[13px] text-text-subtle">{r.k}</span>

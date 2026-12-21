@@ -5,6 +5,8 @@
 // calendar entry for each reading (server/googleCalendar.js, alerting 5 hours before) and
 // the "due soon" email (server/notices.js).
 
+import { bundleState } from '../shared/chatBundle.js';
+
 const HOUR = 3_600_000;
 // warnHours: how long before it's due Mayanov is warned (5 hours unless it says otherwise)
 export const PROMISE = { '3card': { hours: 24 }, '5card': { hours: 24 }, newyear: { workDays: 2 }, chat: { hours: 6, warnHours: 2 } };
@@ -22,7 +24,10 @@ const addWorkDays = (from, n) => {
 export const dueOf = (b) => {
   const p = PROMISE[b?.serviceId];
   if (!p || b.paymentStatus !== 'paid') return NaN;
-  const since = Date.parse(b.paidAt || b.createdAt || '');
+  // a chat bundle: the question waiting now (none waiting: nothing is due)
+  const q = bundleState(b);
+  if (q && !q.open) return NaN;
+  const since = Date.parse((q && q.askedAt) || b.paidAt || b.createdAt || '');
   if (!since) return NaN;
   return p.workDays ? addWorkDays(since, p.workDays) : since + (p.hours || 24) * HOUR;
 };

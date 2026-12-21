@@ -93,6 +93,8 @@ export interface Booking extends BookingInput {
   adminNote?: string; // a private note only the dashboard shows
   eventDate?: string; // an event: the day of the event ('YYYY-MM-DD'; not a session date)
   deposit?: { amount: number; paidAt: string } | null; // an event: the DP paid ahead, the rest (pelunasan) due
+  qDone?: { asked: string | null; at: string }[]; // a chat bundle: each question answered (shared/chatBundle.js)
+  qAskedAt?: string | null; // a chat bundle: when the question waiting now was asked (after the first)
   newYearReading?: NewYearReading | null; // a New Year Reading's draft, written in the admin's reading maker
 }
 
