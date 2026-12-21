@@ -2518,7 +2518,16 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     const draft = ny ? newYearDraftNote(b) : null;
                     const reply = todo && !unpaid && !ny ? replyLink(b) : null;
                     const busy = ticking.has(b.id) || qBusy === b.id;
-                    const sub = [subServiceOf(b), q ? `${q.used} of ${q.total} used` : '', draft || ''].filter(Boolean).join(' · ');
+                    const sub = [subServiceOf(b), draft || ''].filter(Boolean).join(' · ');
+                    // a chat bundle's balance: one small bar per question (filled = used), then "1/3 used"
+                    const meter = q ? (
+                        <span className="inline-flex items-center gap-2 shrink-0" title={`${q.used} of ${q.total} questions used, ${q.left} left`}>
+                            <span className="inline-flex gap-[3px]" aria-hidden>
+                                {Array.from({ length: q.total }, (_, i) => <span key={i} className={`w-2.5 h-1.5 rounded-full ${i < q.used ? 'bg-lilac' : 'bg-adm-hover-2'}`} />)}
+                            </span>
+                            <span className="text-[13px] tabular-nums text-text-subtle">{q.used}/{q.total} used</span>
+                        </span>
+                    ) : null;
                     // the left cell: how close it's due (To do), else the day it was done / ordered
                     const when = !todo ? <span className="text-text-subtle">{fmtDate(dayAt(b))}</span>
                         : qLeft ? <span className="text-text-subtle">—</span>
@@ -2559,8 +2568,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             <span className="col-span-2 sm:col-span-1 min-w-0 flex items-center gap-2 text-[14px] text-text-light">
                                 <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                                 <span className="truncate">{serviceGroup(b)}<span className="sm:hidden text-text-subtle">{sub ? ` · ${sub}` : ''}{b.ref ? ` · ${b.ref}` : ''}</span></span>
+                                {meter && <span className="sm:hidden">{meter}</span>}
                             </span>
-                            <span className="hidden sm:block min-w-0 truncate text-[14px] text-text-subtle">{sub || '—'}</span>
+                            <span className="hidden sm:flex min-w-0 items-center gap-3 text-[14px] text-text-subtle"><span className="truncate">{sub || '—'}</span>{meter}</span>
                             <span className="hidden sm:block text-[14px] text-text-subtle tabular-nums truncate">{b.ref || '—'}</span>
                             <span className="col-span-2 sm:col-span-1 flex items-center sm:justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                                 {main}
