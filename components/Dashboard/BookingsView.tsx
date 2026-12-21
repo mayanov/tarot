@@ -207,8 +207,6 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const [evDate, setEvDate] = useState(today);
     const [evPay, setEvPay] = useState<EvPay>('unpaid');
     const [evDp, setEvDp] = useState('');
-    const [evOpen, setEvOpen] = useState(false);
-    const [evHi, setEvHi] = useState(-1);
     const [showNote, setShowNote] = useState(false);
     const [showDate, setShowDate] = useState(false);
     const [schedule, setSchedule] = useState(Boolean(fromEntry) || TIMED.has(serviceId));
@@ -249,9 +247,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const guessExact = guess ? clients.find((c) => c.name.trim().toLowerCase() === guess.toLowerCase()) : undefined;
     const [picked, setPicked] = useState<Client | null>(guessExact || null);
     const [creating, setCreating] = useState(false);
-    // the fields the customer suggestions float under
+    // the field the customer suggestions float under
     const searchRef = useRef<HTMLInputElement>(null);
-    const evNameRef = useRef<HTMLInputElement>(null);
     const [query, setQuery] = useState(guessExact ? '' : guess);
     const [guessed, setGuessed] = useState(Boolean(guess) && !guessExact);
     const [open, setOpen] = useState(false);
@@ -290,19 +287,10 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const total = baseAmount + tipNum;
     const pickService = (id: string) => {
         if (id === serviceId) return;
-        // an event has its own name and phone fields: carry the customer across both ways
+        // (the customer is chosen the same way for every service, an event too: it stays as picked)
         if (id === 'event' && !fromEntry) {
-            if (picked) { setName(picked.name); setContact(picked.phone ? fmtPhone(picked.phone) : picked.contact); }
-            else if (!creating && query.trim()) setName(query.trim());
             if (customAmount) setCustomAmount(String(Math.round(Number(customAmount) * (customCur === 'USD' ? 0 : 1)) || ''));
         } else if (serviceId === 'event' && !fromEntry) {
-            const n = name.trim();
-            const tail = phoneTail(contact);
-            const hit = !n ? undefined : clients.find((c) => (tail.length >= 6
-                ? phoneTail(c.phone) === tail
-                : !contact.trim() && c.name.trim().toLowerCase() === n.toLowerCase()));
-            if (hit) { setPicked(hit); setCreating(false); }
-            else { setPicked(null); setCreating(Boolean(n)); }
             if (customAmount) setCustomCur('IDR');
         }
         setServiceId(id);
@@ -334,31 +322,22 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const evDpNum = Number(evDp) || 0;
     const evRest = Math.max(0, evTotal - evDpNum);
     const evValidDate = /^\d{4}-\d{2}-\d{2}$/.test(evDate);
-    const evReady = Boolean(eventName.trim() && name.trim() && evTotal > 0 && evValidDate && (evPay !== 'dp' || (evDpNum > 0 && evDpNum < evTotal)));
-    const evResults = useMemo(() => (name.trim() ? searchClients(name, clients, 5) : []), [name, clients]);
-    const evPick = (c: Client) => { setName(c.name); setContact(c.phone ? fmtPhone(c.phone) : ''); setEvOpen(false); setEvHi(-1); };
-    const onEvNameKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (!evOpen || !evResults.length) return;
-        if (e.key === 'ArrowDown') { e.preventDefault(); setEvHi((evHi + 1) % evResults.length); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); setEvHi((evHi - 1 + evResults.length) % evResults.length); }
-        else if (e.key === 'Enter' && evHi >= 0) { e.preventDefault(); evPick(evResults[evHi]); }
-        else if (e.key === 'Escape') { e.stopPropagation(); setEvOpen(false); }
-    };
+    const evReady = Boolean(eventName.trim() && customerName && evTotal > 0 && evValidDate && (evPay !== 'dp' || (evDpNum > 0 && evDpNum < evTotal)));
     const submitEvent = async (e: React.FormEvent) => {
         e.preventDefault();
         setErr('');
         if (!eventName.trim()) { setErr('Type which event it is.'); return; }
-        if (!name.trim()) { setErr('Type the customer’s name.'); return; }
+        if (!customerName) { setErr('Pick the customer, or add a new one.'); return; }
         if (evTotal <= 0) { setErr('Type the price.'); return; }
         if (evPay === 'dp' && !(evDpNum > 0 && evDpNum < evTotal)) { setErr('The DP should be less than the price.'); return; }
         setBusy(true);
         try {
             const token = localStorage.getItem('authToken') || undefined;
             const ev = eventName.trim().replace(/\s*·\s*/g, ', ');
-            const tel = contact.trim();
+            const tel = customerContact;
             await createManualBooking({
                 serviceId: 'event', serviceName: `Event · ${ev}`,
-                name: name.trim(), contact: tel ? (/^(WA|Email):/i.test(tel) ? tel : `WA: ${tel}`) : '',
+                name: customerName, contact: tel ? (/^(WA|Email):/i.test(tel) ? tel : `WA: ${tel}`) : '',
                 amount: evTotal, currency: 'IDR', orderDate: today, status: 'done',
                 paymentStatus: evPay === 'paid' ? 'paid' : 'unpaid',
                 eventDate: evDate, ...(evPay === 'dp' ? { deposit: evDpNum } : {}),
@@ -446,27 +425,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {/* Customer: first, before the service */}
                         <section className={SEC}>
                             <div className={SEC_T}>Customer</div>
-                            {eventForm ? (<>
-                                {row('Name', <div className="relative flex-1 min-w-0">
-                                    <input ref={evNameRef} id="ev-name" value={name} autoComplete="off" maxLength={120}
-                                        onChange={(e) => { setName(e.target.value); setEvOpen(true); setEvHi(-1); }}
-                                        onFocus={() => setEvOpen(true)} onBlur={() => setEvOpen(false)} onKeyDown={onEvNameKey}
-                                        role="combobox" aria-expanded={evOpen && evResults.length > 0} aria-controls="ev-customer-list" aria-label="Customer name" className={F8} />
-                                    {evOpen && evResults.length > 0 && (
-                                        <FloatingList anchor={evNameRef} id="ev-customer-list" maxHeight={256}>
-                                            {evResults.map((c, i) => (
-                                                <li key={c.key} role="option" aria-selected={evHi === i}
-                                                    onMouseDown={(e) => { e.preventDefault(); evPick(c); }} onMouseEnter={() => setEvHi(i)}
-                                                    className={`px-3 py-2 cursor-pointer ${evHi === i ? 'bg-adm-hover' : ''}`}>
-                                                    <div className="text-sm text-text-light truncate">{c.name}</div>
-                                                    <div className="text-[12.5px] text-text-subtle truncate">{c.phone ? fmtPhone(c.phone) : c.email}</div>
-                                                </li>
-                                            ))}
-                                        </FloatingList>
-                                    )}
-                                </div>, true)}
-                                {row('WhatsApp', <input type="tel" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={60} placeholder="0812…" aria-label="WhatsApp" className={F8} />)}
-                            </>) : picked ? row('Name', (
+                            {picked ? row('Name', (
                                 <div className="flex-1 min-w-0 flex items-center justify-between gap-3 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1">
                                     <span className="min-w-0 truncate text-sm text-text-light">{picked.name}{(picked.phone || picked.email) && <span className="text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
                                     <button type="button" onClick={change} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Change</button>
