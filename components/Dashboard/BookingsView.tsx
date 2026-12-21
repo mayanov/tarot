@@ -469,7 +469,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {/* Service */}
                     <section className={SEC}>
                         <div className={SEC_T}>Service</div>
-                        <div className="py-2" id="add-service">
+                        {row('Service', <div className="flex-1 min-w-0" id="add-service">
                             <FilterMenu field active={Boolean(serviceId)} menuClassName="" label={serviceId
                                 ? <><span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(serviceId) }} />{EMAIL_IDS.includes(serviceId) ? 'Email reading' : SERVICE_LONG[serviceId] || SERVICE_NAME[serviceId] || serviceId}</>
                                 : 'Choose a service'}>
@@ -483,7 +483,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                     );
                                 })}
                             </FilterMenu>
-                        </div>
+                        </div>, true)}
                         {isEvent && row('Event', <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100} autoFocus={eventForm}
                             placeholder="e.g. Halloween at Hotel Ciputra" aria-label="Event name" className={F8} />)}
                         {EMAIL_IDS.includes(serviceId) && row('Spread', <>
