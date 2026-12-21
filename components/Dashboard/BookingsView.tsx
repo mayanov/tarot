@@ -2516,10 +2516,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const sentDay = (iso?: string | null) => iso ? `Sent ${new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : undefined;
                 const COLS = 'sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(9rem,0.8fr)_minmax(0,0.9fr)_10.5rem_5.5rem_11.5rem]';
                 // a group's title: a slim tinted band across the table (like Linear's grouped lists),
-                // the count in grey beside it
+                // the count in a small pill beside it
                 const groupHead = (text: string, count: number, note?: string) => (
                     <div className="flex items-center justify-between gap-3 px-4 sm:px-5 h-9 bg-adm-hover border-b border-adm-line">
-                        <span className="text-[13px] font-semibold text-text-light">{text}<span className="ml-2 font-medium text-text-subtle tabular-nums">{count}</span></span>
+                        <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-text-light">{text}<span className="inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full bg-surface-1 border border-adm-line text-[12px] font-semibold text-text-subtle tabular-nums">{count}</span></span>
                         {note && <span className="text-[12.5px] text-text-subtle">{note}</span>}
                     </div>
                 );
