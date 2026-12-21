@@ -12,6 +12,7 @@ import { FilterBar, ViewTabs, FilterMenu, MenuOption } from './ui/Filters';
 import { SortHead, useSort, compare } from './ui/SortHead';
 import { SearchInput } from './ui/Field';
 import RowMenu, { type RowMenuItem } from './ui/RowMenu';
+import FloatingList from './ui/FloatingList';
 import { getAllBookings, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, recordPayment, addExtraTime, payExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed, type ServiceId } from '../../services/booking';
 import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, sendWaConfirmation, type WaField } from './WaConfirmButton';
@@ -248,6 +249,9 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const guessExact = guess ? clients.find((c) => c.name.trim().toLowerCase() === guess.toLowerCase()) : undefined;
     const [picked, setPicked] = useState<Client | null>(guessExact || null);
     const [creating, setCreating] = useState(false);
+    // the fields the customer suggestions float under
+    const searchRef = useRef<HTMLInputElement>(null);
+    const evNameRef = useRef<HTMLInputElement>(null);
     const [query, setQuery] = useState(guessExact ? '' : guess);
     const [guessed, setGuessed] = useState(Boolean(guess) && !guessExact);
     const [open, setOpen] = useState(false);
@@ -444,12 +448,12 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                             <div className={SEC_T}>Customer</div>
                             {eventForm ? (<>
                                 {row('Name', <div className="relative flex-1 min-w-0">
-                                    <input id="ev-name" value={name} autoComplete="off" maxLength={120}
+                                    <input ref={evNameRef} id="ev-name" value={name} autoComplete="off" maxLength={120}
                                         onChange={(e) => { setName(e.target.value); setEvOpen(true); setEvHi(-1); }}
                                         onFocus={() => setEvOpen(true)} onBlur={() => setEvOpen(false)} onKeyDown={onEvNameKey}
                                         role="combobox" aria-expanded={evOpen && evResults.length > 0} aria-controls="ev-customer-list" aria-label="Customer name" className={F8} />
                                     {evOpen && evResults.length > 0 && (
-                                        <ul id="ev-customer-list" role="listbox" className="relative mt-1 max-h-64 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
+                                        <FloatingList anchor={evNameRef} id="ev-customer-list" maxHeight={256}>
                                             {evResults.map((c, i) => (
                                                 <li key={c.key} role="option" aria-selected={evHi === i}
                                                     onMouseDown={(e) => { e.preventDefault(); evPick(c); }} onMouseEnter={() => setEvHi(i)}
@@ -458,7 +462,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                                     <div className="text-[12.5px] text-text-subtle truncate">{c.phone ? fmtPhone(c.phone) : c.email}</div>
                                                 </li>
                                             ))}
-                                        </ul>
+                                        </FloatingList>
                                     )}
                                 </div>, true)}
                                 {row('WhatsApp', <input type="tel" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={60} placeholder="0812…" aria-label="WhatsApp" className={F8} />)}
@@ -477,13 +481,13 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                             </>) : row('Name', (
                                 <div className="relative flex-1 min-w-0">
                                     {guessed && <div className="mb-1.5 text-[12.5px] text-text-subtle">From your calendar: <span className="text-text-light">“{guess}”</span>. Pick who it is, or add them.</div>}
-                                    <input value={query} autoFocus autoComplete="off" placeholder="Search name or number, or add a new one" aria-label="Search or add customer"
+                                    <input ref={searchRef} value={query} autoFocus autoComplete="off" placeholder="Search name or number, or add a new one" aria-label="Search or add customer"
                                         onChange={(e) => { setQuery(e.target.value); setGuessed(false); setOpen(true); setHi(0); }}
                                         onFocus={(e) => { setOpen(true); if (guessed) e.currentTarget.select(); }}
                                         onBlur={() => setOpen(false)} onKeyDown={onSearchKey}
                                         role="combobox" aria-expanded={open} aria-controls="mt-customer-list" className={F8} />
                                     {open && (
-                                        <ul id="mt-customer-list" role="listbox" className="relative mt-1 max-h-72 overflow-y-auto rounded-lg border border-adm-line-2 bg-surface-1 shadow-xl py-1">
+                                        <FloatingList anchor={searchRef} id="mt-customer-list">
                                             {!query.trim() && results.length > 0 && <li className="px-3 pt-1 pb-0.5 text-[12px] text-text-subtle">Recent</li>}
                                             {results.map((c, i) => (
                                                 <li key={c.key} role="option" aria-selected={hi === i}
@@ -498,7 +502,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                                 className={`px-3 py-2 cursor-pointer text-sm text-lilac flex items-center gap-1.5 ${results.length ? 'border-t border-adm-line' : ''} ${hi === results.length ? 'bg-adm-hover' : ''}`}>
                                                 <Plus size={14} className="shrink-0" /><span className="truncate">New customer{query.trim() ? <> “<span className="font-medium">{query.trim()}</span>”</> : ''}</span>
                                             </li>
-                                        </ul>
+                                        </FloatingList>
                                     )}
                                 </div>
                             ), true)}
