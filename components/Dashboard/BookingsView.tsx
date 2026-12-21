@@ -2606,7 +2606,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             {svcNames.map((n) => <MenuOption key={n} on={orderSvc === n} onPick={() => setOrderSvc(n)}>{n}</MenuOption>)}
                         </FilterMenu>
                     </FilterBar>
-                    <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
+                    {/* the table ends after its last row (only an empty list fills the page, to centre its note) */}
+                    <div className={`rounded-2xl bg-surface-1 overflow-hidden ${rows.length === 0 ? 'lg:flex-1 lg:flex lg:flex-col' : ''}`}>
                         <div className={`hidden sm:grid ${COLS} gap-x-5 px-5 py-3 text-[12.5px] text-text-subtle border-b border-adm-line`}>
                             <SortHead label={orderView === 'active' ? 'Due' : orderView === 'done' ? 'Done' : 'Ordered'} k="due" sort={orderSort} onSort={onOrderSort} first={orderView === 'active' ? 'asc' : 'desc'} />
                             <SortHead label="Customer" k="customer" sort={orderSort} onSort={onOrderSort} />
