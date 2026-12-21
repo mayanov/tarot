@@ -45,10 +45,11 @@ export function ViewTabs<T extends string>({ value, options, onChange, label }: 
                 const on = o.id === value;
                 return (
                     <button key={o.id} type="button" role="tab" aria-selected={on} onClick={() => onChange(o.id)}
-                        className={`-mb-px border-b-2 py-2.5 text-[14px] whitespace-nowrap transition-colors ${on ? 'border-text-light font-semibold text-text-light' : 'border-transparent font-medium text-text-subtle hover:text-text-light'}`}>
+                        className={`-mb-px inline-flex items-center gap-2 border-b-2 py-2.5 text-[14px] whitespace-nowrap transition-colors ${on ? 'border-lilac font-semibold text-text-light' : 'border-transparent font-medium text-text-subtle hover:text-text-light'}`}>
                         {o.label}
+                        {/* the count in a small soft badge (amber when it's work waiting) */}
                         {o.count != null && o.count > 0 && (
-                            <span className={`ml-1.5 font-semibold tabular-nums ${o.tone === 'due' ? 'due-soon-text' : 'text-text-subtle'}`}>{o.count}</span>
+                            <span className={`inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full text-[12px] font-semibold tabular-nums ${o.tone === 'due' ? 'bg-amber-500/15 due-soon-text' : on ? 'bg-lilac/10 text-lilac' : 'bg-adm-hover-2 text-text-subtle'}`}>{o.count}</span>
                         )}
                     </button>
                 );
