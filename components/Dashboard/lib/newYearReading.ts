@@ -248,13 +248,15 @@ export const photoFrom = (b64: string) => img(`data:image/jpeg;base64,${b64}`);
 /** the PDF's file name */
 export const pdfName = (name: string) => `${name.trim()} New Year ${YEAR} Reading.pdf`;
 /** the pages, bound and downloaded */
-export async function downloadPdf(r: Reading) {
-    const url = URL.createObjectURL(await makePdf(await drawPages(r)));
+export async function downloadPdf(r: Reading): Promise<number> {
+    const blob = await makePdf(await drawPages(r));
+    const url = URL.createObjectURL(blob);
     const a = Object.assign(document.createElement('a'), { href: url, download: pdfName(r.name) });
     document.body.appendChild(a);
     a.click();
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return blob.size; // (bytes, shown beside the PDF)
 }
 
 export interface Reading { name: string; texts: string[]; photo: HTMLImageElement | null }

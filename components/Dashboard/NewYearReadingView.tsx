@@ -1,21 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Sparkles, ImagePlus, Download, Loader2, RotateCcw, Check, Undo2, Mail } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, ChevronRight, Sparkles, Loader2, RotateCcw, Check, Undo2, Mail, X } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import RowMenu from './ui/RowMenu';
 import { waNumberOf } from './WaConfirmButton';
 import { emailOf } from './lib/format';
-import PageHeader from './ui/PageHeader';
-import Card from './ui/Card';
 import Button from './ui/Button';
 import { parseMessage, writeOut, drawPages, downloadPdf, compressPhoto, photoFrom, YEAR } from './lib/newYearReading';
 import { saveNewYearReading, setBookingStatus, saveNewYearPhoto, getNewYearPhoto, deleteNewYearPhoto, type Booking } from '../../services/booking';
 
-// New Year reading, made from its booking (Orders, Today or the booking's details open it):
-// the client's name, then the 8 parts, each one a labelled row (the part's title, your short
-// points, and, once written, the paragraph you can still change). The pages preview beside it
-// and Download PDF binds them; then Mark as sent finishes the booking. The name, points and
-// paragraphs are saved on the booking a moment after typing stops; the cards photo is made
-// small and saved apart from it (so a sent reading can be shown again); the PDF is never saved. Pasting a whole message (Name, then 1-8) into any box fills every box.
+// New Year reading, made from its booking: a big popup over the screen it was opened from
+// (Orders, Today, a booking's details), so × puts you back on the same row with nothing
+// reloaded. Three steps, one at a time:
+//   1 Card notes: the client's name and a short note for each of the 8 parts; Write it out
+//     writes the 8 paragraphs (or "Skip AI" to write them yourself).
+//   2 Paragraphs: the 8 parts listed on the left with a tick when written; one is open at a
+//     time (its card note, its paragraph, a word count and Rewrite this part), and the preview
+//     turns to its page.
+//   3 PDF & send: the cards photo, Download PDF, Send on WhatsApp (or email); Mark as sent
+//     finishes the booking and closes the popup.
+// The name, notes and paragraphs are saved on the booking a moment after typing stops; the
+// cards photo is made small and saved apart from it; the PDF is never saved.
 
 // (before the maker belonged to a booking, a draft was kept in this browser: it can be used
 // once for a booking, see `local` below)
@@ -41,13 +46,12 @@ const GROUPS: { title: string; parts: { label: string; hint: string }[] }[] = [
         { label: 'Watch out for', hint: 'e.g. 5 of Pentacles: impulse spending' },
     ] },
 ];
-
-// each part's short name, for "Missing: …" (e.g. Love · Advice)
-const PART_NAMES = GROUPS.flatMap((g) => g.parts.map((p) => (g.title === 'Looking back & ahead' ? (p.label.startsWith('Greatest') ? 'Lesson of the year' : 'Year ahead')
-    : `${g.title}: ${p.label.charAt(0).toLowerCase()}${p.label.slice(1)}`)));
-const STEPS = ['Points', 'Paragraphs', 'PDF & send'];
+const PARTS = GROUPS.flatMap((g, gi) => g.parts.map((p) => ({ ...p, group: g.title, gi })));
+// each part's short name, for "Missing: …" and the Previous / Next buttons (Love · Advice)
+const PART_NAMES = PARTS.map((p) => (p.gi === 0 ? (p.label.startsWith('Greatest') ? 'Lesson of the year' : 'Year ahead') : `${p.group} · ${p.label}`));
+const STEPS = ['Card notes', 'Paragraphs', 'PDF & send'];
 // how long a paragraph should be to fill its half of a page nicely
-const AIM_MIN = 60, AIM_MAX = 100;
+const AIM_MIN = 85, AIM_MAX = 100;
 const BUSINESS_GMAIL = 'tarotreadingbymayanov@gmail.com';
 
 interface Kept { name: string; points: string[]; texts: string[] }
@@ -66,28 +70,29 @@ const filled = (a: string[]) => a.filter((x) => x.trim()).length;
 const sameDraft = (x: Kept) => JSON.stringify([x.name, x.points, x.texts]);
 const token = () => localStorage.getItem('authToken') || undefined;
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
-
-// the same inputs, labels and card titles as Quotes & invoices
-const INPUT = 'w-full rounded-lg border border-adm-line-2 bg-white/60 px-3 py-2 text-[15px] leading-relaxed text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none';
-const LABEL = 'block text-[13.5px] font-semibold text-text-light';
-const H2 = 'font-[Alegreya,serif] text-[22px] font-bold text-lilac';
-const SMALL = 'text-[13px] text-text-subtle';
-// the preview page, its Download button and note share one width: as big as fits beside the parts
-const PREVIEW_W = 'w-[min(100%,440px,calc((100vh-21rem)*0.5625))] min-w-[260px]';
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
 const words = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+// +62 812 0000 1148
+const showNumber = (d: string) => (d.startsWith('62') ? `+62 ${d.slice(2, 5)} ${d.slice(5, 9)} ${d.slice(9)}`.trim() : `+${d}`);
 
-// what the button says while the paragraphs are being written (about 20-30 s), one after another
-const WRITING_STEPS = ['Reading your points…', 'Writing General overview…', 'Writing Love…', 'Writing Career…', 'Writing Money & luck…', 'Polishing the words…', 'Almost done…'];
+const FIELD = 'w-full rounded-lg border border-adm-line-2 bg-surface-1 px-3 py-[5px] text-[14px] leading-[1.5] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15';
+const SMALL = 'text-[13px] text-text-subtle';
+const GROUP_HEAD = 'text-[15px] font-bold text-text-light pt-2.5 pb-0.5';
+const LINK = 'text-[13px] font-semibold text-lilac hover:underline disabled:opacity-40 disabled:no-underline';
+// the preview page: as tall as the popup allows (the pages are 9:16)
+const PREVIEW = 'h-[calc(min(44rem,94vh)-17.5rem)] min-h-[300px] aspect-[9/16]';
+
+// what the footer says while the paragraphs are being written (about 20-30 s), one after another
+const WRITING_STEPS = ['Reading your card notes…', 'Writing Looking back & ahead…', 'Writing Love…', 'Writing Career…', 'Writing Money…', 'Polishing the words…', 'Almost done…'];
 
 interface Props {
     booking: Booking;
     showToast: (message: string, type: 'success' | 'error') => void;
-    onBack: () => void;
-    backLabel: string; // the screen it was opened from
+    onClose: () => void;
     onSaved?: (r: NonNullable<Booking['newYearReading']>) => void; // what was last saved on the booking
 }
 
-const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backLabel, onSaved }) => {
+const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSaved }) => {
     const saved = booking.newYearReading || null;
     const [name, setName] = useState(() => (saved?.name || '').trim() ? saved!.name : (booking.name || '').trim());
     const [points, setPoints] = useState<string[]>(() => (saved?.points?.length === 8 ? saved.points : EMPTY8()));
@@ -102,7 +107,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
     const [savedAt, setSavedAt] = useState(saved?.updatedAt || '');
     const [sentAt, setSentAt] = useState(saved?.sentAt || '');
     const [done, setDone] = useState(booking.status === 'done');
-    const [downloaded, setDownloaded] = useState(false);
+    const [pdfSize, setPdfSize] = useState(0); // bytes of the last PDF downloaded (0: not yet)
     const [marking, setMarking] = useState(false);
     const lastSaved = useRef(sameDraft({ name, points, texts }));
     const onSavedRef = useRef(onSaved);
@@ -127,18 +132,6 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
     const [manual, setManual] = useState(false);
     const previewRef = useRef<HTMLDivElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
-    const headRef = useRef<HTMLDivElement>(null);
-    const [stuck, setStuck] = useState(false); // the title bar has scrolled up to the top: show its hairline
-
-    // the admin scrolls inside <main>, not the window
-    useEffect(() => {
-        const box = headRef.current?.closest('main');
-        if (!box) return;
-        const on = () => setStuck(box.scrollTop > 8);
-        on();
-        box.addEventListener('scroll', on, { passive: true });
-        return () => box.removeEventListener('scroll', on);
-    }, []);
 
     const saveNow = React.useCallback(async (opts: { sent?: boolean; leaving?: boolean } = {}) => {
         const d = now.current;
@@ -166,17 +159,34 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
         const id = window.setTimeout(() => { saveNow(); }, 2000);
         return () => window.clearTimeout(id);
     }, [name, points, texts, saveNow]);
-    // leaving the page (Back, another screen, closing the tab) with a change not saved yet: save it on the way out
+    // closing the popup (or the tab) with a change not saved yet: save it on the way out
     useEffect(() => {
         const out = () => { if (sameDraft(now.current) !== lastSaved.current) saveNow({ leaving: true }); };
         window.addEventListener('pagehide', out);
         return () => { window.removeEventListener('pagehide', out); out(); };
     }, [saveNow]);
 
-    const pointsDone = points.filter((x) => x.trim()).length;
-    const textsDone = texts.filter((x) => x.trim()).length;
+    const pointsDone = filled(points);
+    const textsDone = filled(texts);
     const written = textsDone > 0 || manual;
-    // while writing: count the seconds (moves the steps and the bar along)
+    const allWritten = textsDone === 8 && !!name.trim();
+
+    // the step shown: where the reading stands when it opens, then wherever you go
+    const [view, setView] = useState<0 | 1 | 2>(() => {
+        const t = saved?.texts?.length === 8 ? filled(saved.texts) : 0;
+        return t === 0 ? 0 : t === 8 ? 2 : 1;
+    });
+    // step 2's open part: the first one not written yet
+    const [open, setOpen] = useState(() => { const k = texts.findIndex((x) => !x.trim()); return k < 0 ? 0 : k; });
+    const stepDone = (k: number) => (k === 0 ? written : k === 1 ? allWritten : done);
+    const canGo = (k: number) => (k === 0 ? true : k === 1 ? written : allWritten);
+    // the preview turns to the page of what you're on
+    useEffect(() => {
+        if (view === 1) setPage(PARTS[open].gi + 1);
+        else if (view === 2) setPage(5);
+    }, [view, open]);
+
+    // while writing: count the seconds (moves the words and the bar along)
     useEffect(() => {
         if (!writing) { setWritingFor(0); return; }
         const t0 = Date.now();
@@ -186,8 +196,6 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
     const writingStep = WRITING_STEPS[Math.min(WRITING_STEPS.length - 1, Math.floor(writingFor / 4))];
     // fills quickly at first, then slows, so it never looks finished before it is
     const writingPct = Math.round(95 * (1 - Math.exp(-writingFor / 12)));
-    const canWrite = pointsDone === 8 && !writing;
-    const canDownload = !!name.trim() && textsDone === 8 && !busy;
 
     // redraw the preview a moment after typing stops
     useEffect(() => {
@@ -208,27 +216,34 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
         box.replaceChildren();
         const c = pages[page];
         if (c) { c.className = 'w-full h-auto block'; box.appendChild(c); }
-    }, [pages, page]);
+    }, [pages, page, view]);
 
     const setAt = (set: React.Dispatch<React.SetStateAction<string[]>>, i: number, v: string) =>
         set((a) => a.map((x, k) => (k === i ? v : x)));
 
-    // a whole message pasted into any box fills all of them
-    const onPaste = (e: React.ClipboardEvent) => {
-        const parsed = parseMessage(e.clipboardData.getData('text'));
-        if (parsed.parts.filter(Boolean).length < 2) return;
-        e.preventDefault();
+    // a whole message (Name, then 1 to 8) fills every box
+    const fillFrom = (text: string) => {
+        const parsed = parseMessage(text);
+        if (parsed.parts.filter(Boolean).length < 2) return false;
         if (parsed.name) setName(parsed.name);
         setPoints(parsed.parts);
         showToast('Your message is filled in.', 'success');
+        return true;
+    };
+    const onPaste = (e: React.ClipboardEvent) => { if (fillFrom(e.clipboardData.getData('text'))) e.preventDefault(); };
+    const pasteWhole = async () => {
+        try {
+            const t = await navigator.clipboard.readText();
+            if (!fillFrom(t)) showToast('Copy your whole message first (Name, then 1 to 8), then try again.', 'error');
+        } catch { showToast('Paste your whole message into any box below and every box fills in.', 'error'); }
     };
 
-    // one paragraph written again (from all 8 points, so it reads like the rest); the others stay as they are
+    // one paragraph written again (from all 8 notes, so it reads like the rest); the others stay as they are
     const [rewriting, setRewriting] = useState<number | null>(null);
     // the paragraph as it was before the last Rewrite (one Undo), until that box is typed in
     const [undo, setUndo] = useState<{ i: number; text: string } | null>(null);
     const rewriteOne = async (i: number) => {
-        if (!points[i].trim()) { showToast('Add the points for this part first.', 'error'); return; }
+        if (!points[i].trim()) { showToast('Add the card note for this part first.', 'error'); return; }
         if (texts[i].trim() && !window.confirm('Write this paragraph again? Your changes to it will be replaced.')) return;
         setRewriting(i);
         try {
@@ -241,7 +256,6 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
         } catch (e) { showToast(e instanceof Error ? e.message : 'The writing didn’t work. Try again.', 'error'); }
         setRewriting(null);
     };
-
     const undoRewrite = () => {
         if (!undo) return;
         setTexts((a) => a.map((x, k) => (k === undo.i ? undo.text : x)));
@@ -249,15 +263,16 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
     };
 
     const write = async () => {
-        if (written && !window.confirm('Write all 8 again? The paragraphs below will be replaced.')) return;
+        if (textsDone > 0 && !window.confirm('Write all 8 again? Every paragraph will be replaced.')) return;
         setWriting(true);
         try {
             const t = parseMessage(await writeOut(points)).parts;
             setUndo(null);
             setTexts(t);
-            setPage(1);
             now.current = { ...now.current, texts: t };
             saveNow();
+            setOpen(0);
+            setView(1);
         } catch (e) { showToast(e instanceof Error ? e.message : 'The writing didn’t work. Try again.', 'error'); }
         setWriting(false);
     };
@@ -279,10 +294,8 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
     const download = async () => {
         if (!photo && !window.confirm('No cards photo yet, so the last page will be without it. Download anyway?')) return;
         setBusy(true);
-        try {
-            await downloadPdf({ name: name.trim(), texts, photo });
-            setDownloaded(true);
-        } catch (e) { showToast(e instanceof Error ? e.message : 'The PDF couldn’t be made. Try again.', 'error'); }
+        try { setPdfSize(await downloadPdf({ name: name.trim(), texts, photo })); }
+        catch (e) { showToast(e instanceof Error ? e.message : 'The PDF couldn’t be made. Try again.', 'error'); }
         setBusy(false);
     };
 
@@ -296,7 +309,8 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
         : '';
 
     // Mark as sent: the booking is done (the same as Orders' Mark done: no email or message goes
-    // to the client; the reminder on your own calendar goes quiet), and the reading notes when
+    // to the client; the reminder on your own calendar goes quiet), the reading notes when, and
+    // the popup closes: you're back on Orders for the next one
     const markSent = async () => {
         setMarking(true);
         try {
@@ -304,14 +318,15 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
             setDone(true);
             await saveNow({ sent: true });
             showToast(`${(name || booking.name || 'The reading').trim()} marked sent. It's under Done in Orders.`, 'success');
+            onClose();
         } catch { showToast('Could not mark it sent. Try again.', 'error'); }
         setMarking(false);
     };
 
     // start this booking's reading again: everything cleared, the name back to the booking's
     const clearReading = () => {
-        if (!window.confirm('Clear this reading? The points, the written paragraphs and the photo will be cleared, here and on the booking.')) return;
-        setName((booking.name || '').trim()); setPoints(EMPTY8()); setTexts(EMPTY8()); setManual(false); setPhoto(null); setPage(0); setDownloaded(false);
+        if (!window.confirm('Clear this reading? The card notes, the paragraphs and the photo will be cleared, here and on the booking.')) return;
+        setName((booking.name || '').trim()); setPoints(EMPTY8()); setTexts(EMPTY8()); setManual(false); setPhoto(null); setPage(0); setPdfSize(0); setView(0); setOpen(0); setUndo(null);
         if (fileRef.current) fileRef.current.value = '';
         deleteNewYearPhoto(booking.id, token()).catch(() => { /* (an old photo left behind is replaced by the next one) */ });
     };
@@ -331,208 +346,271 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onBack, backL
         setLocal(null);
     };
 
-    // where it stands: 0 points, 1 paragraphs, 2 PDF & send (3: sent)
-    const step = done ? 3 : !written ? 0 : textsDone < 8 || !name.trim() ? 1 : 2;
-    const missingPoints = points.map((x, i) => (x.trim() ? -1 : i)).filter((i) => i >= 0);
+    // Escape closes (it saves on the way out)
+    const closeRef = useRef(onClose);
+    closeRef.current = onClose;
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[role="menu"]')) closeRef.current(); };
+        // (on the page, before anything else hears it: an open ⋯ menu takes Escape for itself)
+        document.addEventListener('keydown', onKey, true);
+        return () => document.removeEventListener('keydown', onKey, true);
+    }, []);
+
+    const missingNotes = points.map((x, i) => (x.trim() ? -1 : i)).filter((i) => i >= 0);
     const missingTexts = texts.map((x, i) => (x.trim() ? -1 : i)).filter((i) => i >= 0);
-    const missing = step === 0 ? missingPoints : step === 1 ? missingTexts : [];
-    const goTo = (i: number) => {
-        const el = document.getElementById(step === 0 ? `nyr-p${i}` : `nyr-t${i}`) || document.getElementById(`nyr-p${i}`);
-        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        window.setTimeout(() => (el as HTMLElement | null)?.focus({ preventScroll: true }), 350);
-    };
-    const missingLine = missing.length > 0 && missing.length < 8 ? (
-        <span>Missing: {missing.map((i, k) => (
-            <React.Fragment key={i}>{k > 0 && <span className="mx-1.5 text-text-subtle/60">·</span>}<button type="button" onClick={() => goTo(i)} className="font-semibold text-lilac hover:underline">{PART_NAMES[i]}</button></React.Fragment>
+    const focusNote = (i: number) => { const el = document.getElementById(`nyr-p${i}`); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); window.setTimeout(() => el?.focus({ preventScroll: true }), 300); };
+    const missingLine = (list: number[], go: (i: number) => void) => (
+        <span>Missing: {list.map((i, k) => (
+            <React.Fragment key={i}>{k > 0 && <span className="mr-1.5">,</span>}<button type="button" onClick={() => go(i)} className="font-semibold text-lilac hover:underline">{PART_NAMES[i]}</button></React.Fragment>
         ))}</span>
-    ) : null;
+    );
 
-    const saveText = save === 'saving' ? 'Saving…' : save === 'saved' ? 'Saved' : null;
-    const sentText = sentAt ? `Sent ${when(sentAt)}` : done ? 'Marked done' : '';
+    const theme = document.querySelector('.admin-shell[data-theme]')?.getAttribute('data-theme') || 'light';
 
-    const writeHint = writing ? `${Math.floor(writingFor)} s, about 25 in all`
-        : pointsDone < 8 ? `${pointsDone} of 8 filled in`
-        : written ? 'Your edits are kept unless you write again.' : 'All 8 filled in.';
+    // ---- the parts of the popup ----
 
-    return (
-        <div className="pt-20 lg:pt-8 px-4 md:px-8">
-            {/* stays at the top while scrolling the parts (below the phone's top bar) */}
-            <div ref={headRef} className={`sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-bg-deep border-b ${stuck ? 'border-adm-line-2' : 'border-transparent'}`}>
-                <button type="button" onClick={onBack} className="-ml-1 mb-1 inline-flex items-center gap-1 rounded-lg px-1 py-0.5 text-[13.5px] font-semibold text-text-subtle hover:text-lilac transition-colors">
-                    <ChevronLeft size={16} />Back to {backLabel}
-                </button>
-                <PageHeader title="New Year reading" note="Made for this booking, in 3 steps: type your points for each part, then Write it out; check the paragraphs (Rewrite redoes one); then Download PDF and Mark as sent. The name, points, paragraphs and cards photo are saved with the booking as you type.">
-                    {saveText && <span className={`${SMALL} inline-flex items-center gap-1`} aria-live="polite">{save === 'saved' && <Check size={14} className="text-sage" />}{saveText}</span>}
-                    {save === 'error' && <button type="button" onClick={() => saveNow()} className="text-[13px] font-semibold due-soon-text hover:underline" aria-live="polite">Not saved · Try again</button>}
-                    <RowMenu label="More for this reading" items={[{ label: 'Clear reading…', icon: <RotateCcw size={14} />, onSelect: clearReading }]} />
-                </PageHeader>
-                <p className={`mt-1 ${SMALL}`}>{[booking.name, booking.ref, booking.paymentStatus === 'paid' ? 'Paid' : 'Not paid yet', sentText].filter(Boolean).join(' · ')}</p>
-                {/* the 3 steps: where you are, and how far each is */}
-                <ol className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13.5px]" aria-label="Steps">
-                    {STEPS.map((label, k) => {
-                        const isDone = step > k, on = step === k;
-                        const count = k === 0 ? `${pointsDone}/8` : k === 1 ? `${textsDone}/8` : done ? 'sent' : downloaded ? 'downloaded' : '';
-                        return (
-                            <li key={label} className="inline-flex items-center gap-2" aria-current={on ? 'step' : undefined}>
-                                {k > 0 && <span aria-hidden className="w-6 h-px bg-adm-line-2" />}
-                                <span className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[11.5px] font-bold ${isDone ? 'bg-sage text-white' : on ? 'bg-lilac text-white' : 'border border-adm-line-2 text-text-subtle'}`}>{isDone ? <Check size={12} strokeWidth={3} /> : k + 1}</span>
-                                <span className={on ? 'font-semibold text-text-light' : isDone ? 'text-text-light' : 'text-text-subtle'}>{label}</span>
-                                {count && <span className="text-text-subtle tabular-nums">{count}</span>}
-                            </li>
-                        );
-                    })}
-                </ol>
+    const head = (
+        <header className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-adm-line">
+            <h2 className="min-w-0 truncate text-[22px] sm:text-[24px] font-bold tracking-[-0.02em] text-text-light">New Year reading · {(name || booking.name || '').trim() || 'No name yet'}</h2>
+            <div className="shrink-0 flex items-center gap-3">
+                <span className={`${SMALL} hidden sm:inline`} aria-live="polite">
+                    {save === 'saving' ? 'Saving…' : save === 'error' ? <button type="button" onClick={() => saveNow()} className="font-semibold due-soon-text hover:underline">Not saved · Try again</button>
+                        : savedAt ? `Saved ${clock(savedAt)}` : ''}
+                </span>
+                <RowMenu label="More for this reading" items={[
+                    ...(written && pointsDone === 8 ? [{ label: 'Write all 8 again…', icon: <Sparkles size={14} />, onSelect: write, disabled: writing || rewriting !== null }] : []),
+                    { label: 'Clear reading…', icon: <RotateCcw size={14} />, onSelect: clearReading },
+                ]} />
+                <button type="button" aria-label="Close" title="Close: back to where you were" onClick={onClose}
+                    className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors"><X size={17} /></button>
             </div>
+        </header>
+    );
 
-            <div className="mt-3 flex flex-col xl:flex-row gap-8 items-start">
-                <div className="flex-1 min-w-0 w-full space-y-5">
-                    <Card className="p-5">
-                        <div>
-                            <div className="min-w-0">
-                                <label htmlFor="nyr-name" className={LABEL}>Client’s name</label>
-                                <input id="nyr-name" value={name} onChange={(e) => setName(e.target.value)} onPaste={onPaste} onFocus={() => setPage(0)}
-                                    placeholder="As it should show on the cover" className={`${INPUT} mt-1.5`} />
-                            </div>
-                        </div>
-                        <p className={`mt-3 ${SMALL}`}>Tip: paste your whole message (Name, then 1 to 8) into any box and every box fills in.</p>
-                        {local && (
-                            <div className="mt-3 rounded-lg bg-lilac/[0.06] px-3 py-2.5 text-[13.5px] text-text-light flex flex-wrap items-center gap-x-3 gap-y-1">
-                                <span className="min-w-0 flex-1">A reading from before is kept in this browser{local.name.trim() ? ` (for ${local.name.trim()})` : ''}, {filled(local.texts) ? `${filled(local.texts)} of 8 written` : `${filled(local.points)} of 8 points in`}.</span>
-                                <button type="button" onClick={useLocal} className="font-semibold text-lilac hover:underline">Use it here</button>
-                                <button type="button" onClick={dropLocal} className="text-text-subtle hover:text-text-light hover:underline">Delete it</button>
-                            </div>
-                        )}
-                    </Card>
+    const steps = (
+        <ol className="shrink-0 flex items-center gap-3 px-5 sm:px-6 py-3.5 border-b border-adm-line overflow-x-auto" aria-label="Steps">
+            {STEPS.map((label, k) => {
+                const isDone = stepDone(k) && view !== k, on = view === k;
+                return (
+                    <li key={label} className="contents">
+                        {k > 0 && <span aria-hidden className={`h-0.5 w-8 sm:w-14 shrink-0 rounded-full ${stepDone(k - 1) ? 'bg-sage' : 'bg-adm-line-2'}`} />}
+                        <button type="button" onClick={() => canGo(k) && setView(k as 0 | 1 | 2)} disabled={!canGo(k)} aria-current={on ? 'step' : undefined}
+                            className="shrink-0 inline-flex items-center gap-2.5 rounded-lg disabled:cursor-default">
+                            <span className={`grid place-items-center w-[22px] h-[22px] rounded-full text-[12px] font-bold ${isDone ? 'bg-sage text-white' : on ? 'bg-lilac text-white' : 'border-[1.5px] border-adm-line-2 text-text-subtle'}`}>
+                                {isDone ? <Check size={13} strokeWidth={3} /> : k + 1}
+                            </span>
+                            <span className={`text-[14px] ${on ? 'font-bold text-text-light' : isDone ? 'font-semibold text-text-light' : 'font-semibold text-text-subtle'}`}>{label}</span>
+                        </button>
+                    </li>
+                );
+            })}
+        </ol>
+    );
 
-                    {GROUPS.map((g, gi) => (
-                        <Card key={g.title} className="p-5">
-                            <div className="flex items-baseline justify-between gap-3">
-                                <h2 className={H2}>{g.title}</h2>
-                                <span className={SMALL}>Page {gi + 2}</span>
-                            </div>
-                            <div className="mt-1 divide-y divide-adm-line-2">
-                                {g.parts.map((part, pi) => {
-                                    const i = gi * 2 + pi;
-                                    return (
-                                        <div key={i} className="py-4 last:pb-0" onFocus={() => setPage(gi + 1)}>
-                                            <label htmlFor={`nyr-p${i}`} className={LABEL}>{part.label}</label>
-                                            <textarea id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} onPaste={onPaste}
-                                                rows={2} placeholder={part.hint} className={`${INPUT} mt-1.5 resize-y`} />
-                                            {(writing || rewriting === i) && (
-                                                <div className="mt-3 space-y-2 py-1" aria-hidden>
-                                                    <div className="h-2.5 w-[92%] rounded-full bg-lilac/20 animate-pulse" />
-                                                    <div className="h-2.5 w-[85%] rounded-full bg-lilac/20 animate-pulse [animation-delay:150ms]" />
-                                                    <div className="h-2.5 w-[60%] rounded-full bg-lilac/20 animate-pulse [animation-delay:300ms]" />
-                                                </div>
-                                            )}
-                                            {written && !writing && rewriting !== i && (
-                                                <div className="mt-3">
-                                                    <div className={`flex items-center justify-between ${SMALL}`}>
-                                                        <label htmlFor={`nyr-t${i}`} className="font-semibold">Written paragraph</label>
-                                                        <span className="inline-flex items-center gap-3">
-                                                            {texts[i].trim()
-                                                                ? <span className={words(texts[i]) > AIM_MAX ? 'text-[#A8452F]' : words(texts[i]) < AIM_MIN ? 'due-soon-text' : ''}
-                                                                    title={`Aim for ${AIM_MIN}–${AIM_MAX} words so it fills its part of the page`}>{words(texts[i])} {words(texts[i]) === 1 ? 'word' : 'words'} <span className="text-text-subtle/70">· aim {AIM_MIN}–{AIM_MAX}</span></span>
-                                                                : <span>Empty · aim {AIM_MIN}–{AIM_MAX} words</span>}
-                                                            {undo?.i === i && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
-                                                            <button type="button" onClick={() => rewriteOne(i)} disabled={rewriting !== null || !points[i].trim()}
-                                                                title={points[i].trim() ? 'Write only this paragraph again, from its points' : 'Add the points first'}
-                                                                className="inline-flex items-center gap-1 font-semibold text-lilac hover:underline disabled:opacity-40 disabled:no-underline"><Sparkles size={12} />Rewrite</button>
-                                                        </span>
-                                                    </div>
-                                                    <textarea id={`nyr-t${i}`} value={texts[i]} onChange={(e) => { setAt(setTexts, i, e.target.value); if (undo?.i === i) setUndo(null); }}
-                                                        rows={5} placeholder="Write this paragraph here."
-                                                        className={`${INPUT} mt-1.5 resize-y bg-lilac/[0.04] ${texts[i].trim() ? '' : 'border-[#A8452F]/50'}`} />
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </Card>
-                    ))}
-
-                </div>
-
-                <div className="w-full xl:w-[440px] flex-none xl:sticky xl:top-28 flex flex-col items-center gap-3">
-                        <div className={`relative ${PREVIEW_W} aspect-[9/16] rounded overflow-hidden bg-adm-hover shadow-[0_10px_30px_rgba(37,27,58,0.22)]`}>
-                            {/* the page itself goes in here (a canvas, put in by hand) */}
-                            <div ref={previewRef} role="img" aria-label={`Preview, page ${page + 1} of 6`} className="absolute inset-0" />
-                            {!pages.length && <span className="absolute inset-0 flex items-center justify-center px-8 text-center text-[14px] text-text-subtle">Type the name to see the pages here.</span>}
-                        </div>
-                        <div className="flex items-center gap-2 text-[14px] text-text-subtle">
-                            <button type="button" aria-label="Previous page" onClick={() => setPage((k) => Math.max(0, k - 1))} disabled={page === 0}
-                                className="p-2 rounded-lg hover:bg-adm-hover disabled:opacity-30"><ChevronLeft size={18} /></button>
-                            <span>Page {page + 1} of 6</span>
-                            <button type="button" aria-label="Next page" onClick={() => setPage((k) => Math.min(5, k + 1))} disabled={page === 5}
-                                className="p-2 rounded-lg hover:bg-adm-hover disabled:opacity-30"><ChevronRight size={18} /></button>
-                        </div>
-
-                        {/* the cards photo: on the last page, so it's chosen here, with the PDF */}
-                        <div className={`${PREVIEW_W} flex items-center gap-2.5`}>
-                            <button type="button" onClick={() => { fileRef.current?.click(); setPage(5); }}
-                                className="flex-1 flex items-center gap-2.5 rounded-lg border border-adm-line-2 bg-white/60 px-2 py-1 text-left hover:border-lilac transition-colors">
-                                {photo
-                                    ? <img src={photo.src} alt="Cards photo" className="h-9 w-9 rounded-md object-cover" />
-                                    : <span className="h-9 w-9 rounded-md bg-adm-hover flex items-center justify-center text-text-subtle"><ImagePlus size={17} /></span>}
-                                <span className="min-w-0">
-                                    <span className="block text-[14px] font-semibold text-lilac">{photoSave === 'saving' ? 'Saving…' : photo ? 'Change cards photo' : 'Add cards photo'}</span>
-                                    <span className="block text-[12px] text-text-subtle">For the last page</span>
-                                </span>
-                            </button>
-                            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
-                        </div>
-                        <p className={`${SMALL} text-center ${PREVIEW_W}`}>
-                            {!name.trim() ? 'Add the client’s name first.'
-                                : textsDone < 8 ? `${textsDone} of 8 paragraphs written.`
-                                : done ? (sentAt ? `Sent ${when(sentAt)}.` : 'This booking is marked done.')
-                                : downloaded ? `Send it to ${first || 'the client'}, then Mark as sent.`
-                                : photo ? 'Ready.' : 'Ready. No cards photo yet.'}
-                        </p>
-                </div>
+    const preview = (
+        <div className="flex flex-col items-center gap-3">
+            <div className={`relative ${PREVIEW} rounded-md overflow-hidden bg-adm-hover shadow-[0_4px_14px_rgba(31,26,43,0.18)]`}>
+                {/* the page itself goes in here (a canvas, put in by hand) */}
+                <div ref={previewRef} role="img" aria-label={`Preview, page ${page + 1} of 6`} className="absolute inset-0" />
+                {!pages.length && <span className="absolute inset-0 flex items-center justify-center px-8 text-center text-[13.5px] text-text-subtle">Type the name to see the pages here.</span>}
             </div>
-
-            {/* pinned to the bottom of the screen the whole way down, to the end of the page (above the
-                phone's tab bar): it's the page's last child, so it never scrolls away with the fields. The
-                status on the left, the page's one main button on the right. (-mb-4 on a phone: the menu leaves 5rem
-                under every page, 1rem more than its tab bar, so the bar would rise that 1rem at the very end) */}
-            <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 z-10 mt-8 -mb-4 lg:mb-0 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-bg-deep border-t border-adm-line-2 flex items-center justify-between gap-4">
-                <div className="min-w-0 flex-1">
-                    <p className={SMALL} aria-live="polite">{!writing && missingLine ? missingLine : writeHint}</p>
-                    {writing && (
-                        <div className="mt-1.5 h-1 w-full max-w-[220px] rounded-full bg-lilac/15 overflow-hidden" aria-hidden>
-                            <div className="h-full bg-lilac transition-[width] duration-300 ease-out" style={{ width: `${writingPct}%` }} />
-                        </div>
-                    )}
-                </div>
-                {/* one main button: the step you're on (Write it out → Download PDF → Mark as sent) */}
-                <div className="flex items-center gap-2 shrink-0">
-                    {!written && !writing && <Button variant="ghost" className="!px-2 sm:!px-4" onClick={() => setManual(true)}>I’ll write them myself</Button>}
-                    {step <= 1 ? (
-                        <Button onClick={write} disabled={!canWrite || rewriting !== null} aria-busy={writing} className={writing ? '!opacity-100 !cursor-wait' : ''}>
-                            {writing ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-                            {writing ? writingStep : written ? 'Write all 8 again' : 'Write it out'}
-                        </Button>
-                    ) : (<>
-                        <Button variant="ghost" className="!px-2 sm:!px-4" onClick={write} disabled={!canWrite || rewriting !== null}>
-                            {writing ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}{writing ? writingStep : 'Write all 8 again'}
-                        </Button>
-                        {downloaded || done ? (<>
-                            <Button variant="secondary" onClick={download} disabled={!canDownload}><Download size={16} />{busy ? 'Making…' : 'Download again'}</Button>
-                            {sendHref && !done && (
-                                <a href={sendHref} target="_blank" rel="noopener noreferrer" title="Opens the chat with a short note typed in; attach the PDF you downloaded"
-                                    className="inline-flex items-center justify-center gap-2 h-10 rounded-lg border border-adm-line-2 bg-surface-1 px-4 text-[14px] font-semibold text-text-light hover:bg-adm-hover transition-colors">
-                                    {wa ? <FaWhatsapp size={16} /> : <Mail size={16} />}{wa ? 'Send on WhatsApp' : 'Send by email'}
-                                </a>
-                            )}
-                            {!done && <Button onClick={markSent} disabled={marking}>{marking ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}Mark as sent</Button>}
-                        </>) : (
-                            <Button onClick={download} disabled={!canDownload}><Download size={16} />{busy ? 'Making the PDF…' : 'Download PDF'}</Button>
-                        )}
-                    </>)}
-                </div>
+            <div className="flex items-center justify-center gap-3.5 text-[13px] text-text-subtle">
+                <button type="button" aria-label="Previous page" onClick={() => setPage((k) => Math.max(0, k - 1))} disabled={page === 0}
+                    className="grid place-items-center h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover disabled:opacity-40"><ChevronLeft size={15} /></button>
+                <span className="tabular-nums">Page {page + 1} of 6</span>
+                <button type="button" aria-label="Next page" onClick={() => setPage((k) => Math.min(5, k + 1))} disabled={page === 5}
+                    className="grid place-items-center h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover disabled:opacity-40"><ChevronRight size={15} /></button>
             </div>
         </div>
+    );
+
+    const noteRow = (label: React.ReactNode, field: React.ReactNode, cols = 'sm:grid-cols-[190px_minmax(0,1fr)]') => (
+        <div className={`grid grid-cols-1 ${cols} items-start gap-x-3.5 gap-y-1 py-[2px]`}>
+            <span className="text-[13px] text-text-subtle sm:pt-[7px]">{label}</span>
+            {field}
+        </div>
+    );
+
+    // step 1: the name and the 8 card notes, all on one screen
+    const stepNotes = (
+        <div className="flex-1 min-h-0 flex gap-9 px-5 sm:px-6 pt-1 pb-5">
+            <div className="flex-1 min-w-0 md:overflow-y-auto md:pr-2" data-lenis-prevent>
+                {local && (
+                    <div className="mt-3 rounded-lg bg-lilac/[0.06] px-3 py-2.5 text-[13.5px] text-text-light flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="min-w-0 flex-1">A reading from before is kept in this browser{local.name.trim() ? ` (for ${local.name.trim()})` : ''}, {filled(local.texts) ? `${filled(local.texts)} of 8 written` : `${filled(local.points)} of 8 notes in`}.</span>
+                        <button type="button" onClick={useLocal} className="font-semibold text-lilac hover:underline">Use it here</button>
+                        <button type="button" onClick={dropLocal} className="text-text-subtle hover:text-text-light hover:underline">Delete it</button>
+                    </div>
+                )}
+                <div className={GROUP_HEAD}>Client</div>
+                {noteRow(<label htmlFor="nyr-name">Client’s name</label>,
+                    <input id="nyr-name" value={name} onChange={(e) => setName(e.target.value)} onPaste={onPaste} onFocus={() => setPage(0)}
+                        placeholder="As it should show on the cover" className={FIELD} />)}
+                {GROUPS.map((g, gi) => (
+                    <React.Fragment key={g.title}>
+                        <div className={GROUP_HEAD}>{g.title}</div>
+                        {g.parts.map((part, pi) => {
+                            const i = gi * 2 + pi;
+                            return <React.Fragment key={i}>{noteRow(<label htmlFor={`nyr-p${i}`}>{part.label}</label>,
+                                <textarea id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} onPaste={onPaste} onFocus={() => setPage(gi + 1)}
+                                    rows={1} placeholder={part.hint} className={`${FIELD} resize-none [field-sizing:content] min-h-[33px]`} />)}</React.Fragment>;
+                        })}
+                    </React.Fragment>
+                ))}
+            </div>
+            <div className="hidden md:block shrink-0 pt-3">{preview}</div>
+        </div>
+    );
+
+    // step 2: one part open at a time
+    const g = PARTS[open];
+    const n = words(texts[open]);
+    const stepParagraphs = (
+        <div className="flex-1 min-h-0 flex gap-7 px-5 sm:px-6 pt-2.5 pb-5">
+            <nav className="hidden md:block w-[230px] shrink-0 overflow-y-auto" aria-label="The 8 parts" data-lenis-prevent>
+                {GROUPS.map((gr, gi) => (
+                    <React.Fragment key={gr.title}>
+                        <div className="text-[12.5px] font-semibold text-text-subtle px-2.5 pt-3 pb-1">{gr.title}</div>
+                        {gr.parts.map((part, pi) => {
+                            const i = gi * 2 + pi, on = i === open, ok = !!texts[i].trim();
+                            return (
+                                <button key={i} type="button" onClick={() => setOpen(i)} aria-current={on ? 'true' : undefined}
+                                    className={`w-full flex items-center gap-2.5 h-[34px] px-2.5 rounded-lg text-left text-[14px] transition-colors ${on ? 'bg-lilac/10 text-lilac font-semibold' : 'text-text-light hover:bg-adm-hover'}`}>
+                                    {ok && !on ? <span className="grid place-items-center w-4 h-4 shrink-0 rounded-full bg-sage text-white"><Check size={10} strokeWidth={3.5} /></span>
+                                        : <span className={`w-4 h-4 shrink-0 rounded-full ${on ? 'border-[5px] border-lilac' : 'border-[1.5px] border-adm-line-3'}`} />}
+                                    <span className="truncate">{part.label}</span>
+                                </button>
+                            );
+                        })}
+                    </React.Fragment>
+                ))}
+            </nav>
+            <div className="flex-1 min-w-0 pt-3.5 md:overflow-y-auto md:pr-1 flex flex-col" data-lenis-prevent>
+                <div className="flex items-baseline justify-between gap-3">
+                    <div className="min-w-0">
+                        <div className="text-[13px] text-text-subtle">{g.group}</div>
+                        <h3 className="mt-0.5 text-[20px] font-bold text-text-light">{g.label}</h3>
+                    </div>
+                    <span className="shrink-0 text-[13px] text-text-subtle">Part {open + 1} of 8</span>
+                </div>
+                <div className="mt-3.5">
+                    {noteRow(<label htmlFor={`nyr-p${open}`}>Card note</label>,
+                        <textarea id={`nyr-p${open}`} value={points[open]} onChange={(e) => setAt(setPoints, open, e.target.value)}
+                            rows={1} placeholder={g.hint} className={`${FIELD} resize-none [field-sizing:content] min-h-[33px]`} />, 'sm:grid-cols-[90px_minmax(0,1fr)]')}
+                    {noteRow(<label htmlFor={`nyr-t${open}`}>Paragraph</label>,
+                        <div className="min-w-0">
+                            {(writing || rewriting === open) ? (
+                                <div className="rounded-lg border border-adm-line-2 px-3 py-3 min-h-[200px] space-y-2.5" aria-hidden>
+                                    {[92, 86, 90, 70, 88, 55].map((w, k) => <div key={k} className="h-2.5 rounded-full bg-lilac/20 animate-pulse" style={{ width: `${w}%`, animationDelay: `${k * 120}ms` }} />)}
+                                </div>
+                            ) : (
+                                <textarea id={`nyr-t${open}`} value={texts[open]} onChange={(e) => { setAt(setTexts, open, e.target.value); if (undo?.i === open) setUndo(null); }}
+                                    placeholder="Write this paragraph here." className={`${FIELD} min-h-[200px] resize-y [field-sizing:content]`} />
+                            )}
+                            <div className="mt-2 flex items-center justify-between gap-3">
+                                <span className={`text-[13px] ${!n ? 'text-text-subtle' : n > AIM_MAX ? 'text-[#A8452F]' : n < AIM_MIN ? 'due-soon-text' : 'text-text-subtle'}`}
+                                    title={`Aim for ${AIM_MIN}–${AIM_MAX} words so it fills its half of the page`}>
+                                    {n ? `${n} ${n === 1 ? 'word' : 'words'}` : 'Empty'} · aim for {AIM_MIN}–{AIM_MAX}
+                                </span>
+                                <span className="inline-flex items-center gap-4">
+                                    {undo?.i === open && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 text-[13px] font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
+                                    <button type="button" onClick={() => rewriteOne(open)} disabled={rewriting !== null || writing || !points[open].trim()}
+                                        title={points[open].trim() ? 'Write only this paragraph again, from its card note; your other paragraphs stay as they are' : 'Add the card note first'}
+                                        className={LINK}>↻ Rewrite this part</button>
+                                </span>
+                            </div>
+                        </div>, 'sm:grid-cols-[90px_minmax(0,1fr)]')}
+                </div>
+                <div className="mt-[18px] sm:pl-[104px] flex flex-wrap items-center justify-between gap-2">
+                    {open > 0 ? <Button variant="secondary" size="sm" onClick={() => setOpen(open - 1)}>‹ {PART_NAMES[open - 1]}</Button> : <span />}
+                    {open < 7 ? <Button variant="secondary" size="sm" onClick={() => setOpen(open + 1)}>{PART_NAMES[open + 1]} ›</Button> : <span />}
+                </div>
+            </div>
+            <div className="hidden lg:block shrink-0 pt-3.5">{preview}</div>
+        </div>
+    );
+
+    // step 3: three rows, one button each
+    const sendRow = (label: string, middle: React.ReactNode, action: React.ReactNode, last = false) => (
+        <div className={`grid grid-cols-[96px_minmax(0,1fr)] sm:grid-cols-[120px_minmax(0,1fr)_184px] items-center gap-x-3 gap-y-2 py-3 sm:py-0 sm:h-[76px] ${last ? '' : 'border-b border-adm-line'}`}>
+            <span className="text-[13px] text-text-subtle">{label}</span>
+            <span className="min-w-0 text-[14px] text-text-light truncate">{middle}</span>
+            <span className="col-span-2 sm:col-span-1 grid [&>*]:w-full">{action}</span>
+        </div>
+    );
+    const stepSend = (
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-9 px-5 sm:px-6 pt-2 pb-5 overflow-y-auto md:overflow-visible" data-lenis-prevent>
+            <div className="flex-1 min-w-0">
+                {sendRow('Cards photo',
+                    photo ? <img src={photo.src} alt="Cards photo" className="block w-[76px] h-[52px] rounded-md object-cover" /> : <span className="text-text-subtle">No photo yet</span>,
+                    <Button variant="secondary" size="sm" onClick={() => { fileRef.current?.click(); setPage(5); }} disabled={photoSave === 'saving'}>
+                        {photoSave === 'saving' ? 'Saving…' : photo ? 'Change photo' : 'Add photo'}
+                    </Button>)}
+                {sendRow('PDF',
+                    pdfSize ? `6 pages, ${(pdfSize / 1048576).toFixed(1)} MB` : '6 pages',
+                    <Button variant="secondary" size="sm" onClick={download} disabled={!allWritten || busy}>{busy ? <><Loader2 size={14} className="animate-spin" />Making…</> : pdfSize ? 'Download again' : 'Download PDF'}</Button>)}
+                {sendRow('Send to',
+                    wa ? showNumber(wa) : email || <span className="text-text-subtle">No WhatsApp or email on this booking</span>,
+                    sendHref ? (
+                        <a href={sendHref} target="_blank" rel="noopener noreferrer" title={`Opens ${wa ? 'her chat' : 'an email'} with a short note typed in; attach the PDF you downloaded`}
+                            className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors ${wa ? 'bg-[#25D366] hover:bg-[#1fbe5b] text-[#0b2e17]' : 'border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>
+                            {wa ? <FaWhatsapp size={15} /> : <Mail size={15} />}{wa ? 'Send on WhatsApp' : 'Send by email'}
+                        </a>
+                    ) : <Button variant="secondary" size="sm" disabled>Send</Button>, true)}
+                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
+            </div>
+            <div className="shrink-0 pt-2 flex justify-center">{preview}</div>
+        </div>
+    );
+
+    // the footer: what's left on the left, the step's one main button on the right
+    const footLeft = writing ? (
+        <span className="block">
+            <span>{writingStep} <span className="text-text-subtle/70">{Math.floor(writingFor)} s, about 25 in all</span></span>
+            <span className="mt-1.5 block h-1 w-full max-w-[220px] rounded-full bg-lilac/15 overflow-hidden" aria-hidden>
+                <span className="block h-full bg-lilac transition-[width] duration-300 ease-out" style={{ width: `${writingPct}%` }} />
+            </span>
+        </span>
+    ) : view === 0 ? (
+        pointsDone > 0 && pointsDone < 8 ? missingLine(missingNotes, focusNote)
+            : <button type="button" onClick={pasteWhole} className={LINK} title="Fills every box from your whole message (Name, then 1 to 8)">Paste the whole message</button>
+    ) : view === 1 ? (
+        missingTexts.length ? missingLine(missingTexts, setOpen) : !name.trim() ? 'Add the client’s name in Card notes.' : 'All 8 written.'
+    ) : (
+        <button type="button" onClick={() => setView(1)} className={LINK}>‹ Back to paragraphs</button>
+    );
+    const footRight = view === 0 ? (<>
+        {!written && !writing && <Button variant="secondary" onClick={() => { setManual(true); setOpen(0); setView(1); }}>Skip AI, I’ll write them</Button>}
+        <Button onClick={written && textsDone > 0 ? () => setView(1) : write} disabled={writing || (!(written && textsDone > 0) && pointsDone < 8)}
+            title={pointsDone < 8 && !written ? 'Fill in all 8 card notes first' : undefined} aria-busy={writing} className={writing ? '!opacity-100 !cursor-wait' : ''}>
+            {writing ? <><Loader2 size={15} className="animate-spin" />Writing…</> : written && textsDone > 0 ? 'Next: Paragraphs' : 'Write it out'}
+        </Button>
+    </>) : view === 1 ? (
+        <Button onClick={() => setView(2)} disabled={!allWritten || writing || rewriting !== null}>Next: PDF &amp; send</Button>
+    ) : done ? (<>
+        <span className={SMALL}>{sentAt ? `Sent ${when(sentAt)}` : 'Marked done'}</span>
+        <Button onClick={onClose}>Close</Button>
+    </>) : (
+        <Button onClick={markSent} disabled={marking}>{marking && <Loader2 size={15} className="animate-spin" />}Mark as sent</Button>
+    );
+
+    return createPortal(
+        <div className="admin-shell fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-4 text-text-light font-sans" data-theme={theme} role="presentation">
+            <div className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+            <div role="dialog" aria-modal="true" aria-label={`New Year reading for ${(name || booking.name || '').trim()}`}
+                className="relative w-full sm:max-w-[70rem] h-[94vh] sm:h-[min(44rem,94vh)] flex flex-col bg-surface-1 border border-adm-line-2 rounded-t-2xl sm:rounded-[14px] shadow-2xl overflow-hidden">
+                {head}
+                {steps}
+                <div className="flex-1 min-h-0 flex flex-col overflow-y-auto md:overflow-hidden" data-lenis-prevent>
+                    {view === 0 ? stepNotes : view === 1 ? stepParagraphs : stepSend}
+                </div>
+                <footer className="shrink-0 flex items-center justify-between gap-4 px-5 sm:px-6 py-3.5 border-t border-adm-line bg-adm-hover">
+                    <div className={`min-w-0 flex-1 ${SMALL}`} aria-live="polite">{footLeft}</div>
+                    <div className="shrink-0 flex items-center gap-2.5">{footRight}</div>
+                </footer>
+            </div>
+        </div>,
+        document.body,
     );
 };
 
