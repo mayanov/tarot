@@ -427,7 +427,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                 <div className="flex items-center gap-2">
                                     {selected.phone && (
                                         <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer" title="Open WhatsApp"
-                                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#25D366] hover:bg-[#1fbe5b] text-white text-[13px] font-semibold"><FaWhatsapp size={15} />WhatsApp</a>
+                                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#25D366] hover:bg-[#1fbe5b] text-[#0b2e17] text-[13px] font-semibold"><FaWhatsapp size={15} />WhatsApp</a>
                                     )}
                                     {selected.email && (
                                         <a href={`mailto:${selected.email}`} className={BTN}>Email</a>
