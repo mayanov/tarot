@@ -15,8 +15,7 @@ import { saveNewYearReading, setBookingStatus, saveNewYearPhoto, getNewYearPhoto
 //   1 Reading: one page, top to bottom, like the reading itself: the client's name, then the
 //     8 parts under their group titles, each one block (its card note, then its paragraph with
 //     a word count and Rewrite). Before writing, the blocks are only the notes; Write it out
-//     fills the paragraphs in place. The list on the left is the contents: click to scroll
-//     there, the part on screen is marked, ticks show finished parts, the preview follows.
+//     fills the paragraphs in place; the preview follows the part you're on.
 //   2 PDF & send: the cards photo, Download PDF, Send on WhatsApp (or email); Mark as sent
 //     finishes the booking and closes the popup.
 // The name, notes and paragraphs are saved on the booking a moment after typing stops; the
@@ -439,79 +438,56 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     );
 
     // ---- step 1, Reading: one page, top to bottom, like the reading itself ----
-    // a part is finished when it has its note and (once paragraphs are being written) its paragraph
-    const partDone = (i: number) => !!points[i].trim() && (!written || !!texts[i].trim());
-    const tick = <span className="grid place-items-center w-4 h-4 shrink-0 rounded-full bg-sage text-white"><Check size={10} strokeWidth={3.5} /></span>;
-    const ring = (on: boolean) => <span className={`w-4 h-4 shrink-0 rounded-full ${on ? 'border-[5px] border-lilac' : 'border-[1.5px] border-adm-line-3'}`} />;
-    // the contents down the left: click to scroll there; the one on screen is marked
-    const contents = (
-        <nav className="hidden md:block w-[220px] shrink-0 overflow-y-auto pt-1" aria-label="Contents" data-lenis-prevent>
-            <button type="button" onClick={() => goTo(-1, undefined)} aria-current={active < 0 ? 'true' : undefined}
-                className={`w-full flex items-center gap-2.5 h-[32px] px-2.5 rounded-lg text-left text-[14px] transition-colors ${active < 0 ? 'bg-lilac/10 text-lilac font-semibold' : 'text-text-light hover:bg-adm-hover'}`}>
-                {name.trim() && active >= 0 ? tick : ring(active < 0)}<span className="truncate">Client’s name</span>
-            </button>
-            {GROUPS.map((gr, gi) => (
-                <React.Fragment key={gr.title}>
-                    <div className="text-[12.5px] font-semibold text-text-subtle px-2.5 pt-3 pb-1">{gr.title}</div>
-                    {gr.parts.map((part, pi) => {
-                        const i = gi * 2 + pi, on = i === active;
-                        return (
-                            <button key={i} type="button" onClick={() => goTo(i)} aria-current={on ? 'true' : undefined}
-                                className={`w-full flex items-center gap-2.5 h-[32px] px-2.5 rounded-lg text-left text-[14px] transition-colors ${on ? 'bg-lilac/10 text-lilac font-semibold' : 'text-text-light hover:bg-adm-hover'}`}>
-                                {partDone(i) && !on ? tick : ring(on)}<span className="truncate">{part.label}</span>
-                            </button>
-                        );
-                    })}
-                </React.Fragment>
-            ))}
-        </nav>
-    );
 
     // the page: the name, then each group's two parts, each part one block (its title, its
     // card note, then its paragraph with the word count and Rewrite). Before anything is
     // written a block is only its note, so all 8 notes are quick to fill in.
+    // one part: before writing, its title and card note on one row (a quick list of 8 to fill);
+    // once written, the title with the word count and Rewrite on the right, the card note as a
+    // quiet line under it, and the paragraph as plain text on a soft tint, no boxes or labels
     const partBlock = (i: number) => {
         const part = PARTS[i];
         const n = words(texts[i]);
+        const busyHere = writing || rewriting === i;
+        if (!written && !busyHere) return (
+            <section key={i} id={`nyr-part${i}`} className="scroll-mt-2 grid grid-cols-1 sm:grid-cols-[180px_minmax(0,1fr)] items-start gap-x-4 gap-y-1 py-[5px]" onFocus={() => setActive(i)}>
+                <label htmlFor={`nyr-p${i}`} className="text-[14px] text-text-light sm:pt-[6px]">{part.label}</label>
+                <textarea id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} onPaste={onPaste}
+                    rows={1} placeholder={part.hint} className={`${FIELD} resize-none [field-sizing:content] min-h-[33px]`} />
+            </section>
+        );
+        const count = !n ? 'text-text-subtle' : n > AIM_MAX ? 'text-[#A8452F]' : n < AIM_MIN ? 'due-soon-text' : 'text-text-subtle';
         return (
-            <section key={i} id={`nyr-part${i}`} className="scroll-mt-2 pt-3 pb-4" onFocus={() => setActive(i)}>
+            <section key={i} id={`nyr-part${i}`} className="scroll-mt-2 py-4 border-t border-adm-line first:border-t-0" onFocus={() => setActive(i)}>
                 <div className="flex items-baseline justify-between gap-3">
                     <h4 className="text-[15px] font-semibold text-text-light">{part.label}</h4>
-                    {written && !writing && rewriting !== i && (
-                        <span className="inline-flex items-center gap-4">
-                            {undo?.i === i && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 text-[13px] font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
+                    {!busyHere && (
+                        <span className="inline-flex items-baseline gap-3.5 text-[12.5px]">
+                            <span className={`tabular-nums ${count}`} title={`Aim for ${AIM_MIN}–${AIM_MAX} words so it fills its half of the page`}>{n ? `${n} ${n === 1 ? 'word' : 'words'}` : 'Empty'}</span>
+                            {undo?.i === i && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
                             <button type="button" onClick={() => rewriteOne(i)} disabled={rewriting !== null || !points[i].trim()}
                                 title={points[i].trim() ? 'Write only this paragraph again, from its card note; your other paragraphs stay as they are' : 'Add the card note first'}
-                                className={LINK}>↻ Rewrite</button>
+                                className="font-semibold text-lilac hover:underline disabled:opacity-40 disabled:no-underline">↻ Rewrite</button>
                         </span>
                     )}
                 </div>
-                <div className="mt-1.5 flex items-start gap-3">
-                    <label htmlFor={`nyr-p${i}`} className="shrink-0 w-[72px] pt-[7px] text-[13px] text-text-subtle">Card note</label>
-                    <textarea id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} onPaste={onPaste}
-                        rows={1} placeholder={part.hint} className={`${FIELD} flex-1 min-w-0 resize-none [field-sizing:content] min-h-[33px]`} />
-                </div>
-                {(writing || rewriting === i) ? (
-                    <div className="mt-2 sm:ml-[84px] rounded-lg border border-adm-line-2 px-3 py-3 space-y-2.5" aria-hidden>
+                <input id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} placeholder={`Card note, ${part.hint}`} aria-label={`${PART_NAMES[i]}: card note`}
+                    className="mt-0.5 w-full bg-transparent border-0 border-b border-transparent px-0 py-0.5 text-[13px] italic text-text-subtle placeholder:text-text-subtle/50 hover:border-adm-line-2 focus:border-lilac focus:outline-none" />
+                {busyHere ? (
+                    <div className="mt-2 rounded-lg bg-lilac/[0.05] px-3.5 py-3.5 space-y-2.5" aria-hidden>
                         {[92, 86, 90, 70, 55].map((w, k) => <div key={k} className="h-2.5 rounded-full bg-lilac/20 animate-pulse" style={{ width: `${w}%`, animationDelay: `${k * 120}ms` }} />)}
                     </div>
-                ) : written && (
-                    <div className="mt-2 sm:ml-[84px]">
-                        <textarea id={`nyr-t${i}`} aria-label={`${PART_NAMES[i]}: paragraph`} value={texts[i]} onChange={(e) => { setAt(setTexts, i, e.target.value); if (undo?.i === i) setUndo(null); }}
-                            placeholder="Write this paragraph here." className={`${FIELD} resize-none [field-sizing:content] min-h-[120px] !py-2.5 !leading-[1.65]`} />
-                        <div className={`mt-1 text-[12.5px] ${!n ? 'text-text-subtle' : n > AIM_MAX ? 'text-[#A8452F]' : n < AIM_MIN ? 'due-soon-text' : 'text-text-subtle'}`}
-                            title={`Aim for ${AIM_MIN}–${AIM_MAX} words so it fills its half of the page`}>
-                            {n ? `${n} ${n === 1 ? 'word' : 'words'}` : 'Empty'} · aim for {AIM_MIN}–{AIM_MAX}
-                        </div>
-                    </div>
+                ) : (
+                    <textarea id={`nyr-t${i}`} aria-label={`${PART_NAMES[i]}: paragraph`} value={texts[i]} onChange={(e) => { setAt(setTexts, i, e.target.value); if (undo?.i === i) setUndo(null); }}
+                        placeholder="Write this paragraph here."
+                        className="mt-2 block w-full resize-none [field-sizing:content] min-h-[96px] rounded-lg border border-transparent bg-lilac/[0.05] px-3.5 py-2.5 text-[14px] leading-[1.7] text-text-light placeholder:text-text-subtle/60 hover:border-adm-line-2 focus:bg-surface-1 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15" />
                 )}
             </section>
         );
     };
     const stepReading = (
-        <div className="flex-1 min-h-0 flex gap-7 px-5 sm:px-6 pt-2.5 pb-0">
-            {contents}
-            <div ref={scrollRef} onScroll={onReadingScroll} className="flex-1 min-w-0 md:overflow-y-auto md:pr-3 pb-6" data-lenis-prevent>
+        <div className="flex-1 min-h-0 flex justify-center gap-10 px-5 sm:px-6 pt-2.5 pb-0">
+            <div ref={scrollRef} onScroll={onReadingScroll} className="flex-1 min-w-0 max-w-[640px] md:overflow-y-auto md:pr-3 pb-6" data-lenis-prevent>
                 {local && (
                     <div className="mt-2 rounded-lg bg-lilac/[0.06] px-3 py-2.5 text-[13.5px] text-text-light flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="min-w-0 flex-1">A reading from before is kept in this browser{local.name.trim() ? ` (for ${local.name.trim()})` : ''}, {filled(local.texts) ? `${filled(local.texts)} of 8 written` : `${filled(local.points)} of 8 notes in`}.</span>
@@ -579,7 +555,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     ) : view === 0 ? (
         !written ? (pointsDone > 0 && pointsDone < 8 ? missingLine(missingNotes, (i) => goTo(i, 'p'))
             : <button type="button" onClick={pasteWhole} className={LINK} title="Fills every card note from your whole message (Name, then 1 to 8)">Paste the whole message</button>)
-        : missingTexts.length ? missingLine(missingTexts, (i) => goTo(i, 't')) : !name.trim() ? <button type="button" onClick={() => goTo(-1)} className={LINK}>Add the client’s name</button> : 'All 8 written.'
+        : missingTexts.length ? <span>{missingTexts.length} of 8 still empty · <button type="button" onClick={() => goTo(missingTexts[0], 't')} className={LINK}>Go to {PART_NAMES[missingTexts[0]]}</button></span> : !name.trim() ? <button type="button" onClick={() => goTo(-1)} className={LINK}>Add the client’s name</button> : 'All 8 written.'
     ) : (
         <button type="button" onClick={() => setView(0)} className={LINK}>‹ Back to the reading</button>
     );
