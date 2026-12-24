@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Plus } from 'lucide-react';
 import { Section } from './ui/Dialog';
-import { SOFT_BTN, IconButton } from './ui/Button';
+import { IconButton } from './ui/Button';
 import { openPaper } from './lib/nav';
 import type { Booking } from '../../services/booking';
 import {
@@ -11,7 +11,7 @@ import {
 
 // A booking's papers, in its details popup: the quotation, invoice and receipts made for it
 // (from the booking, and the ones made from those), each to open or download, and the next
-// one to make in its own row (Make invoice, Make receipt), which opens Quotes & invoices
+// one to make as a link in the heading (Make invoice, Make receipt), which opens Quotes & invoices
 // with it filled in. Uses the admin's one copy of the papers, so it adds no reads of its own.
 // Nothing here changes the booking.
 
@@ -43,10 +43,15 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
     const makeQuote = all && !quote && !invoice ? () => go(fromBooking(b, 'quotation')) : null;
     const makeInvoice = all && !invoice ? () => go(quote ? nextFrom(quote, all) : fromBooking(b, 'invoice')) : null;
     const makeReceipt = all && invoice && owing ? () => go(nextFrom(invoice, all)) : null;
+    // the one next paper to make, as a small link in the heading (it adds no rows)
+    const next = makeReceipt ? { label: 'Make receipt', run: makeReceipt }
+        : makeInvoice && quote ? { label: 'Make invoice', run: makeInvoice }
+        : makeQuote ? { label: 'Make quotation', run: makeQuote }
+        : makeInvoice ? { label: 'Make invoice', run: makeInvoice } : null;
 
     // the papers in their order, quotation → invoice → receipts, one row each in the same
     // columns (what it is and its date · the amount · where it stands · open and download);
-    // a step not made yet is a quiet row with its Make button in the same place. They share
+    // the next one to make is a small link in the heading. They share
     // one number, so it's shown once, in the heading.
     const receipts = mine.filter((x) => x.type === 'receipt');
     const no = (invoice || quote || receipts[0])?.no;
@@ -75,29 +80,18 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
             </li>
         );
     };
-    const todo = (label: string, make: (() => void) | null, note: string) => (
-        <li key={label} className={`${COLS} py-2.5`}>
-            <span className="min-w-0">
-                <span className="block text-[14px] text-text-subtle">{label}</span>
-                <span className="block text-[12.5px] text-text-subtle/70">{note}</span>
-            </span>
-            <span />
-            <span className="col-span-2 flex justify-end">
-                {make && <button type="button" className={`${SOFT_BTN} !h-8 !px-3 !text-[13px]`} onClick={make}>Make {label.toLowerCase()}</button>}
-            </span>
-        </li>
-    );
-
     return (
-        <Section title={no ? `Papers · ${no}` : 'Papers'}>
+        <Section title={no ? `Papers · ${no}` : 'Papers'} aside={next && (
+            <button type="button" onClick={next.run} className="inline-flex items-center gap-1 text-[13px] font-semibold text-lilac hover:underline"><Plus size={14} />{next.label}</button>
+        )}>
             {failed ? <p className="text-sm text-text-subtle">Couldn’t load the papers just now.</p>
                 : !all ? <p className="text-sm text-text-subtle">Loading…</p>
+                : !mine.length ? <p className="text-[13.5px] text-text-subtle">None yet.</p>
                 : (
                     <ul className="divide-y divide-adm-line -mt-1">
-                        {quote ? row(quote) : !invoice && todo('Quotation', makeQuote, 'Not made yet')}
-                        {invoice ? row(invoice) : todo('Invoice', makeInvoice, 'Not made yet')}
+                        {quote && row(quote)}
+                        {invoice && row(invoice)}
                         {receipts.map(row)}
-                        {invoice && (makeReceipt || !receipts.length) && todo('Receipt', makeReceipt, receipts.length ? 'For the rest of the payment' : 'Not made yet')}
                     </ul>
                 )}
         </Section>
