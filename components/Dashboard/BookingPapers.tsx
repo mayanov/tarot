@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Plus } from 'lucide-react';
-import { Section } from './ui/Dialog';
-import { IconButton } from './ui/Button';
+import { ChevronDown } from 'lucide-react';
 import { RowMenu, type RowMenuItem } from './ui/RowMenu';
 import { openPaper } from './lib/nav';
 import type { Booking } from '../../services/booking';
@@ -40,62 +38,44 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
     const invoice = [...mine].reverse().find((x) => x.type === 'invoice');
     const owing = invoice && all ? totalOf(invoice) - coveredOf(invoice, all) > 0 : false;
 
-    // "+ Make" in the heading: any of the three, each made from the paper before it when
-    // there is one (an invoice from the quotation, a receipt from the invoice), else from the
-    // booking; the one that comes next is marked "next"
-    const nextType = !quote && !invoice ? 'quotation' : !invoice ? 'invoice' : owing ? 'receipt' : null;
+    // as the board "Booking detail, documents": a box titled Documents with "+ Make ▾" (the
+    // same 3 choices every time, each filled in from the paper before it when there is one,
+    // else from the booking), then only the documents that exist, one row each: what it is,
+    // its date, the amount and Download. Click a row to open it.
     const makeItems: RowMenuItem[] = all ? [
-        { label: 'Quotation', hint: nextType === 'quotation' ? 'next' : quote ? 'made' : undefined, onSelect: () => go(fromBooking(b, 'quotation')) },
-        { label: 'Invoice', hint: nextType === 'invoice' ? 'next' : invoice ? 'made' : undefined, onSelect: () => go(quote ? nextFrom(quote, all) : fromBooking(b, 'invoice')) },
-        { label: 'Receipt', hint: nextType === 'receipt' ? 'next' : invoice && !owing ? 'all paid' : undefined, onSelect: () => go(invoice ? nextFrom(invoice, all) : fromBooking(b, 'receipt')) },
+        { label: 'Quotation', onSelect: () => go(fromBooking(b, 'quotation')) },
+        { label: 'Invoice', onSelect: () => go(quote ? nextFrom(quote, all) : fromBooking(b, 'invoice')) },
+        { label: 'Receipt', onSelect: () => go(invoice ? nextFrom(invoice, all) : fromBooking(b, 'receipt')) },
     ] : [];
-
-    // the papers in their order, quotation → invoice → receipts, one row each in the same
-    // columns (what it is and its date · the amount · where it stands · open and download);
-    // "+ Make" in the heading makes any of them. They share
-    // one number, so it's shown once, in the heading.
     const receipts = mine.filter((x) => x.type === 'receipt');
-    const no = (invoice || quote || receipts[0])?.no;
-    const stand = (x: Paper): { word: string; tone: string } => {
-        const st = paperState(x, all || []);
-        if (x.type === 'quotation') return { word: invoice ? 'Accepted' : 'Sent', tone: 'text-text-subtle' };
-        if (x.type === 'receipt') return { word: st === 'paid' ? 'In full' : 'Deposit', tone: 'text-text-subtle' };
-        if (st === 'paid') return { word: 'Paid', tone: 'text-sage' };
-        const left = totalOf(x) - coveredOf(x, all || []);
-        return { word: st === 'dp' ? `${money(left, x.currency)} left` : 'Not paid', tone: 'due-soon-text' };
+    const name = (x: Paper) => {
+        if (x.type !== 'receipt') return TYPE_WORD[x.type];
+        if (paperState(x, all || []) === 'dp') return 'Receipt, down payment';
+        return receipts.length > 1 || (x.paidBefore || 0) > 0 ? 'Receipt, final payment' : 'Receipt, full payment';
     };
-    const COLS = 'grid grid-cols-[minmax(0,1fr)_auto_116px_64px] items-center gap-x-4';
-    const row = (x: Paper) => {
-        const sd = stand(x);
-        return (
-            <li key={x.id} className={`${COLS} py-2.5`}>
-                <button type="button" onClick={() => go(x)} title="Open it" className="min-w-0 text-left group">
-                    <span className="block text-[14px] font-semibold text-text-light group-hover:text-lilac">{TYPE_WORD[x.type]}</span>
-                    <span className="block truncate text-[12.5px] text-text-subtle">{longDay(x.issued)}{x.type === 'receipt' && x.method ? ` · ${x.method}` : ''}</span>
-                </button>
-                <span className="text-right tabular-nums text-[14px] text-text-light whitespace-nowrap">{money(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency)}</span>
-                <span className={`text-[13px] font-medium whitespace-nowrap ${sd.tone}`}>{sd.word}</span>
-                <span className="flex justify-end gap-1">
-                    <IconButton onClick={() => download(x)} aria-label={`Download ${TYPE_WORD[x.type].toLowerCase()} ${x.no}`} title="Download PDF"><Download size={15} /></IconButton>
-                </span>
-            </li>
-        );
-    };
+    const ordered = [quote, invoice, ...receipts].filter(Boolean) as Paper[];
+
     return (
-        <Section title={no ? `Papers · ${no}` : 'Papers'} aside={all && (
-            <RowMenu label="Make a paper" trigger={<><Plus size={14} />Make</>} items={makeItems} />
-        )}>
-            {failed ? <p className="text-sm text-text-subtle">Couldn’t load the papers just now.</p>
-                : !all ? <p className="text-sm text-text-subtle">Loading…</p>
-                : !mine.length ? <p className="text-[13.5px] text-text-subtle">None yet.</p>
-                : (
-                    <ul className="divide-y divide-adm-line -mt-1">
-                        {quote && row(quote)}
-                        {invoice && row(invoice)}
-                        {receipts.map(row)}
-                    </ul>
-                )}
-        </Section>
+        <div className="px-5 sm:px-6 pb-4">
+            <div className="rounded-[14px] border border-adm-line-2 px-[18px] pt-2.5 pb-1.5">
+                <div className="flex items-center justify-between h-6">
+                    <span className="text-[12px] font-semibold text-text-subtle">Documents</span>
+                    {all && <RowMenu label="Make a document" trigger={<>+ Make <ChevronDown size={13} /></>} items={makeItems} />}
+                </div>
+                {failed ? <p className="py-2 text-[13.5px] text-text-subtle">Couldn’t load the documents just now.</p>
+                    : !all ? <p className="py-2 text-[13.5px] text-text-subtle">Loading…</p>
+                    : ordered.length > 0 && <div className="divide-y divide-adm-line">{ordered.map((x) => (
+                        <div key={x.id} role="button" tabIndex={0} onClick={() => go(x)} onKeyDown={(e) => { if (e.key === 'Enter') go(x); }} title="Open it"
+                            className="grid grid-cols-[minmax(0,1fr)_120px_140px_96px] items-center h-[46px] text-[14px] text-text-light tabular-nums cursor-pointer hover:text-lilac">
+                            <span className="truncate">{name(x)}</span>
+                            <span className="whitespace-nowrap">{longDay(x.issued)}</span>
+                            <span className="whitespace-nowrap text-right pr-5">{money(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency)}</span>
+                            <button type="button" onClick={(e) => { e.stopPropagation(); download(x); }} aria-label={`Download ${TYPE_WORD[x.type].toLowerCase()} ${x.no}`}
+                                className="w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] font-semibold text-text-light hover:bg-adm-hover">Download</button>
+                        </div>
+                    ))}</div>}
+            </div>
+        </div>
     );
 };
 
