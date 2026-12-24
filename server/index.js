@@ -1290,7 +1290,9 @@ app.post('/api/admin/bookings', verifyToken, async (req, res) => {
     const price = cur === 'USD' ? `$${amt}` : `Rp ${Math.round(amt)}`;
     const st = ['pending', 'confirmed', 'done'].includes(status) ? status : 'confirmed';
     // The order date drives which day the revenue lands on; default to now.
-    const createdAt = /^\d{4}-\d{2}-\d{2}$/.test(String(orderDate || ''))
+    // (today's date: the real time, so orders added the same day keep the order they came in)
+    const todayJkt = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    const createdAt = /^\d{4}-\d{2}-\d{2}$/.test(String(orderDate || '')) && orderDate !== todayJkt
         ? `${orderDate}T12:00:00.000Z`
         : new Date().toISOString();
     const scheduled = Boolean(date && time);

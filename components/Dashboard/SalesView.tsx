@@ -17,6 +17,11 @@ import DateRangeMenu, { monthStartISO as monthStart, dateRangeLabel } from './ui
 
 type Market = 'ID' | 'Global';
 type Cur = 'IDR' | 'USD';
+// newest first: by when it was booked, then (orders added by hand on the same day all carry
+// that day's noon) by its number, which only goes up: N-2158 was added after N-2157
+const refNo = (b: Booking) => Number((b.ref || '').match(/(\d+)$/)?.[1] || 0);
+const newestFirst = (a: Booking, b: Booking) => (b.createdAt || '').localeCompare(a.createdAt || '') || refNo(b) - refNo(a);
+
 const marketOf = (b: Booking): Market => (b.market === 'ID' ? 'ID' : 'Global');
 
 const PAY = { all: 'All payments', paid: 'Paid', unpaid: 'Not paid' } as const;
@@ -119,7 +124,7 @@ const SalesView: React.FC = () => {
                 if (toTs && ts > toTs) return false;
             }
             return !needle || matchesSearch(needle, b.name, b.serviceName, serviceLabel(b), b.contact, b.ref, b.adminNote);
-        }).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        }).sort(newestFirst);
     }, [orders, q, serviceFilter, subFilter, sourceFilter, dateFrom, dateTo]);
     const filtered = useMemo(() => (payFilter === 'all' ? scoped : scoped.filter((b) => (b.paymentStatus || 'unpaid') === payFilter)), [scoped, payFilter]);
 
@@ -203,7 +208,8 @@ const SalesView: React.FC = () => {
             : sort.key === 'amount' ? ((a) => (a ? a.amount * (a.currency === 'USD' ? 16000 : 1) : -1))(amountOf(b))
             : sort.key === 'payment' ? (b.paymentStatus === 'paid' ? 2 : b.deposit ? 1 : 0)
             : BOOK_ORDER[b.status] ?? 9;
-        return [...filtered].sort((a, b) => compare(val(a), val(b), sort.dir) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+        // (the same date: the one added later goes first, or last when oldest first)
+        return [...filtered].sort((a, b) => compare(val(a), val(b), sort.dir) || (sort.key === 'date' && sort.dir === 'asc' ? -newestFirst(a, b) : newestFirst(a, b)));
     }, [filtered, sort]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // The one thing to do for an order, from both its statuses:
