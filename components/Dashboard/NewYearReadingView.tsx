@@ -77,10 +77,10 @@ const showNumber = (d: string) => (d.startsWith('62') ? `+62 ${d.slice(2, 5)} ${
 
 const FIELD = 'w-full rounded-lg border border-adm-line-2 bg-surface-1 px-3 py-[5px] text-[14px] leading-[1.5] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15';
 const SMALL = 'text-[13px] text-text-subtle';
-const GROUP_HEAD = 'text-[15px] font-bold text-text-light pt-2.5 pb-0.5';
+const GROUP_HEAD = 'text-[15px] font-bold text-text-light pt-2 pb-0.5';
 const LINK = 'text-[13px] font-semibold text-lilac hover:underline disabled:opacity-40 disabled:no-underline';
 // the preview page: as tall as the popup allows (the pages are 9:16)
-const PREVIEW = 'h-[calc(min(44rem,94vh)-17.5rem)] min-h-[300px] aspect-[9/16]';
+const PREVIEW = 'h-[calc(min(50rem,96vh)-17.5rem)] min-h-[300px] aspect-[9/16]';
 
 // what the footer says while the paragraphs are being written (about 20-30 s), one after another
 const WRITING_STEPS = ['Reading your card notes…', 'Writing Looking back & ahead…', 'Writing Love…', 'Writing Career…', 'Writing Money…', 'Polishing the words…', 'Almost done…'];
@@ -595,10 +595,10 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     );
 
     return createPortal(
-        <div className="admin-shell fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-4 text-text-light font-sans" data-theme={theme} role="presentation">
+        <div className="admin-shell fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-3 text-text-light font-sans" data-theme={theme} role="presentation">
             <div className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
             <div role="dialog" aria-modal="true" aria-label={`New Year reading for ${(name || booking.name || '').trim()}`}
-                className="relative w-full sm:max-w-[70rem] h-[94vh] sm:h-[min(44rem,94vh)] flex flex-col bg-surface-1 border border-adm-line-2 rounded-t-2xl sm:rounded-[14px] shadow-2xl overflow-hidden">
+                className="relative w-full sm:max-w-[70rem] h-[94vh] sm:h-[min(50rem,96vh)] flex flex-col bg-surface-1 border border-adm-line-2 rounded-t-2xl sm:rounded-[14px] shadow-2xl overflow-hidden">
                 {head}
                 {steps}
                 <div className="flex-1 min-h-0 flex flex-col overflow-y-auto md:overflow-hidden" data-lenis-prevent>
