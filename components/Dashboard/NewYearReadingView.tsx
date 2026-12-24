@@ -485,45 +485,47 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                     </React.Fragment>
                 ))}
             </nav>
-            <div className="flex-1 min-w-0 pt-3.5 md:overflow-y-auto md:pr-1 flex flex-col" data-lenis-prevent>
-                <div className="flex items-baseline justify-between gap-3">
+            {/* the open part: its name, its card note (a quiet line, still editable), the paragraph filling
+                the space, and under it the word count and Rewrite. The list on the left (or the arrows) moves
+                between parts. */}
+            <div className="flex-1 min-w-0 pt-3.5 flex flex-col min-h-[420px] md:min-h-0">
+                <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                         <div className="text-[13px] text-text-subtle">{g.group}</div>
-                        <h3 className="mt-0.5 text-[20px] font-bold text-text-light">{g.label}</h3>
+                        <h3 className="mt-0.5 text-[20px] font-bold leading-tight text-text-light">{g.label}</h3>
                     </div>
-                    <span className="shrink-0 text-[13px] text-text-subtle">Part {open + 1} of 8</span>
+                    <div className="shrink-0 flex items-center gap-2 text-[13px] text-text-subtle">
+                        <button type="button" aria-label="Previous part" title={open > 0 ? PART_NAMES[open - 1] : undefined} onClick={() => setOpen(open - 1)} disabled={open === 0} className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover disabled:opacity-35 disabled:hover:bg-surface-1"><ChevronLeft size={15} /></button>
+                        <span className="tabular-nums w-[74px] text-center">Part {open + 1} of 8</span>
+                        <button type="button" aria-label="Next part" title={open < 7 ? PART_NAMES[open + 1] : undefined} onClick={() => setOpen(open + 1)} disabled={open === 7} className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover disabled:opacity-35 disabled:hover:bg-surface-1"><ChevronRight size={15} /></button>
+                    </div>
                 </div>
-                <div className="mt-3.5">
-                    {noteRow(<label htmlFor={`nyr-p${open}`}>Card note</label>,
-                        <textarea id={`nyr-p${open}`} value={points[open]} onChange={(e) => setAt(setPoints, open, e.target.value)}
-                            rows={1} placeholder={g.hint} className={`${FIELD} resize-none [field-sizing:content] min-h-[33px]`} />, 'sm:grid-cols-[90px_minmax(0,1fr)]')}
-                    {noteRow(<label htmlFor={`nyr-t${open}`}>Paragraph</label>,
-                        <div className="min-w-0">
-                            {(writing || rewriting === open) ? (
-                                <div className="rounded-lg border border-adm-line-2 px-3 py-3 min-h-[200px] space-y-2.5" aria-hidden>
-                                    {[92, 86, 90, 70, 88, 55].map((w, k) => <div key={k} className="h-2.5 rounded-full bg-lilac/20 animate-pulse" style={{ width: `${w}%`, animationDelay: `${k * 120}ms` }} />)}
-                                </div>
-                            ) : (
-                                <textarea id={`nyr-t${open}`} value={texts[open]} onChange={(e) => { setAt(setTexts, open, e.target.value); if (undo?.i === open) setUndo(null); }}
-                                    placeholder="Write this paragraph here." className={`${FIELD} min-h-[200px] resize-y [field-sizing:content]`} />
-                            )}
-                            <div className="mt-2 flex items-center justify-between gap-3">
-                                <span className={`text-[13px] ${!n ? 'text-text-subtle' : n > AIM_MAX ? 'text-[#A8452F]' : n < AIM_MIN ? 'due-soon-text' : 'text-text-subtle'}`}
-                                    title={`Aim for ${AIM_MIN}–${AIM_MAX} words so it fills its half of the page`}>
-                                    {n ? `${n} ${n === 1 ? 'word' : 'words'}` : 'Empty'} · aim for {AIM_MIN}–{AIM_MAX}
-                                </span>
-                                <span className="inline-flex items-center gap-4">
-                                    {undo?.i === open && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 text-[13px] font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
-                                    <button type="button" onClick={() => rewriteOne(open)} disabled={rewriting !== null || writing || !points[open].trim()}
-                                        title={points[open].trim() ? 'Write only this paragraph again, from its card note; your other paragraphs stay as they are' : 'Add the card note first'}
-                                        className={LINK}>↻ Rewrite this part</button>
-                                </span>
-                            </div>
-                        </div>, 'sm:grid-cols-[90px_minmax(0,1fr)]')}
+                <label className="mt-3 flex items-center gap-2.5 text-[13.5px]">
+                    <span className="shrink-0 text-text-subtle">Card note</span>
+                    <input id={`nyr-p${open}`} value={points[open]} onChange={(e) => setAt(setPoints, open, e.target.value)} placeholder={g.hint}
+                        className="flex-1 min-w-0 bg-transparent border-0 border-b border-transparent hover:border-adm-line-2 focus:border-lilac focus:outline-none py-1 text-text-light placeholder:text-text-subtle/60" />
+                </label>
+                <div className="mt-2.5 flex-1 min-h-[200px] flex">
+                    {(writing || rewriting === open) ? (
+                        <div className="flex-1 rounded-lg border border-adm-line-2 px-3 py-3 space-y-2.5" aria-hidden>
+                            {[92, 86, 90, 70, 88, 55].map((w, k) => <div key={k} className="h-2.5 rounded-full bg-lilac/20 animate-pulse" style={{ width: `${w}%`, animationDelay: `${k * 120}ms` }} />)}
+                        </div>
+                    ) : (
+                        <textarea id={`nyr-t${open}`} aria-label="Paragraph" value={texts[open]} onChange={(e) => { setAt(setTexts, open, e.target.value); if (undo?.i === open) setUndo(null); }}
+                            placeholder="Write this paragraph here." className={`${FIELD} flex-1 h-full resize-none !py-2.5 !leading-[1.65]`} />
+                    )}
                 </div>
-                <div className="mt-[18px] sm:pl-[104px] flex flex-wrap items-center justify-between gap-2">
-                    {open > 0 ? <Button variant="secondary" size="sm" onClick={() => setOpen(open - 1)}>‹ {PART_NAMES[open - 1]}</Button> : <span />}
-                    {open < 7 ? <Button variant="secondary" size="sm" onClick={() => setOpen(open + 1)}>{PART_NAMES[open + 1]} ›</Button> : <span />}
+                <div className="mt-2 flex items-center justify-between gap-3">
+                    <span className={`text-[13px] ${!n ? 'text-text-subtle' : n > AIM_MAX ? 'text-[#A8452F]' : n < AIM_MIN ? 'due-soon-text' : 'text-text-subtle'}`}
+                        title={`Aim for ${AIM_MIN}–${AIM_MAX} words so it fills its half of the page`}>
+                        {n ? `${n} ${n === 1 ? 'word' : 'words'}` : 'Empty'} · aim for {AIM_MIN}–{AIM_MAX}
+                    </span>
+                    <span className="inline-flex items-center gap-4">
+                        {undo?.i === open && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 text-[13px] font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
+                        <button type="button" onClick={() => rewriteOne(open)} disabled={rewriting !== null || writing || !points[open].trim()}
+                            title={points[open].trim() ? 'Write only this paragraph again, from its card note; your other paragraphs stay as they are' : 'Add the card note first'}
+                            className={LINK}>↻ Rewrite this part</button>
+                    </span>
                 </div>
             </div>
             <div className="hidden lg:block shrink-0 pt-3.5">{preview}</div>
