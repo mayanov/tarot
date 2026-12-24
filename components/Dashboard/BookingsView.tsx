@@ -22,6 +22,7 @@ import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVIC
 import { StatusSelect, StatusButton, PaymentPill, TimePill } from './lib/status';
 import { sameCustomer, groupBookings, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf, openNewYearReading, newYearDraftNote } from './lib/nav';
+import NewYearPdfCard from './NewYearPdfCard';
 import BookingPapers from './BookingPapers';
 import { replyLink } from './lib/reply';
 import { bundleState } from '../../shared/chatBundle.js';
@@ -2378,7 +2379,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         <div className={`mt-3.5 grid gap-2 ${nextStep.buttons.length > 1 ? 'sm:grid-cols-2' : ''}`}>{nextStep.buttons}</div>
                                     </div>
                                 )}
-                                {ny && !cancelled && (done || nyr?.sentAt) && (
+                                {ny && !cancelled && (done || nyr?.sentAt) && nyr?.texts?.filter((t) => t.trim()).length === 8 ? (
+                                    <NewYearPdfCard booking={b} onView={openNy}
+                                        sentNote={nyr?.sentAt ? `Sent ${new Date(nyr.sentAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : 'Done'} />
+                                ) : ny && !cancelled && (done || nyr?.sentAt) && (
                                     <div className="rounded-[14px] border border-adm-line-2 px-4 py-3.5 flex items-center justify-between gap-3">
                                         <span><span className={`${boxHead} block`}>Reading</span>
                                             <span className="text-[13.5px] text-text-subtle">{nyr?.texts?.filter((t) => t.trim()).length === 8 ? 'PDF ready (8 of 8 parts)' : nyDraft || 'Not written here'}</span></span>
