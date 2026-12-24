@@ -4,7 +4,8 @@ import { IconButton } from './Button';
 import { Tooltip } from './Tooltip';
 import { TONE, type Tone } from '../lib/sections';
 
-// Standard page header: the title alone (no line above it), an optional ⓘ beside it with
+// Standard page header (on a phone: a smaller title on one line, the page's button beside it,
+// no ⓘ or refresh, as the board 'Admin on mobile'): the title alone (no line above it), an optional ⓘ beside it with
 // the finer print in a tooltip (on hover, focus or a tap), and refresh + extra actions on the right.
 interface Props {
     title: string;
@@ -26,22 +27,22 @@ export const TitleWash: React.FC<{ tone: Tone }> = ({ tone }) => (
 // (tone is kept for callers; the plum menu already says where a page belongs)
 const PageHeader: React.FC<Props> = ({ title, note, onRefresh, refreshing, children }) => {
     return (
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+        <div className="flex flex-row justify-between items-center sm:items-end gap-4 max-sm:h-11 max-sm:gap-3">
             <div className="min-w-0">
                 <div className="flex items-center gap-2.5">
-                    <h1 className="text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">{title}</h1>
+                    <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light max-sm:truncate">{title}</h1>
                     {note && (
-                        <Tooltip text={note} align="start" size="wide" label="More about this page">
+                        <span className="max-sm:hidden inline-flex"><Tooltip text={note} align="start" size="wide" label="More about this page">
                             <span className="p-1 rounded-full text-text-subtle hover:text-text-light transition-colors"><Info size={16} /></span>
-                        </Tooltip>
+                        </Tooltip></span>
                     )}
                 </div>
             </div>
             {(children || onRefresh) && (
-                <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 whitespace-nowrap">
+                <div className="flex items-center gap-2 shrink-0 whitespace-nowrap max-sm:[&>button]:w-11 max-sm:[&>button]:px-0 max-sm:[&>div>button]:w-11 max-sm:[&>div>button]:px-0">
                     {children}
                     {onRefresh && (
-                        <IconButton onClick={onRefresh} title="Refresh" aria-label="Refresh">
+                        <IconButton onClick={onRefresh} title="Refresh" aria-label="Refresh" className="max-sm:hidden">
                             <RefreshCcw size={16} className={refreshing ? 'animate-spin' : ''} />
                         </IconButton>
                     )}

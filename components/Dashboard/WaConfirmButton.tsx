@@ -3,7 +3,7 @@ import { ChevronDown, CircleCheck, Wallet } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import type { Booking } from '../../services/booking';
 import { amountForBooking, fmtMoney, paidOwed } from './lib/format';
-import { SOFT_BTN } from './ui/Button';
+import { SOFT_BTN, PHONE_BTN } from './ui/Button';
 
 // "Send confirmation" for a booking: opens Mayanov's own WhatsApp (app or web) on the
 // customer's chat with the confirmation already typed, to send with one tap. An
@@ -162,7 +162,7 @@ export async function sendWaConfirmation(b: Booking): Promise<{ field: WaField; 
  *  button itself shows the latest one sent. The menu is fixed to the screen, so a table
  *  that clips its rows doesn't cut it off. */
 // direct 'pay': no menu, the button itself sends Ask to pay (Today's Not paid yet)
-const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote?: (text: string, kind: 'ok' | 'err') => void; compact?: boolean; direct?: 'pay' | 'confirm'; big?: boolean; short?: boolean; secondary?: boolean; withOpen?: boolean; iconOnly?: boolean }> = ({ b, onSent, onNote, direct, big, short, secondary, withOpen, iconOnly }) => {
+const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote?: (text: string, kind: 'ok' | 'err') => void; compact?: boolean; direct?: 'pay' | 'confirm'; big?: boolean; short?: boolean; secondary?: boolean; withOpen?: boolean; iconOnly?: boolean; label?: string }> = ({ b, onSent, onNote, direct, big, short, secondary, withOpen, iconOnly, label }) => {
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<{ top: number; left: number; up: boolean } | null>(null);
   const [qrFailed, setQrFailed] = useState(false);
@@ -280,11 +280,11 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
         <button type="button" disabled={busy || paid} onClick={(e) => { e.stopPropagation(); send('pay'); }}
           title={asked ? `${asked} · click to ask again (opens WhatsApp with the total, BCA and QRIS)` : 'Opens WhatsApp with the total, BCA and QRIS'}
           aria-label={iconOnly ? (asked ? `${asked}, ask again on WhatsApp` : 'Ask to pay on WhatsApp') : undefined}
-          className={iconOnly ? `inline-flex items-center justify-center h-8 w-8 rounded-lg border border-adm-line-2 bg-surface-1 hover:bg-adm-hover transition-colors disabled:opacity-50 ${asked ? 'text-text-subtle' : 'text-text-light'}`
+          className={label ? PHONE_BTN : iconOnly ? `inline-flex items-center justify-center h-8 w-8 rounded-lg border border-adm-line-2 bg-surface-1 hover:bg-adm-hover transition-colors disabled:opacity-50 ${asked ? 'text-text-subtle' : 'text-text-light'}`
             : asked && short ? 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[13px] whitespace-nowrap text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors disabled:opacity-50' : SOFT_BTN}>
-          <FaWhatsapp size={iconOnly ? 16 : 14} />
+          {!label && <FaWhatsapp size={iconOnly ? 16 : 14} />}
           {/* once asked, still a real button ("Ask again"); the date it was asked shows beside it in the row */}
-          {!iconOnly && (asked ? (short ? asked : 'Ask again') : short ? 'WhatsApp' : 'Ask to pay')}
+          {label || !iconOnly && (asked ? (short ? asked : 'Ask again') : short ? 'WhatsApp' : 'Ask to pay')}
         </button>
         {qrRetry}
       </span>

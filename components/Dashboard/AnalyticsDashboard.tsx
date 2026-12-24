@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import RowMenu from './ui/RowMenu';
 import EmptyState from './ui/EmptyState';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
@@ -561,10 +562,10 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                         )}
 
                         {/* Header Area */}
-                        <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6">
-                            <div>
-                                <div className="flex items-center gap-3">
-                                    <h1 className="text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">
+                        <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6 max-sm:gap-0">
+                            <div className="max-sm:w-full">
+                                <div className="flex items-center gap-3 max-sm:h-11">
+                                    <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">
                                         Site visits
                                     </h1>
                                     {isConnected && (
@@ -572,8 +573,13 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                             LIVE DATA
                                         </span>
                                     )}
+                                    {/* on a phone: Refresh and Reset in one ⋯ beside the title */}
+                                    <span className="sm:hidden ml-auto"><RowMenu label="More" items={[
+                                        { label: 'Refresh', onSelect: () => loadData() },
+                                        { label: 'Reset analytics…', onSelect: handleReset, disabled: resetBusy },
+                                    ]} /></span>
                                 </div>
-                                <p className="text-text-subtle mt-1 text-sm">
+                                <p className="text-text-subtle mt-1 text-sm max-sm:hidden">
                                     How people find and use the site · <span className="text-text-light font-medium">{startDate}</span> to <span className="text-text-light font-medium">{endDate}</span>
                                     {' · '}<span className="text-text-light font-medium">{site === 'live' ? 'tarotreadingbymayanov.com' : 'mayanov-tarot.vercel.app (staging)'}</span>
                                 </p>
@@ -586,7 +592,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                             </div>
 
                             {/* Enhanced Controls Toolbar */}
-                            <div className="w-full xl:w-auto flex flex-wrap items-center xl:justify-end gap-2 sm:gap-3">
+                            <div className="max-sm:hidden w-full xl:w-auto flex flex-wrap items-center xl:justify-end gap-2 sm:gap-3">
                                 <button
                                     onClick={handleReset}
                                     disabled={resetBusy}
@@ -1047,8 +1053,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
             </main>
 
             {/* PHONE BOTTOM BAR — the day's pages one tap away; the rest are under Menu */}
-            <nav aria-label="Main" className={`${sidebarOpen ? 'hidden' : ''} lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-1/95 backdrop-blur-md border-t border-adm-line pb-[env(safe-area-inset-bottom)]`}>
-                <div className="grid grid-cols-5 h-16">
+            <nav aria-label="Main" className={`${sidebarOpen ? 'hidden' : ''} lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-1 border-t border-adm-line pb-[env(safe-area-inset-bottom)]`}>
+                <div className="grid grid-cols-5 h-[62px]">
                     {TAB_BAR.map((id) => {
                         const group = NAV_GROUPS.find((g) => g.items.some((i) => i.id === id))!;
                         const item = group.items.find((i) => i.id === id)!;
@@ -1056,9 +1062,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                         const Icon = item.icon;
                         return (
                             <button key={id} type="button" onClick={() => { setActiveView(id); setSidebarOpen(false); }} aria-current={active ? 'page' : undefined}
-                                className={`relative flex flex-col items-center justify-center gap-1 text-[11px] transition-colors ${active ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
-                                {active && <span aria-hidden className="absolute top-0 h-[3px] w-8 rounded-b-full bg-lilac" />}
-                                <Icon size={20} />
+                                className={`relative flex flex-col items-center justify-center gap-[3px] text-[12px] transition-colors ${active ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
+                                <Icon size={23} />
                                 {item.name}
                             </button>
                         );
@@ -1066,13 +1071,11 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     {/* everything else: the full menu */}
                     {(() => {
                         const elsewhere = !TAB_BAR.includes(menuView);
-                        const group = NAV_GROUPS.find((g) => g.items.some((i) => i.id === menuView));
                         return (
                             <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Menu, more pages"
-                                className={`relative flex flex-col items-center justify-center gap-1 text-[11px] transition-colors ${elsewhere ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
-                                {elsewhere && group && <span aria-hidden className="absolute top-0 h-[3px] w-8 rounded-b-full bg-lilac" />}
-                                <Menu size={20} />
-                                {elsewhere && group ? group.items.find((i) => i.id === menuView)!.name : 'More'}
+                                className={`relative flex flex-col items-center justify-center gap-[3px] text-[12px] transition-colors ${elsewhere ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
+                                <Menu size={23} strokeWidth={1.7} />
+                                More
                             </button>
                         );
                     })()}

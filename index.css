@@ -730,3 +730,11 @@ html[data-print='offset'] .letterpress-lg { filter: url(#offset-lg); }
 .admin-shell .due-late-text { color: #b42318; }
 .admin-shell[data-theme="dark"] .due-soon-text { color: #fcd34d; }
 .admin-shell[data-theme="dark"] .due-late-text { color: #fca5a5; }
+
+/* Admin on a phone (the board 'Admin on mobile'): typing text is 16px, so an iPhone no longer
+   zooms in when a field is tapped */
+@media (max-width: 639px) {
+  .admin-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .admin-shell textarea,
+  .admin-shell select { font-size: 16px !important; }
+}

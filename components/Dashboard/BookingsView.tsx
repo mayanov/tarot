@@ -6,9 +6,9 @@ import Dialog, { DialogIconButton, Section } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
 import { useFitRoom, fitHour } from './lib/useFitHour';
 import QuietDay from './ui/QuietDay';
-import Button, { IconButton, SOFT_BTN } from './ui/Button';
+import Button, { IconButton, SOFT_BTN, PHONE_BTN } from './ui/Button';
 import Card from './ui/Card';
-import { FilterBar, ViewTabs, FilterMenu, MenuOption } from './ui/Filters';
+import { FilterBar, ViewTabs, FilterMenu, MenuOption, PhoneTabs, PhoneFilter, PhoneFilterGroup, PhoneSelect } from './ui/Filters';
 import { SortHead, useSort, compare } from './ui/SortHead';
 import { SearchInput } from './ui/Field';
 import RowMenu, { type RowMenuItem } from './ui/RowMenu';
@@ -172,10 +172,10 @@ const searchClients = (q: string, clients: Client[], max = 6): Client[] => {
 const rupiah = (digits: string) => (digits ? `Rp ${Number(digits).toLocaleString('id-ID')}` : '');
 const onlyDigits = (v: string) => v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
 // (the add-booking board: sections with a 17px title, fields 32px tall like the filters, choices as filter buttons)
-const SEC = 'px-5 sm:px-6 pt-4 pb-1';
+const SEC = 'px-5 sm:px-6 pt-4 pb-1 max-sm:px-4 max-sm:pt-3.5';
 const SEC_T = 'text-[17px] font-bold text-text-light';
-const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none';
-const CHIP = (on: boolean) => `inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`;
+const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none max-sm:h-11 max-sm:rounded-[10px] max-sm:text-[16px]';
+const CHIP = (on: boolean) => `inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-11 max-sm:rounded-[10px] max-sm:px-3.5 max-sm:text-[15px] max-sm:font-medium ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`;
 type EvPay = 'unpaid' | 'dp' | 'paid';
 const EV_PAY: { id: EvPay; label: string }[] = [
     { id: 'unpaid', label: 'Not paid yet' }, { id: 'dp', label: 'DP paid' }, { id: 'paid', label: 'Paid in full' },
@@ -209,6 +209,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const [evPay, setEvPay] = useState<EvPay>('unpaid');
     const [evDp, setEvDp] = useState('');
     const [showNote, setShowNote] = useState(false);
+    const [phoneTip, setPhoneTip] = useState(false);
     const [showDate, setShowDate] = useState(false);
     const [schedule, setSchedule] = useState(Boolean(fromEntry) || TIMED.has(serviceId));
     const [date, setDate] = useState(fromEntry?.date || today);
@@ -388,9 +389,17 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
 
     // the board's layout: a section is a 17px title over rows of grey label left, field right
     const optLabel = serviceId === 'chat' ? 'Questions' : serviceId === 'call' || serviceId === 'meetup' ? 'Length' : 'Option';
-    const row = (label: string, field: React.ReactNode, first = false) => (
-        <div className={`grid grid-cols-[6.5rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)] gap-x-3 items-start py-1.5`}>
-            <span className="text-[13px] leading-8 text-text-subtle">{label}</span>
+    // (on a phone: a 76px label beside 44px fields, the board 'Admin on mobile')
+    // the tip: on a computer a small field after the price; on a phone "+ Tip" first, the field once tapped
+    const tipField = <>
+        {!phoneTip && !tip && <button type="button" onClick={() => setPhoneTip(true)} className="sm:hidden h-11 px-3 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">+ Tip</button>}
+        <span className={`ml-2 text-[13px] text-text-subtle ${!phoneTip && !tip ? 'max-sm:hidden' : 'max-sm:ml-0 max-sm:text-[14px]'}`}>Tip</span>
+        <input type="number" min="0" step="any" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" aria-label="Tip" autoFocus={phoneTip && !tip}
+            className={`${F8} !w-24 tabular-nums ${!phoneTip && !tip ? 'max-sm:hidden' : ''}`} />
+    </>;
+    const row = (label: string, field: React.ReactNode, first = false, cls = '') => (
+        <div className={`grid grid-cols-[76px_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)] gap-x-2 sm:gap-x-3 items-start py-[4.5px] sm:py-1.5 ${cls}`}>
+            <span className="text-[14px] leading-[44px] sm:text-[13px] sm:leading-8 text-text-subtle">{label}</span>
             <div className="min-w-0 flex flex-wrap items-center gap-2">{field}</div>
         </div>
     );
@@ -398,10 +407,13 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     return (
         <Dialog size="wide" onClose={onClose}
             title={fromEntry ? 'Turn into a booking' : 'Add booking'}
+            phoneFooter={<button type="submit" form="add-booking" disabled={busy || !serviceId || (eventForm ? !evReady : !ready)}
+                className="h-11 rounded-[10px] bg-lilac text-white text-[15px] font-semibold disabled:opacity-50">
+                {busy ? 'Adding…' : eventForm ? 'Add event' : fromEntry ? 'Turn into booking' : 'Add booking'}</button>}
             footer={<>
                 {/* the extras, on the footer's left so the form stays short */}
                 {serviceId && !eventForm && (!showNote || !showDate) && (
-                    <span className="mr-auto flex flex-wrap gap-4">
+                    <span className="mr-auto max-sm:hidden flex flex-wrap gap-4">
                         {!showNote && <button type="button" onClick={() => setShowNote(true)} className="text-[13px] font-semibold text-lilac hover:underline">+ Note</button>}
                         {!showDate && <button type="button" onClick={() => setShowDate(true)} className="text-[13px] font-semibold text-lilac hover:underline">+ Booked on another day</button>}
                     </span>
@@ -411,7 +423,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {busy ? 'Adding…' : eventForm ? 'Add event' : fromEntry ? 'Turn into booking' : 'Add booking'}
                 </Button>
             </>}>
-                <form id="add-booking" onSubmit={eventForm ? submitEvent : submit} className="divide-y divide-adm-line">
+                <form id="add-booking" onSubmit={eventForm ? submitEvent : submit} className="divide-y divide-adm-line max-sm:divide-y-0 max-sm:pb-3.5">
                     {fromEntry && (
                         <div className="px-5 sm:px-6 py-4 text-[13px] text-text-subtle leading-relaxed">
                             <div className="text-sm text-text-light font-medium">“{fromEntry.title}”</div>
@@ -421,15 +433,15 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     )}
 
                     {/* one column, kept compact so a booking fits without scrolling */}
-                    <div className="divide-y divide-adm-line">
-                    <div className="divide-y divide-adm-line">
+                    <div className="divide-y divide-adm-line max-sm:divide-y-0">
+                    <div className="divide-y divide-adm-line max-sm:divide-y-0">
                     {/* Customer: first, before the service */}
                         <section className={SEC}>
                             <div className={SEC_T}>Customer</div>
                             {picked ? row('Name', (
-                                <div className="flex-1 min-w-0 flex items-center justify-between gap-3 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1">
-                                    <span className="min-w-0 truncate text-sm text-text-light">{picked.name}{(picked.phone || picked.email) && <span className="text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
-                                    <button type="button" onClick={change} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Change</button>
+                                <div className="flex-1 min-w-0 flex items-center justify-between gap-3 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 max-sm:h-11 max-sm:rounded-[10px]">
+                                    <span className="min-w-0 truncate text-sm max-sm:text-[16px] text-text-light">{picked.name}{(picked.phone || picked.email) && <span className="max-sm:hidden text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
+                                    <button type="button" onClick={change} className="shrink-0 text-[13px] max-sm:text-[14px] font-semibold text-lilac hover:underline">Change</button>
                                 </div>
                             ), true) : creating ? (<>
                                 {row('Name', <div className="flex-1 min-w-0 flex items-center gap-3">
@@ -496,8 +508,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         </>)}
                         {!eventForm && !payl && opts.length > 1 && row(optLabel, <>
                             {opts.map((o, i) => (
-                                <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i} className={CHIP(detailIdx === i)}>
-                                    {packageEn(o.label).replace(' · ', ' ')}<span className="ml-1.5 font-normal opacity-80 tabular-nums">{fmtOptPrice(o)}</span>
+                                <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i} className={`${CHIP(detailIdx === i)} max-sm:w-full max-sm:justify-between max-sm:px-3 max-sm:!font-semibold`}>
+                                    <span>{packageEn(o.label).replace(' · ', ' ')}</span><span className="ml-1.5 font-normal opacity-80 tabular-nums max-sm:font-medium max-sm:opacity-100">{fmtOptPrice(o)}</span>
                                 </button>
                             ))}
                         </>)}
@@ -506,23 +518,31 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {!serviceId && <div className="px-5 sm:px-6 py-4 text-[13px] text-text-subtle">The rest appears once a service is picked.</div>}
 
                     </div>
-                    <div className="divide-y divide-adm-line">
+                    <div className="divide-y divide-adm-line max-sm:divide-y-0">
                     {/* When: an event's day; a session's day, time and length (a calendar entry already has its own) */}
                     {serviceId && (eventForm || showWhen) && (
                         <section className={SEC}>
                             <div className={SEC_T}>When</div>
                             {eventForm ? row('Date', <input type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} aria-label="Date" className={`${F8} !w-52`} />, true) : (<>
                                 {schedule && row('Date', <>
-                                    <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className={`${F8} !w-48`} />
-                                    <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={`${F8} !w-32`} />
-                                    <span className="relative">
+                                    <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className={`${F8} !w-48 max-sm:!w-full`} />
+                                    <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={`${F8} !w-32 max-sm:hidden`} />
+                                    <span className="relative max-sm:hidden">
                                         <input type="number" min="15" step="15" value={durationMin} onChange={(e) => setDurationMin(e.target.value)} aria-label="Minutes" className={`${F8} !w-24 pr-10`} />
                                         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-text-subtle pointer-events-none">min</span>
                                     </span>
                                 </>, true)}
+                                {/* on a phone the time is its own row */}
+                                {schedule && row('Time', <>
+                                    <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={`${F8} flex-1 !w-auto`} />
+                                    <span className="relative w-28">
+                                        <input type="number" min="15" step="15" value={durationMin} onChange={(e) => setDurationMin(e.target.value)} aria-label="Minutes" className={`${F8} pr-12`} />
+                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-text-subtle pointer-events-none">min</span>
+                                    </span>
+                                </>, false, 'sm:hidden')}
                                 {row('Calendar', <>
-                                    <button type="button" onClick={() => setSchedule(true)} aria-pressed={schedule} className={CHIP(schedule)}>Put on the calendar</button>
-                                    <button type="button" onClick={() => setSchedule(false)} aria-pressed={!schedule} className={CHIP(!schedule)}>{payl ? 'No session time' : 'Not on the calendar'}</button>
+                                    <button type="button" onClick={() => setSchedule(true)} aria-pressed={schedule} className={CHIP(schedule)}><span className="sm:hidden">Put on</span><span className="max-sm:hidden">Put on the calendar</span></button>
+                                    <button type="button" onClick={() => setSchedule(false)} aria-pressed={!schedule} className={CHIP(!schedule)}>{payl ? 'No session time' : <><span className="sm:hidden">Leave off</span><span className="max-sm:hidden">Not on the calendar</span></>}</button>
                                 </>, !schedule)}
                             </>)}
                         </section>
@@ -531,7 +551,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {/* Payment and status */}
                     {serviceId && (
                         <section className={SEC}>
-                            <div className={SEC_T}>Payment and status</div>
+                            <div className={SEC_T}><span className="sm:hidden">Payment</span><span className="max-sm:hidden">Payment and status</span></div>
                             {eventForm ? (<>
                                 {row('Price', <input inputMode="numeric" value={rupiah(onlyDigits(customAmount))} onChange={(e) => setCustomAmount(onlyDigits(e.target.value))} placeholder="Rp 3.000.000" aria-label="Price" className={`${F8} !w-52 tabular-nums`} />, true)}
                                 {row('Payment', <>{EV_PAY.map((p) => (
@@ -553,26 +573,29 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                     <input type="number" min="0" step={customCur === 'USD' ? '0.01' : '1000'} inputMode="decimal" value={customAmount}
                                         onChange={(e) => setCustomAmount(e.target.value)} placeholder={customCur === 'USD' ? 'e.g. 30' : 'e.g. 200000'}
                                         aria-label="Amount they pay" className={`${F8} !w-32 tabular-nums`} />
-                                    <span className="ml-2 text-[13px] text-text-subtle">Tip</span>
-                                    <input type="number" min="0" step="any" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" aria-label="Tip" className={`${F8} !w-24 tabular-nums`} />
+                                    {tipField}
                                 </> : <>
-                                    <span className="text-sm font-semibold text-text-light tabular-nums">{fmtAmt(baseAmount, currency)}</span>
-                                    <span className="ml-2 text-[13px] text-text-subtle">Tip</span>
-                                    <input type="number" min="0" step="any" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" aria-label="Tip" className={`${F8} !w-24 tabular-nums`} />
+                                    <span className="text-sm font-semibold text-text-light tabular-nums max-sm:flex-1 max-sm:flex max-sm:items-center max-sm:h-11 max-sm:px-3 max-sm:rounded-[10px] max-sm:border max-sm:border-adm-line-2 max-sm:text-[16px] max-sm:font-normal">{fmtAmt(baseAmount, currency)}</span>
+                                    {tipField}
                                 </>, true)}
-                                {tipNum > 0 && <div className="-mt-1.5 pb-1.5 pl-[6.75rem] text-[12.5px] text-text-subtle tabular-nums">total {fmtAmt(total, currency)}</div>}
+                                {tipNum > 0 && <div className="-mt-1.5 pb-1.5 pl-[84px] sm:pl-[6.75rem] text-[12.5px] text-text-subtle tabular-nums">total {fmtAmt(total, currency)}</div>}
                                 {row('Payment', <>{(['paid', 'unpaid'] as const).map((p) => (
                                     <button key={p} type="button" onClick={() => setPayment(p)} aria-pressed={payment === p} className={CHIP(payment === p)}>{p === 'paid' ? 'Paid' : 'Not paid yet'}</button>
                                 ))}</>)}
                                 {row('Booking', <>{(['confirmed', 'pending', 'done'] as const).map((st) => (
                                     <button key={st} type="button" onClick={() => setStatusSet(st)} aria-pressed={status === st} className={CHIP(status === st)}>{STATUS_LABEL[st]}</button>
                                 ))}</>)}
+                                {/* on a phone the extras sit here, under the form (the button stays at the bottom) */}
+                                {(!showNote || !showDate) && <div className="sm:hidden flex gap-[22px] pt-1.5">
+                                    {!showNote && <button type="button" onClick={() => setShowNote(true)} className="h-11 text-[14px] font-semibold text-lilac">+ Note</button>}
+                                    {!showDate && <button type="button" onClick={() => setShowDate(true)} className="h-11 text-[14px] font-semibold text-lilac">+ Booked on another day</button>}
+                                </div>}
                                 {showDate && row('Booked on', <>
-                                    <input type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} aria-label="Booking date" className={`${F8} !w-48`} />
+                                    <input type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} aria-label="Booking date" className={`${F8} !w-48 max-sm:!w-full`} />
                                     <span className="text-[13px] text-text-subtle">revenue counts on this day</span>
                                 </>)}
                                 {showNote && row('Note', <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} autoFocus placeholder="Anything to remember about this booking" aria-label="Note"
-                                    className="w-full rounded-lg border border-adm-line-2 bg-surface-1 px-3 py-1.5 text-sm text-text-light focus:border-lilac focus:outline-none" />)}
+                                    className="w-full rounded-lg border border-adm-line-2 bg-surface-1 px-3 py-1.5 text-sm text-text-light focus:border-lilac focus:outline-none max-sm:rounded-[10px] max-sm:py-2.5" />)}
                             </>)}
                         </section>
                     )}
@@ -1150,8 +1173,8 @@ const PriceEdit: React.FC<{ b: Booking; onSaved: (b: Booking) => void; onCancel:
 // An event's payment: "Record payment" opens a box for the amount that came in (what's still
 // owed to begin with). Less than that: kept as a part payment, the rest stays owed; all of
 // it: paid. "Paid in full" beside it skips the typing.
-const RecordPayment: React.FC<{ b: Booking; owed: number; currency: 'IDR' | 'USD'; busy: boolean; onFull: () => void; onSaved: (b: Booking, msg: string) => void }> = ({ b, owed, currency, busy, onFull, onSaved }) => {
-    const [open, setOpen] = useState(false);
+const RecordPayment: React.FC<{ b: Booking; owed: number; currency: 'IDR' | 'USD'; busy: boolean; onFull: () => void; onSaved: (b: Booking, msg: string) => void; startOpen?: boolean }> = ({ b, owed, currency, busy, onFull, onSaved, startOpen = false }) => {
+    const [open, setOpen] = useState(startOpen);
     const [amount, setAmount] = useState(String(owed));
     const [saving, setSaving] = useState(false);
     const [err, setErr] = useState('');
@@ -1272,13 +1295,14 @@ const serviceAfterName = (b: Booking) => {
 // Ask an unpaid customer to pay, in one click: on WhatsApp when there's a number (the
 // total, BCA and QRIS), else a Gmail draft to their address with the same message
 const BUSINESS_GMAIL = 'tarotreadingbymayanov@gmail.com';
-export const AskToPay: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote: (text: string, kind: 'ok' | 'err') => void; big?: boolean; short?: boolean; secondary?: boolean; iconOnly?: boolean }> = ({ b, onSent, onNote, big, short, secondary, iconOnly }) => {
+export const AskToPay: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote: (text: string, kind: 'ok' | 'err') => void; big?: boolean; short?: boolean; secondary?: boolean; iconOnly?: boolean; label?: string }> = ({ b, onSent, onNote, big, short, secondary, iconOnly, label }) => {
     // short: just the channel (Today's row already says "Ask Lee to pay")
-    if (waNumberOf(b.contact)) return <WaConfirmButton direct="pay" big={big} short={short} secondary={secondary} iconOnly={iconOnly} b={b} onSent={onSent} onNote={onNote} />;
+    if (waNumberOf(b.contact)) return <WaConfirmButton direct="pay" big={big} short={short} secondary={secondary} iconOnly={iconOnly} label={label} b={b} onSent={onSent} onNote={onNote} />;
     const email = emailOf(b.contact);
     if (!email) return null;
     const href = `https://mail.google.com/mail/?authuser=${encodeURIComponent(BUSINESS_GMAIL)}&view=cm&fs=1&to=${encodeURIComponent(email)}`
         + `&su=${encodeURIComponent('Your booking with Mayanov Tarot')}&body=${encodeURIComponent(paymentRequestText(b))}`;
+    if (label) return <a href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title={`Opens a Gmail draft to ${email} with the total`} className={PHONE_BTN}>{label}</a>;
     return (
         <a href={href} target="_blank" rel="noopener noreferrer" title={`Opens a Gmail draft to ${email} with the total`}
             className={big && secondary ? 'w-full h-10 inline-flex items-center justify-center gap-2 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light px-4 text-[14px] font-semibold hover:bg-adm-hover transition-colors'
@@ -1342,8 +1366,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     // the popup's two small forms (a note, extra time), closed again for each booking
     const [noteOpen, setNoteOpen] = useState(false);
     const [extraOpen, setExtraOpen] = useState(false);
+    // on a phone: Record payment (an event's) was tapped at the bottom, its form shows in the popup
+    const [phonePay, setPhonePay] = useState(false);
     const [restoreOpen, setRestoreOpen] = useState(false);
-    useEffect(() => { setNoteOpen(false); setExtraOpen(false); setRestoreOpen(false); }, [selectedId]);
+    useEffect(() => { setNoteOpen(false); setExtraOpen(false); setRestoreOpen(false); setPhonePay(false); }, [selectedId]);
     // a booking saved on the server: its new copy replaces the old one here
     const replaceBooking = (u: Booking) => setBookings((prev) => prev.map((x) => (x.id === u.id ? { ...x, ...u } : x)));
     const [orderView, setOrderView] = useState<'active' | 'done' | 'cancelled'>('active');
@@ -1610,20 +1636,20 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     );
 
 
-    const navBtn = 'grid place-items-center w-9 h-9 rounded-lg bg-adm-hover text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors';
+    const navBtn = 'grid place-items-center w-9 h-9 max-sm:w-11 max-sm:h-11 max-sm:rounded-[10px] rounded-lg bg-adm-hover text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors';
 
     const initialLoading = loading && bookings.length === 0;
 
     return (
         <div className={detailOnly ? '' : 'space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col'}>
             {!detailOnly && tab === 'today' && (
-                <div className="flex items-end justify-between gap-4">
+                <div className="flex items-center sm:items-end justify-between gap-4 max-sm:h-11">
                     <div>
-                        <h1 className="text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Today</h1>
+                        <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Today</h1>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                        <IconButton onClick={load} title="Refresh" aria-label="Refresh"><RefreshCcw size={16} className={loading ? 'animate-spin' : ''} /></IconButton>
-                        <button type="button" onClick={() => setShowAdd(true)} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90">
+                        <IconButton onClick={load} title="Refresh" aria-label="Refresh" className="max-sm:hidden"><RefreshCcw size={16} className={loading ? 'animate-spin' : ''} /></IconButton>
+                        <button type="button" onClick={() => setShowAdd(true)} aria-label="Add booking" className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90 max-sm:h-11 max-sm:w-11 max-sm:px-0 max-sm:rounded-[10px]">
                             <Plus size={17} /><span className="hidden sm:inline">New booking</span>
                         </button>
                     </div>
@@ -1670,7 +1696,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         <div className="flex items-center justify-between px-3 py-2.5 border-b border-adm-line">
                             <div className="flex items-center gap-2">
                                 <button aria-label="Previous week" className={navBtn} onClick={() => setWeekStart(addDays(weekStart, -7))}><ChevronLeft size={16} /></button>
-                                <button className="px-3 h-9 rounded-lg bg-adm-hover text-text-light text-sm font-medium hover:bg-adm-hover-2 transition-colors" onClick={() => setWeekStart(startOfWeek(new Date()))}>Today</button>
+                                <button className="px-3 h-9 max-sm:h-11 max-sm:rounded-[10px] max-sm:text-[15px] rounded-lg bg-adm-hover text-text-light text-sm font-medium hover:bg-adm-hover-2 transition-colors" onClick={() => setWeekStart(startOfWeek(new Date()))}>Today</button>
                                 <button aria-label="Next week" className={navBtn} onClick={() => setWeekStart(addDays(weekStart, 7))}><ChevronRight size={16} /></button>
                             </div>
                             <h2 className="text-text-light font-semibold text-sm">{weekLabel}</h2>
@@ -1816,7 +1842,14 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         </div>
                     </div>
 
-                    <ScheduleKey />
+                    <div className="max-sm:hidden"><ScheduleKey /></div>
+                    {/* on a phone the colours fold away (the board 'Admin on mobile') */}
+                    <details className="sm:hidden group rounded-[14px] border border-adm-line bg-surface-1">
+                        <summary className="flex items-center justify-between h-11 px-3.5 text-[15px] font-semibold text-text-light cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                            What the colours mean<ChevronDown size={18} className="text-text-subtle transition-transform group-open:rotate-180" />
+                        </summary>
+                        <div className="px-3.5 pb-3.5"><ScheduleKey /></div>
+                    </details>
                     {drag && (
                         <p className="text-center text-lilac text-[12.5px]">Drop to move to {WEEKDAYS[drag.curDay]} {toHHMM(drag.curStart)}</p>
                     )}
@@ -1868,17 +1901,23 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
                 // 1. TO DO: only what's waiting on her. Readings and chats to answer, then orders
                 // not paid yet. One bold line saying what to do, one grey line saying how close it is.
-                type Job = { key: string; b: Booking; rank: number; title: string; when: React.ReactNode; actions: React.ReactNode; done: 'sent' | 'paid' };
+                // (name, sub and phone: the same row on a phone, one line each and the button at the right)
+                type Job = { key: string; b: Booking; rank: number; title: string; when: React.ReactNode; actions: React.ReactNode; done: 'sent' | 'paid'; name: string; sub: React.ReactNode; phone: React.ReactNode };
                 const jobs: Job[] = [
                     ...todos.map((t): Job => {
                         const reply = replyLink(t.b);
                         // a New Year Reading: its one button opens the reading maker
                         const ny = t.b.serviceId === 'newyear';
                         const draft = ny ? newYearDraftNote(t.b) : null;
+                        const left = Number.isFinite(t.at) ? t.at - now : NaN;
                         return {
                             key: t.b.id, b: t.b, done: 'sent',
                             rank: t.tone === 'late' ? 0 : t.tone === 'soon' ? 1 : 2,
                             title: t.title,
+                            name: nameOf(t.b, 'Someone'),
+                            sub: <>{shortLabel(t.b)}{Number.isFinite(left) && <TimePill tone={left <= 0 ? 'late' : t.tone === 'soon' ? 'soon' : 'ok'}>{spanLabel(Math.abs(left))} {left <= 0 ? 'late' : 'left'}</TimePill>}</>,
+                            phone: ny ? <button type="button" onClick={() => openNewYearReading(t.b)} className={PHONE_BTN}>{draft ? 'Continue' : 'Write'}</button>
+                                : reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={PHONE_BTN}>{reply.kind === 'email' ? 'Email' : 'Reply'}</a>,
                             when: <><span>{dueText(t)}</span>{draft && ` · ${draft}`}</>,
                             actions: ny ? <button type="button" onClick={() => openNewYearReading(t.b)} className={SOFT_BTN}>
                                 <PenLine size={14} />{draft ? 'Continue' : 'Write reading'}
@@ -1891,6 +1930,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     ...unpaid.map((b): Job => ({
                         key: `pay-${b.id}`, b, rank: 3, done: 'paid',
                         title: `Ask ${(nameOf(b) || 'them').split(/\s+/)[0]} to pay`,
+                        name: nameOf(b, 'Someone'),
+                        sub: amountLabel(b),
+                        phone: <AskToPay b={b} label="Ask" onSent={(f, at2) => markWa(b.id, f, at2)} onNote={flash} />,
                         when: <>{[shortLabel(b), restLabel(b)].filter(Boolean).join(' · ')}{b.date && b.time ? ` · ${dayWord(b.date)} ${b.time}` : ''}</>,
                         actions: <AskToPay short b={b} onSent={(f, at2) => markWa(b.id, f, at2)} onNote={flash} />,
                     })),
@@ -1975,7 +2017,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 return (
                     <div className="space-y-6">
                         {/* the day in one sentence, instead of a row of numbers */}
-                        <p className="text-[14px] text-text-subtle">
+                        <p className="sm:hidden -mt-1.5 text-[15px] text-text-subtle">
+                            {jobs.length ? <><b className="text-text-light">{jobs.length} {jobs.length === 1 ? 'thing' : 'things'} to do</b>{lateCount > 0 && <>, <b className="due-late-text">{lateCount} late</b></>}</> : <b className="text-text-light">Nothing to do</b>}
+                            , {sessionsLeft ? `${sessionsLeft} ${sessionsLeft === 1 ? 'session' : 'sessions'} today` : 'no sessions today'}
+                        </p>
+                        <p className="max-sm:hidden text-[14px] text-text-subtle">
                             {jobs.length ? <><b className="text-text-light">{jobs.length} {jobs.length === 1 ? 'thing' : 'things'} to do</b>{lateCount > 0 && <>, <span className="due-late-text font-semibold">{lateCount} late</span></>}</> : <b className="text-text-light">Nothing to do</b>}
                             {' · '}{sessionsLeft ? `${sessionsLeft} ${sessionsLeft === 1 ? 'session' : 'sessions'} left today` : 'no more sessions today'}
                         </p>
@@ -2020,12 +2066,12 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
                             {/* RIGHT: what's waiting on her, most urgent first */}
                             <section aria-label="To do" className="order-1 lg:order-2 min-w-0">
-                                <div className="flex items-baseline justify-between gap-3">
+                                <div className="max-sm:hidden flex items-baseline justify-between gap-3">
                                     <h2 className="text-[18px] font-semibold text-text-light">To do</h2>
                                     {totalCount > 0 && jobs.length > 0 && <span className="text-[12.5px] text-text-subtle tabular-nums"><b className="text-text-light">{doneCount} of {totalCount}</b> done today</span>}
                                 </div>
                                 {totalCount > 0 && jobs.length > 0 && (
-                                    <div className="mt-2 h-1.5 rounded-full bg-adm-hover-2 overflow-hidden" aria-hidden>
+                                    <div className="max-sm:hidden mt-2 h-1.5 rounded-full bg-adm-hover-2 overflow-hidden" aria-hidden>
                                         <div className="h-full rounded-full bg-sage transition-[width] duration-500" style={{ width: `${(doneCount / totalCount) * 100}%` }} />
                                     </div>
                                 )}
@@ -2035,9 +2081,35 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                             note={<>{doneToday ? `You finished ${doneToday} ${doneToday === 1 ? 'thing' : 'things'} today. ` : ''}Every reading is sent and every order is paid.</>} />
                                     </div>
                                 )}
-                                <div className="mt-3 space-y-4">
+                                <div className="mt-3 max-sm:mt-0 space-y-4 max-sm:space-y-3.5">
+                                {/* on a phone: one row each, the button at the right (the board 'Admin on mobile') */}
                                 {groups.map((g) => (
-                                    <div key={g.id} className="rounded-2xl bg-surface-1 overflow-hidden">
+                                    <div key={`${g.id}-phone`} className="sm:hidden rounded-[14px] border border-adm-line-2 bg-surface-1 overflow-hidden">
+                                        <div className="px-3.5 py-[9px] bg-adm-hover text-[14px] font-bold text-text-light">{g.label} <span className="font-medium text-text-subtle">{g.items.length}</span></div>
+                                        {g.items.map((j, k) => {
+                                            const done = !!pendingTick[j.b.id];
+                                            return (
+                                                <div key={j.key} onClick={() => setSelectedId(j.b.id)}
+                                                    className={`flex items-center gap-2.5 pl-2.5 pr-3.5 py-3 cursor-pointer ${k ? 'border-t border-adm-line-2' : ''} ${j.rank === 0 && !done ? 'bg-red-500/[0.05]' : ''}`}>
+                                                    <button type="button" onClick={(ev) => { ev.stopPropagation(); if (done) undoTick(j.b.id); else startTick(j.b, j.done); }}
+                                                        aria-label={done ? `Undo: ${j.b.name || 'this booking'}` : `Mark ${j.done}: ${j.b.name || 'this booking'}`}
+                                                        className="grid place-items-center w-11 h-11 -ml-1.5 shrink-0">
+                                                        <span className={`grid place-items-center w-6 h-6 rounded-full border-2 ${done ? 'bg-sage border-sage text-white' : 'border-adm-line-3 text-transparent'}`}><Check size={13} strokeWidth={3} /></span>
+                                                    </button>
+                                                    <div className="min-w-0 flex-1 -ml-1.5">
+                                                        <div className={`truncate text-[15px] font-semibold ${done ? 'line-through text-text-subtle' : 'text-text-light'}`}>{j.name}</div>
+                                                        <div className="mt-[3px] flex items-center gap-[7px] whitespace-nowrap overflow-hidden text-[13.5px] text-text-subtle">{done ? <>Marked {j.done}</> : j.sub}</div>
+                                                    </div>
+                                                    <span onClick={(ev) => ev.stopPropagation()} className="shrink-0">
+                                                        {done ? <button type="button" onClick={() => undoTick(j.b.id)} className={PHONE_BTN}>Undo</button> : j.phone}
+                                                    </span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                ))}
+                                {groups.map((g) => (
+                                    <div key={g.id} className="max-sm:hidden rounded-2xl bg-surface-1 overflow-hidden">
                                         <div className="flex items-center gap-3 px-4 pt-4 pb-2">
                                             <span className={`grid place-items-center w-8 h-8 shrink-0 rounded-full ${g.chip}`}>{g.icon}</span>
                                             <span className="min-w-0 flex-1">
@@ -2172,30 +2244,33 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const glass = { background: 'color-mix(in srgb, var(--adm-surface-1) 65%, transparent)' };
                 const copy = (text: string, what: string) => navigator.clipboard?.writeText(text).then(() => flash(`${what} copied.`, 'ok'), () => {});
                 const contactShown = phone ? fmtPhone(phone) : email;
-                const label = 'rounded-xl px-3.5 py-0.5 text-white';
+                const label = 'rounded-[9px] px-[11px] py-[3px] sm:rounded-xl sm:px-3.5 sm:py-0.5 text-white';
                 const head = (
                     <div>
                         <div className="flex items-center justify-between gap-3 min-h-9">
-                            <span className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            {/* on a phone: the status on the left; the ID and where it came from go under the name */}
+                            <span className="sm:hidden"><StatusButton status={b.status} onChange={(s) => s !== b.status && changeStatus(b.id, s)} /></span>
+                            <span className="max-sm:hidden flex flex-wrap items-center gap-1.5 min-w-0">
                                 {b.ref && <button type="button" onClick={() => copy(b.ref!, b.ref!)} title="Copy booking number"
                                     className="font-mono text-[12px] text-text-subtle hover:text-lilac mr-1">{b.ref}</button>}
                                 <span className={pill} style={glass}>{b.market === 'ID' ? 'Indonesia' : 'Global'}</span>
                                 <span className={pill} style={glass}>{sourceWord}</span>
                             </span>
                             <span className="flex items-center gap-1 -mr-2 shrink-0">
-                                {<span className="mr-1.5"><StatusButton status={b.status} onChange={(s) => s !== b.status && changeStatus(b.id, s)} /></span>}
-                                {!editBooking && <button type="button" onClick={() => setEditBooking(true)} className="px-2 py-1 text-[13px] font-semibold text-lilac hover:underline">Edit</button>}
+                                {<span className="mr-1.5 max-sm:hidden"><StatusButton status={b.status} onChange={(s) => s !== b.status && changeStatus(b.id, s)} /></span>}
+                                {!editBooking && <button type="button" onClick={() => setEditBooking(true)} className="px-2 py-1 text-[13px] font-semibold text-lilac hover:underline max-sm:h-11 max-sm:text-[15px]">Edit</button>}
                                 <DialogIconButton label="Close" onClick={() => setSelectedId(null)}><X size={18} /></DialogIconButton>
                             </span>
                         </div>
-                        <div className="mt-2 flex flex-wrap items-center gap-2.5 font-serif text-[26px] sm:text-[28px] font-bold leading-tight">
+                        <div className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2.5 font-serif text-[22px] sm:text-[28px] font-bold leading-tight">
                             <span className={label} style={{ background: tone }}>{kindLabel}</span>
                             {isEv ? <span className={label} style={{ background: tone }}>{evName || 'Event'}</span>
                                 : real ? <button type="button" onClick={toCustomer} title={`Open ${nameOf(b)} on Customers`} className={`${label} hover:opacity-90`} style={{ background: tone }}>{nameOf(b, 'No name')}</button>
                                 : <span className={label} style={{ background: tone }}>{nameOf(b, 'No name')}</span>}
                         </div>
+                        <div className="sm:hidden mt-[9px] text-[14px] text-text-subtle">{[b.ref, b.market === 'ID' ? 'Indonesia' : 'Global', sourceWord].filter(Boolean).join(', ')}</div>
                         {(contactShown || isEv) && (
-                            <div className="mt-2.5 inline-flex max-w-full items-center gap-2 rounded-full border border-adm-line-2 py-1 pl-3 pr-1.5 text-[14px] text-text-light tabular-nums" style={glass}>
+                            <div className="max-sm:hidden mt-2.5 inline-flex max-w-full items-center gap-2 rounded-full border border-adm-line-2 py-1 pl-3 pr-1.5 text-[14px] text-text-light tabular-nums" style={glass}>
                                 {isEv && <><span className="truncate">{nameOf(b, 'No client')}</span>{contactShown && <span className="text-text-subtle">·</span>}</>}
                                 {contactShown && <>
                                     <span className="text-[13px] text-text-subtle">{phone ? 'WhatsApp' : 'Email'}</span>
@@ -2242,8 +2317,21 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 };
                 // a cancelled booking keeps its steps, but nothing is waiting on it any more
                 const steps = cancelled ? [s1, s2, { ...s3, tone: s3.tone === 'done' ? 'done' : 'later' } as Step] : [s1, s2, s3];
-                const stepper = (
-                    <div className="grid grid-cols-3 px-5 sm:px-6 py-4">
+                // on a phone: three boxes side by side, the date over the time, so nothing is cut off
+                const stepTwo = (x: string) => { const m = x.match(/^(.*\d{4}), (\d{2}:\d{2})$/); return m ? <>{m[1]}<br />{m[2]}</> : x || ' '; };
+                const stepper = (<>
+                    <div className="sm:hidden flex gap-1 px-4 pt-3.5">
+                        {steps.map((st, i) => {
+                            const [bg, t, sub] = STEP_CLS[st.tone];
+                            return (
+                                <div key={i} className={`flex-1 min-w-0 rounded-[9px] px-2.5 py-2 ${bg}`}>
+                                    <div className={`text-[14px] font-bold truncate ${t}`}>{st.title}</div>
+                                    <div className={`mt-0.5 text-[13px] leading-[1.4] whitespace-nowrap overflow-hidden tabular-nums ${sub}`}>{stepTwo(st.sub)}</div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                    <div className="max-sm:hidden grid grid-cols-3 px-5 sm:px-6 py-4">
                         {steps.map((st, i) => {
                             const [bg, t, sub] = STEP_CLS[st.tone];
                             const clip = i === 0 ? 'polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%)'
@@ -2257,7 +2345,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             );
                         })}
                     </div>
-                );
+                </>);
                 const cancelWhy = b.cancelReason === 'unpaid' ? 'not paid in time' : '';
                 const cancelRow = (
                     <div className="px-5 sm:px-6 pt-4">
@@ -2348,20 +2436,60 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         : <EmailConfirmButton b={b} onSent={(t) => markEmailSent(b.id, t)} />}</div>] }
                     : null;
                 const boxHead = 'text-[12px] font-semibold text-text-subtle';
+                // ---- on a phone (the board 'Admin on mobile') ----
+                // the facts, one per line: who to reach first, the due time with its pill at the right
+                const dueAt = dueMs ? at(new Date(dueMs).toISOString()) : '';
+                const phoneFacts: { k: string; v: React.ReactNode; aside?: React.ReactNode }[] = [
+                    ...(isEv ? [{ k: 'Client', v: nameOf(b, 'No client') }, ...(contactShown ? [{ k: 'PIC', v: contactShown }] : [])]
+                        : contactShown ? [{ k: phone ? 'WhatsApp' : 'Email', v: contactShown }] : []),
+                    ...facts.filter((f) => !(isEv && f.k === 'Duration')).map((f) => f.k === 'Due' && dueMs
+                        ? { k: 'Due', v: dueAt, aside: !done ? <TimePill tone={left < 0 ? 'late' : left < soonMs(b.serviceId) ? 'soon' : 'ok'}>{spanLabel(Math.abs(left))} {left >= 0 ? 'left' : 'late'}</TimePill> : undefined }
+                        : f.k === 'When' && isEv && b.eventDate ? { k: 'When', v: `${at(b.eventDate)}${b.time ? `, ${b.time}` : ''}${b.durationMin ? ` (${durLabel(b.durationMin).replace(/^1 h$/, '1 hour').replace(/^(\d+) h$/, '$1 hours')})` : ''}` }
+                        : f),
+                ];
+                // the main buttons, at the bottom near the thumb: WhatsApp, then the next step
+                const PB = 'h-11 inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold whitespace-nowrap disabled:opacity-50';
+                const P_PRI = `${PB} bg-lilac text-white`;
+                const waLink = phone ? <a key="wa" href={`https://wa.me/${waNumber(phone)}`} target="_blank" rel="noopener noreferrer" className={`${PB} bg-[#25D366] text-[#1F1A2B]`}><FaWhatsapp size={18} />WhatsApp</a> : null;
+                const nyWrittenAll = (nyr?.texts || []).filter((t) => t.trim()).length === 8;
+                const phoneNext: React.ReactNode = cancelled || b.extraFor || b.bundleRef ? null
+                    : isEv ? (evOwed > 0 ? <button key="m" type="button" onClick={() => setPhonePay(true)} className={P_PRI}>Record payment</button> : null)
+                    : !paid ? <button key="m" type="button" onClick={() => togglePaid(b)} disabled={payBusy === b.id} className={P_PRI}>Mark paid</button>
+                    : owed > 0 ? <button key="m" type="button" onClick={payOwed} className={P_PRI}>Mark paid</button>
+                    : qs && !done ? (qs.open
+                        ? <button key="m" type="button" disabled={qBusy === b.id} onClick={() => questionsAct(b, 'answered')} className={P_PRI}>Answered 1</button>
+                        : <button key="m" type="button" disabled={qBusy === b.id} onClick={() => questionsAct(b, 'asked')} className={P_PRI}>New question</button>)
+                    : !timed && !done ? (ny ? (nyWrittenAll && !nyr?.sentAt ? null : <button key="m" type="button" onClick={openNy} className={P_PRI}>{nyDraft ? 'Continue' : 'Write reading'}</button>)
+                        : <button key="m" type="button" onClick={markSent} className={P_PRI}>{doneWord.replace('✓ ', 'Mark ').replace('Answered', 'answered').replace('Sent', 'sent').replace('Done', 'done')}</button>)
+                    : null;
+                // not paid yet: the WhatsApp button asks them to pay
+                const phoneWa = !paid && !isEv && !b.bundleRef && !cancelled ? <AskToPay key="wa" b={b} label="Ask to pay" onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /> : waLink;
+                const phoneFooter = editBooking ? null : (phoneNext || phoneWa) ? <>{phoneWa}{phoneNext}</> : null;
                 // a New Year reading with all 8 written, not sent yet: its pages are the next step
                 const nyReady = ny && !cancelled && !done && !nyr?.sentAt && !!nextStep?.title.startsWith('Finish the reading')
                     && (nyr?.texts || []).filter((t) => t.trim()).length === 8;
                 return (
                     <Dialog onClose={() => setSelectedId(null)} label={`${kindLabel} ${isEv ? evName : b.name || ''}`}
-                        size="wide" title={kindLabel} accent={tone} head={head}>
+                        size="wide" title={kindLabel} accent={tone} head={head} phoneFooter={phoneFooter}>
                         {editBooking ? (
                             <BookingEdit key={`edit-${b.id}`} b={b} clients={clientOpts} onCancel={() => setEditBooking(false)}
                                 onSaved={(u) => { replaceBooking(u); setEditBooking(false); flash('Saved.', 'ok'); load(); }} />
                         ) : (<>
                             <div>{cancelled && cancelRow}{stepper}</div>
-                            <div className="px-5 sm:px-6 py-4 space-y-4">
+                            <div className="px-5 sm:px-6 py-4 space-y-4 max-sm:px-4 max-sm:py-3 max-sm:space-y-3">
+                                {phoneFacts.length > 0 && (
+                                    <div className="sm:hidden -mt-1">
+                                        {phoneFacts.map((f) => (
+                                            <div key={f.k} className="flex items-center gap-2 min-h-[38px] text-[15px] text-text-light tabular-nums">
+                                                <span className="w-[86px] shrink-0 text-[14px] text-text-subtle">{f.k}</span>
+                                                <span className="min-w-0 flex items-center gap-2 [&>*]:min-w-0">{f.v}</span>
+                                                {f.aside && <span className="ml-auto shrink-0 text-[14px]">{f.aside}</span>}
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                                 {facts.length > 0 && (
-                                    <div className="grid grid-cols-[84px_1fr] gap-x-3 gap-y-2 items-baseline">
+                                    <div className="max-sm:hidden grid grid-cols-[84px_1fr] gap-x-3 gap-y-2 items-baseline">
                                         {facts.map((f) => (
                                             <React.Fragment key={f.k}>
                                                 <span className="text-[13px] text-text-subtle">{f.k}</span>
@@ -2373,16 +2501,23 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     </div>
                                 )}
                                 {b.question && (
-                                    <blockquote className="border-l-2 border-adm-line-3 pl-3 font-serif italic text-[16px] leading-snug text-text-light">{b.question}</blockquote>
+                                    <blockquote className="border-l-2 max-sm:border-l-[3px] border-adm-line-3 pl-3 font-serif italic text-[16px] max-sm:text-[18px] leading-snug text-text-light">{b.question}</blockquote>
                                 )}
                                 {nyReady ? (
                                     // written, not sent yet: the reading's card with Check and send (the board "Booking detail, PDF ready")
                                     <NewYearPdfCard booking={b} sent={false} onOpen={() => { setSelectedId(null); openNewYearReading(b, { maker: true }); }} />
                                 ) : nextStep && (
-                                    <div className="rounded-[14px] border border-adm-line-2 px-4 py-3.5">
+                                    // (on a phone its button is at the bottom instead; an event's payment form shows here once tapped)
+                                    <div className={`rounded-[14px] border border-adm-line-2 px-4 py-3.5 ${phoneNext ? 'max-sm:hidden' : ''}`}>
                                         <div className={`${boxHead} mb-2`}>Next step</div>
                                         <div className="text-[16px] font-semibold text-text-light">{nextStep.title}</div>
                                         <div className={`mt-3.5 grid gap-2 ${nextStep.buttons.length > 1 ? 'sm:grid-cols-2' : ''}`}>{nextStep.buttons}</div>
+                                    </div>
+                                )}
+                                {phonePay && isEv && evOwed > 0 && (
+                                    <div className="sm:hidden rounded-[14px] border border-adm-line-2 px-4 py-3.5">
+                                        <RecordPayment key={`rp-phone-${b.id}-${evOwed}`} startOpen b={b} owed={evOwed} currency={amountForBooking(b)?.currency || 'IDR'} busy={payBusy === b.id}
+                                            onFull={() => togglePaid(b)} onSaved={(u, msg) => { replaceBooking(u); setPhonePay(false); flash(msg, 'ok'); }} />
                                     </div>
                                 )}
                                 {ny && !cancelled && (done || nyr?.sentAt) && nyr?.texts?.filter((t) => t.trim()).length === 8 ? (
@@ -2396,8 +2531,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 )}
                                 {qs && (
                                     <div className="rounded-[14px] border border-adm-line-2 px-4 py-3.5">
-                                        <div className={`${boxHead} mb-2`}>Questions</div>
-                                        <div className="flex items-center justify-between gap-3">
+                                        <div className={`${boxHead} mb-2 max-sm:mb-1 max-sm:text-[14px] flex justify-between gap-3`}>Questions<span className="sm:hidden">{qs.left} left</span></div>
+                                        <div className="max-sm:hidden flex items-center justify-between gap-3">
                                             {/* the same dots as on Orders */}
                                             <QuestionDots used={qs.used} total={qs.total} />
                                             {qs.used > 0 && <button type="button" disabled={qBusy === b.id} onClick={() => { if (window.confirm('Take back the last answer? It counts as not answered again.')) questionsAct(b, 'undo'); }}
@@ -2409,9 +2544,13 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                 const waiting = !d && qs.open && i === qs.used;
                                                 const t = (iso?: string | null) => iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '';
                                                 return (
-                                                    <li key={i} className="flex items-center justify-between gap-3 py-2 text-[13.5px]">
-                                                        <span className={d || waiting ? 'text-text-light' : 'text-text-subtle'}>Question {i + 1}</span>
-                                                        <span className="tabular-nums text-text-subtle text-right">
+                                                    <li key={i} className="flex items-center justify-between gap-3 py-2 text-[13.5px] max-sm:min-h-[40px] max-sm:py-0">
+                                                        <span className={`max-sm:text-[15px] ${d || waiting ? 'text-text-light' : 'text-text-subtle max-sm:text-text-light'}`}>Question {i + 1}</span>
+                                                        {/* (on a phone just its time: "due 05:50", "answered 24 Dec") */}
+                                                        <span className="sm:hidden tabular-nums text-[14px] text-text-subtle text-right">
+                                                            {d ? `answered ${new Date(d.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : waiting ? (dueMs ? `due ${new Date(dueMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}` : 'asked') : 'not asked yet'}
+                                                        </span>
+                                                        <span className="max-sm:hidden tabular-nums text-text-subtle text-right">
                                                             {d ? `answered ${t(d.at)}` : waiting ? `asked ${t(qs.askedAt)}${dueMs ? ` · due ${new Date(dueMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}` : ''}` : 'not asked yet'}
                                                         </span>
                                                     </li>
@@ -2526,12 +2665,14 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const COLS = 'sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(9rem,0.8fr)_minmax(0,0.9fr)_10.5rem_5.5rem_11.5rem]';
                 // a group's title: a slim tinted band across the table (like Linear's grouped lists),
                 // the count in a small pill beside it
-                const groupHead = (text: string, count: number, note?: string) => (
-                    <div className="flex items-center justify-between gap-3 px-4 sm:px-5 h-9 bg-adm-hover border-b border-adm-line">
+                const groupHead = (text: string, count: number, note?: string) => (<React.Fragment key={`head-${text}`}>
+                    {/* on a phone: a grey band, the count beside the word */}
+                    <div className="sm:hidden px-3.5 py-[9px] bg-adm-hover text-[14px] font-bold text-text-light">{text} <span className="font-medium text-text-subtle">{count}</span></div>
+                    <div className="max-sm:hidden flex items-center justify-between gap-3 px-4 sm:px-5 h-9 bg-adm-hover border-b border-adm-line">
                         <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-text-light">{text}<span className="inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full bg-surface-1 border border-adm-line text-[12px] font-semibold text-text-subtle tabular-nums">{count}</span></span>
                         {note && <span className="text-[12.5px] text-text-subtle">{note}</span>}
                     </div>
-                );
+                </React.Fragment>);
                 const row = (b: Booking) => {
                     const todo = orderView === 'active';
                     const t = todo ? orderTodo(b, now) : null;
@@ -2582,10 +2723,33 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         if (!unpaid && b.market !== 'ID' && emailOf(b.contact)) items.push({ label: 'Email confirmation', icon: <Mail size={14} />, hint: sentDay(b.paidEmailSentAt), onSelect: () => emailConfirm(b) });
                     }
                     items.push({ label: 'Open booking', icon: <ArrowRight size={14} />, onSelect: () => setSelectedId(b.id), divider: items.length > 0 });
+                    // on a phone: the name and how close it's due, the service under it, the one button at the right
+                    const phoneMain: React.ReactNode = !todo ? null
+                        : unpaid ? <AskToPay b={b} label="Ask" onSent={(f, at) => markWa(b.id, f, at)} onNote={flash} />
+                        : ny ? <button type="button" onClick={() => openNewYearReading(b)} className={PHONE_BTN}>{draft ? 'Continue' : 'Write'}</button>
+                        : q ? (q.open
+                            ? <button type="button" disabled={busy} onClick={() => questionsAct(b, 'answered')} className={PHONE_BTN}>Answered 1</button>
+                            : <button type="button" disabled={busy} onClick={() => questionsAct(b, 'asked')} className={PHONE_BTN}>New question</button>)
+                        : reply ? <a href={reply.href} target="_blank" rel="noopener noreferrer" className={PHONE_BTN}>{reply.kind === 'email' ? 'Email' : 'Reply'}</a>
+                        : <button type="button" disabled={busy} onClick={() => tickDone(b)} className={PHONE_BTN}>Mark done</button>;
+                    const phoneSvc = [q ? serviceGroup(b) : sub || serviceGroup(b),
+                        q && todo ? `${q.left} ${q.left === 1 ? 'question' : 'questions'} left` : nyWritten && nyWritten < 8 && todo ? `${nyWritten} of 8` : ''].filter(Boolean).join(', ');
                     return (
-                        <div key={b.id} role="button" tabIndex={0} onClick={() => setSelectedId(b.id)}
+                        <React.Fragment key={b.id}>
+                        <div role="button" tabIndex={0} onClick={() => setSelectedId(b.id)}
+                            className={`sm:hidden flex items-center gap-3 px-3.5 py-[11px] border-b border-adm-line-2 last:border-0 cursor-pointer ${busy ? 'opacity-60' : ''} ${orderView === 'cancelled' ? 'opacity-75' : ''}`}>
+                            <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 text-[15px] font-semibold text-text-light whitespace-nowrap"><span className="truncate">{nameOf(b)}</span>{when && <span className="shrink-0 text-[13px] font-semibold">{when}</span>}</div>
+                                <div className="mt-1 flex items-center gap-[7px] text-[14px] text-text-subtle whitespace-nowrap">
+                                    <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
+                                    <span className="truncate">{phoneSvc}</span>
+                                </div>
+                            </div>
+                            {phoneMain && <span className="shrink-0" onClick={(e) => e.stopPropagation()}>{phoneMain}</span>}
+                        </div>
+                        <div role="button" tabIndex={0} onClick={() => setSelectedId(b.id)}
                             onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setSelectedId(b.id); }}
-                            className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-5 gap-y-1.5 items-center px-4 sm:px-5 py-3 sm:py-2.5 sm:min-h-[52px] border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover ${busy ? 'opacity-60' : ''} ${orderView === 'cancelled' ? 'opacity-75' : ''}`}>
+                            className={`max-sm:hidden grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-5 gap-y-1.5 items-center px-4 sm:px-5 py-3 sm:py-2.5 sm:min-h-[52px] border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover ${busy ? 'opacity-60' : ''} ${orderView === 'cancelled' ? 'opacity-75' : ''}`}>
                             <span className="hidden sm:block text-[14px] tabular-nums whitespace-nowrap">{when}</span>
                             <span className="min-w-0 truncate text-[14px] text-text-light">{nameOf(b)}</span>
                             {/* (on a phone the time sits beside the name) */}
@@ -2603,11 +2767,26 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 {(todo || items.length > 1) && <RowMenu items={items} label={`More for ${nameOf(b)}`} />}
                             </span>
                         </div>
+                        </React.Fragment>
                     );
                 };
                 const empty = orderView === 'active' ? 'Nothing waiting. All orders are answered.' : orderView === 'done' ? 'No finished orders yet.' : 'Nothing cancelled.';
+                const tabOpts = ([['active', 'To do'], ['done', 'Done'], ['cancelled', 'Cancelled']] as const).map(([id, label]) => ({ id, label, count: lists[id].length, tone: id === 'active' ? 'due' as const : undefined }));
+                const pickTab = (v: 'active' | 'done' | 'cancelled') => { setOrderView(v); setOrderSortTo({ key: 'due', dir: v === 'active' ? 'asc' : 'desc' }); };
                 return (<>
-                    <FilterBar tabs={<ViewTabs label="Which orders" value={orderView} onChange={(v) => { setOrderView(v); setOrderSortTo({ key: 'due', dir: v === 'active' ? 'asc' : 'desc' }); }}
+                    {/* on a phone: the tabs, then the search and one Filter button (the board 'Admin on mobile') */}
+                    <div className="sm:hidden space-y-3.5">
+                        <PhoneTabs label="Which orders" value={orderView} onChange={pickTab} options={tabOpts} />
+                        <div className="flex gap-2">
+                            <SearchInput value={orderQ} onChange={(e) => setOrderQ(e.target.value)} placeholder="Search name or ID" />
+                            <PhoneFilter count={rows.length} noun={['order', 'orders']} active={orderSvc !== 'all'} onClear={() => setOrderSvc('all')}>
+                                <PhoneFilterGroup label="Service">
+                                    <PhoneSelect value={orderSvc} onChange={setOrderSvc} options={[['all', 'All services'], ...svcNames.map((n): [string, string] => [n, n])]} />
+                                </PhoneFilterGroup>
+                            </PhoneFilter>
+                        </div>
+                    </div>
+                    <FilterBar className="max-sm:hidden" tabs={<ViewTabs label="Which orders" value={orderView} onChange={(v) => { setOrderView(v); setOrderSortTo({ key: 'due', dir: v === 'active' ? 'asc' : 'desc' }); }}
                         options={([['active', 'To do'], ['done', 'Done'], ['cancelled', 'Cancelled']] as const).map(([id, label]) => ({ id, label, count: lists[id].length, tone: id === 'active' ? 'due' as const : undefined }))} />}>
                         <div className="w-full sm:w-60"><SearchInput value={orderQ} onChange={(e) => setOrderQ(e.target.value)} placeholder="Search name or ID" /></div>
                         <FilterMenu active={orderSvc !== 'all'} align="end" label={orderSvc === 'all' ? 'All services' : orderSvc}>
@@ -2616,7 +2795,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         </FilterMenu>
                     </FilterBar>
                     {/* the table ends after its last row (only an empty list fills the page, to centre its note) */}
-                    <div className={`rounded-2xl bg-surface-1 overflow-hidden ${rows.length === 0 ? 'lg:flex-1 lg:flex lg:flex-col' : ''}`}>
+                    <div className={`rounded-2xl max-sm:rounded-[14px] max-sm:border max-sm:border-adm-line-2 bg-surface-1 overflow-hidden ${rows.length === 0 ? 'lg:flex-1 lg:flex lg:flex-col' : ''}`}>
                         <div className={`hidden sm:grid ${COLS} gap-x-5 px-5 py-3 text-[12.5px] text-text-subtle border-b border-adm-line`}>
                             <SortHead label={orderView === 'active' ? 'Due' : orderView === 'done' ? 'Done' : 'Ordered'} k="due" sort={orderSort} onSort={onOrderSort} first={orderView === 'active' ? 'asc' : 'desc'} />
                             <SortHead label="Customer" k="customer" sort={orderSort} onSort={onOrderSort} />

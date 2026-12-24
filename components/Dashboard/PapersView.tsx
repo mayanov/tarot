@@ -6,7 +6,7 @@ import Button, { IconButton, SOFT_BTN } from './ui/Button';
 import EmptyState from './ui/EmptyState';
 import InlineLoader from './ui/InlineLoader';
 import { CONTROL, SearchInput, Select } from './ui/Field';
-import { FilterBar, ViewTabs } from './ui/Filters';
+import { FilterBar, ViewTabs, PhoneTabs } from './ui/Filters';
 import { SortHead, useSort, compare } from './ui/SortHead';
 import { PayBadge } from './lib/status';
 import { takePendingPaper } from './lib/nav';
@@ -177,10 +177,10 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
         );
     };
     if (!editing) return (
-        <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
+        <div className="space-y-6 max-sm:space-y-3.5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
             <PageHeader title="Quotes & invoices" note="Every quotation, invoice and receipt (bukti bayar) made here. New makes one; click a row to open it again. From a quotation, Make invoice; from an invoice, Make receipt, once for each payment.">
                 <div className="relative">
-                    <Button onClick={() => setNewOpen((o) => !o)} aria-expanded={newOpen}><Plus size={16} />New<ChevronDown size={15} /></Button>
+                    <Button onClick={() => setNewOpen((o) => !o)} aria-expanded={newOpen} aria-label="New"><Plus size={16} /><span className="max-sm:hidden inline-flex items-center gap-1.5">New<ChevronDown size={15} /></span></Button>
                     {newOpen && (
                         <>
                             <button type="button" aria-label="Close" className="fixed inset-0 z-20 cursor-default" onClick={() => setNewOpen(false)} />
@@ -202,7 +202,14 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                 </button>
             )}
 
-            <FilterBar tabs={<ViewTabs label="Which papers" value={filter} onChange={setFilter} options={[
+            {/* on a phone: tabs that fit (no counts), then the search (the board 'Admin on mobile') */}
+            <div className="sm:hidden space-y-3.5">
+                <PhoneTabs label="Which papers" value={filter} onChange={setFilter} options={[
+                    { id: 'all', label: 'All' }, { id: 'quotation', label: 'Quotations' }, { id: 'invoice', label: 'Invoices' }, { id: 'receipt', label: 'Receipts' },
+                ]} />
+                <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name" />
+            </div>
+            <FilterBar className="max-sm:hidden" tabs={<ViewTabs label="Which papers" value={filter} onChange={setFilter} options={[
                 { id: 'all', label: 'All', count: papers.length },
                 { id: 'quotation', label: 'Quotations', count: count('quotation') },
                 { id: 'invoice', label: 'Invoices', count: count('invoice') },
@@ -211,7 +218,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                 <div className="w-[calc(100vw-2rem)] sm:w-64"><SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, event or number" /></div>
             </FilterBar>
 
-            <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
+            <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col max-sm:rounded-[14px] max-sm:border max-sm:border-adm-line">
                 <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
                     <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" /><SortHead label="Paper" k="paper" sort={sort} onSort={onSort} /><SortHead label="Customer" k="customer" sort={sort} onSort={onSort} /><SortHead label="Event" k="event" sort={sort} onSort={onSort} className="hidden lg:inline-flex" /><SortHead label="Amount" k="amount" sort={sort} onSort={onSort} first="desc" align="right" /><SortHead label="Status" k="status" sort={sort} onSort={onSort} /><span className="text-right font-semibold">Action</span>
                 </div>
@@ -229,8 +236,19 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     const amount = money(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency);
                     const paper = `${TYPE_WORD[x.type]} ${x.no}`;
                     return (
-                        <div key={x.id} onClick={() => open(x)}
-                            className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-4 gap-y-1 items-center px-4 sm:px-5 py-3.5 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
+                        <React.Fragment key={x.id}>
+                        {/* on a phone: the name, what it is over its date, the amount and a download icon */}
+                        <div onClick={() => open(x)} className="sm:hidden flex items-center gap-3 px-3.5 py-[11px] border-b border-adm-line last:border-0 cursor-pointer text-[15px] tabular-nums">
+                            <div className="flex-1 min-w-0">
+                                <div className="font-semibold text-text-light truncate">{x.client.name || 'No name'}</div>
+                                <div className="mt-[3px] text-[14px] text-text-subtle">{TYPE_WORD[x.type]}<br />{longDay(x.issued)}</div>
+                            </div>
+                            <span className="font-semibold text-text-light whitespace-nowrap">{amount}</span>
+                            <button type="button" aria-label={`Download ${paper}`} onClick={(e) => { e.stopPropagation(); downloadOnly(x); }}
+                                className="shrink-0 grid place-items-center w-11 h-11 rounded-[10px] border border-adm-line-2 bg-surface-1 text-text-light"><Download size={18} /></button>
+                        </div>
+                        <div onClick={() => open(x)}
+                            className={`max-sm:hidden grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-4 gap-y-1 items-center px-4 sm:px-5 py-3.5 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
                             <span className="hidden sm:block text-[14px] text-text-light tabular-nums">{shortDay(x.issued)}</span>
                             <span className="hidden sm:flex min-w-0 items-center gap-2 text-[14px] text-text-light">
                                 <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: TYPE_COLOR[x.type] }} />
@@ -253,6 +271,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                                 <IconButton onClick={() => remove(x)} aria-label={`Remove ${x.no}`} title="Remove"><Trash2 size={15} /></IconButton>
                             </span>
                         </div>
+                        </React.Fragment>
                     );
                 })}
             </div>

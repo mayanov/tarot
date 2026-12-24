@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles, Loader2, RotateCcw, Check, Undo2, Mail, X, PenLine } from 'lucide-react';
+import { Sparkles, Loader2, RotateCcw, Check, Undo2, Mail, X, PenLine, Image as ImageIcon, FileDown } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import RowMenu from './ui/RowMenu';
 import { waNumberOf } from './WaConfirmButton';
@@ -338,34 +338,46 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     }, []);
 
     const theme = document.querySelector('.admin-shell[data-theme]')?.getAttribute('data-theme') || 'light';
-    const BTN = 'inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
+    const BTN = 'inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg text-[13px] font-semibold max-sm:h-11 max-sm:rounded-[10px] max-sm:text-[15px] whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
     const PRIMARY = `${BTN} bg-lilac border border-lilac text-white hover:opacity-90`;
     const OUTLINE = `${BTN} border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`;
+    // a phone's 44px buttons
+    const P_BTN = 'inline-flex items-center justify-center gap-2 h-11 rounded-[10px] border text-[15px] font-semibold whitespace-nowrap disabled:opacity-50';
+    const P_OUT = `${P_BTN} border-adm-line-2 bg-surface-1 text-text-light`;
 
     // ---- the parts of the popup ----
 
     const head = (
-        <header className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 border-b border-adm-line">
-            <h2 className="min-w-0 truncate font-serif text-[24px] font-bold text-text-light">New Year reading · {(name || booking.name || '').trim() || 'No name yet'}</h2>
-            <div className="shrink-0 flex items-center gap-3">
+        <header className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 max-sm:px-4 max-sm:pt-2.5 max-sm:pb-1.5 border-b border-adm-line">
+            <h2 className="max-sm:hidden min-w-0 truncate font-serif text-[24px] font-bold text-text-light">New Year reading · {(name || booking.name || '').trim() || 'No name yet'}</h2>
+            {/* on a phone a short title: "Ayu's 2027 reading" */}
+            <h2 className="sm:hidden min-w-0 truncate font-serif text-[24px] font-bold text-text-light">{first ? `${first}’s ${YEAR} reading` : `${YEAR} reading`}</h2>
+            <div className="shrink-0 flex items-center gap-3 max-sm:gap-0 max-sm:-mr-2.5">
                 <span className={`${SMALL} hidden sm:inline`} aria-live="polite">
                     {save === 'saving' ? 'Saving…' : save === 'error' ? <button type="button" onClick={() => saveNow()} className="font-semibold due-soon-text hover:underline">Not saved · Try again</button>
                         : savedAt ? `Saved ${clock(savedAt)}` : ''}
                 </span>
-                <RowMenu label="More for this reading" items={[
+                <RowMenu label="More for this reading" phoneBare items={[
                     ...(!written ? [{ label: 'Write it myself, without AI', icon: <PenLine size={14} />, onSelect: () => { setManual(true); setView(1); setEditing(0); } }] : []),
                     ...(written && pointsDone === 8 ? [{ label: 'Write all 8 again…', icon: <Sparkles size={14} />, onSelect: write, disabled: writing || rewriting !== null }] : []),
                     { label: 'Clear reading…', icon: <RotateCcw size={14} />, onSelect: clearReading },
                 ]} />
                 <button type="button" aria-label="Close" title="Close: back to where you were" onClick={onClose}
-                    className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover transition-colors"><X size={17} /></button>
+                    className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover transition-colors max-sm:w-11 max-sm:h-11 max-sm:border-0 max-sm:bg-transparent"><X size={17} className="max-sm:w-5 max-sm:h-5" /></button>
             </div>
         </header>
     );
 
     // 1 Card notes —— 2 Reading
+    // (on a phone, on the pages: a bar back to Card notes and a hint, the board 'Admin on mobile')
+    const phoneBar = (
+        <div className="sm:hidden shrink-0 flex items-center gap-2.5 px-4 py-2.5 border-b border-adm-line text-[15px]">
+            <button type="button" onClick={() => { setEditing(null); setView(0); }} className="-my-2 h-11 font-semibold text-lilac">‹ Card notes</button>
+            <span className="ml-auto text-text-subtle truncate">{done ? (sentAt ? `Sent ${when(sentAt)}` : 'Marked done') : 'Tap a paragraph to change it'}</span>
+        </div>
+    );
     const steps = (
-        <ol className="shrink-0 flex items-center px-6 py-3.5 border-b border-adm-line" aria-label="Steps">
+        <ol className={`shrink-0 flex items-center px-6 py-3.5 max-sm:px-4 border-b border-adm-line ${view === 1 ? 'max-sm:hidden' : ''}`} aria-label="Steps">
             {STEPS.map((label, k) => {
                 const on = view === k, isDone = stepDone(k) && !on;
                 return (
@@ -391,10 +403,10 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
             {field}
         </div>
     );
-    const INPUT = 'w-full h-9 rounded-lg border border-adm-line-2 bg-surface-1 px-3.5 text-[14px] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15';
+    const INPUT = 'w-full h-9 max-sm:h-11 max-sm:rounded-[10px] rounded-lg border border-adm-line-2 bg-surface-1 px-3.5 text-[14px] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15';
     const stepNotes = (
         <div className="flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
-            <div className="w-full max-w-[760px] mx-auto px-6 sm:px-0 pt-5 pb-6">
+            <div className="w-full max-w-[760px] mx-auto px-6 max-sm:px-4 sm:px-0 pt-5 pb-6">
                 {local && (
                     <div className="mb-3 rounded-lg bg-lilac/[0.06] px-3 py-2.5 text-[13.5px] text-text-light flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="min-w-0 flex-1">A reading from before is kept in this browser{local.name.trim() ? ` (for ${local.name.trim()})` : ''}, {filled(local.texts) ? `${filled(local.texts)} of 8 written` : `${filled(local.points)} of 8 notes in`}.</span>
@@ -468,8 +480,8 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     );
     const stepReading = (
         <div className="flex-1 min-h-0 flex flex-col md:flex-row">
-            <div className="relative md:w-[60%] md:shrink-0 min-h-0 bg-[#EEE8F4] overflow-y-auto" data-lenis-prevent onClick={() => setEditing(null)}>
-                <div className="flex flex-col items-center gap-5 py-6 px-5">
+            <div className="relative md:w-[60%] md:shrink-0 min-h-0 max-sm:flex-1 bg-[#EEE8F4] overflow-y-auto" data-lenis-prevent onClick={() => setEditing(null)}>
+                <div className="flex flex-col items-center gap-5 py-6 px-5 max-sm:gap-3.5 max-sm:py-3.5 max-sm:px-4">
                     {writing ? (
                         <div className="w-full max-w-[560px] aspect-[9/16] rounded-md bg-white/70 flex flex-col items-center justify-center gap-3 text-[14px] text-text-subtle">
                             <Loader2 size={22} className="animate-spin text-lilac" />{writingStep}
@@ -478,7 +490,8 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                         : <div className="w-full max-w-[560px] aspect-[9/16] rounded-md bg-white/60 animate-pulse" />}
                 </div>
             </div>
-            <div className="flex-1 min-w-0 px-7 py-1.5 overflow-y-auto" data-lenis-prevent>
+            {/* (on a phone these are the buttons at the bottom instead) */}
+            <div className="flex-1 min-w-0 px-7 py-1.5 overflow-y-auto max-sm:hidden" data-lenis-prevent>
                 {sideRow('Cards photo',
                     photo ? <img src={photo.src} alt="Cards photo" className="block w-[76px] h-[52px] rounded-md object-cover" /> : <span className="text-text-subtle">No photo yet</span>,
                     <button type="button" onClick={() => fileRef.current?.click()} disabled={photoSave === 'saving'} className={OUTLINE}>{photoSave === 'saving' ? 'Saving…' : photo ? 'Change photo' : 'Add photo'}</button>)}
@@ -530,13 +543,25 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
         <div className="admin-shell fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-3 text-text-light font-sans" data-theme={theme} role="presentation">
             <div className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
             <div role="dialog" aria-modal="true" aria-label={`New Year reading for ${(name || booking.name || '').trim()}`}
-                className="relative w-full sm:max-w-[70rem] h-[94vh] sm:h-[min(50rem,96vh)] flex flex-col bg-surface-1 border border-adm-line-2 rounded-t-2xl sm:rounded-[14px] shadow-2xl overflow-hidden">
+                className="relative w-full sm:max-w-[70rem] h-[calc(100%-34px)] sm:h-[min(50rem,96vh)] flex flex-col bg-surface-1 border border-adm-line-2 rounded-t-[20px] sm:rounded-[14px] shadow-2xl overflow-hidden">
                 {head}
+                {view === 1 && phoneBar}
                 {steps}
                 <div className="flex-1 min-h-0 flex flex-col overflow-y-auto md:overflow-hidden" data-lenis-prevent>
                     {view === 0 ? stepNotes : stepReading}
                 </div>
-                <footer className="shrink-0 flex items-center justify-between gap-4 px-6 py-3.5 border-t border-adm-line bg-adm-hover">
+                {/* on a phone, on the pages: Photo, PDF and WhatsApp in a row, then Mark as sent */}
+                {view === 1 && (
+                    <footer className="sm:hidden shrink-0 flex flex-wrap gap-2.5 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] border-t border-adm-line bg-surface-1">
+                        <button type="button" onClick={() => fileRef.current?.click()} disabled={photoSave === 'saving'} className={`${P_OUT} flex-1`}><ImageIcon size={18} />{photoSave === 'saving' ? 'Saving…' : 'Photo'}</button>
+                        <button type="button" onClick={download} disabled={!allWritten || busy} className={`${P_OUT} flex-1`}>{busy ? <Loader2 size={18} className="animate-spin" /> : <FileDown size={18} />}PDF</button>
+                        {sendHref ? <a href={sendHref} target="_blank" rel="noopener noreferrer" className={`${P_BTN} flex-[1.2] ${wa ? 'bg-[#25D366] border-[#25D366] text-[#1F1A2B]' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>{wa ? <FaWhatsapp size={18} /> : <Mail size={18} />}{wa ? 'WhatsApp' : 'Email'}</a>
+                            : <button type="button" disabled className={`${P_OUT} flex-[1.2]`}>Send</button>}
+                        {done ? <button type="button" onClick={onClose} className={`${P_BTN} w-full bg-lilac border-lilac text-white`}>Close</button>
+                            : <button type="button" onClick={markSent} disabled={marking || !allWritten} className={`${P_BTN} w-full bg-lilac border-lilac text-white`}>{marking && <Loader2 size={18} className="animate-spin" />}Mark as sent</button>}
+                    </footer>
+                )}
+                <footer className={`shrink-0 flex items-center justify-between gap-4 px-6 py-3.5 max-sm:px-4 border-t border-adm-line bg-adm-hover ${view === 1 ? 'max-sm:hidden' : ''}`}>
                     <div className={`min-w-0 flex-1 ${SMALL}`} aria-live="polite">{footLeft}</div>
                     <div className="shrink-0 flex items-center gap-2.5">{footRight}</div>
                 </footer>

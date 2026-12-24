@@ -12,8 +12,8 @@ const VARIANT: Record<Variant, string> = {
     danger: 'border border-coral/40 bg-surface-1 text-coral-deep hover:bg-coral/10',
 };
 const SIZE: Record<Size, string> = {
-    sm: 'h-8 px-3 text-[13px]',
-    md: 'h-9 px-4 text-[13.5px]',
+    sm: 'h-8 px-3 text-[13px] max-sm:h-11 max-sm:text-[15px] max-sm:rounded-[10px]',
+    md: 'h-9 px-4 text-[13.5px] max-sm:h-11 max-sm:text-[15px] max-sm:rounded-[10px]',
 };
 
 interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -33,13 +33,16 @@ const Button: React.FC<Props> = ({ variant = 'primary', size = 'md', className =
 // The one standard look for buttons across the admin (as on a customer's popup): white with a
 // thin border, rounded corners, a dark word. A row's action (Reply on WhatsApp, Send by email,
 // Ask to pay, Mark paid) uses it too; the page's one main action is Button variant primary.
-export const BTN = 'inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] font-semibold text-text-light whitespace-nowrap hover:bg-adm-hover transition-colors disabled:opacity-50';
+// (on a phone every button is 44px tall, easy to tap: the board 'Admin on mobile')
+export const BTN = 'inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] font-semibold text-text-light whitespace-nowrap hover:bg-adm-hover transition-colors disabled:opacity-50 max-sm:h-11 max-sm:text-[15px] max-sm:rounded-[10px]';
+// a row's one button on a phone: 44px tall, at least 84px wide, the word alone
+export const PHONE_BTN = 'inline-flex items-center justify-center gap-2 h-11 min-w-[84px] px-3 shrink-0 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light whitespace-nowrap active:bg-adm-hover transition-colors disabled:opacity-50';
 export const SOFT_BTN = BTN;
 
 // Circular icon-only button (the refresh control pattern).
 export const IconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = ({ className = '', children, ...rest }) => (
     <button
-        className={`grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors focus:outline-none disabled:opacity-50 ${className}`}
+        className={`grid place-items-center w-8 h-8 max-sm:w-11 max-sm:h-11 max-sm:rounded-[10px] rounded-lg border border-adm-line-2 bg-surface-1 text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors focus:outline-none disabled:opacity-50 ${className}`}
         {...rest}
     >
         {children}

@@ -9,11 +9,14 @@ import WaConfirmButton from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
 import { PayBadge, StatusBadge } from './lib/status';
 import { SortHead, useSort, compare } from './ui/SortHead';
-import Button, { IconButton, SOFT_BTN } from './ui/Button';
+import Button, { IconButton, SOFT_BTN, PHONE_BTN } from './ui/Button';
 import { colorFor } from './lib/serviceColor';
 import { SearchInput, Select } from './ui/Field';
-import { FilterBar, FilterMenu, MenuHead, MenuDivider, MenuOption, ClearFilters } from './ui/Filters';
-import DateRangeMenu, { monthStartISO as monthStart, dateRangeLabel } from './ui/DateRangeMenu';
+import { FilterBar, FilterMenu, MenuHead, MenuDivider, MenuOption, ClearFilters, MenuDate, PhoneFilter, PhoneFilterGroup, PhoneChip, PhoneSelect } from './ui/Filters';
+import DateRangeMenu, { monthStartISO as monthStart, dateRangeLabel, quickRangeOf, QUICK_RANGES } from './ui/DateRangeMenu';
+
+// the dates the phone's filter sheet offers as chips (the board 'Admin on mobile')
+const PHONE_DATES = (['This month', 'Last month', 'Last 30 days', 'Any date'] as const).map((l): [string, () => [string, string]] => [l, QUICK_RANGES.find((q) => q.label === l)!.range]);
 
 type Market = 'ID' | 'Global';
 type Cur = 'IDR' | 'USD';
@@ -43,6 +46,8 @@ const SalesView: React.FC = () => {
     const [sourceFilter, setSourceFilter] = useState<'all' | 'manual' | 'booking'>('all');
     // opens on this month (from the 1st, to today); "Any date" shows everything
     const [dateFrom, setDateFrom] = useState<string>(monthStart);
+    // the phone's filter sheet: its own two dates are showing
+    const [pickDates, setPickDates] = useState(false);
     const [dateTo, setDateTo] = useState<string>('');
     // the booking whose details are open (the same popup as Orders and Schedule)
     const [openId, setOpenId] = useState<string | null>(null);
@@ -197,6 +202,11 @@ const SalesView: React.FC = () => {
         subFilter !== 'all' ? subFilter : '',
         q.trim() ? `“${q.trim()}”` : '',
     ].filter(Boolean).join(' · ');
+    // on a phone: the summary's heading is the month itself when it's this month ("December 2026")
+    const phoneScope = thisMonth && market === 'all' && sourceFilter === 'all' && serviceFilter === 'all' && !q.trim()
+        ? new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : scopeWords;
+    const phoneActive = payFilter !== 'all' || market !== 'all' || sourceFilter !== 'all' || serviceFilter !== 'all' || subFilter !== 'all' || !thisMonth;
+    const clearAll = () => { setPayFilter('all'); setMarket('all'); setServiceFilter('all'); setSubFilter('all'); setSourceFilter('all'); setDateFrom(monthStart()); setDateTo(''); setPickDates(false); };
     // Sorting by a column heading. Newest first is the usual view: not paid at the top, then
     // month by month. Any other order is one plain list.
     type SKey = 'date' | 'ref' | 'customer' | 'service' | 'amount' | 'payment' | 'booking';
@@ -239,9 +249,24 @@ const SalesView: React.FC = () => {
         const paid = b.paymentStatus === 'paid';
         const detail = subServiceOf(b);
         const act = actionOf(b);
-        return (
-            <div key={b.id} onClick={() => setOpenId(b.id)}
-                className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-5 gap-y-1.5 items-center px-4 sm:px-5 py-3 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
+        return (<React.Fragment key={b.id}>
+            {/* on a phone: name and amount, then the service, day and payment, then its buttons (the board 'Admin on mobile') */}
+            <div onClick={() => setOpenId(b.id)} className="sm:hidden px-3.5 py-[11px] border-b border-adm-line-2 last:border-0 cursor-pointer">
+                <div className="flex justify-between gap-3 text-[15px] font-semibold text-text-light"><span className="truncate">{nameOf(b)}</span><span className="shrink-0 tabular-nums">{a ? fmtMoney(a.amount, a.currency) : '—'}</span></div>
+                <div className="mt-1 flex items-center gap-[7px] text-[14px] text-text-subtle whitespace-nowrap">
+                    <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
+                    <span className="truncate">{serviceGroup(b)}</span><span className="tabular-nums">{dayOf(b.createdAt)}</span>
+                    <span className={`ml-auto font-semibold ${paid ? 'text-sage' : 'due-soon-text'}`}>{paid ? 'Paid' : b.deposit ? 'DP paid' : 'Not paid'}</span>
+                </div>
+                {!paid && (
+                    <div className="mt-2.5 flex gap-2 [&>*]:flex-1 [&_a]:w-full [&_button]:w-full" onClick={(e) => e.stopPropagation()}>
+                        <AskToPay b={b} label="Ask to pay" onSent={markWa(b.id)} onNote={() => {}} />
+                        <button type="button" onClick={() => togglePaid(b)} disabled={savingId === b.id} className={PHONE_BTN}>Mark paid</button>
+                    </div>
+                )}
+            </div>
+            <div onClick={() => setOpenId(b.id)}
+                className={`max-sm:hidden grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-5 gap-y-1.5 items-center px-4 sm:px-5 py-3 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
                 <span className="hidden sm:block text-[14px] text-text-subtle tabular-nums">{dayOf(b.createdAt)}</span>
                 <span className="hidden sm:block text-[14px] text-text-subtle tabular-nums truncate">{b.ref || '—'}</span>
                 <span className="min-w-0 truncate text-[14px] text-text-light">{nameOf(b)}</span>
@@ -264,21 +289,23 @@ const SalesView: React.FC = () => {
                     {act || <span className="hidden sm:inline text-text-subtle">—</span>}
                 </span>
             </div>
-        );
+        </React.Fragment>);
     };
-    const groupHead = (text: string) => <div className="px-4 sm:px-5 pt-5 pb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle border-b border-adm-line">{text}</div>;
+    // (on a phone: a grey band, the count beside the word)
+    const phoneHead = (text: string, n: number) => <div className="sm:hidden px-3.5 py-[9px] bg-adm-hover text-[14px] font-bold text-text-light">{text} <span className="font-medium text-text-subtle">{n}</span></div>;
+    const groupHead = (text: string) => <div className="max-sm:hidden px-4 sm:px-5 pt-5 pb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle border-b border-adm-line">{text}</div>;
 
     return (
         <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
-            <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-wrap items-center sm:items-end justify-between gap-4 max-sm:h-11">
                 <div>
-                    <h1 className="text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Sales</h1>
+                    <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Sales</h1>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Button onClick={() => setShowAdd(true)} title="Add booking">
+                    <Button onClick={() => setShowAdd(true)} title="Add booking" aria-label="Add booking" className="max-sm:w-11 max-sm:px-0">
                         <Plus size={16} /> <span className="hidden sm:inline">Add booking</span>
                     </Button>
-                    <IconButton onClick={load} title="Refresh" aria-label="Refresh"><RefreshCcw size={16} className={loading ? 'animate-spin' : ''} /></IconButton>
+                    <IconButton onClick={load} title="Refresh" aria-label="Refresh" className="max-sm:hidden"><RefreshCcw size={16} className={loading ? 'animate-spin' : ''} /></IconButton>
                 </div>
             </div>
 
@@ -294,7 +321,25 @@ const SalesView: React.FC = () => {
                 (the same as the payment filter); picked again, it shows all of them. Solid
                 plum with light type (the deep accent: plum in light mode, violet in dark), so it
                 stands apart from the list. */}
-            <div className="rounded-2xl bg-lilac-dark text-[#E9E3F5] px-4 sm:px-6 py-4 sm:py-5">
+            {/* on a phone: one line each, Paid, Unpaid and Total (the board 'Admin on mobile') */}
+            <div className="sm:hidden rounded-[14px] bg-lilac-dark px-4 pt-3 pb-2 tabular-nums">
+                <div className="mb-1.5 text-[14px] text-white/80 truncate">{phoneScope}</div>
+                {summary.map((r) => {
+                    const on = r.id !== 'all' && payFilter === r.id;
+                    const lines = curs.filter((c) => r.money[c] > 0);
+                    return (
+                        <button key={r.id} type="button" aria-pressed={on} onClick={() => setPayFilter(r.id === 'all' || on ? 'all' : (r.id as 'paid' | 'unpaid'))}
+                            className={`w-full flex items-baseline h-8 text-left ${on ? 'underline decoration-white/50 underline-offset-4' : ''}`}>
+                            <span className={`w-[74px] text-[15px] font-semibold ${r.id === 'unpaid' && r.count > 0 ? 'text-amber-300' : 'text-white'}`}>{r.label}</span>
+                            <span className="text-[13.5px] text-white/70">{r.count}</span>
+                            <span className="ml-auto whitespace-nowrap text-[18px] font-bold text-white">
+                                {lines.length === 0 ? fmtMoney(0, curs[0]) : <>{fmtMoney(r.money[lines[0]], lines[0])}{lines.slice(1).map((c) => <span key={c} className="text-[15px] font-semibold text-white/80"> + {fmtMoney(r.money[c], c)}</span>)}</>}
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+            <div className="max-sm:hidden rounded-2xl bg-lilac-dark text-[#E9E3F5] px-4 sm:px-6 py-4 sm:py-5">
                 {/* what it covers, then three tiles side by side: paid, unpaid, total. Each says
                     how many orders and the money: rupiah and dollars the same size, one under the
                     other, each only when there is some (a zero isn't worth a line). A tile shows just its orders below;
@@ -329,7 +374,36 @@ const SalesView: React.FC = () => {
 
             {/* which orders (tabs, left), then the filters (right) */}
             {/* search on the left of the filters' line, the filters on the right */}
-            <FilterBar tabs={<div className="w-full sm:w-72 pb-1.5"><SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, ref or note" /></div>}>
+            <div className="sm:hidden flex gap-2">
+                <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or number" />
+                <PhoneFilter count={filtered.length} noun={['order', 'orders']} active={!!phoneActive} onClear={clearAll}>
+                    <PhoneFilterGroup label="Date">
+                        {PHONE_DATES.map(([label, range]) => {
+                            const [f, t] = range();
+                            return <PhoneChip key={label} on={!pickDates && dateFrom === f && dateTo === t} onPick={() => { setPickDates(false); setDateFrom(f); setDateTo(t); }}>{label}</PhoneChip>;
+                        })}
+                        <PhoneChip on={pickDates || !quickRangeOf(dateFrom, dateTo) && !!(dateFrom || dateTo)} onPick={() => setPickDates(true)}>Pick dates</PhoneChip>
+                        {(pickDates || !quickRangeOf(dateFrom, dateTo) && !!(dateFrom || dateTo)) && (
+                            <div className="w-full grid grid-cols-2 gap-2 pt-1">
+                                <MenuDate label="From" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+                                <MenuDate label="Until" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                            </div>
+                        )}
+                    </PhoneFilterGroup>
+                    <PhoneFilterGroup label="Payment">
+                        {(['all', 'paid', 'unpaid'] as const).map((id) => <PhoneChip key={id} on={payFilter === id} onPick={() => setPayFilter(id)}>{id === 'all' ? 'All' : PAY[id]}</PhoneChip>)}
+                    </PhoneFilterGroup>
+                    <PhoneFilterGroup label="Market">
+                        {(['all', 'ID', 'Global'] as const).map((id) => <PhoneChip key={id} on={market === id} onPick={() => { setMarket(id); setServiceFilter('all'); setSubFilter('all'); }}>{id === 'all' ? 'All' : id === 'ID' ? 'Indonesia' : 'Global'}</PhoneChip>)}
+                    </PhoneFilterGroup>
+                    <PhoneFilterGroup label="Service">
+                        <PhoneSelect value={subFilter !== 'all' ? `${serviceFilter}\u0000${subFilter}` : serviceFilter}
+                            onChange={(v) => { const [svc, sub] = v.split('\u0000'); setServiceFilter(svc); setSubFilter(sub || 'all'); }}
+                            options={[['all', 'All services'], ...serviceOptions.flatMap(({ name, subs }): [string, string][] => [[name, name], ...subs.map((x): [string, string] => [`${name}\u0000${x.name}`, `${name} · ${x.name}`])])]} />
+                    </PhoneFilterGroup>
+                </PhoneFilter>
+            </div>
+            <FilterBar className="max-sm:hidden" tabs={<div className="w-full sm:w-72 pb-1.5"><SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, ref or note" /></div>}>
                 {/* paid or not is a filter like the rest, not a tab */}
                 <FilterMenu active={payFilter !== 'all'} label={PAY[payFilter]}>
                     <MenuHead>Payment</MenuHead>
@@ -368,12 +442,11 @@ const SalesView: React.FC = () => {
                     ))}
                 </FilterMenu>
                 <DateRangeMenu from={dateFrom} to={dateTo} fromLabel="Booked from" onChange={(f, t) => { setDateFrom(f); setDateTo(t); }} />
-                <ClearFilters show={payFilter !== 'all' || market !== 'all' || sourceFilter !== 'all' || serviceFilter !== 'all' || subFilter !== 'all' || !thisMonth}
-                    onClear={() => { setPayFilter('all'); setMarket('all'); setServiceFilter('all'); setSubFilter('all'); setSourceFilter('all'); setDateFrom(monthStart()); setDateTo(''); }} />
+                <ClearFilters show={!!phoneActive} onClear={clearAll} />
             </FilterBar>
 
             {/* one list: not paid first, then month by month (on a big screen it reaches the bottom) */}
-            <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
+            <div className="rounded-2xl max-sm:rounded-[14px] max-sm:border max-sm:border-adm-line-2 bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 <div className={`hidden sm:grid ${COLS} gap-x-5 px-5 py-3 text-[12.5px] text-text-subtle border-b border-adm-line`}>
                     <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" />
                     <SortHead label="ID" k="ref" sort={sort} onSort={onSort} />
@@ -392,10 +465,10 @@ const SalesView: React.FC = () => {
                 {loading && filtered.length === 0 && <InlineLoader />}
                 {!loading && filtered.length === 0 && <div className="lg:flex-1 lg:grid lg:place-items-center"><EmptyState art="search" title={q.trim() ? `No orders match “${q.trim()}”` : 'No orders in these dates'} note="Try other dates or filters, or Any date to see everything." /></div>}
                 {grouped ? <>
-                    {unpaidRows.length > 0 && <>{groupHead(`Not paid yet · ${unpaidRows.length}`)}{unpaidRows.map(row)}</>}
+                    {unpaidRows.length > 0 && <>{phoneHead('Not paid yet', unpaidRows.length)}{groupHead(`Not paid yet · ${unpaidRows.length}`)}{unpaidRows.map(row)}</>}
                     {paidRows.map((b, i) => (
                         <React.Fragment key={b.id}>
-                            {(i === 0 || monthOf(paidRows[i - 1]) !== monthOf(b)) && groupHead(monthName(monthOf(b)))}
+                            {(i === 0 || monthOf(paidRows[i - 1]) !== monthOf(b)) && <>{phoneHead(monthName(monthOf(b)), paidRows.filter((x) => monthOf(x) === monthOf(b)).length)}{groupHead(monthName(monthOf(b)))}</>}
                             {row(b)}
                         </React.Fragment>
                     ))}

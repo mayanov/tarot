@@ -31,7 +31,11 @@ export const Dialog: React.FC<{
     /** the whole header, drawn by the popup itself (its own close button included); the
      *  accent still tints it */
     head?: React.ReactNode;
-}> = ({ onClose, title, eyebrow, subtitle, actions, footer, size = 'md', children, label, accent, hero, fixedBody, head }) => {
+    /** on a phone only: the main buttons, kept at the bottom near the thumb */
+    phoneFooter?: React.ReactNode;
+    /** on a phone the popup draws its own header inside the scroll (so everything scrolls together) */
+    phoneNoHead?: boolean;
+}> = ({ onClose, title, eyebrow, subtitle, actions, footer, size = 'md', children, label, accent, hero, fixedBody, head, phoneFooter, phoneNoHead }) => {
     const id = useRef(Symbol('dialog'));
     const close = useRef(onClose);
     close.current = onClose;
@@ -58,18 +62,17 @@ export const Dialog: React.FC<{
         <div className="admin-shell fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-4 text-text-light font-sans" data-theme={theme} role="presentation">
             <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
             <div role="dialog" aria-modal="true" aria-label={label || (typeof title === 'string' ? title : undefined)}
-                className={`relative w-full ${width} max-h-[92vh] ${size === 'page' ? 'sm:max-h-[96vh]' : 'sm:max-h-[88vh]'} flex flex-col bg-surface-1 border border-adm-line-2 rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden`}>
-                {/* a grab line on a phone, where it's a sheet */}
-                <span className="sm:hidden mx-auto mt-2 h-1 w-10 rounded-full bg-adm-line-3" aria-hidden />
+                className={`relative w-full ${width} ${size === 'sm' ? 'max-sm:max-h-[92vh]' : 'max-sm:h-[calc(100%-34px)]'} sm:max-h-[92vh] ${size === 'page' ? 'sm:max-h-[96vh]' : 'sm:max-h-[88vh]'} flex flex-col bg-surface-1 border border-adm-line-2 rounded-t-[20px] sm:rounded-2xl shadow-2xl overflow-hidden`}>
+                {/* (on a phone: a sheet the full height from the start, the board 'Admin on mobile') */}
                 {head ? (
-                    <header className="shrink-0 px-5 sm:px-6 pt-3 sm:pt-4 pb-5"
+                    <header className={`shrink-0 px-5 sm:px-6 pt-3 sm:pt-4 pb-5 max-sm:px-4 max-sm:pt-2 max-sm:pb-3.5 ${phoneNoHead ? 'max-sm:hidden' : ''}`}
                         style={accent ? { background: `color-mix(in srgb, ${accent} 10%, var(--adm-surface-1))` } : undefined}>{head}</header>
                 ) : (
-                <header className={`shrink-0 flex items-start justify-between gap-3 px-5 sm:px-6 pt-4 sm:pt-5 pb-4 ${accent ? '' : 'border-b border-adm-line'}`}
+                <header className={`shrink-0 flex items-start justify-between gap-3 px-5 sm:px-6 pt-4 sm:pt-5 pb-4 max-sm:items-center max-sm:px-4 max-sm:pt-2.5 max-sm:pb-1.5 ${accent ? '' : 'border-b border-adm-line'}`}
                     style={accent ? { background: `color-mix(in srgb, ${accent} 14%, var(--adm-surface-1))` } : undefined}>
                     <div className="min-w-0 flex-1">
                         {eyebrow && <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle mb-1">{eyebrow}</div>}
-                        <h2 className="text-[26px] font-bold tracking-[-0.02em] text-text-light leading-tight break-words">{title}</h2>
+                        <h2 className="text-[26px] font-bold tracking-[-0.02em] text-text-light leading-tight break-words max-sm:font-serif max-sm:text-[24px] max-sm:tracking-normal">{title}</h2>
                         {subtitle && <div className="mt-1 text-sm text-text-subtle">{subtitle}</div>}
                         {hero && <div className="mt-3">{hero}</div>}
                     </div>
@@ -82,7 +85,8 @@ export const Dialog: React.FC<{
                 <div className={`flex-1 min-h-0 divide-y divide-adm-line ${fixedBody ? 'flex flex-col overflow-hidden' : 'overflow-y-auto overscroll-contain'}`} data-lenis-prevent>
                     {children}
                 </div>
-                {footer && <footer className="shrink-0 flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 py-3.5 border-t border-adm-line bg-adm-hover">{footer}</footer>}
+                {phoneFooter && <footer className="sm:hidden shrink-0 flex flex-wrap gap-2.5 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] border-t border-adm-line-2 bg-surface-1 [&>*]:flex-1">{phoneFooter}</footer>}
+                {footer && <footer className={`shrink-0 flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 py-3.5 border-t border-adm-line bg-adm-hover ${phoneFooter ? 'max-sm:hidden' : ''}`}>{footer}</footer>}
             </div>
         </div>,
         document.body,
@@ -92,7 +96,7 @@ export const Dialog: React.FC<{
 /** a small square button in the header (Edit, Close) */
 export const DialogIconButton: React.FC<{ label: string; onClick: () => void; children: React.ReactNode }> = ({ label, onClick, children }) => (
     <button type="button" aria-label={label} title={label} onClick={onClick}
-        className="grid place-items-center w-9 h-9 rounded-lg text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors">
+        className="grid place-items-center w-9 h-9 max-sm:w-11 max-sm:h-11 rounded-lg text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors">
         {children}
     </button>
 );

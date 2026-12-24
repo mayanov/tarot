@@ -6,12 +6,13 @@ import Card from './ui/Card';
 import Button from './ui/Button';
 import { CONTROL } from './ui/Field';
 import InlineLoader from './ui/InlineLoader';
+import RowMenu from './ui/RowMenu';
 import { fetchEvents, createEvent, updateEvent, deleteEvent, moveEvent, EventItem } from '../../services/events';
 
 // Admin — manage the "Events & Collaborations" list shown on the public site.
 // Add an event (year, title, location), edit one in place, move it up/down within
 // its year, or delete it.
-const FLD = `w-full px-3 py-2 ${CONTROL}`;
+const FLD = `w-full px-3 py-2 max-sm:h-11 max-sm:rounded-[10px] ${CONTROL}`;
 const LBL = 'block text-[12.5px] font-medium text-text-subtle mb-1.5';
 const thisYear = String(new Date().getFullYear());
 // newest year first; within a year, the most recently added first (matches the server)
@@ -21,6 +22,7 @@ const sortNewestFirst = (list: EventItem[]) =>
 const EventsView: React.FC = () => {
     const [events, setEvents] = useState<EventItem[]>([]);
     const [loading, setLoading] = useState(true);
+    const [phoneAdd, setPhoneAdd] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
 
@@ -52,6 +54,7 @@ const EventsView: React.FC = () => {
             const created = await createEvent(draft);
             setEvents((list) => sortNewestFirst([created, ...list]));
             setDraft({ year: draft.year, title: '', loc: '' });
+            setPhoneAdd(false);
             load();
             flash('Event added — it’s live on the site.');
         } catch (err) {
@@ -124,17 +127,20 @@ const EventsView: React.FC = () => {
     }, [events]);
 
     return (
-        <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 pb-16">
+        <div className="space-y-6 max-sm:space-y-3.5 pt-20 lg:pt-8 p-4 md:px-8 pb-16">
             <PageHeader
                 title="Site events"
                 tone="admin"
                 note="Events and collaborations, as listed on the website. Changes go live right away."
                 onRefresh={load}
                 refreshing={loading}
-            />
+            >
+                {/* on a phone the list comes first; + opens the form (the board 'Admin on mobile') */}
+                <div className="sm:hidden"><Button onClick={() => setPhoneAdd((o) => !o)} aria-label="Add an event" aria-expanded={phoneAdd}>{phoneAdd ? <X size={18} /> : <Plus size={18} />}</Button></div>
+            </PageHeader>
 
             {/* ADD */}
-            <Card className="p-5">
+            <Card className={`p-5 max-sm:p-4 ${phoneAdd ? '' : 'max-sm:hidden'}`}>
                 <h2 className="text-sm font-semibold text-text-light mb-4">Add an event</h2>
                 <form onSubmit={add} className="grid gap-4 sm:grid-cols-[7rem_1fr_1fr_auto] sm:items-end">
                     <div>
@@ -179,7 +185,7 @@ const EventsView: React.FC = () => {
                                     const editing = editId === ev.id;
                                     const busy = busyId === ev.id;
                                     return (
-                                        <li key={ev.id} className="px-5 py-3.5 border-t border-adm-line first:border-t-0">
+                                        <li key={ev.id} className="px-5 py-3.5 max-sm:px-3.5 max-sm:py-2 border-t border-adm-line first:border-t-0">
                                             {editing ? (
                                                 <div className="grid gap-3 sm:grid-cols-[6rem_1fr_1fr_auto] sm:items-center">
                                                     <input className={FLD} aria-label="Year" inputMode="numeric" maxLength={4} value={edit.year}
@@ -196,10 +202,22 @@ const EventsView: React.FC = () => {
                                             ) : (
                                                 <div className="flex items-center gap-4">
                                                     <div className="min-w-0 flex-1">
-                                                        <p className="text-sm font-medium text-text-light truncate">{ev.title}</p>
-                                                        {ev.loc && <p className="text-[12.5px] font-medium text-lilac truncate mt-0.5">{ev.loc}</p>}
+                                                        <p className="text-sm max-sm:text-[15px] font-medium text-text-light truncate">{ev.title}</p>
+                                                        {ev.loc && <p className="text-[12.5px] max-sm:text-[14px] font-medium text-lilac truncate mt-0.5">{ev.loc}</p>}
                                                     </div>
-                                                    <div className="flex items-center gap-1 shrink-0">
+                                                    {/* on a phone: Edit, and the rest in ⋯ (44px each) */}
+                                                    <div className="sm:hidden flex items-center gap-1 shrink-0">
+                                                        <button onClick={() => startEdit(ev)} disabled={busy} aria-label={`Edit ${ev.title}`}
+                                                            className="grid place-items-center w-11 h-11 rounded-[10px] text-text-subtle disabled:opacity-40"><Pencil size={18} /></button>
+                                                        <RowMenu label={`More for ${ev.title}`} phoneBare items={[
+                                                            ...(g.items.length > 1 ? [
+                                                                { label: 'Move up', icon: <ChevronUp size={14} />, onSelect: () => move(ev, 'up'), disabled: busy || idx === 0 },
+                                                                { label: 'Move down', icon: <ChevronDown size={14} />, onSelect: () => move(ev, 'down'), disabled: busy || idx === g.items.length - 1 },
+                                                            ] : []),
+                                                            { label: 'Delete', icon: <Trash2 size={14} />, onSelect: () => remove(ev), disabled: busy },
+                                                        ]} />
+                                                    </div>
+                                                    <div className="max-sm:hidden flex items-center gap-1 shrink-0">
                                                         {g.items.length > 1 && (
                                                             <div className="flex items-center mr-1 pr-1 border-r border-adm-line">
                                                                 <button onClick={() => move(ev, 'up')} disabled={busy || idx === 0} title="Move up" aria-label={`Move ${ev.title} up`}
