@@ -16,7 +16,8 @@ export interface RowMenuItem {
     disabled?: boolean;
 }
 
-export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string }> = ({ items, label = 'More actions' }) => {
+// trigger: a small text link to open it in place of the ⋯ button (e.g. "+ Make")
+export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; trigger?: React.ReactNode }> = ({ items, label = 'More actions', trigger }) => {
     const [pos, setPos] = useState<{ top: number; right: number; up: boolean } | null>(null);
     const btn = useRef<HTMLButtonElement>(null);
     const menu = useRef<HTMLDivElement>(null);
@@ -44,10 +45,13 @@ export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string }> = ({ it
     const row = 'w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-[14px] text-text-light hover:bg-adm-hover disabled:opacity-45 disabled:hover:bg-transparent';
     return (
         <>
-            <button ref={btn} type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={!!pos} aria-label={label} title={label}
+            {trigger ? (
+                <button ref={btn} type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={!!pos}
+                    className="inline-flex items-center gap-1 text-[13px] font-semibold text-lilac hover:underline">{trigger}</button>
+            ) : <button ref={btn} type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={!!pos} aria-label={label} title={label}
                 className={`inline-flex items-center justify-center h-8 w-8 shrink-0 rounded-lg border bg-surface-1 transition-colors ${pos ? 'border-lilac text-text-light' : 'border-adm-line-2 text-text-subtle hover:bg-adm-hover hover:text-text-light'}`}>
                 <MoreHorizontal size={16} />
-            </button>
+            </button>}
             {pos && (
                 <div ref={menu} role="menu" onClick={(e) => e.stopPropagation()}
                     className="fixed z-[120] w-60 rounded-xl border border-adm-line-2 bg-surface-1 shadow-lg p-1.5"

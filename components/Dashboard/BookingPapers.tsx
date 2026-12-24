@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Download, Plus } from 'lucide-react';
 import { Section } from './ui/Dialog';
 import { IconButton } from './ui/Button';
+import { RowMenu, type RowMenuItem } from './ui/RowMenu';
 import { openPaper } from './lib/nav';
 import type { Booking } from '../../services/booking';
 import {
@@ -11,7 +12,7 @@ import {
 
 // A booking's papers, in its details popup: the quotation, invoice and receipts made for it
 // (from the booking, and the ones made from those), each to open or download, and the next
-// one to make as a link in the heading (Make invoice, Make receipt), which opens Quotes & invoices
+// one to make from "+ Make" in the heading (quotation, invoice or receipt), which opens Quotes & invoices
 // with it filled in. Uses the admin's one copy of the papers, so it adds no reads of its own.
 // Nothing here changes the booking.
 
@@ -39,19 +40,19 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
     const invoice = [...mine].reverse().find((x) => x.type === 'invoice');
     const owing = invoice && all ? totalOf(invoice) - coveredOf(invoice, all) > 0 : false;
 
-    // what to make next
-    const makeQuote = all && !quote && !invoice ? () => go(fromBooking(b, 'quotation')) : null;
-    const makeInvoice = all && !invoice ? () => go(quote ? nextFrom(quote, all) : fromBooking(b, 'invoice')) : null;
-    const makeReceipt = all && invoice && owing ? () => go(nextFrom(invoice, all)) : null;
-    // the one next paper to make, as a small link in the heading (it adds no rows)
-    const next = makeReceipt ? { label: 'Make receipt', run: makeReceipt }
-        : makeInvoice && quote ? { label: 'Make invoice', run: makeInvoice }
-        : makeQuote ? { label: 'Make quotation', run: makeQuote }
-        : makeInvoice ? { label: 'Make invoice', run: makeInvoice } : null;
+    // "+ Make" in the heading: any of the three, each made from the paper before it when
+    // there is one (an invoice from the quotation, a receipt from the invoice), else from the
+    // booking; the one that comes next is marked "next"
+    const nextType = !quote && !invoice ? 'quotation' : !invoice ? 'invoice' : owing ? 'receipt' : null;
+    const makeItems: RowMenuItem[] = all ? [
+        { label: 'Quotation', hint: nextType === 'quotation' ? 'next' : quote ? 'made' : undefined, onSelect: () => go(fromBooking(b, 'quotation')) },
+        { label: 'Invoice', hint: nextType === 'invoice' ? 'next' : invoice ? 'made' : undefined, onSelect: () => go(quote ? nextFrom(quote, all) : fromBooking(b, 'invoice')) },
+        { label: 'Receipt', hint: nextType === 'receipt' ? 'next' : invoice && !owing ? 'all paid' : undefined, onSelect: () => go(invoice ? nextFrom(invoice, all) : fromBooking(b, 'receipt')) },
+    ] : [];
 
     // the papers in their order, quotation → invoice → receipts, one row each in the same
     // columns (what it is and its date · the amount · where it stands · open and download);
-    // the next one to make is a small link in the heading. They share
+    // "+ Make" in the heading makes any of them. They share
     // one number, so it's shown once, in the heading.
     const receipts = mine.filter((x) => x.type === 'receipt');
     const no = (invoice || quote || receipts[0])?.no;
@@ -81,8 +82,8 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
         );
     };
     return (
-        <Section title={no ? `Papers · ${no}` : 'Papers'} aside={next && (
-            <button type="button" onClick={next.run} className="inline-flex items-center gap-1 text-[13px] font-semibold text-lilac hover:underline"><Plus size={14} />{next.label}</button>
+        <Section title={no ? `Papers · ${no}` : 'Papers'} aside={all && (
+            <RowMenu label="Make a paper" trigger={<><Plus size={14} />Make</>} items={makeItems} />
         )}>
             {failed ? <p className="text-sm text-text-subtle">Couldn’t load the papers just now.</p>
                 : !all ? <p className="text-sm text-text-subtle">Loading…</p>
