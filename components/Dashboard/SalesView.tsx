@@ -17,10 +17,12 @@ import DateRangeMenu, { monthStartISO as monthStart, dateRangeLabel } from './ui
 
 type Market = 'ID' | 'Global';
 type Cur = 'IDR' | 'USD';
-// newest first: by when it was booked, then (orders added by hand on the same day all carry
-// that day's noon) by its number, which only goes up: N-2158 was added after N-2157
+// the day an order came in, in Jakarta time ('YYYY-MM-DD'; '' when unknown)
+const jktDay = (iso?: string) => { const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? new Date(t + 7 * 3600e3).toISOString().slice(0, 10) : ''; };
+// newest first: by the day it came in (Jakarta), then on the same day by its booking number,
+// highest first (the number only goes up: N-2158 was added after N-2157)
 const refNo = (b: Booking) => Number((b.ref || '').match(/(\d+)$/)?.[1] || 0);
-const newestFirst = (a: Booking, b: Booking) => (b.createdAt || '').localeCompare(a.createdAt || '') || refNo(b) - refNo(a);
+const newestFirst = (a: Booking, b: Booking) => jktDay(b.createdAt).localeCompare(jktDay(a.createdAt)) || refNo(b) - refNo(a);
 
 const marketOf = (b: Booking): Market => (b.market === 'ID' ? 'ID' : 'Global');
 
@@ -111,17 +113,17 @@ const SalesView: React.FC = () => {
     // paid and unpaid, so it always speaks for what the filters are set to.
     const scoped = useMemo(() => {
         const needle = q.trim().toLowerCase();
-        const fromTs = dateFrom ? new Date(dateFrom + 'T00:00:00').getTime() : null;
-        const toTs = dateTo ? new Date(dateTo + 'T23:59:59').getTime() : null;
+
         return orders.filter((b) => {
             if (serviceFilter !== 'all' && serviceGroup(b) !== serviceFilter) return false;
             if (subFilter !== 'all' && subServiceOf(b) !== subFilter) return false;
             if (sourceFilter !== 'all' && (b.source === 'manual' || b.source === 'import' ? 'manual' : 'booking') !== sourceFilter) return false;
-            if (fromTs || toTs) {
-                const ts = b.createdAt ? new Date(b.createdAt).getTime() : NaN;
-                if (!Number.isFinite(ts)) return false;
-                if (fromTs && ts < fromTs) return false;
-                if (toTs && ts > toTs) return false;
+            if (dateFrom || dateTo) {
+                // (the day it came in, in Jakarta time)
+                const day = jktDay(b.createdAt);
+                if (!day) return false;
+                if (dateFrom && day < dateFrom) return false;
+                if (dateTo && day > dateTo) return false;
             }
             return !needle || matchesSearch(needle, b.name, b.serviceName, serviceLabel(b), b.contact, b.ref, b.adminNote);
         }).sort(newestFirst);
@@ -163,11 +165,12 @@ const SalesView: React.FC = () => {
     };
 
     // newest first, under a heading per month; the day alone in the row ("6 Nov")
-    const monthOf = (b: Booking) => (b.createdAt || '').slice(0, 7);
+    const monthOf = (b: Booking) => jktDay(b.createdAt).slice(0, 7);
     const monthName = (ym: string) => (ym ? new Date(`${ym}-15T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'No date');
     const dayOf = (iso?: string) => {
-        if (!iso) return '—';
-        const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+        const day = jktDay(iso); // (in Jakarta time)
+        if (!day) return '—';
+        const [y, m, d] = day.split('-').map(Number);
         return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     };
 
@@ -201,7 +204,7 @@ const SalesView: React.FC = () => {
     const grouped = sort.key === 'date' && sort.dir === 'desc';
     const BOOK_ORDER = { pending: 0, confirmed: 1, done: 2, cancelled: 3 } as const;
     const sortedRows = useMemo(() => {
-        const val = (b: Booking): string | number => sort.key === 'date' ? b.createdAt || '' : sort.key === 'ref' ? b.ref || ''
+        const val = (b: Booking): string | number => sort.key === 'date' ? jktDay(b.createdAt) : sort.key === 'ref' ? b.ref || ''
             : sort.key === 'customer' ? nameOf(b)
             : sort.key === 'service' ? `${serviceGroup(b)} ${subServiceOf(b) || ''}`
             // (dollars counted at about Rp 16.000, only to put them in order with the rupiah)
