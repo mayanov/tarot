@@ -11,13 +11,12 @@ import { saveNewYearReading, setBookingStatus, saveNewYearPhoto, getNewYearPhoto
 
 // New Year reading, made from its booking: a big popup over the screen it was opened from
 // (Orders, Today, a booking's details), so × puts you back on the same row with nothing
-// reloaded. Three steps, one at a time:
-//   1 Card notes: the client's name and a short note for each of the 8 parts; Write it out
-//     writes the 8 paragraphs (or "Skip AI" to write them yourself).
-//   2 Paragraphs: the 8 parts listed on the left with a tick when written; one is open at a
-//     time (its card note, its paragraph, a word count and Rewrite this part), and the preview
-//     turns to its page.
-//   3 PDF & send: the cards photo, Download PDF, Send on WhatsApp (or email); Mark as sent
+// reloaded. Two steps:
+//   1 Reading: a list down the left (Name & card notes, then the 8 parts, ticked when
+//     written). Name & card notes has the name and all 8 short notes on one screen; Write it
+//     out writes the 8 paragraphs (or "Skip AI" to write them yourself). Each part shows its
+//     card note, its paragraph, a word count and Rewrite this part; the preview turns to its page.
+//   2 PDF & send: the cards photo, Download PDF, Send on WhatsApp (or email); Mark as sent
 //     finishes the booking and closes the popup.
 // The name, notes and paragraphs are saved on the booking a moment after typing stops; the
 // cards photo is made small and saved apart from it; the PDF is never saved.
@@ -49,7 +48,7 @@ const GROUPS: { title: string; parts: { label: string; hint: string }[] }[] = [
 const PARTS = GROUPS.flatMap((g, gi) => g.parts.map((p) => ({ ...p, group: g.title, gi })));
 // each part's short name, for "Missing: …" and the Previous / Next buttons (Love · Advice)
 const PART_NAMES = PARTS.map((p) => (p.gi === 0 ? (p.label.startsWith('Greatest') ? 'Lesson of the year' : 'Year ahead') : `${p.group} · ${p.label}`));
-const STEPS = ['Card notes', 'Paragraphs', 'PDF & send'];
+const STEPS = ['Reading', 'PDF & send'];
 // how long a paragraph should be to fill its half of a page nicely
 const AIM_MIN = 85, AIM_MAX = 100;
 const BUSINESS_GMAIL = 'tarotreadingbymayanov@gmail.com';
@@ -178,8 +177,11 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     });
     // step 2's open part: the first one not written yet
     const [open, setOpen] = useState(() => { const k = texts.findIndex((x) => !x.trim()); return k < 0 ? 0 : k; });
-    const stepDone = (k: number) => (k === 0 ? written : k === 1 ? allWritten : done);
-    const canGo = (k: number) => (k === 0 ? true : k === 1 ? written : allWritten);
+    // two steps: Reading (the name and card notes, then the 8 paragraphs) and PDF & send
+    const stepOf = view === 2 ? 1 : 0;
+    const stepDone = (k: number) => (k === 0 ? allWritten : done);
+    const canGo = (k: number) => (k === 0 ? true : allWritten);
+    const goStep = (k: number) => setView(k === 1 ? 2 : textsDone > 0 ? 1 : 0);
     // the preview turns to the page of what you're on
     useEffect(() => {
         if (view === 1) setPage(PARTS[open].gi + 1);
@@ -390,11 +392,11 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     const steps = (
         <ol className="shrink-0 flex items-center gap-3 px-5 sm:px-6 py-3.5 border-b border-adm-line overflow-x-auto" aria-label="Steps">
             {STEPS.map((label, k) => {
-                const isDone = stepDone(k) && view !== k, on = view === k;
+                const isDone = stepDone(k) && stepOf !== k, on = stepOf === k;
                 return (
                     <li key={label} className="contents">
                         {k > 0 && <span aria-hidden className={`h-0.5 w-8 sm:w-14 shrink-0 rounded-full ${stepDone(k - 1) ? 'bg-sage' : 'bg-adm-line-2'}`} />}
-                        <button type="button" onClick={() => canGo(k) && setView(k as 0 | 1 | 2)} disabled={!canGo(k)} aria-current={on ? 'step' : undefined}
+                        <button type="button" onClick={() => canGo(k) && goStep(k)} disabled={!canGo(k)} aria-current={on ? 'step' : undefined}
                             className="shrink-0 inline-flex items-center gap-2.5 rounded-lg disabled:cursor-default">
                             <span className={`grid place-items-center w-[22px] h-[22px] rounded-full text-[12px] font-bold ${isDone ? 'bg-sage text-white' : on ? 'bg-lilac text-white' : 'border-[1.5px] border-adm-line-2 text-text-subtle'}`}>
                                 {isDone ? <Check size={13} strokeWidth={3} /> : k + 1}
@@ -424,16 +426,47 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
         </div>
     );
 
-    const noteRow = (label: React.ReactNode, field: React.ReactNode, cols = 'sm:grid-cols-[190px_minmax(0,1fr)]') => (
+    const noteRow = (label: React.ReactNode, field: React.ReactNode, cols = 'sm:grid-cols-[160px_minmax(0,1fr)]') => (
         <div className={`grid grid-cols-1 ${cols} items-start gap-x-3.5 gap-y-1 py-[2px]`}>
             <span className="text-[13px] text-text-subtle sm:pt-[7px]">{label}</span>
             {field}
         </div>
     );
 
+    // the list down the left of the Reading step: the name & card notes, then the 8 parts
+    const notesDone = !!name.trim() && pointsDone === 8;
+    const partsNav = (
+        <nav className="hidden md:block w-[230px] shrink-0 overflow-y-auto" aria-label="The 8 parts" data-lenis-prevent>
+            {/* first: the name and all 8 card notes on one screen */}
+            <button type="button" onClick={() => setView(0)} aria-current={view === 0 ? 'true' : undefined}
+                className={`mt-1 w-full flex items-center gap-2.5 h-[34px] px-2.5 rounded-lg text-left text-[14px] transition-colors ${view === 0 ? 'bg-lilac/10 text-lilac font-semibold' : 'text-text-light hover:bg-adm-hover'}`}>
+                {notesDone && view !== 0 ? <span className="grid place-items-center w-4 h-4 shrink-0 rounded-full bg-sage text-white"><Check size={10} strokeWidth={3.5} /></span>
+                    : <span className={`w-4 h-4 shrink-0 rounded-full ${view === 0 ? 'border-[5px] border-lilac' : 'border-[1.5px] border-adm-line-3'}`} />}
+                <span className="truncate">Name &amp; card notes</span>
+            </button>
+            {GROUPS.map((gr, gi) => (
+                <React.Fragment key={gr.title}>
+                    <div className="text-[12.5px] font-semibold text-text-subtle px-2.5 pt-3 pb-1">{gr.title}</div>
+                    {gr.parts.map((part, pi) => {
+                        const i = gi * 2 + pi, on = view === 1 && i === open, ok = !!texts[i].trim();
+                        return (
+                            <button key={i} type="button" onClick={() => { setOpen(i); setView(1); }} aria-current={on ? 'true' : undefined}
+                                className={`w-full flex items-center gap-2.5 h-[34px] px-2.5 rounded-lg text-left text-[14px] transition-colors ${on ? 'bg-lilac/10 text-lilac font-semibold' : 'text-text-light hover:bg-adm-hover'}`}>
+                                {ok && !on ? <span className="grid place-items-center w-4 h-4 shrink-0 rounded-full bg-sage text-white"><Check size={10} strokeWidth={3.5} /></span>
+                                    : <span className={`w-4 h-4 shrink-0 rounded-full ${on ? 'border-[5px] border-lilac' : 'border-[1.5px] border-adm-line-3'}`} />}
+                                <span className="truncate">{part.label}</span>
+                            </button>
+                        );
+                    })}
+                </React.Fragment>
+            ))}
+        </nav>
+    );
+
     // step 1: the name and the 8 card notes, all on one screen
     const stepNotes = (
-        <div className="flex-1 min-h-0 flex gap-9 px-5 sm:px-6 pt-1 pb-5">
+        <div className="flex-1 min-h-0 flex gap-7 px-5 sm:px-6 pt-2.5 pb-5">
+            {partsNav}
             <div className="flex-1 min-w-0 md:overflow-y-auto md:pr-2" data-lenis-prevent>
                 {local && (
                     <div className="mt-3 rounded-lg bg-lilac/[0.06] px-3 py-2.5 text-[13.5px] text-text-light flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -458,7 +491,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                     </React.Fragment>
                 ))}
             </div>
-            <div className="hidden md:block shrink-0 pt-3">{preview}</div>
+            <div className="hidden lg:block shrink-0 pt-3">{preview}</div>
         </div>
     );
 
@@ -467,24 +500,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     const n = words(texts[open]);
     const stepParagraphs = (
         <div className="flex-1 min-h-0 flex gap-7 px-5 sm:px-6 pt-2.5 pb-5">
-            <nav className="hidden md:block w-[230px] shrink-0 overflow-y-auto" aria-label="The 8 parts" data-lenis-prevent>
-                {GROUPS.map((gr, gi) => (
-                    <React.Fragment key={gr.title}>
-                        <div className="text-[12.5px] font-semibold text-text-subtle px-2.5 pt-3 pb-1">{gr.title}</div>
-                        {gr.parts.map((part, pi) => {
-                            const i = gi * 2 + pi, on = i === open, ok = !!texts[i].trim();
-                            return (
-                                <button key={i} type="button" onClick={() => setOpen(i)} aria-current={on ? 'true' : undefined}
-                                    className={`w-full flex items-center gap-2.5 h-[34px] px-2.5 rounded-lg text-left text-[14px] transition-colors ${on ? 'bg-lilac/10 text-lilac font-semibold' : 'text-text-light hover:bg-adm-hover'}`}>
-                                    {ok && !on ? <span className="grid place-items-center w-4 h-4 shrink-0 rounded-full bg-sage text-white"><Check size={10} strokeWidth={3.5} /></span>
-                                        : <span className={`w-4 h-4 shrink-0 rounded-full ${on ? 'border-[5px] border-lilac' : 'border-[1.5px] border-adm-line-3'}`} />}
-                                    <span className="truncate">{part.label}</span>
-                                </button>
-                            );
-                        })}
-                    </React.Fragment>
-                ))}
-            </nav>
+            {partsNav}
             {/* the open part: its name, its card note (a quiet line, still editable), the paragraph filling
                 the space, and under it the word count and Rewrite. The list on the left (or the arrows) moves
                 between parts. */}
@@ -495,7 +511,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                         <h3 className="mt-0.5 text-[20px] font-bold leading-tight text-text-light">{g.label}</h3>
                     </div>
                     <div className="shrink-0 flex items-center gap-2 text-[13px] text-text-subtle">
-                        <button type="button" aria-label="Previous part" title={open > 0 ? PART_NAMES[open - 1] : undefined} onClick={() => setOpen(open - 1)} disabled={open === 0} className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover disabled:opacity-35 disabled:hover:bg-surface-1"><ChevronLeft size={15} /></button>
+                        <button type="button" aria-label="Previous part" title={open > 0 ? PART_NAMES[open - 1] : 'Name & card notes'} onClick={() => (open === 0 ? setView(0) : setOpen(open - 1))} className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover disabled:opacity-35 disabled:hover:bg-surface-1"><ChevronLeft size={15} /></button>
                         <span className="tabular-nums w-[74px] text-center">Part {open + 1} of 8</span>
                         <button type="button" aria-label="Next part" title={open < 7 ? PART_NAMES[open + 1] : undefined} onClick={() => setOpen(open + 1)} disabled={open === 7} className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover disabled:opacity-35 disabled:hover:bg-surface-1"><ChevronRight size={15} /></button>
                     </div>
@@ -577,15 +593,15 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
         pointsDone > 0 && pointsDone < 8 ? missingLine(missingNotes, focusNote)
             : <button type="button" onClick={pasteWhole} className={LINK} title="Fills every box from your whole message (Name, then 1 to 8)">Paste the whole message</button>
     ) : view === 1 ? (
-        missingTexts.length ? missingLine(missingTexts, setOpen) : !name.trim() ? 'Add the client’s name in Card notes.' : 'All 8 written.'
+        missingTexts.length ? missingLine(missingTexts, setOpen) : !name.trim() ? 'Add the client’s name in Name & card notes.' : 'All 8 written.'
     ) : (
         <button type="button" onClick={() => setView(1)} className={LINK}>‹ Back to paragraphs</button>
     );
     const footRight = view === 0 ? (<>
         {!written && !writing && <Button variant="secondary" onClick={() => { setManual(true); setOpen(0); setView(1); }}>Skip AI, I’ll write them</Button>}
-        <Button onClick={written && textsDone > 0 ? () => setView(1) : write} disabled={writing || (!(written && textsDone > 0) && pointsDone < 8)}
+        <Button onClick={textsDone > 0 ? () => setView(allWritten ? 2 : 1) : write} disabled={writing || (textsDone === 0 && pointsDone < 8)}
             title={pointsDone < 8 && !written ? 'Fill in all 8 card notes first' : undefined} aria-busy={writing} className={writing ? '!opacity-100 !cursor-wait' : ''}>
-            {writing ? <><Loader2 size={15} className="animate-spin" />Writing…</> : written && textsDone > 0 ? 'Next: Paragraphs' : 'Write it out'}
+            {writing ? <><Loader2 size={15} className="animate-spin" />Writing…</> : textsDone > 0 ? (allWritten ? 'Next: PDF & send' : 'Next: the paragraphs') : 'Write it out'}
         </Button>
     </>) : view === 1 ? (
         <Button onClick={() => setView(2)} disabled={!allWritten || writing || rewriting !== null}>Next: PDF &amp; send</Button>

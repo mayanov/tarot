@@ -136,9 +136,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
             if (!b) return;
             setNotesOpen(false);
             if (!newYearIsFinished(b)) { setNewYearPop(b); return; }
-            if (viewNow.current !== 'newyear') setNewYearBack(viewNow.current);
-            setActiveView('newyear');
-            setNewYearFor(b);
+            setNewYearFor(b); // (a sent one: its pages, over the screen, like opening the PDF)
         };
         window.addEventListener(OPEN_NEW_YEAR, go);
         return () => window.removeEventListener(OPEN_NEW_YEAR, go);
@@ -494,6 +492,11 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                 {/* MAIN CONTENT SWITCHER */}
                 {/* a customer opened from a booking, over the screen it was opened on */}
                 {customerPop > 0 && activeView !== 'customers' && <CustomersView key={customerPop} popup onClosed={() => setCustomerPop(0)} />}
+                {newYearFor && !newYearPop && (
+                    <NewYearFinishedView key={`v-${newYearFor.id}`} booking={newYearFor} showToast={showToast}
+                        onBack={() => setNewYearFor(null)}
+                        onEdit={() => setNewYearPop(newYearFor)} />
+                )}
                 {newYearPop && (
                     <NewYearReadingView key={newYearPop.id} booking={newYearPop} showToast={showToast}
                         onSaved={(r) => {
@@ -519,11 +522,6 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     <UsersView showToast={showToast} />
                 ) : activeView === 'backup' ? (
                     <BackupView showToast={showToast} />
-                ) : activeView === 'newyear' && newYearFor ? (
-                    <NewYearFinishedView key={`v-${newYearFor.id}`} booking={newYearFor} showToast={showToast}
-                        backLabel={NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === newYearBack)?.name || 'Orders'}
-                        onBack={() => { setActiveView(newYearBack); setNewYearFor(null); }}
-                        onEdit={() => setNewYearPop(newYearFor)} />
                 ) : activeView === 'papers' ? (
                     <PapersView showToast={showToast} />
                 ) : isLoading ? (
