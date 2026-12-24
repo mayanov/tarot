@@ -12,10 +12,11 @@ import { saveNewYearReading, setBookingStatus, saveNewYearPhoto, getNewYearPhoto
 // New Year reading, made from its booking: a big popup over the screen it was opened from
 // (Orders, Today, a booking's details), so × puts you back on the same row with nothing
 // reloaded. Two steps:
-//   1 Reading: a list down the left (Name & card notes, then the 8 parts, ticked when
-//     written). Name & card notes has the name and all 8 short notes on one screen; Write it
-//     out writes the 8 paragraphs (or "Skip AI" to write them yourself). Each part shows its
-//     card note, its paragraph, a word count and Rewrite this part; the preview turns to its page.
+//   1 Reading: one page, top to bottom, like the reading itself: the client's name, then the
+//     8 parts under their group titles, each one block (its card note, then its paragraph with
+//     a word count and Rewrite). Before writing, the blocks are only the notes; Write it out
+//     fills the paragraphs in place. The list on the left is the contents: click to scroll
+//     there, the part on screen is marked, ticks show finished parts, the preview follows.
 //   2 PDF & send: the cards photo, Download PDF, Send on WhatsApp (or email); Mark as sent
 //     finishes the booking and closes the popup.
 // The name, notes and paragraphs are saved on the booking a moment after typing stops; the
@@ -76,7 +77,6 @@ const showNumber = (d: string) => (d.startsWith('62') ? `+62 ${d.slice(2, 5)} ${
 
 const FIELD = 'w-full rounded-lg border border-adm-line-2 bg-surface-1 px-3 py-[5px] text-[14px] leading-[1.5] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15';
 const SMALL = 'text-[13px] text-text-subtle';
-const GROUP_HEAD = 'text-[15px] font-bold text-text-light pt-2 pb-0.5';
 const LINK = 'text-[13px] font-semibold text-lilac hover:underline disabled:opacity-40 disabled:no-underline';
 // the preview page: as tall as the popup allows (the pages are 9:16)
 const PREVIEW = 'h-[calc(min(50rem,96vh)-17.5rem)] min-h-[300px] aspect-[9/16]';
@@ -171,22 +171,35 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     const allWritten = textsDone === 8 && !!name.trim();
 
     // the step shown: where the reading stands when it opens, then wherever you go
-    const [view, setView] = useState<0 | 1 | 2>(() => {
-        const t = saved?.texts?.length === 8 ? filled(saved.texts) : 0;
-        return t === 0 ? 0 : t === 8 ? 2 : 1;
-    });
-    // step 2's open part: the first one not written yet
-    const [open, setOpen] = useState(() => { const k = texts.findIndex((x) => !x.trim()); return k < 0 ? 0 : k; });
-    // two steps: Reading (the name and card notes, then the 8 paragraphs) and PDF & send
+    // two steps: 0 Reading (the name, then the 8 parts on one page), 2 PDF & send
+    const [view, setView] = useState<0 | 2>(() => (saved?.texts?.length === 8 && filled(saved.texts) === 8 ? 2 : 0));
     const stepOf = view === 2 ? 1 : 0;
     const stepDone = (k: number) => (k === 0 ? allWritten : done);
     const canGo = (k: number) => (k === 0 ? true : allWritten);
-    const goStep = (k: number) => setView(k === 1 ? 2 : textsDone > 0 ? 1 : 0);
-    // the preview turns to the page of what you're on
+    const goStep = (k: number) => setView(k === 1 ? 2 : 0);
+    // the part on screen in the Reading page (-1: the name): the list marks it, the preview shows its page
+    const [active, setActive] = useState(-1);
+    const scrollRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        if (view === 1) setPage(PARTS[open].gi + 1);
-        else if (view === 2) setPage(5);
-    }, [view, open]);
+        if (view === 2) setPage(5);
+        else setPage(active < 0 ? 0 : PARTS[active].gi + 1);
+    }, [view, active]);
+    const onReadingScroll = () => {
+        const box = scrollRef.current;
+        if (!box) return;
+        const top = box.getBoundingClientRect().top + 90;
+        let k = -1;
+        for (let i = 0; i < 8; i++) { const el = document.getElementById(`nyr-part${i}`); if (el && el.getBoundingClientRect().top <= top) k = i; }
+        // (at the very bottom, the last part)
+        if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4) k = 7;
+        setActive(k);
+    };
+    // to a part (or the name), in the page; then into its note or paragraph
+    const goTo = (i: number, field?: 'p' | 't') => {
+        const el = document.getElementById(i < 0 ? 'nyr-top' : `nyr-part${i}`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (field) window.setTimeout(() => (document.getElementById(`nyr-${field}${i}`) as HTMLElement | null)?.focus({ preventScroll: true }), 350);
+    };
 
     // while writing: count the seconds (moves the words and the bar along)
     useEffect(() => {
@@ -273,8 +286,8 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
             setTexts(t);
             now.current = { ...now.current, texts: t };
             saveNow();
-            setOpen(0);
-            setView(1);
+            setView(0);
+            window.setTimeout(() => goTo(0), 50);
         } catch (e) { showToast(e instanceof Error ? e.message : 'The writing didn’t work. Try again.', 'error'); }
         setWriting(false);
     };
@@ -328,7 +341,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     // start this booking's reading again: everything cleared, the name back to the booking's
     const clearReading = () => {
         if (!window.confirm('Clear this reading? The card notes, the paragraphs and the photo will be cleared, here and on the booking.')) return;
-        setName((booking.name || '').trim()); setPoints(EMPTY8()); setTexts(EMPTY8()); setManual(false); setPhoto(null); setPage(0); setPdfSize(0); setView(0); setOpen(0); setUndo(null);
+        setName((booking.name || '').trim()); setPoints(EMPTY8()); setTexts(EMPTY8()); setManual(false); setPhoto(null); setPage(0); setPdfSize(0); setView(0); setActive(-1); setUndo(null); scrollRef.current?.scrollTo(0, 0);
         if (fileRef.current) fileRef.current.value = '';
         deleteNewYearPhoto(booking.id, token()).catch(() => { /* (an old photo left behind is replaced by the next one) */ });
     };
@@ -360,7 +373,6 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
 
     const missingNotes = points.map((x, i) => (x.trim() ? -1 : i)).filter((i) => i >= 0);
     const missingTexts = texts.map((x, i) => (x.trim() ? -1 : i)).filter((i) => i >= 0);
-    const focusNote = (i: number) => { const el = document.getElementById(`nyr-p${i}`); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); window.setTimeout(() => el?.focus({ preventScroll: true }), 300); };
     const missingLine = (list: number[], go: (i: number) => void) => (
         <span>Missing: {list.map((i, k) => (
             <React.Fragment key={i}>{k > 0 && <span className="mr-1.5">,</span>}<button type="button" onClick={() => go(i)} className="font-semibold text-lilac hover:underline">{PART_NAMES[i]}</button></React.Fragment>
@@ -426,35 +438,27 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
         </div>
     );
 
-    const noteRow = (label: React.ReactNode, field: React.ReactNode, cols = 'sm:grid-cols-[160px_minmax(0,1fr)]') => (
-        <div className={`grid grid-cols-1 ${cols} items-start gap-x-3.5 gap-y-1 py-[2px]`}>
-            <span className="text-[13px] text-text-subtle sm:pt-[7px]">{label}</span>
-            {field}
-        </div>
-    );
-
-    // the list down the left of the Reading step: the name & card notes, then the 8 parts
-    const notesDone = !!name.trim() && pointsDone === 8;
-    const partsNav = (
-        <nav className="hidden md:block w-[230px] shrink-0 overflow-y-auto" aria-label="The 8 parts" data-lenis-prevent>
-            {/* first: the name and all 8 card notes on one screen */}
-            <button type="button" onClick={() => setView(0)} aria-current={view === 0 ? 'true' : undefined}
-                className={`mt-1 w-full flex items-center gap-2.5 h-[34px] px-2.5 rounded-lg text-left text-[14px] transition-colors ${view === 0 ? 'bg-lilac/10 text-lilac font-semibold' : 'text-text-light hover:bg-adm-hover'}`}>
-                {notesDone && view !== 0 ? <span className="grid place-items-center w-4 h-4 shrink-0 rounded-full bg-sage text-white"><Check size={10} strokeWidth={3.5} /></span>
-                    : <span className={`w-4 h-4 shrink-0 rounded-full ${view === 0 ? 'border-[5px] border-lilac' : 'border-[1.5px] border-adm-line-3'}`} />}
-                <span className="truncate">Name &amp; card notes</span>
+    // ---- step 1, Reading: one page, top to bottom, like the reading itself ----
+    // a part is finished when it has its note and (once paragraphs are being written) its paragraph
+    const partDone = (i: number) => !!points[i].trim() && (!written || !!texts[i].trim());
+    const tick = <span className="grid place-items-center w-4 h-4 shrink-0 rounded-full bg-sage text-white"><Check size={10} strokeWidth={3.5} /></span>;
+    const ring = (on: boolean) => <span className={`w-4 h-4 shrink-0 rounded-full ${on ? 'border-[5px] border-lilac' : 'border-[1.5px] border-adm-line-3'}`} />;
+    // the contents down the left: click to scroll there; the one on screen is marked
+    const contents = (
+        <nav className="hidden md:block w-[220px] shrink-0 overflow-y-auto pt-1" aria-label="Contents" data-lenis-prevent>
+            <button type="button" onClick={() => goTo(-1, undefined)} aria-current={active < 0 ? 'true' : undefined}
+                className={`w-full flex items-center gap-2.5 h-[32px] px-2.5 rounded-lg text-left text-[14px] transition-colors ${active < 0 ? 'bg-lilac/10 text-lilac font-semibold' : 'text-text-light hover:bg-adm-hover'}`}>
+                {name.trim() && active >= 0 ? tick : ring(active < 0)}<span className="truncate">Client’s name</span>
             </button>
             {GROUPS.map((gr, gi) => (
                 <React.Fragment key={gr.title}>
                     <div className="text-[12.5px] font-semibold text-text-subtle px-2.5 pt-3 pb-1">{gr.title}</div>
                     {gr.parts.map((part, pi) => {
-                        const i = gi * 2 + pi, on = view === 1 && i === open, ok = !!texts[i].trim();
+                        const i = gi * 2 + pi, on = i === active;
                         return (
-                            <button key={i} type="button" onClick={() => { setOpen(i); setView(1); }} aria-current={on ? 'true' : undefined}
-                                className={`w-full flex items-center gap-2.5 h-[34px] px-2.5 rounded-lg text-left text-[14px] transition-colors ${on ? 'bg-lilac/10 text-lilac font-semibold' : 'text-text-light hover:bg-adm-hover'}`}>
-                                {ok && !on ? <span className="grid place-items-center w-4 h-4 shrink-0 rounded-full bg-sage text-white"><Check size={10} strokeWidth={3.5} /></span>
-                                    : <span className={`w-4 h-4 shrink-0 rounded-full ${on ? 'border-[5px] border-lilac' : 'border-[1.5px] border-adm-line-3'}`} />}
-                                <span className="truncate">{part.label}</span>
+                            <button key={i} type="button" onClick={() => goTo(i)} aria-current={on ? 'true' : undefined}
+                                className={`w-full flex items-center gap-2.5 h-[32px] px-2.5 rounded-lg text-left text-[14px] transition-colors ${on ? 'bg-lilac/10 text-lilac font-semibold' : 'text-text-light hover:bg-adm-hover'}`}>
+                                {partDone(i) && !on ? tick : ring(on)}<span className="truncate">{part.label}</span>
                             </button>
                         );
                     })}
@@ -463,88 +467,71 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
         </nav>
     );
 
-    // step 1: the name and the 8 card notes, all on one screen
-    const stepNotes = (
-        <div className="flex-1 min-h-0 flex gap-7 px-5 sm:px-6 pt-2.5 pb-5">
-            {partsNav}
-            <div className="flex-1 min-w-0 md:overflow-y-auto md:pr-2" data-lenis-prevent>
+    // the page: the name, then each group's two parts, each part one block (its title, its
+    // card note, then its paragraph with the word count and Rewrite). Before anything is
+    // written a block is only its note, so all 8 notes are quick to fill in.
+    const partBlock = (i: number) => {
+        const part = PARTS[i];
+        const n = words(texts[i]);
+        return (
+            <section key={i} id={`nyr-part${i}`} className="scroll-mt-2 pt-3 pb-4" onFocus={() => setActive(i)}>
+                <div className="flex items-baseline justify-between gap-3">
+                    <h4 className="text-[15px] font-semibold text-text-light">{part.label}</h4>
+                    {written && !writing && rewriting !== i && (
+                        <span className="inline-flex items-center gap-4">
+                            {undo?.i === i && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 text-[13px] font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
+                            <button type="button" onClick={() => rewriteOne(i)} disabled={rewriting !== null || !points[i].trim()}
+                                title={points[i].trim() ? 'Write only this paragraph again, from its card note; your other paragraphs stay as they are' : 'Add the card note first'}
+                                className={LINK}>↻ Rewrite</button>
+                        </span>
+                    )}
+                </div>
+                <div className="mt-1.5 flex items-start gap-3">
+                    <label htmlFor={`nyr-p${i}`} className="shrink-0 w-[72px] pt-[7px] text-[13px] text-text-subtle">Card note</label>
+                    <textarea id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} onPaste={onPaste}
+                        rows={1} placeholder={part.hint} className={`${FIELD} flex-1 min-w-0 resize-none [field-sizing:content] min-h-[33px]`} />
+                </div>
+                {(writing || rewriting === i) ? (
+                    <div className="mt-2 sm:ml-[84px] rounded-lg border border-adm-line-2 px-3 py-3 space-y-2.5" aria-hidden>
+                        {[92, 86, 90, 70, 55].map((w, k) => <div key={k} className="h-2.5 rounded-full bg-lilac/20 animate-pulse" style={{ width: `${w}%`, animationDelay: `${k * 120}ms` }} />)}
+                    </div>
+                ) : written && (
+                    <div className="mt-2 sm:ml-[84px]">
+                        <textarea id={`nyr-t${i}`} aria-label={`${PART_NAMES[i]}: paragraph`} value={texts[i]} onChange={(e) => { setAt(setTexts, i, e.target.value); if (undo?.i === i) setUndo(null); }}
+                            placeholder="Write this paragraph here." className={`${FIELD} resize-none [field-sizing:content] min-h-[120px] !py-2.5 !leading-[1.65]`} />
+                        <div className={`mt-1 text-[12.5px] ${!n ? 'text-text-subtle' : n > AIM_MAX ? 'text-[#A8452F]' : n < AIM_MIN ? 'due-soon-text' : 'text-text-subtle'}`}
+                            title={`Aim for ${AIM_MIN}–${AIM_MAX} words so it fills its half of the page`}>
+                            {n ? `${n} ${n === 1 ? 'word' : 'words'}` : 'Empty'} · aim for {AIM_MIN}–{AIM_MAX}
+                        </div>
+                    </div>
+                )}
+            </section>
+        );
+    };
+    const stepReading = (
+        <div className="flex-1 min-h-0 flex gap-7 px-5 sm:px-6 pt-2.5 pb-0">
+            {contents}
+            <div ref={scrollRef} onScroll={onReadingScroll} className="flex-1 min-w-0 md:overflow-y-auto md:pr-3 pb-6" data-lenis-prevent>
                 {local && (
-                    <div className="mt-3 rounded-lg bg-lilac/[0.06] px-3 py-2.5 text-[13.5px] text-text-light flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <div className="mt-2 rounded-lg bg-lilac/[0.06] px-3 py-2.5 text-[13.5px] text-text-light flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="min-w-0 flex-1">A reading from before is kept in this browser{local.name.trim() ? ` (for ${local.name.trim()})` : ''}, {filled(local.texts) ? `${filled(local.texts)} of 8 written` : `${filled(local.points)} of 8 notes in`}.</span>
                         <button type="button" onClick={useLocal} className="font-semibold text-lilac hover:underline">Use it here</button>
                         <button type="button" onClick={dropLocal} className="text-text-subtle hover:text-text-light hover:underline">Delete it</button>
                     </div>
                 )}
-                <div className={GROUP_HEAD}>Client</div>
-                {noteRow(<label htmlFor="nyr-name">Client’s name</label>,
-                    <input id="nyr-name" value={name} onChange={(e) => setName(e.target.value)} onPaste={onPaste} onFocus={() => setPage(0)}
-                        placeholder="As it should show on the cover" className={FIELD} />)}
-                {GROUPS.map((g, gi) => (
-                    <React.Fragment key={g.title}>
-                        <div className={GROUP_HEAD}>{g.title}</div>
-                        {g.parts.map((part, pi) => {
-                            const i = gi * 2 + pi;
-                            return <React.Fragment key={i}>{noteRow(<label htmlFor={`nyr-p${i}`}>{part.label}</label>,
-                                <textarea id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} onPaste={onPaste} onFocus={() => setPage(gi + 1)}
-                                    rows={1} placeholder={part.hint} className={`${FIELD} resize-none [field-sizing:content] min-h-[33px]`} />)}</React.Fragment>;
-                        })}
-                    </React.Fragment>
+                <div id="nyr-top" className="scroll-mt-2 pt-2 pb-2" onFocus={() => setActive(-1)}>
+                    <label htmlFor="nyr-name" className="block text-[13px] text-text-subtle mb-1">Client’s name, as it shows on the cover</label>
+                    <input id="nyr-name" value={name} onChange={(e) => setName(e.target.value)} onPaste={onPaste}
+                        placeholder="e.g. Dewi Lestari" className={`${FIELD} !text-[15px]`} />
+                </div>
+                {GROUPS.map((gr, gi) => (
+                    <div key={gr.title} className="mt-3">
+                        <h3 className="text-[12.5px] font-semibold uppercase tracking-[0.1em] text-text-subtle pb-1 border-b border-adm-line">{gr.title}</h3>
+                        {[gi * 2, gi * 2 + 1].map(partBlock)}
+                    </div>
                 ))}
             </div>
             <div className="hidden lg:block shrink-0 pt-3">{preview}</div>
-        </div>
-    );
-
-    // step 2: one part open at a time
-    const g = PARTS[open];
-    const n = words(texts[open]);
-    const stepParagraphs = (
-        <div className="flex-1 min-h-0 flex gap-7 px-5 sm:px-6 pt-2.5 pb-5">
-            {partsNav}
-            {/* the open part: its name, its card note (a quiet line, still editable), the paragraph filling
-                the space, and under it the word count and Rewrite. The list on the left (or the arrows) moves
-                between parts. */}
-            <div className="flex-1 min-w-0 pt-3.5 flex flex-col min-h-[420px] md:min-h-0">
-                <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                        <div className="text-[13px] text-text-subtle">{g.group}</div>
-                        <h3 className="mt-0.5 text-[20px] font-bold leading-tight text-text-light">{g.label}</h3>
-                    </div>
-                    <div className="shrink-0 flex items-center gap-2 text-[13px] text-text-subtle">
-                        <button type="button" aria-label="Previous part" title={open > 0 ? PART_NAMES[open - 1] : 'Name & card notes'} onClick={() => (open === 0 ? setView(0) : setOpen(open - 1))} className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover disabled:opacity-35 disabled:hover:bg-surface-1"><ChevronLeft size={15} /></button>
-                        <span className="tabular-nums w-[74px] text-center">Part {open + 1} of 8</span>
-                        <button type="button" aria-label="Next part" title={open < 7 ? PART_NAMES[open + 1] : undefined} onClick={() => setOpen(open + 1)} disabled={open === 7} className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover disabled:opacity-35 disabled:hover:bg-surface-1"><ChevronRight size={15} /></button>
-                    </div>
-                </div>
-                <label className="mt-3 flex items-center gap-2.5 text-[13.5px]">
-                    <span className="shrink-0 text-text-subtle">Card note</span>
-                    <input id={`nyr-p${open}`} value={points[open]} onChange={(e) => setAt(setPoints, open, e.target.value)} placeholder={g.hint}
-                        className="flex-1 min-w-0 bg-transparent border-0 border-b border-transparent hover:border-adm-line-2 focus:border-lilac focus:outline-none py-1 text-text-light placeholder:text-text-subtle/60" />
-                </label>
-                <div className="mt-2.5 flex-1 min-h-[200px] flex">
-                    {(writing || rewriting === open) ? (
-                        <div className="flex-1 rounded-lg border border-adm-line-2 px-3 py-3 space-y-2.5" aria-hidden>
-                            {[92, 86, 90, 70, 88, 55].map((w, k) => <div key={k} className="h-2.5 rounded-full bg-lilac/20 animate-pulse" style={{ width: `${w}%`, animationDelay: `${k * 120}ms` }} />)}
-                        </div>
-                    ) : (
-                        <textarea id={`nyr-t${open}`} aria-label="Paragraph" value={texts[open]} onChange={(e) => { setAt(setTexts, open, e.target.value); if (undo?.i === open) setUndo(null); }}
-                            placeholder="Write this paragraph here." className={`${FIELD} flex-1 h-full resize-none !py-2.5 !leading-[1.65]`} />
-                    )}
-                </div>
-                <div className="mt-2 flex items-center justify-between gap-3">
-                    <span className={`text-[13px] ${!n ? 'text-text-subtle' : n > AIM_MAX ? 'text-[#A8452F]' : n < AIM_MIN ? 'due-soon-text' : 'text-text-subtle'}`}
-                        title={`Aim for ${AIM_MIN}–${AIM_MAX} words so it fills its half of the page`}>
-                        {n ? `${n} ${n === 1 ? 'word' : 'words'}` : 'Empty'} · aim for {AIM_MIN}–{AIM_MAX}
-                    </span>
-                    <span className="inline-flex items-center gap-4">
-                        {undo?.i === open && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 text-[13px] font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
-                        <button type="button" onClick={() => rewriteOne(open)} disabled={rewriting !== null || writing || !points[open].trim()}
-                            title={points[open].trim() ? 'Write only this paragraph again, from its card note; your other paragraphs stay as they are' : 'Add the card note first'}
-                            className={LINK}>↻ Rewrite this part</button>
-                    </span>
-                </div>
-            </div>
-            <div className="hidden lg:block shrink-0 pt-3.5">{preview}</div>
         </div>
     );
 
@@ -590,21 +577,21 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
             </span>
         </span>
     ) : view === 0 ? (
-        pointsDone > 0 && pointsDone < 8 ? missingLine(missingNotes, focusNote)
-            : <button type="button" onClick={pasteWhole} className={LINK} title="Fills every box from your whole message (Name, then 1 to 8)">Paste the whole message</button>
-    ) : view === 1 ? (
-        missingTexts.length ? missingLine(missingTexts, setOpen) : !name.trim() ? 'Add the client’s name in Name & card notes.' : 'All 8 written.'
+        !written ? (pointsDone > 0 && pointsDone < 8 ? missingLine(missingNotes, (i) => goTo(i, 'p'))
+            : <button type="button" onClick={pasteWhole} className={LINK} title="Fills every card note from your whole message (Name, then 1 to 8)">Paste the whole message</button>)
+        : missingTexts.length ? missingLine(missingTexts, (i) => goTo(i, 't')) : !name.trim() ? <button type="button" onClick={() => goTo(-1)} className={LINK}>Add the client’s name</button> : 'All 8 written.'
     ) : (
-        <button type="button" onClick={() => setView(1)} className={LINK}>‹ Back to paragraphs</button>
+        <button type="button" onClick={() => setView(0)} className={LINK}>‹ Back to the reading</button>
     );
-    const footRight = view === 0 ? (<>
-        {!written && !writing && <Button variant="secondary" onClick={() => { setManual(true); setOpen(0); setView(1); }}>Skip AI, I’ll write them</Button>}
-        <Button onClick={textsDone > 0 ? () => setView(allWritten ? 2 : 1) : write} disabled={writing || (textsDone === 0 && pointsDone < 8)}
-            title={pointsDone < 8 && !written ? 'Fill in all 8 card notes first' : undefined} aria-busy={writing} className={writing ? '!opacity-100 !cursor-wait' : ''}>
-            {writing ? <><Loader2 size={15} className="animate-spin" />Writing…</> : textsDone > 0 ? (allWritten ? 'Next: PDF & send' : 'Next: the paragraphs') : 'Write it out'}
+    const footRight = view === 0 ? (!written ? (<>
+        {!writing && <Button variant="secondary" onClick={() => { setManual(true); window.setTimeout(() => goTo(0, 't'), 50); }}>Skip AI, I’ll write them</Button>}
+        <Button onClick={write} disabled={writing || pointsDone < 8} title={pointsDone < 8 ? 'Fill in all 8 card notes first' : undefined}
+            aria-busy={writing} className={writing ? '!opacity-100 !cursor-wait' : ''}>
+            {writing ? <><Loader2 size={15} className="animate-spin" />Writing…</> : 'Write it out'}
         </Button>
-    </>) : view === 1 ? (
+    </>) : (
         <Button onClick={() => setView(2)} disabled={!allWritten || writing || rewriting !== null}>Next: PDF &amp; send</Button>
+    )
     ) : done ? (<>
         <span className={SMALL}>{sentAt ? `Sent ${when(sentAt)}` : 'Marked done'}</span>
         <Button onClick={onClose}>Close</Button>
@@ -620,7 +607,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                 {head}
                 {steps}
                 <div className="flex-1 min-h-0 flex flex-col overflow-y-auto md:overflow-hidden" data-lenis-prevent>
-                    {view === 0 ? stepNotes : view === 1 ? stepParagraphs : stepSend}
+                    {view === 0 ? stepReading : stepSend}
                 </div>
                 <footer className="shrink-0 flex items-center justify-between gap-4 px-5 sm:px-6 py-3.5 border-t border-adm-line bg-adm-hover">
                     <div className={`min-w-0 flex-1 ${SMALL}`} aria-live="polite">{footLeft}</div>
