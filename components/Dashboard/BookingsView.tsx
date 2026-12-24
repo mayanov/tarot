@@ -2376,10 +2376,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     <blockquote className="border-l-2 border-adm-line-3 pl-3 font-serif italic text-[16px] leading-snug text-text-light">{b.question}</blockquote>
                                 )}
                                 {nyReady ? (
-                                    // written, not sent yet: the pages in Next step (the board "Booking detail, PDF ready")
-                                    <NewYearPdfCard booking={b} sent={false} onError={(m) => flash(m, 'err')}
-                                        onOpen={() => { setSelectedId(null); openNewYearReading(b, { maker: true }); }}
-                                        onSend={() => { setSelectedId(null); openNewYearReading(b, { maker: true }); }} />
+                                    // written, not sent yet: the reading's card with Check and send (the board "Booking detail, PDF ready")
+                                    <NewYearPdfCard booking={b} sent={false} onOpen={() => { setSelectedId(null); openNewYearReading(b, { maker: true }); }} />
                                 ) : nextStep && (
                                     <div className="rounded-[14px] border border-adm-line-2 px-4 py-3.5">
                                         <div className={`${boxHead} mb-2`}>Next step</div>
@@ -2388,8 +2386,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     </div>
                                 )}
                                 {ny && !cancelled && (done || nyr?.sentAt) && nyr?.texts?.filter((t) => t.trim()).length === 8 ? (
-                                    <NewYearPdfCard booking={b} sent onError={(m) => flash(m, 'err')} onSend={openNy}
-                                        onOpen={(k) => { setSelectedId(null); openNewYearReading(b, { page: k }); }} />
+                                    <NewYearPdfCard booking={b} sent onOpen={openNy} />
                                 ) : ny && !cancelled && (done || nyr?.sentAt) && (
                                     <div className="rounded-[14px] border border-adm-line-2 px-4 py-3.5 flex items-center justify-between gap-3">
                                         <span><span className={`${boxHead} block`}>Reading</span>
