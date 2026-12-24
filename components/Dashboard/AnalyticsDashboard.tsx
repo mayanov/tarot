@@ -19,7 +19,7 @@ import NewYearReadingView from './NewYearReadingView';
 import NewYearFinishedView from './NewYearFinishedView';
 import PapersView from './PapersView';
 import { backupStatus, backupDue, daysSince, download, BACKUP_DONE, type LastBackup } from '../../services/backup';
-import { OPEN_CUSTOMER, OPEN_PAPER, OPEN_NEW_YEAR, takePendingNewYear, newYearIsFinished } from './lib/nav';
+import { OPEN_CUSTOMER, OPEN_PAPER, OPEN_NEW_YEAR, takePendingNewYear, takePendingNewYearOpts, newYearIsFinished } from './lib/nav';
 import NotificationsView from './NotificationsView';
 import Dialog, { FIELD, FIELD_LABEL } from './ui/Dialog';
 import { notesFrom, lastSeen, markSeen, readingTodo } from './lib/notifications';
@@ -124,6 +124,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
     }, [activeView]);
     // a New Year Reading's booking opens its reading maker; Back returns to the screen it came from
     const [newYearFor, setNewYearFor] = useState<Booking | null>(null);
+    const [newYearPage, setNewYearPage] = useState(0); // the page a sent reading opens at
     const [newYearBack, setNewYearBack] = useState<View>('orders');
     // a sent reading opens as finished pages; its Edit reading opens the maker ('edit')
     // the maker: a popup over whatever screen opened it (Orders, Today, the finished pages)
@@ -133,9 +134,11 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
     useEffect(() => {
         const go = () => {
             const b = takePendingNewYear();
+            const o = takePendingNewYearOpts();
             if (!b) return;
             setNotesOpen(false);
-            if (!newYearIsFinished(b)) { setNewYearPop(b); return; }
+            if (o.maker || !newYearIsFinished(b)) { setNewYearPop(b); return; }
+            setNewYearPage(o.page || 0);
             setNewYearFor(b); // (a sent one: its pages, over the screen, like opening the PDF)
         };
         window.addEventListener(OPEN_NEW_YEAR, go);
@@ -493,7 +496,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                 {/* a customer opened from a booking, over the screen it was opened on */}
                 {customerPop > 0 && activeView !== 'customers' && <CustomersView key={customerPop} popup onClosed={() => setCustomerPop(0)} />}
                 {newYearFor && !newYearPop && (
-                    <NewYearFinishedView key={`v-${newYearFor.id}`} booking={newYearFor} showToast={showToast}
+                    <NewYearFinishedView key={`v-${newYearFor.id}`} booking={newYearFor} showToast={showToast} startPage={newYearPage}
                         onBack={() => setNewYearFor(null)}
                         onEdit={() => setNewYearPop(newYearFor)} />
                 )}

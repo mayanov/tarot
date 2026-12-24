@@ -24,11 +24,15 @@ export const takePendingPaper = () => { const p = pendingPaper; pendingPaper = n
 // details): the dashboard opens the maker for it, with a way back to where it came from
 export const OPEN_NEW_YEAR = 'mt:open-new-year';
 let pendingNewYear: import('../../../services/booking').Booking | null = null;
-export const openNewYearReading = (b: import('../../../services/booking').Booking) => {
+// opts.page: a sent one opens at that page (0-5); opts.maker: the maker, even for a sent one
+let pendingNyOpts: { page?: number; maker?: boolean } = {};
+export const openNewYearReading = (b: import('../../../services/booking').Booking, opts: { page?: number; maker?: boolean } = {}) => {
     pendingNewYear = b;
+    pendingNyOpts = opts;
     window.dispatchEvent(new Event(OPEN_NEW_YEAR));
 };
 export const takePendingNewYear = () => { const b = pendingNewYear; pendingNewYear = null; return b; };
+export const takePendingNewYearOpts = () => { const o = pendingNyOpts; pendingNyOpts = {}; return o; };
 
 /** how a New Year Reading's draft stands, in a few words (null: nothing written yet) */
 export const newYearDraftNote = (b: import('../../../services/booking').Booking): string | null => {

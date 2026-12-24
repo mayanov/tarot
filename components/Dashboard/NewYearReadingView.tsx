@@ -1,23 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, Sparkles, Loader2, RotateCcw, Check, Undo2, Mail, X } from 'lucide-react';
+import { Sparkles, Loader2, RotateCcw, Check, Undo2, Mail, X, PenLine } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import RowMenu from './ui/RowMenu';
 import { waNumberOf } from './WaConfirmButton';
 import { emailOf } from './lib/format';
-import Button from './ui/Button';
-import { parseMessage, writeOut, drawPages, downloadPdf, compressPhoto, photoFrom, YEAR } from './lib/newYearReading';
+import { parseMessage, writeOut, drawPages, downloadPdf, compressPhoto, photoFrom, paraBoxes, PARA_X, YEAR } from './lib/newYearReading';
 import { saveNewYearReading, setBookingStatus, saveNewYearPhoto, getNewYearPhoto, deleteNewYearPhoto, type Booking } from '../../services/booking';
 
 // New Year reading, made from its booking: a big popup over the screen it was opened from
 // (Orders, Today, a booking's details), so × puts you back on the same row with nothing
-// reloaded. Two steps:
-//   1 Reading: one page, top to bottom, like the reading itself: the client's name, then the
-//     8 parts under their group titles, each one block (its card note, then its paragraph with
-//     a word count and Rewrite). Before writing, the blocks are only the notes; Write it out
-//     fills the paragraphs in place; the preview follows the part you're on.
-//   2 PDF & send: the cards photo, Download PDF, Send on WhatsApp (or email); Mark as sent
-//     finishes the booking and closes the popup.
+// reloaded. Two steps, as the board "New Year reading, step by step":
+//   1 Card notes: only the notes, 9 short lines (the name and the 8 notes). Write it out writes
+//     the paragraphs and goes straight to the reading. (Writing it all yourself, without AI,
+//     is in the ⋯ menu.)
+//   2 Reading: the 6 pages as the client will see them, to scroll through; click a paragraph
+//     and it becomes a text box in the same place (word count, Rewrite, Done). Beside the
+//     pages: the cards photo, the PDF and Send on WhatsApp; Mark as sent finishes the booking.
 // The name, notes and paragraphs are saved on the booking a moment after typing stops; the
 // cards photo is made small and saved apart from it; the PDF is never saved.
 
@@ -48,7 +47,9 @@ const GROUPS: { title: string; parts: { label: string; hint: string }[] }[] = [
 const PARTS = GROUPS.flatMap((g, gi) => g.parts.map((p) => ({ ...p, group: g.title, gi })));
 // each part's short name, for "Missing: …" and the Previous / Next buttons (Love · Advice)
 const PART_NAMES = PARTS.map((p) => (p.gi === 0 ? (p.label.startsWith('Greatest') ? 'Lesson of the year' : 'Year ahead') : `${p.group} · ${p.label}`));
-const STEPS = ['Reading', 'PDF & send'];
+const STEPS = ['Card notes', 'Reading'];
+// the 8 notes' labels in Card notes
+const NOTE_LABELS = [`Greatest lesson of ${YEAR - 1}`, `What ${YEAR} looks like`, 'Love', 'Love advice', 'Career', 'Career advice', 'Money opportunities', 'Money to watch out for'];
 // how long a paragraph should be to fill its half of a page nicely
 const AIM_MIN = 85, AIM_MAX = 100;
 const BUSINESS_GMAIL = 'tarotreadingbymayanov@gmail.com';
@@ -74,11 +75,8 @@ const words = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 // +62 812 0000 1148
 const showNumber = (d: string) => (d.startsWith('62') ? `+62 ${d.slice(2, 5)} ${d.slice(5, 9)} ${d.slice(9)}`.trim() : `+${d}`);
 
-const FIELD = 'w-full rounded-lg border border-adm-line-2 bg-surface-1 px-3 py-[5px] text-[14px] leading-[1.5] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15';
 const SMALL = 'text-[13px] text-text-subtle';
 const LINK = 'text-[13px] font-semibold text-lilac hover:underline disabled:opacity-40 disabled:no-underline';
-// the preview page: as tall as the popup allows (the pages are 9:16)
-const PREVIEW = 'h-[calc(min(50rem,96vh)-17.5rem)] min-h-[300px] aspect-[9/16]';
 
 // what the footer says while the paragraphs are being written (about 20-30 s), one after another
 const WRITING_STEPS = ['Reading your card notes…', 'Writing Looking back & ahead…', 'Writing Love…', 'Writing Career…', 'Writing Money…', 'Polishing the words…', 'Almost done…'];
@@ -124,11 +122,10 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     }, [booking.id]);
     const [writing, setWriting] = useState(false);
     const [pages, setPages] = useState<HTMLCanvasElement[]>([]);
-    const [page, setPage] = useState(0);
     const [writingFor, setWritingFor] = useState(0); // seconds since Write it out was pressed
     const [busy, setBusy] = useState(false);
     const [manual, setManual] = useState(false);
-    const previewRef = useRef<HTMLDivElement>(null);
+    const pageBoxes = useRef<(HTMLDivElement | null)[]>([]);
     const fileRef = useRef<HTMLInputElement>(null);
 
     const saveNow = React.useCallback(async (opts: { sent?: boolean; leaving?: boolean } = {}) => {
@@ -169,36 +166,12 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     const written = textsDone > 0 || manual;
     const allWritten = textsDone === 8 && !!name.trim();
 
-    // the step shown: where the reading stands when it opens, then wherever you go
-    // two steps: 0 Reading (the name, then the 8 parts on one page), 2 PDF & send
-    const [view, setView] = useState<0 | 2>(() => (saved?.texts?.length === 8 && filled(saved.texts) === 8 ? 2 : 0));
-    const stepOf = view === 2 ? 1 : 0;
-    const stepDone = (k: number) => (k === 0 ? allWritten : done);
-    const canGo = (k: number) => (k === 0 ? true : allWritten);
-    const goStep = (k: number) => setView(k === 1 ? 2 : 0);
-    // the part on screen in the Reading page (-1: the name): the list marks it, the preview shows its page
-    const [active, setActive] = useState(-1);
-    const scrollRef = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        if (view === 2) setPage(5);
-        else setPage(active < 0 ? 0 : PARTS[active].gi + 1);
-    }, [view, active]);
-    const onReadingScroll = () => {
-        const box = scrollRef.current;
-        if (!box) return;
-        const top = box.getBoundingClientRect().top + 90;
-        let k = -1;
-        for (let i = 0; i < 8; i++) { const el = document.getElementById(`nyr-part${i}`); if (el && el.getBoundingClientRect().top <= top) k = i; }
-        // (at the very bottom, the last part)
-        if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4) k = 7;
-        setActive(k);
-    };
-    // to a part (or the name), in the page; then into its note or paragraph
-    const goTo = (i: number, field?: 'p' | 't') => {
-        const el = document.getElementById(i < 0 ? 'nyr-top' : `nyr-part${i}`);
-        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        if (field) window.setTimeout(() => (document.getElementById(`nyr-${field}${i}`) as HTMLElement | null)?.focus({ preventScroll: true }), 350);
-    };
+    // the step shown: Card notes (0) until something is written, then the Reading (1)
+    const [view, setView] = useState<0 | 1>(() => (saved?.texts?.length === 8 && filled(saved.texts) > 0 ? 1 : 0));
+    const stepDone = (k: number) => (k === 0 ? written : done);
+    const canGo = (k: number) => (k === 0 ? true : written);
+    // the paragraph open as a text box in the pages (null: none)
+    const [editing, setEditing] = useState<number | null>(null);
 
     // while writing: count the seconds (moves the words and the bar along)
     useEffect(() => {
@@ -214,6 +187,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     // redraw the preview a moment after typing stops
     useEffect(() => {
         if (!name.trim() && !written) { setPages([]); return; }
+        if (editing !== null) return; // (drawn again on Done, so the box doesn't move while typing)
         let off = false;
         const id = window.setTimeout(() => {
             drawPages({ name: name.trim() || ' ', texts: texts.map((x) => x.trim() || ' '), photo })
@@ -221,16 +195,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                 .catch(() => { /* the preview tries again on the next change */ });
         }, 500);
         return () => { off = true; window.clearTimeout(id); };
-    }, [name, texts, photo, written]);
-
-    // show the chosen page
-    useEffect(() => {
-        const box = previewRef.current;
-        if (!box) return;
-        box.replaceChildren();
-        const c = pages[page];
-        if (c) { c.className = 'w-full h-auto block'; box.appendChild(c); }
-    }, [pages, page, view]);
+    }, [name, texts, photo, written, editing]);
 
     const setAt = (set: React.Dispatch<React.SetStateAction<string[]>>, i: number, v: string) =>
         set((a) => a.map((x, k) => (k === i ? v : x)));
@@ -285,8 +250,8 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
             setTexts(t);
             now.current = { ...now.current, texts: t };
             saveNow();
-            setView(0);
-            window.setTimeout(() => goTo(0), 50);
+            setEditing(null);
+            setView(1);
         } catch (e) { showToast(e instanceof Error ? e.message : 'The writing didn’t work. Try again.', 'error'); }
         setWriting(false);
     };
@@ -295,7 +260,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
         if (!f) return;
         const i = new Image();
         i.onload = async () => {
-            setPhoto(i); setPage(5);
+            setPhoto(i);
             // made small and kept with the booking, for the finished reading later
             setPhotoSave('saving');
             try { await saveNewYearPhoto(booking.id, await compressPhoto(i), token()); setPhotoSave(null); }
@@ -340,7 +305,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     // start this booking's reading again: everything cleared, the name back to the booking's
     const clearReading = () => {
         if (!window.confirm('Clear this reading? The card notes, the paragraphs and the photo will be cleared, here and on the booking.')) return;
-        setName((booking.name || '').trim()); setPoints(EMPTY8()); setTexts(EMPTY8()); setManual(false); setPhoto(null); setPage(0); setPdfSize(0); setView(0); setActive(-1); setUndo(null); scrollRef.current?.scrollTo(0, 0);
+        setName((booking.name || '').trim()); setPoints(EMPTY8()); setTexts(EMPTY8()); setManual(false); setPhoto(null); setPdfSize(0); setView(0); setEditing(null); setUndo(null);
         if (fileRef.current) fileRef.current.value = '';
         deleteNewYearPhoto(booking.id, token()).catch(() => { /* (an old photo left behind is replaced by the next one) */ });
     };
@@ -363,52 +328,51 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     // Escape closes (it saves on the way out)
     const closeRef = useRef(onClose);
     closeRef.current = onClose;
+    const editingRef = useRef(editing);
+    editingRef.current = editing;
     useEffect(() => {
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[role="menu"]')) closeRef.current(); };
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[role="menu"]')) { if (editingRef.current !== null) { e.stopPropagation(); setEditing(null); } else closeRef.current(); } };
         // (on the page, before anything else hears it: an open ⋯ menu takes Escape for itself)
         document.addEventListener('keydown', onKey, true);
         return () => document.removeEventListener('keydown', onKey, true);
     }, []);
 
-    const missingNotes = points.map((x, i) => (x.trim() ? -1 : i)).filter((i) => i >= 0);
-    const missingTexts = texts.map((x, i) => (x.trim() ? -1 : i)).filter((i) => i >= 0);
-    const missingLine = (list: number[], go: (i: number) => void) => (
-        <span>Missing: {list.map((i, k) => (
-            <React.Fragment key={i}>{k > 0 && <span className="mr-1.5">,</span>}<button type="button" onClick={() => go(i)} className="font-semibold text-lilac hover:underline">{PART_NAMES[i]}</button></React.Fragment>
-        ))}</span>
-    );
-
     const theme = document.querySelector('.admin-shell[data-theme]')?.getAttribute('data-theme') || 'light';
+    const BTN = 'inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
+    const PRIMARY = `${BTN} bg-lilac border border-lilac text-white hover:opacity-90`;
+    const OUTLINE = `${BTN} border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`;
 
     // ---- the parts of the popup ----
 
     const head = (
-        <header className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-adm-line">
-            <h2 className="min-w-0 truncate text-[22px] sm:text-[24px] font-bold tracking-[-0.02em] text-text-light">New Year reading · {(name || booking.name || '').trim() || 'No name yet'}</h2>
+        <header className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 border-b border-adm-line">
+            <h2 className="min-w-0 truncate font-serif text-[24px] font-bold text-text-light">New Year reading · {(name || booking.name || '').trim() || 'No name yet'}</h2>
             <div className="shrink-0 flex items-center gap-3">
                 <span className={`${SMALL} hidden sm:inline`} aria-live="polite">
                     {save === 'saving' ? 'Saving…' : save === 'error' ? <button type="button" onClick={() => saveNow()} className="font-semibold due-soon-text hover:underline">Not saved · Try again</button>
                         : savedAt ? `Saved ${clock(savedAt)}` : ''}
                 </span>
                 <RowMenu label="More for this reading" items={[
+                    ...(!written ? [{ label: 'Write it myself, without AI', icon: <PenLine size={14} />, onSelect: () => { setManual(true); setView(1); setEditing(0); } }] : []),
                     ...(written && pointsDone === 8 ? [{ label: 'Write all 8 again…', icon: <Sparkles size={14} />, onSelect: write, disabled: writing || rewriting !== null }] : []),
                     { label: 'Clear reading…', icon: <RotateCcw size={14} />, onSelect: clearReading },
                 ]} />
                 <button type="button" aria-label="Close" title="Close: back to where you were" onClick={onClose}
-                    className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors"><X size={17} /></button>
+                    className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover transition-colors"><X size={17} /></button>
             </div>
         </header>
     );
 
+    // 1 Card notes —— 2 Reading
     const steps = (
-        <ol className="shrink-0 flex items-center gap-3 px-5 sm:px-6 py-3.5 border-b border-adm-line overflow-x-auto" aria-label="Steps">
+        <ol className="shrink-0 flex items-center px-6 py-3.5 border-b border-adm-line" aria-label="Steps">
             {STEPS.map((label, k) => {
-                const isDone = stepDone(k) && stepOf !== k, on = stepOf === k;
+                const on = view === k, isDone = stepDone(k) && !on;
                 return (
                     <li key={label} className="contents">
-                        {k > 0 && <span aria-hidden className={`h-0.5 w-8 sm:w-14 shrink-0 rounded-full ${stepDone(k - 1) ? 'bg-sage' : 'bg-adm-line-2'}`} />}
-                        <button type="button" onClick={() => canGo(k) && goStep(k)} disabled={!canGo(k)} aria-current={on ? 'step' : undefined}
-                            className="shrink-0 inline-flex items-center gap-2.5 rounded-lg disabled:cursor-default">
+                        {k > 0 && <span aria-hidden className={`flex-1 h-0.5 mx-3.5 rounded-full ${stepDone(k - 1) ? 'bg-sage' : 'bg-adm-line'}`} />}
+                        <button type="button" onClick={() => { if (canGo(k)) { setEditing(null); setView(k as 0 | 1); } }} disabled={!canGo(k)} aria-current={on ? 'step' : undefined}
+                            className="shrink-0 inline-flex items-center gap-[9px] rounded-lg disabled:cursor-default">
                             <span className={`grid place-items-center w-[22px] h-[22px] rounded-full text-[12px] font-bold ${isDone ? 'bg-sage text-white' : on ? 'bg-lilac text-white' : 'border-[1.5px] border-adm-line-2 text-text-subtle'}`}>
                                 {isDone ? <Check size={13} strokeWidth={3} /> : k + 1}
                             </span>
@@ -420,131 +384,122 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
         </ol>
     );
 
-    const preview = (
-        <div className="flex flex-col items-center gap-3">
-            <div className={`relative ${PREVIEW} rounded-md overflow-hidden bg-adm-hover shadow-[0_4px_14px_rgba(31,26,43,0.18)]`}>
-                {/* the page itself goes in here (a canvas, put in by hand) */}
-                <div ref={previewRef} role="img" aria-label={`Preview, page ${page + 1} of 6`} className="absolute inset-0" />
-                {!pages.length && <span className="absolute inset-0 flex items-center justify-center px-8 text-center text-[13.5px] text-text-subtle">Type the name to see the pages here.</span>}
-            </div>
-            <div className="flex items-center justify-center gap-3.5 text-[13px] text-text-subtle">
-                <button type="button" aria-label="Previous page" onClick={() => setPage((k) => Math.max(0, k - 1))} disabled={page === 0}
-                    className="grid place-items-center h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover disabled:opacity-40"><ChevronLeft size={15} /></button>
-                <span className="tabular-nums">Page {page + 1} of 6</span>
-                <button type="button" aria-label="Next page" onClick={() => setPage((k) => Math.min(5, k + 1))} disabled={page === 5}
-                    className="grid place-items-center h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover disabled:opacity-40"><ChevronRight size={15} /></button>
-            </div>
+    // ---- step 1: only the notes, 9 short lines ----
+    const noteRow = (key: string, label: string, field: React.ReactNode) => (
+        <div key={key} className="grid grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)] gap-x-5 gap-y-1 items-center min-h-[52px] py-1 sm:py-0">
+            <label htmlFor={`nyr-${key}`} className="text-[14px] text-text-light">{label}</label>
+            {field}
         </div>
     );
-
-    // ---- step 1, Reading: one page, top to bottom, like the reading itself ----
-
-    // the page: the name, then each group's two parts, each part one block (its title, its
-    // card note, then its paragraph with the word count and Rewrite). Before anything is
-    // written a block is only its note, so all 8 notes are quick to fill in.
-    // one part: before writing, its title and card note on one row (a quick list of 8 to fill);
-    // once written, the title with the word count and Rewrite on the right, the card note as a
-    // quiet line under it, and the paragraph as plain text on a soft tint, no boxes or labels
-    const partBlock = (i: number) => {
-        const part = PARTS[i];
-        const n = words(texts[i]);
-        const busyHere = writing || rewriting === i;
-        if (!written && !busyHere) return (
-            <section key={i} id={`nyr-part${i}`} className="scroll-mt-2 grid grid-cols-1 sm:grid-cols-[180px_minmax(0,1fr)] items-start gap-x-4 gap-y-1 py-[5px]" onFocus={() => setActive(i)}>
-                <label htmlFor={`nyr-p${i}`} className="text-[14px] text-text-light sm:pt-[6px]">{part.label}</label>
-                <textarea id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} onPaste={onPaste}
-                    rows={1} placeholder={part.hint} className={`${FIELD} resize-none [field-sizing:content] min-h-[33px]`} />
-            </section>
-        );
-        const count = !n ? 'text-text-subtle' : n > AIM_MAX ? 'text-[#A8452F]' : n < AIM_MIN ? 'due-soon-text' : 'text-text-subtle';
-        return (
-            <section key={i} id={`nyr-part${i}`} className="scroll-mt-2 py-4 border-t border-adm-line first:border-t-0" onFocus={() => setActive(i)}>
-                <div className="flex items-baseline justify-between gap-3">
-                    <h4 className="text-[15px] font-semibold text-text-light">{part.label}</h4>
-                    {!busyHere && (
-                        <span className="inline-flex items-baseline gap-3.5 text-[12.5px]">
-                            <span className={`tabular-nums ${count}`} title={`Aim for ${AIM_MIN}–${AIM_MAX} words so it fills its half of the page`}>{n ? `${n} ${n === 1 ? 'word' : 'words'}` : 'Empty'}</span>
-                            {undo?.i === i && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
-                            <button type="button" onClick={() => rewriteOne(i)} disabled={rewriting !== null || !points[i].trim()}
-                                title={points[i].trim() ? 'Write only this paragraph again, from its card note; your other paragraphs stay as they are' : 'Add the card note first'}
-                                className="font-semibold text-lilac hover:underline disabled:opacity-40 disabled:no-underline">↻ Rewrite</button>
-                        </span>
-                    )}
-                </div>
-                <input id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} placeholder={`Card note, ${part.hint}`} aria-label={`${PART_NAMES[i]}: card note`}
-                    className="mt-0.5 w-full bg-transparent border-0 border-b border-transparent px-0 py-0.5 text-[13px] italic text-text-subtle placeholder:text-text-subtle/50 hover:border-adm-line-2 focus:border-lilac focus:outline-none" />
-                {busyHere ? (
-                    <div className="mt-2 rounded-lg bg-lilac/[0.05] px-3.5 py-3.5 space-y-2.5" aria-hidden>
-                        {[92, 86, 90, 70, 55].map((w, k) => <div key={k} className="h-2.5 rounded-full bg-lilac/20 animate-pulse" style={{ width: `${w}%`, animationDelay: `${k * 120}ms` }} />)}
-                    </div>
-                ) : (
-                    <textarea id={`nyr-t${i}`} aria-label={`${PART_NAMES[i]}: paragraph`} value={texts[i]} onChange={(e) => { setAt(setTexts, i, e.target.value); if (undo?.i === i) setUndo(null); }}
-                        placeholder="Write this paragraph here."
-                        className="mt-2 block w-full resize-none [field-sizing:content] min-h-[96px] rounded-lg border border-transparent bg-lilac/[0.05] px-3.5 py-2.5 text-[14px] leading-[1.7] text-text-light placeholder:text-text-subtle/60 hover:border-adm-line-2 focus:bg-surface-1 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15" />
-                )}
-            </section>
-        );
-    };
-    const stepReading = (
-        <div className="flex-1 min-h-0 flex justify-center gap-10 px-5 sm:px-6 pt-2.5 pb-0">
-            <div ref={scrollRef} onScroll={onReadingScroll} className="flex-1 min-w-0 max-w-[640px] md:overflow-y-auto md:pr-3 pb-6" data-lenis-prevent>
+    const INPUT = 'w-full h-9 rounded-lg border border-adm-line-2 bg-surface-1 px-3.5 text-[14px] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15';
+    const stepNotes = (
+        <div className="flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
+            <div className="w-full max-w-[760px] mx-auto px-6 sm:px-0 pt-5 pb-6">
                 {local && (
-                    <div className="mt-2 rounded-lg bg-lilac/[0.06] px-3 py-2.5 text-[13.5px] text-text-light flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <div className="mb-3 rounded-lg bg-lilac/[0.06] px-3 py-2.5 text-[13.5px] text-text-light flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="min-w-0 flex-1">A reading from before is kept in this browser{local.name.trim() ? ` (for ${local.name.trim()})` : ''}, {filled(local.texts) ? `${filled(local.texts)} of 8 written` : `${filled(local.points)} of 8 notes in`}.</span>
                         <button type="button" onClick={useLocal} className="font-semibold text-lilac hover:underline">Use it here</button>
                         <button type="button" onClick={dropLocal} className="text-text-subtle hover:text-text-light hover:underline">Delete it</button>
                     </div>
                 )}
-                <div id="nyr-top" className="scroll-mt-2 pt-2 pb-2" onFocus={() => setActive(-1)}>
-                    <label htmlFor="nyr-name" className="block text-[13px] text-text-subtle mb-1">Client’s name, as it shows on the cover</label>
-                    <input id="nyr-name" value={name} onChange={(e) => setName(e.target.value)} onPaste={onPaste}
-                        placeholder="e.g. Dewi Lestari" className={`${FIELD} !text-[15px]`} />
-                </div>
-                {GROUPS.map((gr, gi) => (
-                    <div key={gr.title} className="mt-3">
-                        <h3 className="text-[12.5px] font-semibold uppercase tracking-[0.1em] text-text-subtle pb-1 border-b border-adm-line">{gr.title}</h3>
-                        {[gi * 2, gi * 2 + 1].map(partBlock)}
-                    </div>
-                ))}
+                {noteRow('name', 'Client’s name', <input id="nyr-name" value={name} onChange={(e) => setName(e.target.value)} onPaste={onPaste} placeholder="As it shows on the cover" className={INPUT} />)}
+                {NOTE_LABELS.map((label, i) => noteRow(`p${i}`, label,
+                    <input id={`nyr-p${i}`} value={points[i]} onChange={(e) => setAt(setPoints, i, e.target.value)} onPaste={onPaste} placeholder={PARTS[i].hint} className={INPUT} />))}
             </div>
-            <div className="hidden lg:block shrink-0 pt-3">{preview}</div>
         </div>
     );
 
-    // step 3: three rows, one button each
-    const sendRow = (label: string, middle: React.ReactNode, action: React.ReactNode, last = false) => (
-        <div className={`grid grid-cols-[96px_minmax(0,1fr)] sm:grid-cols-[120px_minmax(0,1fr)_184px] items-center gap-x-3 gap-y-2 py-3 sm:py-0 sm:h-[76px] ${last ? '' : 'border-b border-adm-line'}`}>
+    // ---- step 2: the pages, and beside them the photo, the PDF and Send ----
+
+    // a paragraph open in the pages: a text box in the same place
+    const openBox = (i: number) => {
+        const n = words(texts[i]);
+        const count = !n ? 'text-text-subtle' : n > AIM_MAX ? 'text-[#A8452F]' : n < AIM_MIN ? 'due-soon-text' : 'text-text-subtle';
+        return (
+            <div className="relative z-10 -mx-3.5 px-3 py-2.5 bg-white border-2 border-lilac rounded-[10px] shadow-[0_6px_20px_rgba(31,26,43,0.16)]" onClick={(e) => e.stopPropagation()}>
+                {rewriting === i ? (
+                    <div className="space-y-2.5 py-1" aria-hidden>{[92, 86, 90, 70, 55].map((w, k) => <div key={k} className="h-2.5 rounded-full bg-lilac/20 animate-pulse" style={{ width: `${w}%` }} />)}</div>
+                ) : (
+                    <textarea autoFocus value={texts[i]} aria-label={`${PART_NAMES[i]}: paragraph`} placeholder="Write this paragraph here."
+                        onChange={(e) => { setAt(setTexts, i, e.target.value); if (undo?.i === i) setUndo(null); }}
+                        className="block w-full resize-none [field-sizing:content] min-h-[120px] bg-transparent border-0 p-0 text-[2.96cqw] leading-[1.64] text-[#2c2747] focus:outline-none"
+                        style={{ fontFamily: '"NYR Switzer", Inter, sans-serif' }} />
+                )}
+                <div className="flex items-center justify-between gap-3 mt-2.5 pt-2.5 border-t border-adm-line">
+                    <span className={`text-[12.5px] tabular-nums ${count}`}>{n} {n === 1 ? 'word' : 'words'}, aim for {AIM_MIN}–{AIM_MAX}</span>
+                    <span className="flex items-center gap-3.5">
+                        {undo?.i === i && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 text-[13px] font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
+                        <button type="button" onClick={() => rewriteOne(i)} disabled={rewriting !== null || !points[i].trim()}
+                            title={points[i].trim() ? 'Write only this paragraph again, from its card note' : 'Add its card note first'} className={LINK}>↻ Rewrite</button>
+                        <button type="button" onClick={() => setEditing(null)} className={OUTLINE}>Done</button>
+                    </span>
+                </div>
+            </div>
+        );
+    };
+    // a page, with its paragraphs clickable (pages 2 to 5)
+    const pageView = (c: HTMLCanvasElement, k: number) => {
+        const boxes = paraBoxes.get(c) || [];
+        return (
+            <div key={k} className="relative w-full aspect-[9/16] rounded-md bg-[#FBF8F2] [container-type:inline-size] shadow-[0_4px_14px_rgba(31,26,43,0.18)]">
+                <div ref={(el) => { pageBoxes.current[k] = el; if (el && el.firstChild !== c) { c.className = 'block w-full h-auto rounded-md'; el.replaceChildren(c); } }} className="absolute inset-0 overflow-hidden rounded-md" />
+                {boxes.map((b, j) => {
+                    const i = (k - 1) * 2 + j;
+                    const style = { left: `${PARA_X.left * 100}%`, right: `${(1 - PARA_X.right) * 100}%`, top: `${b.top * 100}%` };
+                    return editing === i ? (
+                        <div key={j} className="absolute" style={style}>{openBox(i)}</div>
+                    ) : (
+                        <button key={j} type="button" onClick={(e) => { e.stopPropagation(); setEditing(i); }} title="Click to change this paragraph" aria-label={`Change ${PART_NAMES[i]}`}
+                            className={`absolute -mx-2 -my-1 rounded-md transition-colors hover:bg-lilac/[0.06] hover:ring-2 hover:ring-lilac/40 ${texts[i].trim() ? '' : 'ring-2 ring-dashed ring-lilac/40 bg-lilac/[0.04]'}`}
+                            style={{ ...style, height: `max(2.5rem, ${(b.bottom - b.top) * 100}%)`, width: `calc(${(PARA_X.right - PARA_X.left) * 100}% + 1rem)`, right: undefined }}>
+                            {!texts[i].trim() && <span className="text-[13px] font-semibold text-lilac">Click to write {PART_NAMES[i]}</span>}
+                        </button>
+                    );
+                })}
+            </div>
+        );
+    };
+    const sideRow = (label: string, middle: React.ReactNode, action: React.ReactNode, last = false) => (
+        <div className={`grid grid-cols-[80px_minmax(0,1fr)] gap-x-3 items-center py-[18px] ${last ? '' : 'border-b border-adm-line'}`}>
             <span className="text-[13px] text-text-subtle">{label}</span>
             <span className="min-w-0 text-[14px] text-text-light truncate">{middle}</span>
-            <span className="col-span-2 sm:col-span-1 grid [&>*]:w-full">{action}</span>
+            <span className="col-span-2 mt-3 grid">{action}</span>
         </div>
     );
-    const stepSend = (
-        <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-9 px-5 sm:px-6 pt-2 pb-5 overflow-y-auto md:overflow-visible" data-lenis-prevent>
-            <div className="flex-1 min-w-0">
-                {sendRow('Cards photo',
+    const stepReading = (
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row">
+            <div className="relative md:w-[60%] md:shrink-0 min-h-0 bg-[#EEE8F4] overflow-y-auto" data-lenis-prevent onClick={() => setEditing(null)}>
+                <div className="flex flex-col items-center gap-5 py-6 px-5">
+                    {writing ? (
+                        <div className="w-full max-w-[560px] aspect-[9/16] rounded-md bg-white/70 flex flex-col items-center justify-center gap-3 text-[14px] text-text-subtle">
+                            <Loader2 size={22} className="animate-spin text-lilac" />{writingStep}
+                        </div>
+                    ) : pages.length === 6 ? pages.map((c, k) => <div key={k} className="w-full max-w-[560px]">{pageView(c, k)}</div>)
+                        : <div className="w-full max-w-[560px] aspect-[9/16] rounded-md bg-white/60 animate-pulse" />}
+                </div>
+            </div>
+            <div className="flex-1 min-w-0 px-7 py-1.5 overflow-y-auto" data-lenis-prevent>
+                {sideRow('Cards photo',
                     photo ? <img src={photo.src} alt="Cards photo" className="block w-[76px] h-[52px] rounded-md object-cover" /> : <span className="text-text-subtle">No photo yet</span>,
-                    <Button variant="secondary" size="sm" onClick={() => { fileRef.current?.click(); setPage(5); }} disabled={photoSave === 'saving'}>
-                        {photoSave === 'saving' ? 'Saving…' : photo ? 'Change photo' : 'Add photo'}
-                    </Button>)}
-                {sendRow('PDF',
+                    <button type="button" onClick={() => fileRef.current?.click()} disabled={photoSave === 'saving'} className={OUTLINE}>{photoSave === 'saving' ? 'Saving…' : photo ? 'Change photo' : 'Add photo'}</button>)}
+                {sideRow('PDF',
                     pdfSize ? `6 pages, ${(pdfSize / 1048576).toFixed(1)} MB` : '6 pages',
-                    <Button variant="secondary" size="sm" onClick={download} disabled={!allWritten || busy}>{busy ? <><Loader2 size={14} className="animate-spin" />Making…</> : pdfSize ? 'Download again' : 'Download PDF'}</Button>)}
-                {sendRow('Send to',
-                    wa ? showNumber(wa) : email || <span className="text-text-subtle">No WhatsApp or email on this booking</span>,
+                    <button type="button" onClick={download} disabled={!allWritten || busy} className={OUTLINE}>{busy ? <><Loader2 size={14} className="animate-spin" />Making…</> : 'Download PDF'}</button>)}
+                {sideRow('Send to',
+                    wa ? showNumber(wa) : email || <span className="text-text-subtle">No WhatsApp or email</span>,
                     sendHref ? (
-                        <a href={sendHref} target="_blank" rel="noopener noreferrer" title={`Opens ${wa ? 'her chat' : 'an email'} with a short note typed in; attach the PDF you downloaded`}
-                            className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors ${wa ? 'bg-[#25D366] hover:bg-[#1fbe5b] text-[#0b2e17]' : 'border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>
-                            {wa ? <FaWhatsapp size={15} /> : <Mail size={15} />}{wa ? 'Send on WhatsApp' : 'Send by email'}
+                        <a href={sendHref} target="_blank" rel="noopener noreferrer" title={`Opens ${wa ? 'the chat' : 'an email'} with a short note typed in; attach the PDF you downloaded`}
+                            className={wa ? `${BTN} bg-[#25D366] border border-[#25D366] text-[#1F1A2B] hover:bg-[#1fbe5b]` : OUTLINE}>
+                            {wa ? <FaWhatsapp size={14} /> : <Mail size={14} />}{wa ? 'Send on WhatsApp' : 'Send by email'}
                         </a>
-                    ) : <Button variant="secondary" size="sm" disabled>Send</Button>, true)}
+                    ) : <button type="button" disabled className={OUTLINE}>Send</button>, true)}
                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
             </div>
-            <div className="shrink-0 pt-2 flex justify-center">{preview}</div>
         </div>
     );
 
-    // the footer: what's left on the left, the step's one main button on the right
+    // the footer
+    const missingNotes = points.map((x, i) => (x.trim() ? -1 : i)).filter((i) => i >= 0);
     const footLeft = writing ? (
         <span className="block">
             <span>{writingStep} <span className="text-text-subtle/70">{Math.floor(writingFor)} s, about 25 in all</span></span>
@@ -553,26 +508,22 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
             </span>
         </span>
     ) : view === 0 ? (
-        !written ? (pointsDone > 0 && pointsDone < 8 ? missingLine(missingNotes, (i) => goTo(i, 'p'))
-            : <button type="button" onClick={pasteWhole} className={LINK} title="Fills every card note from your whole message (Name, then 1 to 8)">Paste the whole message</button>)
-        : missingTexts.length ? <span>{missingTexts.length} of 8 still empty · <button type="button" onClick={() => goTo(missingTexts[0], 't')} className={LINK}>Go to {PART_NAMES[missingTexts[0]]}</button></span> : !name.trim() ? <button type="button" onClick={() => goTo(-1)} className={LINK}>Add the client’s name</button> : 'All 8 written.'
+        <button type="button" onClick={pasteWhole} className={LINK} title="Fills every card note from your whole message (Name, then 1 to 8)">Paste the whole message</button>
     ) : (
-        <button type="button" onClick={() => setView(0)} className={LINK}>‹ Back to the reading</button>
+        <button type="button" onClick={() => { setEditing(null); setView(0); }} className={LINK}>‹ Back to card notes</button>
     );
-    const footRight = view === 0 ? (!written ? (<>
-        {!writing && <Button variant="secondary" onClick={() => { setManual(true); window.setTimeout(() => goTo(0, 't'), 50); }}>Skip AI, I’ll write them</Button>}
-        <Button onClick={write} disabled={writing || pointsDone < 8} title={pointsDone < 8 ? 'Fill in all 8 card notes first' : undefined}
-            aria-busy={writing} className={writing ? '!opacity-100 !cursor-wait' : ''}>
-            {writing ? <><Loader2 size={15} className="animate-spin" />Writing…</> : 'Write it out'}
-        </Button>
-    </>) : (
-        <Button onClick={() => setView(2)} disabled={!allWritten || writing || rewriting !== null}>Next: PDF &amp; send</Button>
-    )
+    const footRight = view === 0 ? (
+        written ? <button type="button" onClick={() => setView(1)} className={PRIMARY}>Next: Reading</button>
+            : <button type="button" onClick={write} disabled={writing || pointsDone < 8} aria-busy={writing}
+                title={pointsDone < 8 ? `Fill in all 8 card notes first (${missingNotes.length} to go)` : undefined}
+                className={`${PRIMARY} ${writing ? '!opacity-100 !cursor-wait' : ''}`}>{writing && <Loader2 size={15} className="animate-spin" />}{writing ? 'Writing…' : 'Write it out'}</button>
     ) : done ? (<>
         <span className={SMALL}>{sentAt ? `Sent ${when(sentAt)}` : 'Marked done'}</span>
-        <Button onClick={onClose}>Close</Button>
+        <button type="button" onClick={onClose} className={PRIMARY}>Close</button>
     </>) : (
-        <Button onClick={markSent} disabled={marking}>{marking && <Loader2 size={15} className="animate-spin" />}Mark as sent</Button>
+        <button type="button" onClick={markSent} disabled={marking || !allWritten} title={!allWritten ? 'Write all 8 paragraphs and the name first' : undefined} className={PRIMARY}>
+            {marking && <Loader2 size={15} className="animate-spin" />}Mark as sent
+        </button>
     );
 
     return createPortal(
@@ -583,9 +534,9 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                 {head}
                 {steps}
                 <div className="flex-1 min-h-0 flex flex-col overflow-y-auto md:overflow-hidden" data-lenis-prevent>
-                    {view === 0 ? stepReading : stepSend}
+                    {view === 0 ? stepNotes : stepReading}
                 </div>
-                <footer className="shrink-0 flex items-center justify-between gap-4 px-5 sm:px-6 py-3.5 border-t border-adm-line bg-adm-hover">
+                <footer className="shrink-0 flex items-center justify-between gap-4 px-6 py-3.5 border-t border-adm-line bg-adm-hover">
                     <div className={`min-w-0 flex-1 ${SMALL}`} aria-live="polite">{footLeft}</div>
                     <div className="shrink-0 flex items-center gap-2.5">{footRight}</div>
                 </footer>

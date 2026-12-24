@@ -2233,7 +2233,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     : isEv ? { title: 'Event', sub: b.eventDate ? `${at(b.eventDate)}${b.time ? `, ${b.time}` : ''}` : 'no date yet', tone: s2.tone === 'done' ? 'now' : 'later' }
                     : timed ? { title: over ? '✓ Session done' : 'Session', sub: sessionAt, tone: over ? 'done' : s2.tone === 'done' ? 'now' : 'later' }
                     : qs && !qs.open ? { title: `${qs.left} left`, sub: 'no question yet', tone: 'later' }
-                    : { title: ny ? 'Write by' : b.serviceId === '3card' || b.serviceId === '5card' ? 'To send by' : 'Answer by', sub: dueMs ? at(new Date(dueMs).toISOString()) : '', tone: paid ? 'now' : 'later' };
+                    : { title: ny ? ((nyr?.texts || []).filter((t) => t.trim()).length === 8 ? 'Send by' : 'Write by') : b.serviceId === '3card' || b.serviceId === '5card' ? 'To send by' : 'Answer by', sub: dueMs ? at(new Date(dueMs).toISOString()) : '', tone: paid ? 'now' : 'later' };
                 const STEP_CLS: Record<Step['tone'], [string, string, string]> = {
                     done: ['bg-sage/15', 'text-sage', 'text-sage/80'],
                     owed: ['bg-amber-500/15', 'due-soon-text', 'text-text-subtle'],
@@ -2348,6 +2348,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         : <EmailConfirmButton b={b} onSent={(t) => markEmailSent(b.id, t)} />}</div>] }
                     : null;
                 const boxHead = 'text-[12px] font-semibold text-text-subtle';
+                // a New Year reading with all 8 written, not sent yet: its pages are the next step
+                const nyReady = ny && !cancelled && !done && !nyr?.sentAt && !!nextStep?.title.startsWith('Finish the reading')
+                    && (nyr?.texts || []).filter((t) => t.trim()).length === 8;
                 return (
                     <Dialog onClose={() => setSelectedId(null)} label={`${kindLabel} ${isEv ? evName : b.name || ''}`}
                         size="wide" title={kindLabel} accent={tone} head={head}>
@@ -2372,7 +2375,12 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 {b.question && (
                                     <blockquote className="border-l-2 border-adm-line-3 pl-3 font-serif italic text-[16px] leading-snug text-text-light">{b.question}</blockquote>
                                 )}
-                                {nextStep && (
+                                {nyReady ? (
+                                    // written, not sent yet: the pages in Next step (the board "Booking detail, PDF ready")
+                                    <NewYearPdfCard booking={b} sent={false} onError={(m) => flash(m, 'err')}
+                                        onOpen={() => { setSelectedId(null); openNewYearReading(b, { maker: true }); }}
+                                        onSend={() => { setSelectedId(null); openNewYearReading(b, { maker: true }); }} />
+                                ) : nextStep && (
                                     <div className="rounded-[14px] border border-adm-line-2 px-4 py-3.5">
                                         <div className={`${boxHead} mb-2`}>Next step</div>
                                         <div className="text-[16px] font-semibold text-text-light">{nextStep.title}</div>
@@ -2380,8 +2388,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     </div>
                                 )}
                                 {ny && !cancelled && (done || nyr?.sentAt) && nyr?.texts?.filter((t) => t.trim()).length === 8 ? (
-                                    <NewYearPdfCard booking={b} onView={openNy}
-                                        sentNote={nyr?.sentAt ? `Sent ${new Date(nyr.sentAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : 'Done'} />
+                                    <NewYearPdfCard booking={b} sent onError={(m) => flash(m, 'err')} onSend={openNy}
+                                        onOpen={(k) => { setSelectedId(null); openNewYearReading(b, { page: k }); }} />
                                 ) : ny && !cancelled && (done || nyr?.sentAt) && (
                                     <div className="rounded-[14px] border border-adm-line-2 px-4 py-3.5 flex items-center justify-between gap-3">
                                         <span><span className={`${boxHead} block`}>Reading</span>

@@ -161,6 +161,12 @@ export function fromBooking(b: Booking, type: PaperType): Paper {
         sessionDay: day, sessionTime: time,
         items: [{ service: serviceLabel(b), qty: '1', price: total }],
         paid: type === 'invoice' ? paid : 0, bookingId: b.id,
+        // a receipt made straight from the booking (no invoice): for what was actually paid
+        ...(type === 'receipt' ? {
+            paid, paidBefore: 0,
+            paidOn: ((b.paymentStatus === 'paid' ? b.paidAt : b.deposit?.paidAt) || '') ? new Date((b.paymentStatus === 'paid' ? b.paidAt : b.deposit?.paidAt)!).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) : todayJkt(),
+            method: '',
+        } : {}),
     };
 }
 

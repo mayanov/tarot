@@ -146,6 +146,11 @@ function drawPara(ctx: CanvasRenderingContext2D, p: Para, top: number) {
     return top + p.lines.length * p.lh;
 }
 
+/** where each paragraph sits on a drawn page, as fractions of the page (for clicking a
+ *  paragraph in the pages to change it): top and bottom; left and right are PARA_X */
+export const paraBoxes = new WeakMap<HTMLCanvasElement, { top: number; bottom: number }[]>();
+export const PARA_X = { left: 110 / W, right: (110 + 860) / W };
+
 function sectionPage(pics: Record<string, HTMLImageElement>, i: number, texts: [string, string]) {
     const { c, ctx } = canvas();
     ctx.drawImage(pics[`section-${i + 1}`], 0, 0, W, H);
@@ -167,12 +172,16 @@ function sectionPage(pics: Record<string, HTMLImageElement>, i: number, texts: [
         y += H2 + GAP;
     };
     heading(HEADINGS[i * 2]);
+    const t0 = y;
     y = drawPara(ctx, a, y);
+    const b0 = y;
     y += DIV_TOP;
     ctx.drawImage(pics.divider, 260, y, 560, DIV_H);
     y += DIV_H + DIV_BOTTOM;
     heading(HEADINGS[i * 2 + 1]);
-    drawPara(ctx, b, y);
+    const t1 = y;
+    const b1 = drawPara(ctx, b, y);
+    paraBoxes.set(c, [{ top: t0 / H, bottom: b0 / H }, { top: t1 / H, bottom: b1 / H }]);
     return c;
 }
 

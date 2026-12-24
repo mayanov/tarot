@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, PenLine, ImagePlus, Loader2, X } from 'lucide-react';
+import { ImagePlus, Loader2, X } from 'lucide-react';
 import { drawPages, downloadPdf, compressPhoto, photoFrom } from './lib/newYearReading';
 import { getNewYearPhoto, saveNewYearPhoto, type Booking } from '../../services/booking';
 
@@ -18,9 +18,10 @@ interface Props {
     showToast: (message: string, type: 'success' | 'error') => void;
     onBack: () => void;
     onEdit: () => void;
+    startPage?: number; // opens scrolled to this page (0-5)
 }
 
-const NewYearFinishedView: React.FC<Props> = ({ booking, showToast, onBack, onEdit }) => {
+const NewYearFinishedView: React.FC<Props> = ({ booking, showToast, onBack, onEdit, startPage = 0 }) => {
     const r = booking.newYearReading;
     const name = ((r?.name || '').trim() || (booking.name || '').trim());
     const texts = r?.texts || [];
@@ -31,6 +32,7 @@ const NewYearFinishedView: React.FC<Props> = ({ booking, showToast, onBack, onEd
     const [busy, setBusy] = useState(false);
     const [adding, setAdding] = useState(false);
     const boxes = useRef<(HTMLDivElement | null)[]>([]);
+    const jumped = useRef(false);
     const fileRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -60,6 +62,11 @@ const NewYearFinishedView: React.FC<Props> = ({ booking, showToast, onBack, onEd
             c.className = 'w-full h-auto block';
             box.replaceChildren(c);
         });
+        // opened from a page's thumbnail: there, once the pages are in
+        if (pages.length === 6 && startPage > 0 && !jumped.current) {
+            jumped.current = true;
+            boxes.current[startPage]?.parentElement?.scrollIntoView({ block: 'start' });
+        }
     }, [pages]);
 
     const download = async () => {
@@ -108,25 +115,25 @@ const NewYearFinishedView: React.FC<Props> = ({ booking, showToast, onBack, onEd
         setAt(k);
     };
     const theme = document.querySelector('.admin-shell[data-theme]')?.getAttribute('data-theme') || 'light';
-    const barBtn = 'inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg text-[13.5px] font-semibold whitespace-nowrap transition-colors disabled:opacity-50';
+    const barBtn = 'inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg border border-[#DCD5E6] bg-white text-[13px] font-semibold text-[#1F1A2B] whitespace-nowrap hover:bg-[#F4F0F8] transition-colors disabled:opacity-50';
 
     // like opening a PDF: the pages one under another on a dark backdrop, scrolled through;
     // a slim bar on top with who it's for, the page you're on, Edit, Download and Close
     return createPortal(
         <div className="admin-shell fixed inset-0 z-[90] flex flex-col font-sans text-white" data-theme={theme} role="dialog" aria-modal="true" aria-label={`New Year reading for ${name}`}>
-            <div className="absolute inset-0 bg-[#1b1726]/95 backdrop-blur-sm" onClick={onBack} aria-hidden />
-            <header className="relative shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 h-14 bg-[#15121e] border-b border-white/10">
-                <div className="min-w-0 flex items-baseline gap-3">
-                    <h2 className="truncate text-[16px] font-semibold">New Year reading · {name}</h2>
-                    <span className="hidden sm:inline truncate text-[13px] text-white/55">{[booking.ref, sent].filter(Boolean).join(' · ')}</span>
+            <div className="absolute inset-0 bg-[#3A3446]" onClick={onBack} aria-hidden />
+            <header className="relative shrink-0 flex items-center justify-between gap-3 px-[18px] py-3 bg-[#2B2636]">
+                <div className="min-w-0">
+                    <h2 className="truncate text-[14px] font-semibold text-white">{name}</h2>
+                    <span className="block truncate text-[12.5px] text-[#BDB4C9]">{sent}</span>
                 </div>
-                <span className="hidden md:block absolute left-1/2 -translate-x-1/2 text-[13px] text-white/70 tabular-nums">{at} / 6</span>
-                <div className="shrink-0 flex items-center gap-2">
-                    <button type="button" onClick={onEdit} className={`${barBtn} text-white/85 hover:bg-white/10`}><PenLine size={15} /><span className="hidden sm:inline">Edit reading</span></button>
-                    <button type="button" onClick={download} disabled={!ready || busy} className={`${barBtn} bg-white text-[#1F1A2B] hover:bg-white/90`}>
-                        {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}<span className="hidden sm:inline">{busy ? 'Making…' : 'Download PDF'}</span>
+                <span className="absolute left-1/2 -translate-x-1/2 text-[13px] text-[#BDB4C9] tabular-nums">{at} / 6</span>
+                <div className="shrink-0 flex items-center gap-2.5">
+                    <button type="button" onClick={onEdit} className={barBtn}>Edit reading</button>
+                    <button type="button" onClick={download} disabled={!ready || busy} className={barBtn}>
+                        {busy && <Loader2 size={14} className="animate-spin" />}{busy ? 'Making…' : 'Download PDF'}
                     </button>
-                    <button type="button" onClick={onBack} aria-label="Close" title="Close" className="grid place-items-center w-9 h-9 rounded-lg text-white/80 hover:bg-white/10"><X size={18} /></button>
+                    <button type="button" onClick={onBack} aria-label="Close" title="Close" className="grid place-items-center w-8 h-8 rounded-lg border border-[#DCD5E6] bg-white text-[#1F1A2B] hover:bg-[#F4F0F8]"><X size={17} /></button>
                 </div>
             </header>
             <div ref={scroller} onScroll={onScroll} className="relative flex-1 min-h-0 overflow-y-auto overscroll-contain" data-lenis-prevent onClick={(e) => { if (e.target === e.currentTarget) onBack(); }}>
