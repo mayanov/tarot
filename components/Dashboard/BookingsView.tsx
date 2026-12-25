@@ -2017,14 +2017,14 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 return (
                     <div className="space-y-6">
                         {/* the day in one sentence, instead of a row of numbers */}
-                        <p className="sm:hidden -mt-1.5 text-[15px] text-text-subtle">
+                        {/* (one paragraph for phone and computer, so the space above stays as it was) */}
+                        <p className="max-sm:-mt-1.5 text-[14px] max-sm:text-[15px] text-text-subtle"><span className="sm:hidden">
                             {jobs.length ? <><b className="text-text-light">{jobs.length} {jobs.length === 1 ? 'thing' : 'things'} to do</b>{lateCount > 0 && <>, <b className="due-late-text">{lateCount} late</b></>}</> : <b className="text-text-light">Nothing to do</b>}
                             , {sessionsLeft ? `${sessionsLeft} ${sessionsLeft === 1 ? 'session' : 'sessions'} today` : 'no sessions today'}
-                        </p>
-                        <p className="max-sm:hidden text-[14px] text-text-subtle">
+                        </span><span className="max-sm:hidden">
                             {jobs.length ? <><b className="text-text-light">{jobs.length} {jobs.length === 1 ? 'thing' : 'things'} to do</b>{lateCount > 0 && <>, <span className="due-late-text font-semibold">{lateCount} late</span></>}</> : <b className="text-text-light">Nothing to do</b>}
                             {' · '}{sessionsLeft ? `${sessionsLeft} ${sessionsLeft === 1 ? 'session' : 'sessions'} left today` : 'no more sessions today'}
-                        </p>
+                        </span></p>
 
                         <div className="grid gap-6 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start">
                             {/* LEFT: the calendar */}
@@ -2081,10 +2081,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                             note={<>{doneToday ? `You finished ${doneToday} ${doneToday === 1 ? 'thing' : 'things'} today. ` : ''}Every reading is sent and every order is paid.</>} />
                                     </div>
                                 )}
-                                <div className="mt-3 max-sm:mt-0 space-y-4 max-sm:space-y-3.5">
+                                <div className="mt-3 max-sm:mt-0">
                                 {/* on a phone: one row each, the button at the right (the board 'Admin on mobile') */}
+                                <div className="sm:hidden space-y-3.5">
                                 {groups.map((g) => (
-                                    <div key={`${g.id}-phone`} className="sm:hidden rounded-[14px] border border-adm-line-2 bg-surface-1 overflow-hidden">
+                                    <div key={`${g.id}-phone`} className="rounded-[14px] border border-adm-line-2 bg-surface-1 overflow-hidden">
                                         <div className="px-3.5 py-[9px] bg-adm-hover text-[14px] font-bold text-text-light">{g.label} <span className="font-medium text-text-subtle">{g.items.length}</span></div>
                                         {g.items.map((j, k) => {
                                             const done = !!pendingTick[j.b.id];
@@ -2108,8 +2109,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         })}
                                     </div>
                                 ))}
+                                </div>
+                                <div className="max-sm:hidden space-y-4">
                                 {groups.map((g) => (
-                                    <div key={g.id} className="max-sm:hidden rounded-2xl bg-surface-1 overflow-hidden">
+                                    <div key={g.id} className="rounded-2xl bg-surface-1 overflow-hidden">
                                         <div className="flex items-center gap-3 px-4 pt-4 pb-2">
                                             <span className={`grid place-items-center w-8 h-8 shrink-0 rounded-full ${g.chip}`}>{g.icon}</span>
                                             <span className="min-w-0 flex-1">
@@ -2145,6 +2148,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         </ul>
                                     </div>
                                 ))}
+                                </div>
                                 </div>
 
                                 {/* done today: still there, but quiet, under what's left */}
@@ -2477,8 +2481,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         ) : (<>
                             <div>{cancelled && cancelRow}{stepper}</div>
                             <div className="px-5 sm:px-6 py-4 space-y-4 max-sm:px-4 max-sm:py-3 max-sm:space-y-3">
+                                {(phoneFacts.length > 0 || facts.length > 0) && <div className="max-sm:-mt-1">
                                 {phoneFacts.length > 0 && (
-                                    <div className="sm:hidden -mt-1">
+                                    <div className="sm:hidden">
                                         {phoneFacts.map((f) => (
                                             <div key={f.k} className="flex items-center gap-2 min-h-[38px] text-[15px] text-text-light tabular-nums">
                                                 <span className="w-[86px] shrink-0 text-[14px] text-text-subtle">{f.k}</span>
@@ -2500,6 +2505,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         ))}
                                     </div>
                                 )}
+                                </div>}
                                 {b.question && (
                                     <blockquote className="border-l-2 max-sm:border-l-[3px] border-adm-line-3 pl-3 font-serif italic text-[16px] max-sm:text-[18px] leading-snug text-text-light">{b.question}</blockquote>
                                 )}

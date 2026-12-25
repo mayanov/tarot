@@ -60,6 +60,14 @@ const buildStacked = (rows: Row[], buckets: Bucket[], bucketOf: (day: string) =>
 const RevenueView: React.FC = () => {
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(true);
+    // a phone: fewer dates under the charts, so they don't run into each other
+    const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches);
+    useEffect(() => {
+        const mq = window.matchMedia('(max-width: 639px)');
+        const on = () => setPhone(mq.matches);
+        mq.addEventListener('change', on);
+        return () => mq.removeEventListener('change', on);
+    }, []);
     const [error, setError] = useState('');
     // the range: from … until ('' = open: since the first paid booking / until today); opens on the last 30 days
     const [from, setFrom] = useState(() => daysAgoISO(29));
@@ -295,7 +303,8 @@ const RevenueView: React.FC = () => {
     const axis = { tick: { fontSize: 11, fill: 'var(--adm-axis)' }, axisLine: false, tickLine: false } as const;
     // stacked bars by service; `soFar` lightens the last bar (a month still going)
     const Bars = ({ data, currency, services, soFar }: { data: StackRow[]; currency: Currency; services: string[]; soFar?: boolean }) => {
-        const tick = data.length > 14 ? Math.ceil(data.length / 12) : 0;
+        const most = phone ? 5 : 12;
+        const tick = data.length > (phone ? 6 : 14) ? Math.ceil(data.length / most) - 1 + (phone ? 0 : 1) : 0;
         return (
             <div className="relative h-[240px] xl:h-auto xl:flex-1 xl:min-h-[240px]"><div className="absolute inset-0">
             <ResponsiveContainer width="100%" height="100%">

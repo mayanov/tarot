@@ -39,15 +39,18 @@ const NewYearPdfCard: React.FC<{
             <button ref={box} type="button" onClick={onOpen} aria-label={sent ? 'View the PDF' : 'Check and send'}
                 className={`relative shrink-0 w-[60px] aspect-[9/16] rounded-[3px] overflow-hidden shadow-[0_3px_10px_rgba(31,26,43,0.22)] hover:-translate-y-0.5 transition-transform ${drawn ? '' : 'bg-lilac/15 animate-pulse'}`} />
             <div className="min-w-0 flex-1">
-                <div className="text-[15px] font-semibold text-text-light truncate">{name} · {YEAR} reading</div>
+                <div className="text-[15px] font-semibold text-text-light truncate max-sm:whitespace-normal max-sm:overflow-visible max-sm:break-words">{name} · {YEAR} reading</div>
                 <div className="mt-[3px] text-[13px] text-text-subtle">PDF, 6 pages · {sentNote}</div>
             </div>
             {sent ? (
-                <button type="button" onClick={onOpen} className={`${btn} border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`}>View PDF</button>
+                <button type="button" onClick={onOpen} className={`${btn} max-sm:hidden border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`}>View PDF</button>
             ) : (
-                <button type="button" onClick={onOpen} className={`${btn} bg-lilac text-white hover:bg-lilac/90`}>Check and send</button>
+                <button type="button" onClick={onOpen} className={`${btn} max-sm:hidden bg-lilac text-white hover:bg-lilac/90`}>Check and send</button>
             )}
             </div>
+            {/* on a phone: the button full width under the card */}
+            <button type="button" onClick={onOpen}
+                className={`sm:hidden mt-3 w-full h-11 inline-flex items-center justify-center rounded-[10px] text-[15px] font-semibold ${sent ? 'border border-adm-line-2 bg-surface-1 text-text-light' : 'bg-lilac text-white'}`}>Open reading</button>
         </div>
     );
 };

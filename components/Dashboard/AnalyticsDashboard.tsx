@@ -421,7 +421,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                             <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-[var(--adm-nav)] text-[10px] font-bold flex items-center justify-center">{badge}</span>
                         )}
                     </button>
-                    <button onClick={() => setSidebarOpen(false)} aria-label="Close menu" className="lg:hidden p-1.5 -mr-1.5 rounded-lg text-white/75 hover:text-white hover:bg-white/10 transition-colors">
+                    <button onClick={() => setSidebarOpen(false)} aria-label="Close menu" className="lg:hidden p-1.5 -mr-1.5 max-sm:p-0 max-sm:w-[44px] max-sm:h-[44px] max-sm:grid max-sm:place-items-center max-sm:-mr-3 rounded-lg text-white/75 hover:text-white hover:bg-white/10 transition-colors">
                         <X size={20} />
                     </button>
                 </div>
@@ -448,7 +448,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                         onClick={() => { setActiveView(item.id); setSidebarOpen(false); }}
                                         aria-current={active ? 'page' : undefined}
                                         title={item.hint}
-                                        className={`w-full flex items-center gap-3 px-3 py-1.5 rounded-[10px] text-[14px] transition-colors ${active ? 'bg-white text-[#251B3A] font-semibold' : 'text-[#D9D1EA] hover:text-white hover:bg-white/10'}`}
+                                        className={`w-full flex items-center gap-3 px-3 py-1.5 rounded-[10px] text-[14px] max-sm:h-[44px] max-sm:py-0 max-sm:text-[15px] transition-colors ${active ? 'bg-white text-[#251B3A] font-semibold' : 'text-[#D9D1EA] hover:text-white hover:bg-white/10'}`}
                                     >
                                         <Icon size={17} className={active ? 'text-[#4A3482]' : 'opacity-70'} />
                                         <span className="flex-1 text-left">{item.name}</span>
@@ -463,7 +463,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                 <div className="shrink-0 px-3 pt-2 pb-3 space-y-0.5 border-t border-white/10">
                     <button
                         onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-                        className="w-full flex items-center gap-3 px-3 py-2 text-sm text-[#B5ABC9] hover:text-white hover:bg-white/10 rounded-[10px] transition-colors"
+                        className="w-full flex items-center gap-3 px-3 py-2 text-sm text-[#B5ABC9] hover:text-white hover:bg-white/10 rounded-[10px] transition-colors max-sm:h-[44px] max-sm:py-0 max-sm:text-[15px]"
                     >
                         {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
                         <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
@@ -471,7 +471,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     {onLogout && (
                         <button
                             onClick={onLogout}
-                            className="w-full flex items-center gap-3 px-3 py-2 text-sm text-[#B5ABC9] hover:text-white hover:bg-white/10 rounded-[10px] transition-colors"
+                            className="w-full flex items-center gap-3 px-3 py-2 text-sm text-[#B5ABC9] hover:text-white hover:bg-white/10 rounded-[10px] transition-colors max-sm:h-[44px] max-sm:py-0 max-sm:text-[15px]"
                         >
                             <LogOut size={16} />
                             <span>Log out</span>
@@ -533,18 +533,18 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                         <LoaderCard />
                     </div>
                 ) : (
-                    /* ANALYTICS VIEW (Default) */
-                    <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8">
+                    /* ANALYTICS VIEW (Default) — on a phone a column with the title first, then the Google notice */
+                    <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 max-sm:space-y-0 max-sm:flex max-sm:flex-col max-sm:gap-5">
                         {/* Configuration Panel (Only show if error or explicit disconnected state) */}
                         {(!isConnected && !isAuthorizing && apiError) && (
-                            <div className="bg-surface-1 border border-lilac/30 p-4 rounded-xl mb-6 flex items-center justify-between gap-4 animate-in fade-in slide-in-from-top-4">
+                            <div className="bg-surface-1 border border-lilac/30 p-4 rounded-xl mb-6 flex items-center justify-between gap-4 animate-in fade-in slide-in-from-top-4 max-sm:mb-0 max-sm:flex-col max-sm:items-stretch max-sm:gap-3 max-sm:rounded-[14px] max-sm:p-3.5">
                                 <div className="flex items-center gap-3">
                                     <div className="p-2 bg-red-500/20 rounded-lg text-red-300">
                                         <Lock size={20} />
                                     </div>
                                     <div>
-                                        <h3 className="text-sm font-bold text-text-light">Google Authorization Required</h3>
-                                        <p className="text-[12.5px] text-text-subtle">
+                                        <h3 className="text-sm max-sm:text-[15px] font-bold text-text-light">Google Authorization Required</h3>
+                                        <p className="text-[12.5px] max-sm:text-[14px] text-text-subtle">
                                             {apiError.includes('popup_closed')
                                                 ? "Pop-up was closed. Please authorize to view data."
                                                 : "Please sign in to Google to view real analytics data."}
@@ -553,7 +553,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                 </div>
                                 <button
                                     onClick={handleConnect}
-                                    className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90"
+                                    className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90 max-sm:h-11 max-sm:w-full max-sm:rounded-[10px] max-sm:text-[15px]"
                                 >
                                     <LogIn size={14} />
                                     Authorize Access
@@ -562,7 +562,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                         )}
 
                         {/* Header Area */}
-                        <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6 max-sm:gap-0">
+                        <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6 max-sm:gap-0 max-sm:-order-1">
                             <div className="max-sm:w-full">
                                 <div className="flex items-center gap-3 max-sm:h-11">
                                     <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">
