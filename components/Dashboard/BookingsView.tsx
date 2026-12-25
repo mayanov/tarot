@@ -174,8 +174,8 @@ const onlyDigits = (v: string) => v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').
 // (the add-booking board: sections with a 17px title, fields 32px tall like the filters, choices as filter buttons)
 const SEC = 'px-5 sm:px-6 pt-4 pb-1 max-sm:px-4 max-sm:pt-3.5';
 const SEC_T = 'text-[17px] font-bold text-text-light';
-const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none max-sm:h-11 max-sm:rounded-[10px] max-sm:text-[16px]';
-const CHIP = (on: boolean) => `inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-11 max-sm:rounded-[10px] max-sm:px-3.5 max-sm:text-[15px] max-sm:font-medium ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`;
+const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[16px]';
+const CHIP = (on: boolean) => `inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[44px] max-sm:rounded-[10px] max-sm:px-3.5 max-sm:text-[15px] max-sm:font-medium ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`;
 type EvPay = 'unpaid' | 'dp' | 'paid';
 const EV_PAY: { id: EvPay; label: string }[] = [
     { id: 'unpaid', label: 'Not paid yet' }, { id: 'dp', label: 'DP paid' }, { id: 'paid', label: 'Paid in full' },
@@ -392,7 +392,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     // (on a phone: a 76px label beside 44px fields, the board 'Admin on mobile')
     // the tip: on a computer a small field after the price; on a phone "+ Tip" first, the field once tapped
     const tipField = <>
-        {!phoneTip && !tip && <button type="button" onClick={() => setPhoneTip(true)} className="sm:hidden h-11 px-3 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">+ Tip</button>}
+        {!phoneTip && !tip && <button type="button" onClick={() => setPhoneTip(true)} className="sm:hidden h-[44px] px-3 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">+ Tip</button>}
         <span className={`ml-2 text-[13px] text-text-subtle ${!phoneTip && !tip ? 'max-sm:hidden' : 'max-sm:ml-0 max-sm:text-[14px]'}`}>Tip</span>
         <input type="number" min="0" step="any" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" aria-label="Tip" autoFocus={phoneTip && !tip}
             className={`${F8} !w-24 tabular-nums ${!phoneTip && !tip ? 'max-sm:hidden' : ''}`} />
@@ -408,7 +408,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
         <Dialog size="wide" onClose={onClose}
             title={fromEntry ? 'Turn into a booking' : 'Add booking'}
             phoneFooter={<button type="submit" form="add-booking" disabled={busy || !serviceId || (eventForm ? !evReady : !ready)}
-                className="h-11 rounded-[10px] bg-lilac text-white text-[15px] font-semibold disabled:opacity-50">
+                className="h-[44px] rounded-[10px] bg-lilac text-white text-[15px] font-semibold disabled:opacity-50">
                 {busy ? 'Adding…' : eventForm ? 'Add event' : fromEntry ? 'Turn into booking' : 'Add booking'}</button>}
             footer={<>
                 {/* the extras, on the footer's left so the form stays short */}
@@ -439,7 +439,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         <section className={SEC}>
                             <div className={SEC_T}>Customer</div>
                             {picked ? row('Name', (
-                                <div className="flex-1 min-w-0 flex items-center justify-between gap-3 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 max-sm:h-11 max-sm:rounded-[10px]">
+                                <div className="flex-1 min-w-0 flex items-center justify-between gap-3 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 max-sm:h-[44px] max-sm:rounded-[10px]">
                                     <span className="min-w-0 truncate text-sm max-sm:text-[16px] text-text-light">{picked.name}{(picked.phone || picked.email) && <span className="max-sm:hidden text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
                                     <button type="button" onClick={change} className="shrink-0 text-[13px] max-sm:text-[14px] font-semibold text-lilac hover:underline">Change</button>
                                 </div>
@@ -575,7 +575,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                         aria-label="Amount they pay" className={`${F8} !w-32 tabular-nums`} />
                                     {tipField}
                                 </> : <>
-                                    <span className="text-sm font-semibold text-text-light tabular-nums max-sm:flex-1 max-sm:flex max-sm:items-center max-sm:h-11 max-sm:px-3 max-sm:rounded-[10px] max-sm:border max-sm:border-adm-line-2 max-sm:text-[16px] max-sm:font-normal">{fmtAmt(baseAmount, currency)}</span>
+                                    <span className="text-sm font-semibold text-text-light tabular-nums max-sm:flex-1 max-sm:flex max-sm:items-center max-sm:h-[44px] max-sm:px-3 max-sm:rounded-[10px] max-sm:border max-sm:border-adm-line-2 max-sm:text-[16px] max-sm:font-normal">{fmtAmt(baseAmount, currency)}</span>
                                     {tipField}
                                 </>, true)}
                                 {tipNum > 0 && <div className="-mt-1.5 pb-1.5 pl-[84px] sm:pl-[6.75rem] text-[12.5px] text-text-subtle tabular-nums">total {fmtAmt(total, currency)}</div>}
@@ -587,8 +587,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                 ))}</>)}
                                 {/* on a phone the extras sit here, under the form (the button stays at the bottom) */}
                                 {(!showNote || !showDate) && <div className="sm:hidden flex gap-[22px] pt-1.5">
-                                    {!showNote && <button type="button" onClick={() => setShowNote(true)} className="h-11 text-[14px] font-semibold text-lilac">+ Note</button>}
-                                    {!showDate && <button type="button" onClick={() => setShowDate(true)} className="h-11 text-[14px] font-semibold text-lilac">+ Booked on another day</button>}
+                                    {!showNote && <button type="button" onClick={() => setShowNote(true)} className="h-[44px] text-[14px] font-semibold text-lilac">+ Note</button>}
+                                    {!showDate && <button type="button" onClick={() => setShowDate(true)} className="h-[44px] text-[14px] font-semibold text-lilac">+ Booked on another day</button>}
                                 </div>}
                                 {showDate && row('Booked on', <>
                                     <input type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} aria-label="Booking date" className={`${F8} !w-48 max-sm:!w-full`} />
@@ -1636,20 +1636,20 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     );
 
 
-    const navBtn = 'grid place-items-center w-9 h-9 max-sm:w-11 max-sm:h-11 max-sm:rounded-[10px] rounded-lg bg-adm-hover text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors';
+    const navBtn = 'grid place-items-center w-9 h-9 max-sm:w-[44px] max-sm:h-[44px] max-sm:rounded-[10px] rounded-lg bg-adm-hover text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors';
 
     const initialLoading = loading && bookings.length === 0;
 
     return (
         <div className={detailOnly ? '' : 'space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col'}>
             {!detailOnly && tab === 'today' && (
-                <div className="flex items-center sm:items-end justify-between gap-4 max-sm:h-11">
+                <div className="flex items-center sm:items-end justify-between gap-4 max-sm:h-[44px]">
                     <div>
                         <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Today</h1>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                         <IconButton onClick={load} title="Refresh" aria-label="Refresh" className="max-sm:hidden"><RefreshCcw size={16} className={loading ? 'animate-spin' : ''} /></IconButton>
-                        <button type="button" onClick={() => setShowAdd(true)} aria-label="Add booking" className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90 max-sm:h-11 max-sm:w-11 max-sm:px-0 max-sm:rounded-[10px]">
+                        <button type="button" onClick={() => setShowAdd(true)} aria-label="Add booking" className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90 max-sm:h-[44px] max-sm:w-[44px] max-sm:px-0 max-sm:rounded-[10px]">
                             <Plus size={17} /><span className="hidden sm:inline">New booking</span>
                         </button>
                     </div>
@@ -1696,7 +1696,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         <div className="flex items-center justify-between px-3 py-2.5 border-b border-adm-line">
                             <div className="flex items-center gap-2">
                                 <button aria-label="Previous week" className={navBtn} onClick={() => setWeekStart(addDays(weekStart, -7))}><ChevronLeft size={16} /></button>
-                                <button className="px-3 h-9 max-sm:h-11 max-sm:rounded-[10px] max-sm:text-[15px] rounded-lg bg-adm-hover text-text-light text-sm font-medium hover:bg-adm-hover-2 transition-colors" onClick={() => setWeekStart(startOfWeek(new Date()))}>Today</button>
+                                <button className="px-3 h-9 max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[15px] rounded-lg bg-adm-hover text-text-light text-sm font-medium hover:bg-adm-hover-2 transition-colors" onClick={() => setWeekStart(startOfWeek(new Date()))}>Today</button>
                                 <button aria-label="Next week" className={navBtn} onClick={() => setWeekStart(addDays(weekStart, 7))}><ChevronRight size={16} /></button>
                             </div>
                             <h2 className="text-text-light font-semibold text-sm">{weekLabel}</h2>
@@ -1845,7 +1845,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     <div className="max-sm:hidden"><ScheduleKey /></div>
                     {/* on a phone the colours fold away (the board 'Admin on mobile') */}
                     <details className="sm:hidden group rounded-[14px] border border-adm-line bg-surface-1">
-                        <summary className="flex items-center justify-between h-11 px-3.5 text-[15px] font-semibold text-text-light cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                        <summary className="flex items-center justify-between h-[44px] px-3.5 text-[15px] font-semibold text-text-light cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                             What the colours mean<ChevronDown size={18} className="text-text-subtle transition-transform group-open:rotate-180" />
                         </summary>
                         <div className="px-3.5 pb-3.5"><ScheduleKey /></div>
@@ -2094,7 +2094,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                     className={`flex items-center gap-2.5 pl-2.5 pr-3.5 py-3 cursor-pointer ${k ? 'border-t border-adm-line-2' : ''} ${j.rank === 0 && !done ? 'bg-red-500/[0.05]' : ''}`}>
                                                     <button type="button" onClick={(ev) => { ev.stopPropagation(); if (done) undoTick(j.b.id); else startTick(j.b, j.done); }}
                                                         aria-label={done ? `Undo: ${j.b.name || 'this booking'}` : `Mark ${j.done}: ${j.b.name || 'this booking'}`}
-                                                        className="grid place-items-center w-11 h-11 -ml-1.5 shrink-0">
+                                                        className="grid place-items-center w-[44px] h-[44px] -ml-1.5 shrink-0">
                                                         <span className={`grid place-items-center w-6 h-6 rounded-full border-2 ${done ? 'bg-sage border-sage text-white' : 'border-adm-line-3 text-transparent'}`}><Check size={13} strokeWidth={3} /></span>
                                                     </button>
                                                     <div className="min-w-0 flex-1 -ml-1.5">
@@ -2262,7 +2262,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             </span>
                             <span className="flex items-center gap-1 -mr-2 shrink-0">
                                 {<span className="mr-1.5 max-sm:hidden"><StatusButton status={b.status} onChange={(s) => s !== b.status && changeStatus(b.id, s)} /></span>}
-                                {!editBooking && <button type="button" onClick={() => setEditBooking(true)} className="px-2 py-1 text-[13px] font-semibold text-lilac hover:underline max-sm:h-11 max-sm:text-[15px]">Edit</button>}
+                                {!editBooking && <button type="button" onClick={() => setEditBooking(true)} className="px-2 py-1 text-[13px] font-semibold text-lilac hover:underline max-sm:h-[44px] max-sm:text-[15px]">Edit</button>}
                                 <DialogIconButton label="Close" onClick={() => setSelectedId(null)}><X size={18} /></DialogIconButton>
                             </span>
                         </div>
@@ -2452,7 +2452,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         : f),
                 ];
                 // the main buttons, at the bottom near the thumb: WhatsApp, then the next step
-                const PB = 'h-11 inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold whitespace-nowrap disabled:opacity-50';
+                const PB = 'h-[44px] inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold whitespace-nowrap disabled:opacity-50';
                 const P_PRI = `${PB} bg-lilac text-white`;
                 const waLink = phone ? <a key="wa" href={`https://wa.me/${waNumber(phone)}`} target="_blank" rel="noopener noreferrer" className={`${PB} bg-[#25D366] text-[#1F1A2B]`}><FaWhatsapp size={18} />WhatsApp</a> : null;
                 const nyWrittenAll = (nyr?.texts || []).filter((t) => t.trim()).length === 8;

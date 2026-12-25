@@ -490,13 +490,13 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                         <div className="font-serif text-[24px] font-bold leading-[1.15] text-text-light truncate">{nameOf(selected)}</div>
                                         <div className="text-[14px] text-text-subtle truncate">{[selected.clientId, ...[...selected.markets].sort().reverse().map((m) => m === 'ID' ? 'Indonesia' : 'Global')].join(', ')}</div>
                                     </div>
-                                    <button type="button" aria-label="Close" onClick={() => setSelected(null)} className="grid place-items-center w-11 h-11 -mr-2.5 text-text-subtle"><X size={20} /></button>
+                                    <button type="button" aria-label="Close" onClick={() => setSelected(null)} className="grid place-items-center w-[44px] h-[44px] -mr-2.5 text-text-subtle"><X size={20} /></button>
                                 </div>
                                 <div className="mt-3 flex gap-2.5">
                                     {selected.phone && <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer"
-                                        className="flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-[10px] bg-[#25D366] text-[#1F1A2B] text-[15px] font-semibold"><FaWhatsapp size={18} />WhatsApp</a>}
-                                    {!selected.phone && selected.email && <a href={`mailto:${selected.email}`} className="flex-1 inline-flex items-center justify-center h-11 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">Email</a>}
-                                    {!editOpen && <button type="button" onClick={() => setEditOpen(true)} className="flex-1 inline-flex items-center justify-center h-11 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">Edit</button>}
+                                        className="flex-1 inline-flex items-center justify-center gap-2 h-[44px] rounded-[10px] bg-[#25D366] text-[#1F1A2B] text-[15px] font-semibold"><FaWhatsapp size={18} />WhatsApp</a>}
+                                    {!selected.phone && selected.email && <a href={`mailto:${selected.email}`} className="flex-1 inline-flex items-center justify-center h-[44px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">Email</a>}
+                                    {!editOpen && <button type="button" onClick={() => setEditOpen(true)} className="flex-1 inline-flex items-center justify-center h-[44px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">Edit</button>}
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 border-y border-adm-line bg-adm-hover/60">
@@ -622,8 +622,8 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                             <div className="flex items-center justify-between py-2 border-t border-adm-line text-[14px] text-text-subtle">
                                                 <span>{page * PER + 1}–{Math.min(items.length, page * PER + PER)} of {items.length}</span>
                                                 <span className="flex gap-2">
-                                                    <button type="button" aria-label="Newer bookings" disabled={page === 0} onClick={() => setHistPage(page - 1)} className="grid place-items-center w-11 h-11 rounded-[10px] border border-adm-line-2 text-[18px] font-semibold text-text-light disabled:text-text-subtle/50">‹</button>
-                                                    <button type="button" aria-label="Older bookings" disabled={page >= pages - 1} onClick={() => setHistPage(page + 1)} className="grid place-items-center w-11 h-11 rounded-[10px] border border-adm-line-2 text-[18px] font-semibold text-text-light disabled:text-text-subtle/50">›</button>
+                                                    <button type="button" aria-label="Newer bookings" disabled={page === 0} onClick={() => setHistPage(page - 1)} className="grid place-items-center w-[44px] h-[44px] rounded-[10px] border border-adm-line-2 text-[18px] font-semibold text-text-light disabled:text-text-subtle/50">‹</button>
+                                                    <button type="button" aria-label="Older bookings" disabled={page >= pages - 1} onClick={() => setHistPage(page + 1)} className="grid place-items-center w-[44px] h-[44px] rounded-[10px] border border-adm-line-2 text-[18px] font-semibold text-text-light disabled:text-text-subtle/50">›</button>
                                                 </span>
                                             </div>
                                         )}

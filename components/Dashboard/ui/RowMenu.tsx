@@ -49,7 +49,7 @@ export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; trigger?:
                 <button ref={btn} type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={!!pos}
                     className="inline-flex items-center gap-1 text-[13px] font-semibold text-lilac hover:underline">{trigger}</button>
             ) : <button ref={btn} type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={!!pos} aria-label={label} title={label}
-                className={`inline-flex items-center justify-center h-8 w-8 shrink-0 rounded-lg border bg-surface-1 transition-colors max-sm:h-11 max-sm:w-11 max-sm:rounded-[10px] ${phoneBare ? 'max-sm:!border-transparent max-sm:!bg-transparent' : ''} ${pos ? 'border-lilac text-text-light' : 'border-adm-line-2 text-text-subtle hover:bg-adm-hover hover:text-text-light'}`}>
+                className={`inline-flex items-center justify-center h-8 w-8 shrink-0 rounded-lg border bg-surface-1 transition-colors max-sm:h-[44px] max-sm:w-[44px] max-sm:rounded-[10px] ${phoneBare ? 'max-sm:!border-transparent max-sm:!bg-transparent' : ''} ${pos ? 'border-lilac text-text-light' : 'border-adm-line-2 text-text-subtle hover:bg-adm-hover hover:text-text-light'}`}>
                 <MoreHorizontal size={16} className={phoneBare ? 'max-sm:w-[22px] max-sm:h-[22px]' : ''} />
             </button>}
             {pos && (

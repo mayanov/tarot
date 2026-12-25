@@ -297,12 +297,12 @@ const SalesView: React.FC = () => {
 
     return (
         <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
-            <div className="flex flex-wrap items-center sm:items-end justify-between gap-4 max-sm:h-11">
+            <div className="flex flex-wrap items-center sm:items-end justify-between gap-4 max-sm:h-[44px]">
                 <div>
                     <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Sales</h1>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Button onClick={() => setShowAdd(true)} title="Add booking" aria-label="Add booking" className="max-sm:w-11 max-sm:px-0">
+                    <Button onClick={() => setShowAdd(true)} title="Add booking" aria-label="Add booking" className="max-sm:w-[44px] max-sm:px-0">
                         <Plus size={16} /> <span className="hidden sm:inline">Add booking</span>
                     </Button>
                     <IconButton onClick={load} title="Refresh" aria-label="Refresh" className="max-sm:hidden"><RefreshCcw size={16} className={loading ? 'animate-spin' : ''} /></IconButton>

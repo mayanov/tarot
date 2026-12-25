@@ -12,7 +12,7 @@ import { fetchEvents, createEvent, updateEvent, deleteEvent, moveEvent, EventIte
 // Admin — manage the "Events & Collaborations" list shown on the public site.
 // Add an event (year, title, location), edit one in place, move it up/down within
 // its year, or delete it.
-const FLD = `w-full px-3 py-2 max-sm:h-11 max-sm:rounded-[10px] ${CONTROL}`;
+const FLD = `w-full px-3 py-2 max-sm:h-[44px] max-sm:rounded-[10px] ${CONTROL}`;
 const LBL = 'block text-[12.5px] font-medium text-text-subtle mb-1.5';
 const thisYear = String(new Date().getFullYear());
 // newest year first; within a year, the most recently added first (matches the server)
@@ -208,7 +208,7 @@ const EventsView: React.FC = () => {
                                                     {/* on a phone: Edit, and the rest in ⋯ (44px each) */}
                                                     <div className="sm:hidden flex items-center gap-1 shrink-0">
                                                         <button onClick={() => startEdit(ev)} disabled={busy} aria-label={`Edit ${ev.title}`}
-                                                            className="grid place-items-center w-11 h-11 rounded-[10px] text-text-subtle disabled:opacity-40"><Pencil size={18} /></button>
+                                                            className="grid place-items-center w-[44px] h-[44px] rounded-[10px] text-text-subtle disabled:opacity-40"><Pencil size={18} /></button>
                                                         <RowMenu label={`More for ${ev.title}`} phoneBare items={[
                                                             ...(g.items.length > 1 ? [
                                                                 { label: 'Move up', icon: <ChevronUp size={14} />, onSelect: () => move(ev, 'up'), disabled: busy || idx === 0 },

@@ -245,7 +245,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                             </div>
                             <span className="font-semibold text-text-light whitespace-nowrap">{amount}</span>
                             <button type="button" aria-label={`Download ${paper}`} onClick={(e) => { e.stopPropagation(); downloadOnly(x); }}
-                                className="shrink-0 grid place-items-center w-11 h-11 rounded-[10px] border border-adm-line-2 bg-surface-1 text-text-light"><Download size={18} /></button>
+                                className="shrink-0 grid place-items-center w-[44px] h-[44px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-text-light"><Download size={18} /></button>
                         </div>
                         <div onClick={() => open(x)}
                             className={`max-sm:hidden grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-4 gap-y-1 items-center px-4 sm:px-5 py-3.5 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>

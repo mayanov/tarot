@@ -392,12 +392,12 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
         <div className="admin-shell flex h-screen bg-bg-deep text-text-light font-sans overflow-hidden" data-theme={theme}>
             {/* MOBILE TOP BAR — hamburger to open the drawer */}
             <div className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 flex items-center gap-3 px-4 bg-[var(--adm-nav)] text-white">
-                <button onClick={() => setSidebarOpen(true)} aria-label="Open menu" className="p-2 -ml-2 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors">
+                <button onClick={() => setSidebarOpen(true)} aria-label="Open menu" className="p-2 -ml-2 max-sm:p-0 max-sm:-ml-[11px] max-sm:w-[44px] max-sm:h-[44px] max-sm:grid max-sm:place-items-center rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors">
                     <Menu size={22} />
                 </button>
                 <h2 className="text-[22px] font-serif font-bold text-white">Mayanov</h2>
                 <button onClick={() => setNotesOpen((v) => !v)} aria-label={unreadNotes ? `Notifications, ${unreadNotes} new` : 'Notifications'} aria-expanded={notesOpen}
-                    className={`relative ml-auto p-2 -mr-2 rounded-lg transition-colors hover:bg-white/10 ${onNotesPage ? 'text-white bg-white/10' : 'text-white/80 hover:text-white'}`}>
+                    className={`relative ml-auto p-2 -mr-2 max-sm:p-0 max-sm:-mr-[11px] max-sm:w-[44px] max-sm:h-[44px] max-sm:grid max-sm:place-items-center rounded-lg transition-colors hover:bg-white/10 ${onNotesPage ? 'text-white bg-white/10' : 'text-white/80 hover:text-white'}`}>
                     <Bell size={21} />
                     {unreadNotes > 0 && (
                         <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-[var(--adm-nav)] text-[10px] font-bold flex items-center justify-center">{badge}</span>
@@ -553,7 +553,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                 </div>
                                 <button
                                     onClick={handleConnect}
-                                    className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90 max-sm:h-11 max-sm:w-full max-sm:rounded-[10px] max-sm:text-[15px]"
+                                    className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90 max-sm:h-[44px] max-sm:w-full max-sm:rounded-[10px] max-sm:text-[15px]"
                                 >
                                     <LogIn size={14} />
                                     Authorize Access
@@ -564,7 +564,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                         {/* Header Area */}
                         <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6 max-sm:gap-0 max-sm:-order-1">
                             <div className="max-sm:w-full">
-                                <div className="flex items-center gap-3 max-sm:h-11">
+                                <div className="flex items-center gap-3 max-sm:h-[44px]">
                                     <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">
                                         Site visits
                                     </h1>

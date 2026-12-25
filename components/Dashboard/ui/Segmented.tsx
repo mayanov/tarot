@@ -27,7 +27,7 @@ function Segmented<T extends string>({ value, options, onChange, size = 'md', cl
                         role="tab"
                         aria-selected={on}
                         onClick={() => onChange(o.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap transition-colors ${pad} max-sm:h-11 max-sm:px-4 max-sm:text-[15px] ${on
+                        className={`inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap transition-colors ${pad} max-sm:h-[44px] max-sm:px-4 max-sm:text-[15px] ${on
                             ? 'bg-text-light text-bg-deep'
                             : 'bg-adm-hover-2 text-text-light hover:bg-adm-hover-3'}`}
                     >

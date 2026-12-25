@@ -65,7 +65,7 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
                 {failed ? <p className="py-2 text-[13.5px] text-text-subtle">Couldn’t load the documents just now.</p>
                     : !all ? <p className="py-2 text-[13.5px] text-text-subtle">Loading…</p>
                     : ordered.length > 0 && <div className="divide-y divide-adm-line">{ordered.map((x) => (
-                        <React.Fragment key={x.id}>
+                        <div key={x.id}>
                         {/* on a phone: what it is over its date, the amount, a download icon (the board 'Admin on mobile') */}
                         <div role="button" tabIndex={0} onClick={() => go(x)} onKeyDown={(e) => { if (e.key === 'Enter') go(x); }}
                             className="sm:hidden flex items-center gap-3 py-2 tabular-nums cursor-pointer">
@@ -75,7 +75,7 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
                             </span>
                             <span className="shrink-0 text-[15px] text-text-light">{money(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency)}</span>
                             <button type="button" onClick={(e) => { e.stopPropagation(); download(x); }} aria-label={`Download ${TYPE_WORD[x.type].toLowerCase()} ${x.no}`}
-                                className="shrink-0 grid place-items-center w-11 h-11 rounded-[10px] border border-adm-line-2 bg-surface-1 text-text-light"><Download size={18} /></button>
+                                className="shrink-0 grid place-items-center w-[44px] h-[44px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-text-light"><Download size={18} /></button>
                         </div>
                         <div role="button" tabIndex={0} onClick={() => go(x)} onKeyDown={(e) => { if (e.key === 'Enter') go(x); }} title="Open it"
                             className="max-sm:hidden grid grid-cols-[minmax(0,1fr)_120px_140px_96px] items-center h-[46px] text-[14px] text-text-light tabular-nums cursor-pointer hover:text-lilac">
@@ -85,7 +85,7 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
                             <button type="button" onClick={(e) => { e.stopPropagation(); download(x); }} aria-label={`Download ${TYPE_WORD[x.type].toLowerCase()} ${x.no}`}
                                 className="w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] font-semibold text-text-light hover:bg-adm-hover">Download</button>
                         </div>
-                        </React.Fragment>
+                        </div>
                     ))}</div>}
             </div>
         </div>

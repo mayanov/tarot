@@ -27,7 +27,7 @@ export const TitleWash: React.FC<{ tone: Tone }> = ({ tone }) => (
 // (tone is kept for callers; the plum menu already says where a page belongs)
 const PageHeader: React.FC<Props> = ({ title, note, onRefresh, refreshing, children }) => {
     return (
-        <div className="flex flex-row justify-between items-center sm:items-end gap-4 max-sm:h-11 max-sm:gap-3">
+        <div className="flex flex-row justify-between items-center sm:items-end gap-4 max-sm:h-[44px] max-sm:gap-3">
             <div className="min-w-0">
                 <div className="flex items-center gap-2.5">
                     <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light max-sm:truncate">{title}</h1>

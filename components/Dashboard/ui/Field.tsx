@@ -10,7 +10,7 @@ export const SearchInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> 
     <div className="relative flex-1">
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-subtle max-sm:w-[19px] max-sm:h-[19px]" />
         {/* (on a phone: 44px tall, easy to tap) */}
-        <input className={`w-full h-8 pl-9 pr-3 py-0 max-sm:h-11 max-sm:pl-10 max-sm:rounded-[10px] ${CONTROL} ${className}`} {...rest} />
+        <input className={`w-full h-8 pl-9 pr-3 py-0 max-sm:h-[44px] max-sm:pl-10 max-sm:rounded-[10px] ${CONTROL} ${className}`} {...rest} />
     </div>
 );
 

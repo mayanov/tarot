@@ -112,8 +112,8 @@ export const FilterMenu: React.FC<{
         <div ref={ref} className={field ? 'relative w-full' : 'relative'}>
             <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
                 className={field
-                    ? `w-full flex items-center justify-between gap-2 h-8 px-3 rounded-lg border bg-surface-1 text-sm text-left max-sm:h-11 max-sm:rounded-[10px] max-sm:text-[16px] transition-colors ${open ? 'border-lilac' : 'border-adm-line-2 hover:bg-adm-hover'} ${active ? 'text-text-light' : 'text-text-subtle'}`
-                    : `inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-11 max-sm:rounded-[10px] max-sm:text-[15px] ${active ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>
+                    ? `w-full flex items-center justify-between gap-2 h-8 px-3 rounded-lg border bg-surface-1 text-sm text-left max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[16px] transition-colors ${open ? 'border-lilac' : 'border-adm-line-2 hover:bg-adm-hover'} ${active ? 'text-text-light' : 'text-text-subtle'}`
+                    : `inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[15px] ${active ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>
                 <span className="min-w-0 truncate inline-flex items-center gap-1.5">{icon}{label}</span><ChevronDown size={14} className={`shrink-0 transition-transform ${field ? 'text-text-subtle' : ''} ${open ? 'rotate-180' : ''}`} />
             </button>
             {open && !field && (
@@ -196,7 +196,7 @@ export function PhoneTabs<T extends string>({ value, options, onChange, label }:
 /** one choice in the phone's filter sheet: a 44px chip, violet when picked */
 export const PhoneChip: React.FC<{ on: boolean; onPick: () => void; children: React.ReactNode }> = ({ on, onPick, children }) => (
     <button type="button" aria-pressed={on} onClick={onPick}
-        className={`h-11 px-3.5 rounded-[10px] border text-[15px] font-medium whitespace-nowrap ${on ? 'border-lilac/40 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>{children}</button>
+        className={`h-[44px] px-3.5 rounded-[10px] border text-[15px] font-medium whitespace-nowrap ${on ? 'border-lilac/40 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>{children}</button>
 );
 
 /** a group of choices in the sheet: its grey name, then the chips */
@@ -228,7 +228,7 @@ export const PhoneFilter: React.FC<{
     return (
         <>
             <button ref={ref} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
-                className={`shrink-0 inline-flex items-center gap-2 h-11 px-4 rounded-[10px] border text-[15px] font-semibold whitespace-nowrap ${active ? 'border-lilac/40 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>
+                className={`shrink-0 inline-flex items-center gap-2 h-[44px] px-4 rounded-[10px] border text-[15px] font-semibold whitespace-nowrap ${active ? 'border-lilac/40 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden><path d="M4 7h16" /><path d="M7 12h10" /><path d="M10 17h4" /></svg>Filter
             </button>
             {open && createPortal(
@@ -238,12 +238,12 @@ export const PhoneFilter: React.FC<{
                     <div role="dialog" aria-modal="true" aria-label="Filter" className="relative h-[calc(100%-150px)] flex flex-col bg-surface-1 rounded-t-[20px] overflow-hidden">
                         <div className="shrink-0 flex items-center justify-between pl-4 pr-1.5 pt-2.5 pb-1.5 border-b border-adm-line-2">
                             <span className="font-serif text-[24px] font-bold">Filter</span>
-                            <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="grid place-items-center w-11 h-11 text-text-subtle"><X size={20} /></button>
+                            <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="grid place-items-center w-[44px] h-[44px] text-text-subtle"><X size={20} /></button>
                         </div>
                         <div className="flex-1 min-h-0 overflow-y-auto pb-4">{children}</div>
                         <div className="shrink-0 flex gap-2 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] border-t border-adm-line-2">
-                            <button type="button" onClick={onClear} className="flex-1 h-11 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold">Clear</button>
-                            <button type="button" onClick={() => setOpen(false)} className="flex-[1.8] h-11 rounded-[10px] bg-lilac text-white text-[15px] font-semibold">Show {count} {count === 1 ? noun[0] : noun[1]}</button>
+                            <button type="button" onClick={onClear} className="flex-1 h-[44px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold">Clear</button>
+                            <button type="button" onClick={() => setOpen(false)} className="flex-[1.8] h-[44px] rounded-[10px] bg-lilac text-white text-[15px] font-semibold">Show {count} {count === 1 ? noun[0] : noun[1]}</button>
                         </div>
                     </div>
                 </div>,
@@ -257,7 +257,7 @@ export const PhoneFilter: React.FC<{
 export const PhoneSelect: React.FC<{ value: string; onChange: (v: string) => void; options: [string, string][] }> = ({ value, onChange, options }) => (
     <div className="relative w-full">
         <select value={value} onChange={(e) => onChange(e.target.value)}
-            className="w-full h-11 appearance-none pl-3 pr-9 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[16px] text-text-light">
+            className="w-full h-[44px] appearance-none pl-3 pr-9 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[16px] text-text-light">
             {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-subtle" />

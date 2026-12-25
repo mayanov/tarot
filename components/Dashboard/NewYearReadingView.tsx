@@ -338,11 +338,11 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     }, []);
 
     const theme = document.querySelector('.admin-shell[data-theme]')?.getAttribute('data-theme') || 'light';
-    const BTN = 'inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg text-[13px] font-semibold max-sm:h-11 max-sm:rounded-[10px] max-sm:text-[15px] whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
+    const BTN = 'inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg text-[13px] font-semibold max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[15px] whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
     const PRIMARY = `${BTN} bg-lilac border border-lilac text-white hover:opacity-90`;
     const OUTLINE = `${BTN} border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`;
     // a phone's 44px buttons
-    const P_BTN = 'inline-flex items-center justify-center gap-2 h-11 rounded-[10px] border text-[15px] font-semibold whitespace-nowrap disabled:opacity-50';
+    const P_BTN = 'inline-flex items-center justify-center gap-2 h-[44px] rounded-[10px] border text-[15px] font-semibold whitespace-nowrap disabled:opacity-50';
     const P_OUT = `${P_BTN} border-adm-line-2 bg-surface-1 text-text-light`;
 
     // ---- the parts of the popup ----
@@ -363,7 +363,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                     { label: 'Clear reading…', icon: <RotateCcw size={14} />, onSelect: clearReading },
                 ]} />
                 <button type="button" aria-label="Close" title="Close: back to where you were" onClick={onClose}
-                    className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover transition-colors max-sm:w-11 max-sm:h-11 max-sm:border-0 max-sm:bg-transparent"><X size={17} className="max-sm:w-5 max-sm:h-5" /></button>
+                    className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover transition-colors max-sm:w-[44px] max-sm:h-[44px] max-sm:border-0 max-sm:bg-transparent"><X size={17} className="max-sm:w-5 max-sm:h-5" /></button>
             </div>
         </header>
     );
@@ -372,7 +372,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     // (on a phone, on the pages: a bar back to Card notes and a hint, the board 'Admin on mobile')
     const phoneBar = (
         <div className="sm:hidden shrink-0 flex items-center gap-2.5 px-4 py-2.5 border-b border-adm-line text-[15px]">
-            <button type="button" onClick={() => { setEditing(null); setView(0); }} className="-my-2 h-11 font-semibold text-lilac">‹ Card notes</button>
+            <button type="button" onClick={() => { setEditing(null); setView(0); }} className="-my-2 h-[44px] font-semibold text-lilac">‹ Card notes</button>
             <span className="ml-auto text-text-subtle truncate">{done ? (sentAt ? `Sent ${when(sentAt)}` : 'Marked done') : 'Tap a paragraph to change it'}</span>
         </div>
     );
@@ -403,7 +403,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
             {field}
         </div>
     );
-    const INPUT = 'w-full h-9 max-sm:h-11 max-sm:rounded-[10px] rounded-lg border border-adm-line-2 bg-surface-1 px-3.5 text-[14px] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15';
+    const INPUT = 'w-full h-9 max-sm:h-[44px] max-sm:rounded-[10px] rounded-lg border border-adm-line-2 bg-surface-1 px-3.5 text-[14px] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15';
     const stepNotes = (
         <div className="flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
             <div className="w-full max-w-[760px] mx-auto px-6 max-sm:px-4 sm:px-0 pt-5 pb-6">

@@ -96,7 +96,7 @@ export const Dialog: React.FC<{
 /** a small square button in the header (Edit, Close) */
 export const DialogIconButton: React.FC<{ label: string; onClick: () => void; children: React.ReactNode }> = ({ label, onClick, children }) => (
     <button type="button" aria-label={label} title={label} onClick={onClick}
-        className="grid place-items-center w-9 h-9 max-sm:w-11 max-sm:h-11 rounded-lg text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors">
+        className="grid place-items-center w-9 h-9 max-sm:w-[44px] max-sm:h-[44px] rounded-lg text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors">
         {children}
     </button>
 );

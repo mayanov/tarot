@@ -4,7 +4,7 @@ import type { Booking } from '../../services/booking';
 
 // In a booking's popup, a New Year reading whose 8 paragraphs are written: one card, the cover
 // as a small thumbnail, "Lestari · 2027 reading", "PDF, 6 pages · Sent 24 Dec" (or "Not sent
-// yet") and one button: View PDF (sent: the pages, big, to scroll through) or Check and send
+// yet") and one button: View PDF (sent: the pages, big, to scroll through) or Open reading
 // (written, not sent yet: the maker's Reading step). The cover needs no photo: nothing is fetched.
 const NewYearPdfCard: React.FC<{
     booking: Booking;
@@ -36,7 +36,7 @@ const NewYearPdfCard: React.FC<{
         <div className="rounded-[14px] border border-adm-line-2 pl-3 pr-4 py-3">
             {!sent && <div className="text-[12px] font-semibold text-text-subtle mt-0.5 mb-3 ml-1">Next step</div>}
             <div className="flex items-center gap-4">
-            <button ref={box} type="button" onClick={onOpen} aria-label={sent ? 'View the PDF' : 'Check and send'}
+            <button ref={box} type="button" onClick={onOpen} aria-label={sent ? 'View the PDF' : 'Open reading'}
                 className={`relative shrink-0 w-[60px] aspect-[9/16] rounded-[3px] overflow-hidden shadow-[0_3px_10px_rgba(31,26,43,0.22)] hover:-translate-y-0.5 transition-transform ${drawn ? '' : 'bg-lilac/15 animate-pulse'}`} />
             <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-semibold text-text-light truncate max-sm:whitespace-normal max-sm:overflow-visible max-sm:break-words">{name} · {YEAR} reading</div>
@@ -45,12 +45,12 @@ const NewYearPdfCard: React.FC<{
             {sent ? (
                 <button type="button" onClick={onOpen} className={`${btn} max-sm:hidden border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`}>View PDF</button>
             ) : (
-                <button type="button" onClick={onOpen} className={`${btn} max-sm:hidden bg-lilac text-white hover:bg-lilac/90`}>Check and send</button>
+                <button type="button" onClick={onOpen} className={`${btn} max-sm:hidden bg-lilac text-white hover:bg-lilac/90`}>Open reading</button>
             )}
             </div>
             {/* on a phone: the button full width under the card */}
             <button type="button" onClick={onOpen}
-                className={`sm:hidden mt-3 w-full h-11 inline-flex items-center justify-center rounded-[10px] text-[15px] font-semibold ${sent ? 'border border-adm-line-2 bg-surface-1 text-text-light' : 'bg-lilac text-white'}`}>Open reading</button>
+                className={`sm:hidden mt-3 w-full h-[44px] inline-flex items-center justify-center rounded-[10px] text-[15px] font-semibold ${sent ? 'border border-adm-line-2 bg-surface-1 text-text-light' : 'bg-lilac text-white'}`}>Open reading</button>
         </div>
     );
 };
