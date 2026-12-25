@@ -2,17 +2,18 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronDown, Download, Plus, Trash2, X } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import Card from './ui/Card';
-import Button, { IconButton, SOFT_BTN } from './ui/Button';
+import Button, { IconButton, SOFT_BTN, PHONE_BTN } from './ui/Button';
+import { PHONE_ROW } from './ui/PhoneBar';
 import EmptyState from './ui/EmptyState';
 import InlineLoader from './ui/InlineLoader';
 import { CONTROL, SearchInput, Select } from './ui/Field';
-import { FilterBar, ViewTabs, PhoneTabs } from './ui/Filters';
+import { FilterBar, ViewTabs, PhoneTabs, PhoneToolbar } from './ui/Filters';
 import { SortHead, useSort, compare } from './ui/SortHead';
 import { PayBadge } from './lib/status';
 import { takePendingPaper } from './lib/nav';
 import Segmented from './ui/Segmented';
 import { getAllBookings, type Booking } from '../../services/booking';
-import { matchesSearch, nameOf, serviceLabel, fmtDate } from './lib/format';
+import { matchesSearch, nameOf, serviceLabel, fmtDate, fmtShort } from './lib/format';
 import {
     type Paper, type Bank, type PaperType, type PaperService, SERVICES, TYPE_WORD, TYPE_COLOR, blankPaper, numberFor, totalOf, owedOf,
     receivedOf, receiptsOf, coveredOf, receiptKind, lineTotal, money, longDay, todayJkt, loadPapersShared, savePaper, fromBooking, nextFrom, paperState, removePaper, drawPaper, paperPdf, fileName,
@@ -177,7 +178,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
         );
     };
     if (!editing) return (
-        <div className="space-y-6 max-sm:space-y-3.5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
+        <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0">
             <PageHeader title="Quotes & invoices" note="Every quotation, invoice and receipt (bukti bayar) made here. New makes one; click a row to open it again. From a quotation, Make invoice; from an invoice, Make receipt, once for each payment.">
                 <div className="relative">
                     <Button onClick={() => setNewOpen((o) => !o)} aria-expanded={newOpen} aria-label="New"><Plus size={16} /><span className="max-sm:hidden inline-flex items-center gap-1.5">New<ChevronDown size={15} /></span></Button>
@@ -197,18 +198,17 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
             </PageHeader>
 
             {draft && (
-                <button type="button" onClick={resume} className={SOFT_BTN}>
+                <button type="button" onClick={resume} className={`${SOFT_BTN} max-sm:mx-4 max-sm:my-2.5`}>
                     Continue the {TYPE_WORD[draft.type].toLowerCase()} you were typing{draft.client.name ? ` for ${draft.client.name}` : ''}
                 </button>
             )}
 
-            {/* on a phone: tabs that fit (no counts), then the search (the board 'Admin on mobile') */}
-            <div className="sm:hidden space-y-3.5">
-                <PhoneTabs label="Which papers" value={filter} onChange={setFilter} options={[
+            {/* on a phone: tabs that fit (no counts) with Search as an icon (the board 'Admin on mobile', compact) */}
+            <PhoneToolbar search={{ value: q, onChange: setQ, placeholder: 'Search name' }}>
+                <PhoneTabs bare label="Which papers" value={filter} onChange={setFilter} options={[
                     { id: 'all', label: 'All' }, { id: 'quotation', label: 'Quotations' }, { id: 'invoice', label: 'Invoices' }, { id: 'receipt', label: 'Receipts' },
                 ]} />
-                <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name" />
-            </div>
+            </PhoneToolbar>
             <FilterBar className="max-sm:hidden" tabs={<ViewTabs label="Which papers" value={filter} onChange={setFilter} options={[
                 { id: 'all', label: 'All', count: papers.length },
                 { id: 'quotation', label: 'Quotations', count: count('quotation') },
@@ -218,7 +218,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                 <div className="w-[calc(100vw-2rem)] sm:w-64"><SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, event or number" /></div>
             </FilterBar>
 
-            <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col max-sm:rounded-[14px] max-sm:border max-sm:border-adm-line">
+            <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col max-sm:rounded-none">
                 <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
                     <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" /><SortHead label="Paper" k="paper" sort={sort} onSort={onSort} /><SortHead label="Customer" k="customer" sort={sort} onSort={onSort} /><SortHead label="Event" k="event" sort={sort} onSort={onSort} className="hidden lg:inline-flex" /><SortHead label="Amount" k="amount" sort={sort} onSort={onSort} first="desc" align="right" /><SortHead label="Status" k="status" sort={sort} onSort={onSort} /><span className="text-right font-semibold">Action</span>
                 </div>
@@ -238,14 +238,13 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     return (
                         <React.Fragment key={x.id}>
                         {/* on a phone: the name, what it is over its date, the amount and a download icon */}
-                        <div onClick={() => open(x)} className="sm:hidden flex items-center gap-3 px-3.5 py-[11px] border-b border-adm-line last:border-0 cursor-pointer text-[15px] tabular-nums">
+                        <div onClick={() => open(x)} className={`sm:hidden ${PHONE_ROW} border-b border-adm-line last:border-0 cursor-pointer text-[15.5px] tabular-nums`}>
                             <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-text-light truncate">{x.client.name || 'No name'}</div>
-                                <div className="mt-[3px] text-[14px] text-text-subtle">{TYPE_WORD[x.type]}<br />{longDay(x.issued)}</div>
+                                <div className="flex justify-between gap-3 font-semibold text-text-light"><span className="truncate">{x.client.name || 'No name'}</span><span className="shrink-0">{fmtShort(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency)}</span></div>
+                                <div className="mt-[2px] truncate text-[14px] text-text-subtle">{TYPE_WORD[x.type]} · {longDay(x.issued)}</div>
                             </div>
-                            <span className="font-semibold text-text-light whitespace-nowrap">{amount}</span>
                             <button type="button" aria-label={`Download ${paper}`} onClick={(e) => { e.stopPropagation(); downloadOnly(x); }}
-                                className="shrink-0 grid place-items-center w-[44px] h-[44px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-text-light"><Download size={18} /></button>
+                                className={`${PHONE_BTN} !min-w-0 w-[40px] !px-0`}><Download size={17} /></button>
                         </div>
                         <div onClick={() => open(x)}
                             className={`max-sm:hidden grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-4 gap-y-1 items-center px-4 sm:px-5 py-3.5 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
@@ -280,7 +279,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
 
     // ---- the editor --------------------------------------------------------------------
     return (
-        <div className="pt-20 lg:pt-8 p-4 md:px-8 pb-16">
+        <div className="pt-20 lg:pt-8 max-sm:pt-[38px] p-4 md:px-8 pb-16">
             <button type="button" onClick={back} className="mb-3 inline-flex items-center gap-1 text-[14px] font-semibold text-text-subtle hover:text-lilac"><ChevronLeft size={16} />All papers</button>
             <PageHeader title={p.id ? `${word} ${p.no}` : `New ${word.toLowerCase()}`} note="Fill in the client and up to 3 services. The number is made for you (service letter, session day, count). Download PDF saves it to the list and makes the file." />
 

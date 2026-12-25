@@ -105,7 +105,7 @@ const Flow: React.FC = () => (
 );
 
 const OrderRulesView: React.FC = () => (
-    <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8">
+    <div className="space-y-5 pt-20 lg:pt-8 max-sm:pt-[48px] p-4 md:px-8">
         <PageHeader title="Order rules" tone="admin"
             note="What the site does to bookings by itself, and what it leaves for you. Each booking's popup also shows the rules that apply to it." />
         <Flow />

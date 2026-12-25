@@ -3,6 +3,7 @@ import { RefreshCcw, Info } from 'lucide-react';
 import { IconButton } from './Button';
 import { Tooltip } from './Tooltip';
 import { TONE, type Tone } from '../lib/sections';
+import { PhoneBar } from './PhoneBar';
 
 // Standard page header (on a phone: a smaller title on one line, the page's button beside it,
 // no ⓘ or refresh, as the board 'Admin on mobile'): the title alone (no line above it), an optional ⓘ beside it with
@@ -27,7 +28,10 @@ export const TitleWash: React.FC<{ tone: Tone }> = ({ tone }) => (
 // (tone is kept for callers; the plum menu already says where a page belongs)
 const PageHeader: React.FC<Props> = ({ title, note, onRefresh, refreshing, children }) => {
     return (
-        <div className="flex flex-row justify-between items-center sm:items-end gap-4 max-sm:h-[44px] max-sm:gap-3">
+        <>
+        {/* on a phone: the name and the page's buttons go up into the dark bar (the board 'Admin on mobile', compact) */}
+        <PhoneBar title={title}>{children}</PhoneBar>
+        <div className="flex flex-row justify-between items-center sm:items-end gap-4 max-sm:hidden">
             <div className="min-w-0">
                 <div className="flex items-center gap-2.5">
                     <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light max-sm:truncate">{title}</h1>
@@ -49,6 +53,7 @@ const PageHeader: React.FC<Props> = ({ title, note, onRefresh, refreshing, child
                 </div>
             )}
         </div>
+        </>
     );
 };
 

@@ -237,6 +237,11 @@ export const amountLabel = (b: Booking) => {
     const a = amountForBooking(b);
     return a ? fmtMoney(a.amount, a.currency) : '—';
 };
+/** the same, short, for phone lists: "Rp 315k" */
+export const amountShort = (b: Booking) => {
+    const a = amountForBooking(b);
+    return a ? fmtShort(a.amount, a.currency) : '—';
+};
 
 // The form's contact line is "WA: 0812… · Email: a@b.co"; a manual order may be a bare number.
 export const emailOf = (contact?: string) => ((contact || '').match(/[^\s:·<>]+@[^\s·<>]+\.[a-z]{2,}/i) || [])[0] || '';
@@ -320,3 +325,14 @@ export const birthOf = (dob?: string | null) => {
  *  and send. Orders lists only the rest: readings and chats to answer (Sasa, 2026-12-11). */
 const SESSION_SERVICES = new Set(['call', 'meetup', 'event', 'bundle']);
 export const isSessionService = (b: Booking) => SESSION_SERVICES.has(b.serviceId);
+
+// Short money for phone lists (the board 'Admin on mobile', compact): rupiah under a million in
+// thousands ("Rp 315k"), from a million in juta with one decimal at most ("Rp 1,6jt", "Rp 6jt").
+// Dollars as they are. The exact amount stays in popups, forms and documents.
+export const fmtShort = (v: number, c: Cur) => {
+    if (c !== 'IDR') return fmtUSD(v);
+    const one = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',');
+    if (Math.abs(v) >= 1_000_000) return `Rp ${one(v / 1_000_000)}jt`;
+    if (Math.abs(v) >= 1_000) return `Rp ${one(v / 1_000)}k`;
+    return fmtIDR(v);
+};

@@ -35,8 +35,9 @@ const Button: React.FC<Props> = ({ variant = 'primary', size = 'md', className =
 // Ask to pay, Mark paid) uses it too; the page's one main action is Button variant primary.
 // (on a phone every button is 44px tall, easy to tap: the board 'Admin on mobile')
 export const BTN = 'inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] font-semibold text-text-light whitespace-nowrap hover:bg-adm-hover transition-colors disabled:opacity-50 max-sm:h-[44px] max-sm:text-[15px] max-sm:rounded-[10px]';
-// a row's one button on a phone: 44px tall, at least 84px wide, the word alone
-export const PHONE_BTN = 'inline-flex items-center justify-center gap-2 h-[44px] min-w-[84px] px-3 shrink-0 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light whitespace-nowrap active:bg-adm-hover transition-colors disabled:opacity-50';
+// a row's one button on a phone: drawn 36px tall and light (14px word), but 44px to tap (the
+// invisible ::before reaches 4px above and below); the board 'Admin on mobile', compact
+export const PHONE_BTN = "relative inline-flex items-center justify-center gap-1.5 h-[36px] min-w-[72px] px-3 shrink-0 rounded-[9px] border border-adm-line-2 bg-surface-1 text-[14px] font-semibold text-text-light whitespace-nowrap active:bg-adm-hover transition-colors disabled:opacity-50 before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1";
 export const SOFT_BTN = BTN;
 
 // Circular icon-only button (the refresh control pattern).

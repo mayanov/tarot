@@ -1,7 +1,7 @@
 import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
 import Segmented from './ui/Segmented';
-import { FilterBar, ViewTabs } from './ui/Filters';
+import { FilterBar, ViewTabs, PhoneTabs } from './ui/Filters';
 import DateRangeMenu, { daysAgoISO, quickRangeOf } from './ui/DateRangeMenu';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { colorFor } from './lib/serviceColor';
@@ -11,7 +11,7 @@ import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/bookin
 import { LoaderCard } from './ui/InlineLoader';
 import StatStrip from './ui/StatStrip';
 import { ShareBar, ShareDonut } from './ui/ShareChart';
-import { Cur as Currency, paymentParts, fmtMoney, SERVICE_NAME } from './lib/format';
+import { Cur as Currency, paymentParts, fmtMoney, fmtShort, SERVICE_NAME } from './lib/format';
 import { groupBookings } from './lib/customers';
 import { openCustomerOf } from './lib/nav';
 
@@ -68,6 +68,8 @@ const RevenueView: React.FC = () => {
         mq.addEventListener('change', on);
         return () => mq.removeEventListener('change', on);
     }, []);
+    // money in the tiles and chart headings: short on a phone ("Rp 9,2jt")
+    const money = (v: number, c: Currency) => (phone ? fmtShort(v, c) : fmtMoney(v, c));
     const [error, setError] = useState('');
     // the range: from … until ('' = open: since the first paid booking / until today); opens on the last 30 days
     const [from, setFrom] = useState(() => daysAgoISO(29));
@@ -306,7 +308,7 @@ const RevenueView: React.FC = () => {
         const most = phone ? 5 : 12;
         const tick = data.length > (phone ? 6 : 14) ? Math.ceil(data.length / most) - 1 + (phone ? 0 : 1) : 0;
         return (
-            <div className="relative h-[240px] xl:h-auto xl:flex-1 xl:min-h-[240px]"><div className="absolute inset-0">
+            <div className="relative h-[240px] max-sm:h-[150px] xl:h-auto xl:flex-1 xl:min-h-[240px]"><div className="absolute inset-0">
             <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                     <CartesianGrid stroke="rgba(128,128,128,0.14)" vertical={false} />
@@ -327,19 +329,22 @@ const RevenueView: React.FC = () => {
 
     const curName = (c: Currency) => (c === 'IDR' ? 'Rupiah' : 'Dollars');
     // a card: what it shows, then the answer (the figure) before the chart or list
-    const Card: React.FC<{ title: string; currency?: Currency; figure?: string; note?: React.ReactNode; extra?: React.ReactNode; children: React.ReactNode }> = ({ title, currency, figure, note, extra, children }) => (
-        <div className="rounded-2xl bg-surface-1 p-4 sm:p-5 min-w-0 flex flex-col">
-            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-3">
+    const Card: React.FC<{ title: string; currency?: Currency; figure?: string; note?: React.ReactNode; extra?: React.ReactNode; phoneExtra?: React.ReactNode; children: React.ReactNode }> = ({ title, currency, figure, note, extra, phoneExtra, children }) => (
+        <div className="rounded-2xl bg-surface-1 p-4 sm:p-5 min-w-0 flex flex-col max-sm:rounded-none max-sm:px-4 max-sm:pt-2.5 max-sm:pb-3 max-sm:border-t-[6px] max-sm:border-adm-hover">
+            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-3 max-sm:flex-nowrap max-sm:items-center max-sm:mb-1.5 max-sm:min-h-[32px]">
                 <div className="min-w-0">
-                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle">{title}{currency && <span className="font-normal normal-case tracking-normal"> · {curName(currency)}</span>}</h2>
+                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle max-sm:text-[15px] max-sm:font-bold max-sm:normal-case max-sm:tracking-normal max-sm:text-text-light">{title}{currency && <span className="font-normal normal-case tracking-normal"> · {curName(currency)}</span>}</h2>
                     {figure !== undefined && (
-                        <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                        <div className="mt-1 flex flex-wrap items-baseline gap-x-2 max-sm:hidden">
                             <span className="text-[22px] sm:text-[26px] font-bold tracking-[-0.02em] text-text-light tabular-nums">{figure}</span>
                             {note && <span className="text-[12.5px] text-text-subtle inline-flex items-baseline gap-1.5">{note}</span>}
                         </div>
                     )}
                 </div>
-                {extra && <div className="flex items-center gap-2">{extra}</div>}
+                {extra && <div className={`flex items-center gap-2 ${phoneExtra ? 'max-sm:hidden' : ''}`}>{extra}</div>}
+                {phoneExtra && <div className="sm:hidden shrink-0 flex items-center">{phoneExtra}</div>}
+                {/* (on a phone the figure is a quiet note at the right, when there's room) */}
+                {!extra && figure !== undefined && <span className="sm:hidden shrink-0 text-[14px] text-text-subtle tabular-nums">{figure}{note ? <> {note}</> : null}</span>}
             </div>
             <div className="flex-1 min-h-0 flex flex-col">{children}</div>
         </div>
@@ -366,7 +371,7 @@ const RevenueView: React.FC = () => {
     const initialLoading = loading && bookings.length === 0;
 
     return (
-        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
+        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0">
             <PageHeader
                 title="Money report"
                 tone="site"
@@ -383,7 +388,12 @@ const RevenueView: React.FC = () => {
             {/* Indonesia or Global (one market at a time, so rupiah and dollars never sit side by
                 side), and the range, as the filters on Sales; on a line that stays under the top
                 bar while scrolling */}
-            <div className="sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 bg-bg-deep/85 backdrop-blur-md">
+            {/* on a phone: one row under the top bar, the market as tabs and the range at the right (the board 'Admin on mobile', compact) */}
+            <div className="sm:hidden sticky top-[48px] z-20 flex items-center gap-2 pl-4 pr-1.5 bg-surface-1 border-b border-adm-line">
+                <div className="min-w-0 flex-1"><PhoneTabs bare label="Which market" value={mkt} onChange={setMkt} options={[{ id: 'IDR', label: 'Indonesia' }, { id: 'USD', label: 'Global' }]} /></div>
+                <span className="shrink-0 [&_button]:border-0 [&_button]:bg-transparent [&_button]:font-semibold [&_button]:px-2"><DateRangeMenu from={from} to={to} active={quickRangeOf(from, to) !== 'Last 30 days'} onChange={(f, t) => { setFrom(f); setTo(t); setGranPick(null); }} /></span>
+            </div>
+            <div className="max-sm:hidden sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 bg-bg-deep/85 backdrop-blur-md">
                 <FilterBar tabs={<ViewTabs label="Which market" value={mkt} onChange={setMkt}
                     options={[{ id: 'IDR', label: 'Indonesia' }, { id: 'USD', label: 'Global' }]} />}>
                     <span className="text-[12.5px] text-text-subtle">{rangeLabel(startISO, endISO)}</span>
@@ -404,30 +414,34 @@ const RevenueView: React.FC = () => {
                     if (pct && !was) return undefined;
                     const d = pct ? Math.round(((now - was) / was) * 100) : Math.round(now - was);
                     const txt = `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}${pct ? '%' : ''}`;
-                    return <span><span className={d > 0 ? 'text-emerald-600' : d < 0 ? 'text-coral-deep' : ''}>{txt}</span> {before}</span>;
+                    return <span><span className={d > 0 ? 'text-emerald-600' : d < 0 ? 'text-coral-deep' : ''}>{txt}</span><span className="max-sm:hidden"> {before}</span></span>;
                 };
                 const ago = (days: number) => `${Math.max(1, Math.round(days / 30.4))} mo`;
                 const shortDay = (iso: string) => { const d = parseISO(iso); return `${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })} ${d.getFullYear()}`; };
                 return (<>
             <StatStrip layout="four" stats={[
-                { label: 'Total revenue', lines: [{ key: r.currency, value: fmtMoney(r.total, r.currency), note: vs(r.total, r.prev?.total, true) }] },
+                { label: 'Total revenue', lines: [{ key: r.currency, value: money(r.total, r.currency), note: vs(r.total, r.prev?.total, true) }] },
                 { label: 'Paid bookings', lines: [{ key: r.currency, value: String(r.count), note: vs(r.count, r.prev?.count) }] },
-                { label: 'Avg order', lines: [{ key: r.currency, value: fmtMoney(r.avg, r.currency), note: vs(r.avg, r.prev?.avg, true) }] },
-                { label: `Best ${gran}`, lines: [{ key: r.currency, value: fmtMoney(r.best.value, r.currency), note: r.best.value > 0 ? r.best.label : undefined }] },
+                { label: 'Avg order', lines: [{ key: r.currency, value: money(r.avg, r.currency), note: vs(r.avg, r.prev?.avg, true) }] },
+                { label: `Best ${gran}`, lines: [{ key: r.currency, value: money(r.best.value, r.currency), note: r.best.value > 0 ? r.best.label : undefined }] },
             ]} />
 
             {/* the money in the range, by day or week, and the last 12 months (this month
                 lighter, still going); each stacked by service */}
-            <div className="grid gap-4 xl:grid-cols-2 xl:flex-1 xl:min-h-[22rem]">
-                <Card title="Money over time" figure={fmtMoney(r.total, r.currency)}
+            <div className="grid gap-4 max-sm:gap-0 xl:grid-cols-2 xl:flex-1 xl:min-h-[22rem]">
+                <Card title="Money over time" figure={money(r.total, r.currency)}
                     note={<span>in this range</span>}
-                    extra={<Seg value={gran} options={[{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }]} onChange={setGranPick} />}>
+                    extra={<Seg value={gran} options={[{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }]} onChange={setGranPick} />}
+                    phoneExtra={(['day', 'week'] as const).map((g) => (
+                        <button key={g} type="button" aria-pressed={gran === g} onClick={() => setGranPick(g)}
+                            className={`h-[44px] -my-2 px-2 text-[14px] ${gran === g ? 'font-bold text-lilac' : 'text-text-subtle'}`}>{g === 'day' ? 'Day' : 'Week'}</button>
+                    ))}>
                     {r.total === 0 ? <Empty text={`Nothing paid ${where} in this range.`} />
                         : <>
                             <Bars data={r.series} currency={r.currency} services={r.services} />
                         </>}
                 </Card>
-                <Card title="Last 12 months" figure={fmtMoney(r.thisMonth, r.currency)}
+                <Card title="Last 12 months" figure={money(r.thisMonth, r.currency)}
                     note={<span>this month so far</span>}>
                     {r.yearTotal === 0 ? <Empty text={`Nothing paid ${where} in the last 12 months.`} /> : <>
                         <Bars data={r.monthlySeries} currency={r.currency} services={r.services} soFar />
@@ -437,11 +451,20 @@ const RevenueView: React.FC = () => {
 
             {/* most booked in the range: the services by their number of bookings (not money),
                 a donut and its ranking; then who booked, and who spent most */}
-            <div className="grid gap-4 xl:grid-cols-3">
-                <Card title="Most booked">
+            <div className="grid gap-4 max-sm:gap-0 xl:grid-cols-3">
+                <Card title="Most booked" phoneExtra={m.total ? <span className="text-[14px] text-text-subtle">{m.total} {m.total === 1 ? 'booking' : 'bookings'}</span> : undefined}>
+                    {/* on a phone: one short row each, a bar for its share (the board 'Admin on mobile', compact) */}
+                    {!!m.total && <div className="sm:hidden -mt-0.5">{m.rows.map((x) => (
+                        <div key={x.id} className="flex items-center gap-[9px] h-[36px] text-[15px] text-text-light">
+                            <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: x.color }} />
+                            <span className="w-[136px] shrink-0 truncate">{x.name}</span>
+                            <span className="flex-1 h-2 rounded bg-adm-hover-2 overflow-hidden"><span className="block h-full rounded" style={{ width: `${Math.round(x.share * 100)}%`, background: x.color }} /></span>
+                            <span className="w-6 shrink-0 text-right tabular-nums">{x.count}</span>
+                        </div>
+                    ))}</div>}
                     {!m.total ? <Empty text="Nothing paid in this range." /> : (
-                        <ShareDonut label={m.market} items={m.rows.map((x) => ({ name: x.name, n: x.count, color: x.color }))}
-                            sub={(n) => (n === 1 ? 'booking' : 'bookings')} unit={(n) => `${n} ${n === 1 ? 'booking' : 'bookings'}`} />
+                        <div className="max-sm:hidden"><ShareDonut label={m.market} items={m.rows.map((x) => ({ name: x.name, n: x.count, color: x.color }))}
+                            sub={(n) => (n === 1 ? 'booking' : 'bookings')} unit={(n) => `${n} ${n === 1 ? 'booking' : 'bookings'}`} /></div>
                     )}
                 </Card>
                 <Card title="Customers">
@@ -483,7 +506,7 @@ const RevenueView: React.FC = () => {
             </div>
 
             {/* who keeps coming back, all time in this market (the range doesn't change these) */}
-            <div className="grid gap-4 xl:grid-cols-3">
+            <div className="grid gap-4 max-sm:gap-0 xl:grid-cols-3">
                 <Card title="Coming back" figure={r.backRate.now == null ? undefined : `${Math.round(r.backRate.now * 100)}%`}
                     note={r.backRate.now == null ? undefined : <span>book again within 6 months{r.backRate.before != null ? ` · ${Math.round(r.backRate.before * 100)}% a year earlier` : ''}</span>}>
                     {!r.comeBack.length ? <Empty text="Not enough history yet." /> : (

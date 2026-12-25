@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { PhoneBar } from './ui/PhoneBar';
 import RowMenu from './ui/RowMenu';
 import EmptyState from './ui/EmptyState';
 import {
@@ -391,18 +392,21 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
     return (
         <div className="admin-shell flex h-screen bg-bg-deep text-text-light font-sans overflow-hidden" data-theme={theme}>
             {/* MOBILE TOP BAR — hamburger to open the drawer */}
-            <div className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 flex items-center gap-3 px-4 bg-[var(--adm-nav)] text-white">
-                <button onClick={() => setSidebarOpen(true)} aria-label="Open menu" className="p-2 -ml-2 max-sm:p-0 max-sm:-ml-[11px] max-sm:w-[44px] max-sm:h-[44px] max-sm:grid max-sm:place-items-center rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors">
+            {/* on a phone: one bar, the page's name, the bell and the page's + (the board 'Admin on mobile', compact); the menu is under More */}
+            <div className="phone-bar lg:hidden fixed top-0 inset-x-0 z-40 h-14 max-sm:h-[48px] flex items-center gap-3 px-4 max-sm:gap-0 max-sm:pl-4 max-sm:pr-1 bg-[var(--adm-nav)] text-white">
+                <button onClick={() => setSidebarOpen(true)} aria-label="Open menu" className="max-sm:hidden p-2 -ml-2 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors">
                     <Menu size={22} />
                 </button>
-                <h2 className="text-[22px] font-serif font-bold text-white">Mayanov</h2>
+                <h2 className="phone-bar-brand text-[22px] font-serif font-bold text-white">Mayanov</h2>
+                <div id="phone-bar-title" className="sm:hidden flex-1 min-w-0 text-[20px] font-bold tracking-[-0.01em] text-white" />
                 <button onClick={() => setNotesOpen((v) => !v)} aria-label={unreadNotes ? `Notifications, ${unreadNotes} new` : 'Notifications'} aria-expanded={notesOpen}
-                    className={`relative ml-auto p-2 -mr-2 max-sm:p-0 max-sm:-mr-[11px] max-sm:w-[44px] max-sm:h-[44px] max-sm:grid max-sm:place-items-center rounded-lg transition-colors hover:bg-white/10 ${onNotesPage ? 'text-white bg-white/10' : 'text-white/80 hover:text-white'}`}>
+                    className={`relative ml-auto p-2 -mr-2 max-sm:p-0 max-sm:mr-0 max-sm:w-[44px] max-sm:h-[44px] max-sm:grid max-sm:place-items-center rounded-lg transition-colors hover:bg-white/10 ${onNotesPage ? 'text-white bg-white/10' : 'text-white/80 hover:text-white'}`}>
                     <Bell size={21} />
                     {unreadNotes > 0 && (
                         <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-[var(--adm-nav)] text-[10px] font-bold flex items-center justify-center">{badge}</span>
                     )}
                 </button>
+                <div id="phone-bar-actions" className="sm:hidden flex items-center [&_button]:text-white" />
             </div>
 
             {/* MOBILE DRAWER BACKDROP */}
@@ -484,7 +488,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
             {notesOpen && <>
                 <div className="fixed inset-0 z-[60] bg-black/20 lg:bg-transparent" onClick={() => setNotesOpen(false)} aria-hidden />
                 <div role="dialog" aria-label="Notifications"
-                    className="fixed z-[61] inset-x-0 top-14 bottom-0 lg:inset-auto lg:top-3 lg:left-[15.5rem] lg:w-[420px] lg:max-h-[calc(100vh-1.5rem)] lg:h-[640px] bg-surface-1 lg:border lg:border-adm-line lg:rounded-2xl shadow-2xl overflow-hidden animate-[fade-up_0.2s_ease-out]">
+                    className="fixed z-[61] inset-x-0 top-14 max-sm:top-[48px] bottom-0 lg:inset-auto lg:top-3 lg:left-[15.5rem] lg:w-[420px] lg:max-h-[calc(100vh-1.5rem)] lg:h-[640px] bg-surface-1 lg:border lg:border-adm-line lg:rounded-2xl shadow-2xl overflow-hidden animate-[fade-up_0.2s_ease-out]">
                     <NotificationsView backup={backupNote} reads={readsNote} bookings={allBookings} notes={notes} now={notesNow} seenAt={pageSeenAt} loading={notesLoading} refreshing={notesRefreshing}
                         onRefresh={loadNotes} onMarkAll={() => setPageSeenAt(Date.now())} onClose={() => setNotesOpen(false)} />
                 </div>
@@ -534,7 +538,14 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     </div>
                 ) : (
                     /* ANALYTICS VIEW (Default) — on a phone a column with the title first, then the Google notice */
-                    <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 max-sm:space-y-0 max-sm:flex max-sm:flex-col max-sm:gap-5">
+                    <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 max-sm:pt-[64px] max-sm:space-y-0 max-sm:flex max-sm:flex-col max-sm:gap-5">
+                        {/* on a phone: the name, Refresh and Reset (under ⋯) up in the dark bar */}
+                        <PhoneBar title="Site visits">
+                            <RowMenu phoneBare label="More" items={[
+                                { label: 'Refresh', onSelect: () => loadData() },
+                                { label: 'Reset analytics…', onSelect: handleReset, disabled: resetBusy },
+                            ]} />
+                        </PhoneBar>
                         {/* Configuration Panel (Only show if error or explicit disconnected state) */}
                         {(!isConnected && !isAuthorizing && apiError) && (
                             <div className="bg-surface-1 border border-lilac/30 p-4 rounded-xl mb-6 flex items-center justify-between gap-4 animate-in fade-in slide-in-from-top-4 max-sm:mb-0 max-sm:flex-col max-sm:items-stretch max-sm:gap-3 max-sm:rounded-[14px] max-sm:p-3.5">
@@ -564,8 +575,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                         {/* Header Area */}
                         <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6 max-sm:gap-0 max-sm:-order-1">
                             <div className="max-sm:w-full">
-                                <div className="flex items-center gap-3 max-sm:h-[44px]">
-                                    <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">
+                                <div className="flex items-center gap-3 max-sm:empty:hidden">
+                                    <h1 className="max-sm:hidden text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">
                                         Site visits
                                     </h1>
                                     {isConnected && (
@@ -573,11 +584,6 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                             LIVE DATA
                                         </span>
                                     )}
-                                    {/* on a phone: Refresh and Reset in one ⋯ beside the title */}
-                                    <span className="sm:hidden ml-auto"><RowMenu label="More" items={[
-                                        { label: 'Refresh', onSelect: () => loadData() },
-                                        { label: 'Reset analytics…', onSelect: handleReset, disabled: resetBusy },
-                                    ]} /></span>
                                 </div>
                                 <p className="text-text-subtle mt-1 text-sm max-sm:hidden">
                                     How people find and use the site · <span className="text-text-light font-medium">{startDate}</span> to <span className="text-text-light font-medium">{endDate}</span>
@@ -1049,12 +1055,12 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     </div>
                 )}
                 {/* room for the phone's bottom bar */}
-                <div aria-hidden className="h-20 lg:hidden" />
+                <div aria-hidden className="h-20 max-sm:h-[64px] lg:hidden" />
             </main>
 
             {/* PHONE BOTTOM BAR — the day's pages one tap away; the rest are under Menu */}
             <nav aria-label="Main" className={`${sidebarOpen ? 'hidden' : ''} lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-1 border-t border-adm-line pb-[env(safe-area-inset-bottom)]`}>
-                <div className="grid grid-cols-5 h-[62px]">
+                <div className="grid grid-cols-5 h-[62px] max-sm:h-[52px]">
                     {TAB_BAR.map((id) => {
                         const group = NAV_GROUPS.find((g) => g.items.some((i) => i.id === id))!;
                         const item = group.items.find((i) => i.id === id)!;
@@ -1062,7 +1068,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                         const Icon = item.icon;
                         return (
                             <button key={id} type="button" onClick={() => { setActiveView(id); setSidebarOpen(false); }} aria-current={active ? 'page' : undefined}
-                                className={`relative flex flex-col items-center justify-center gap-[3px] text-[12px] transition-colors ${active ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
+                                className={`relative flex flex-col items-center justify-center gap-[3px] max-sm:gap-[2px] text-[12px] transition-colors [&_svg]:max-sm:w-[21px] [&_svg]:max-sm:h-[21px] ${active ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
                                 <Icon size={23} />
                                 {item.name}
                             </button>
@@ -1073,7 +1079,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                         const elsewhere = !TAB_BAR.includes(menuView);
                         return (
                             <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Menu, more pages"
-                                className={`relative flex flex-col items-center justify-center gap-[3px] text-[12px] transition-colors ${elsewhere ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
+                                className={`relative flex flex-col items-center justify-center gap-[3px] max-sm:gap-[2px] text-[12px] transition-colors [&_svg]:max-sm:w-[21px] [&_svg]:max-sm:h-[21px] ${elsewhere ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
                                 <Menu size={23} strokeWidth={1.7} />
                                 More
                             </button>

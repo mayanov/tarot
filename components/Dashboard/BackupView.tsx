@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { InlineLoader } from './ui/InlineLoader';
 import { adminNames } from '../../services/adminUsers';
 import { backupStatus, download, daysSince, daysWord, BACKUP_DONE, type BackupStatus } from '../../services/backup';
+import { PhoneBar } from './ui/PhoneBar';
 
 // Backup (the "Backup" board): when the last backup was downloaded, one button for the
 // backup itself (one file with everything, to keep in Google Drive) and beside it, quieter,
@@ -48,10 +49,11 @@ const BackupView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     ] : [];
 
     return (
-        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 pb-16">
+        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 pb-16 max-sm:pt-[60px] max-sm:space-y-4">
+            <PhoneBar title="Backup" />
             <div>
-                <h1 className="text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Backup</h1>
-                <p className="mt-1 text-[15px] text-text-subtle">
+                <h1 className="max-sm:hidden text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Backup</h1>
+                <p className="mt-1 max-sm:mt-0 text-[15px] text-text-subtle">
                     {!status && !failed ? 'Last backup: …'
                         : failed ? 'Couldn’t load when the last backup was.'
                         : last ? <>Last backup: <b className="text-text-light font-semibold">{fmtDay(last.at)}</b> · {daysWord(days!)}{by && <> · by {by}</>}</>

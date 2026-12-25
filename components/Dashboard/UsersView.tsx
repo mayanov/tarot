@@ -5,6 +5,7 @@ import EmptyState from './ui/EmptyState';
 import { SortHead, useSort, compare } from './ui/SortHead';
 import { LoaderCard } from './ui/InlineLoader';
 import { listAdmins, addAdmin, setAdminName, setAdminPassword, removeAdmin, forgetAdminNames, type AdminUser } from '../../services/adminUsers';
+import { PhoneBar } from './ui/PhoneBar';
 
 // Manage users (the "Manage users" board): who can sign in here, with their name, since
 // when, and when they last used the dashboard. Tapping a row opens the person, view first:
@@ -111,10 +112,13 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
     const pwShort = password.length > 0 && password.length < 6;
 
     return (
-        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 max-sm:pt-[60px] max-sm:space-y-4">
+            <PhoneBar title="Manage users">
+                <button type="button" onClick={() => open({ kind: 'add' })} aria-label="Add an admin"><Plus size={22} /></button>
+            </PhoneBar>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 max-sm:[&>button]:hidden">
                 <div>
-                    <h1 className="text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Manage users</h1>
+                    <h1 className="max-sm:hidden text-[34px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Manage users</h1>
                     {users && <p className="mt-1 text-sm text-text-subtle">{users.length} {users.length === 1 ? 'person' : 'people'} can sign in to this dashboard</p>}
                 </div>
                 <button type="button" onClick={() => open({ kind: 'add' })}

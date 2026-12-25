@@ -1,7 +1,7 @@
 // Who is who among the bookings: one customer per phone number or email with the same
 // first name (shared by Customers and the booking details).
 import type { Booking } from '../../../services/booking';
-import { fmtMoney } from './format';
+import { fmtMoney, fmtShort } from './format';
 import { firstNameKey } from './calendarEntry';
 
 // ---- contact parsing ----
@@ -29,6 +29,8 @@ export const extractEmail = (contact?: string) => contact?.match(/[\w.+-]+@[\w-]
 export type Money = { IDR: number; USD: number };
 // "Rp 500.000 + $20", "$20", or '' when nothing
 export const moneyLabel = (m: Money) => [m.IDR ? fmtMoney(m.IDR, 'IDR') : '', m.USD ? fmtMoney(m.USD, 'USD') : ''].filter(Boolean).join(' + ');
+/** the same, short, for phone lists: "Rp 1,6jt + $20" */
+export const moneyShort = (m: Money) => [m.IDR ? fmtShort(m.IDR, 'IDR') : '', m.USD ? fmtShort(m.USD, 'USD') : ''].filter(Boolean).join(' + ');
 // One person, however they booked: bookings that share a phone number or an email AND the
 // first name are the same customer, so a WhatsApp booking in Indonesia and a Global one paid
 // with the same email (or number) come together. Different names on one number (a family's

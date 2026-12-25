@@ -3,7 +3,7 @@ import EmptyState from './ui/EmptyState';
 import { RefreshCcw, Check, Plus } from 'lucide-react';
 import { getAllBookings, updatePaymentStatus, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
-import { amountForBooking as amountOf, paymentParts, matchesSearch, fmtMoney, serviceLabel, serviceTitle, nameOf, serviceGroup, subServiceOf, ALL_SERVICES } from './lib/format';
+import { amountForBooking as amountOf, paymentParts, matchesSearch, fmtMoney, fmtShort, serviceLabel, serviceTitle, nameOf, serviceGroup, subServiceOf, ALL_SERVICES } from './lib/format';
 import BookingsView, { AskToPay, AddBookingModal } from './BookingsView';
 import WaConfirmButton from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
@@ -12,7 +12,8 @@ import { SortHead, useSort, compare } from './ui/SortHead';
 import Button, { IconButton, SOFT_BTN, PHONE_BTN } from './ui/Button';
 import { colorFor } from './lib/serviceColor';
 import { SearchInput, Select } from './ui/Field';
-import { FilterBar, FilterMenu, MenuHead, MenuDivider, MenuOption, ClearFilters, MenuDate, PhoneFilter, PhoneFilterGroup, PhoneChip, PhoneSelect } from './ui/Filters';
+import { FilterBar, FilterMenu, MenuHead, MenuDivider, MenuOption, ClearFilters, MenuDate, PhoneFilter, PhoneFilterGroup, PhoneChip, PhoneSelect, PhoneToolbar } from './ui/Filters';
+import { PhoneBar, PHONE_BAND, PHONE_ROW } from './ui/PhoneBar';
 import DateRangeMenu, { monthStartISO as monthStart, dateRangeLabel, quickRangeOf, QUICK_RANGES } from './ui/DateRangeMenu';
 
 // the dates the phone's filter sheet offers as chips (the board 'Admin on mobile')
@@ -250,20 +251,21 @@ const SalesView: React.FC = () => {
         const detail = subServiceOf(b);
         const act = actionOf(b);
         return (<React.Fragment key={b.id}>
-            {/* on a phone: name and amount, then the service, day and payment, then its buttons (the board 'Admin on mobile') */}
-            <div onClick={() => setOpenId(b.id)} className="sm:hidden px-3.5 py-[11px] border-b border-adm-line-2 last:border-0 cursor-pointer">
-                <div className="flex justify-between gap-3 text-[15px] font-semibold text-text-light"><span className="truncate">{nameOf(b)}</span><span className="shrink-0 tabular-nums">{a ? fmtMoney(a.amount, a.currency) : '—'}</span></div>
-                <div className="mt-1 flex items-center gap-[7px] text-[14px] text-text-subtle whitespace-nowrap">
-                    <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
-                    <span className="truncate">{serviceGroup(b)}</span><span className="tabular-nums">{dayOf(b.createdAt)}</span>
-                    <span className={`ml-auto font-semibold ${paid ? 'text-sage' : 'due-soon-text'}`}>{paid ? 'Paid' : b.deposit ? 'DP paid' : 'Not paid'}</span>
-                </div>
-                {!paid && (
-                    <div className="mt-2.5 flex gap-2 [&>*]:flex-1 [&_a]:w-full [&_button]:w-full" onClick={(e) => e.stopPropagation()}>
-                        <AskToPay b={b} label="Ask to pay" onSent={markWa(b.id)} onNote={() => {}} />
-                        <button type="button" onClick={() => togglePaid(b)} disabled={savingId === b.id} className={PHONE_BTN}>Mark paid</button>
+            {/* on a phone: the name over the service and day, the short amount over paid or not, and
+                Mark paid at the right while it isn't (the board 'Admin on mobile', compact; Ask to pay is in the booking) */}
+            <div onClick={() => setOpenId(b.id)} className={`sm:hidden ${PHONE_ROW} border-b border-adm-line last:border-0 cursor-pointer`}>
+                <div className="min-w-0 flex-1">
+                    <div className="truncate text-[15.5px] font-semibold text-text-light">{nameOf(b)}</div>
+                    <div className="mt-[2px] flex items-center gap-[7px] text-[14px] text-text-subtle whitespace-nowrap min-w-0">
+                        <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
+                        <span className="truncate">{serviceGroup(b)}, {dayOf(b.createdAt)}</span>
                     </div>
-                )}
+                </div>
+                <div className="shrink-0 text-right tabular-nums">
+                    <div className="text-[15.5px] font-semibold text-text-light">{a ? fmtShort(a.amount, a.currency) : '—'}</div>
+                    <div className={`mt-[2px] text-[14px] font-semibold ${paid ? 'text-sage' : 'due-soon-text'}`}>{paid ? 'Paid' : b.deposit ? 'DP paid' : 'Not paid'}</div>
+                </div>
+                {!paid && <button type="button" onClick={(e) => { e.stopPropagation(); togglePaid(b); }} disabled={savingId === b.id} className={PHONE_BTN}>Mark paid</button>}
             </div>
             <div onClick={() => setOpenId(b.id)}
                 className={`max-sm:hidden grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-5 gap-y-1.5 items-center px-4 sm:px-5 py-3 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
@@ -292,12 +294,15 @@ const SalesView: React.FC = () => {
         </React.Fragment>);
     };
     // (on a phone: a grey band, the count beside the word)
-    const phoneHead = (text: string, n: number) => <div className="sm:hidden px-3.5 py-[9px] bg-adm-hover text-[14px] font-bold text-text-light">{text} <span className="font-medium text-text-subtle">{n}</span></div>;
+    const phoneHead = (text: string, n: number) => <div className={`sm:hidden ${PHONE_BAND}`}>{text} <span className="font-medium text-text-subtle">{n}</span></div>;
     const groupHead = (text: string) => <div className="max-sm:hidden px-4 sm:px-5 pt-5 pb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle border-b border-adm-line">{text}</div>;
 
     return (
-        <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col">
-            <div className="flex flex-wrap items-center sm:items-end justify-between gap-4 max-sm:h-[44px]">
+        <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0">
+            <PhoneBar title="Sales">
+                <button type="button" onClick={() => setShowAdd(true)} aria-label="Add booking"><Plus size={22} /></button>
+            </PhoneBar>
+            <div className="max-sm:hidden flex flex-wrap items-center sm:items-end justify-between gap-4">
                 <div>
                     <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Sales</h1>
                 </div>
@@ -321,20 +326,17 @@ const SalesView: React.FC = () => {
                 (the same as the payment filter); picked again, it shows all of them. Solid
                 plum with light type (the deep accent: plum in light mode, violet in dark), so it
                 stands apart from the list. */}
-            {/* on a phone: one line each, Paid, Unpaid and Total (the board 'Admin on mobile') */}
-            <div className="sm:hidden rounded-[14px] bg-lilac-dark px-4 pt-3 pb-2 tabular-nums">
-                <div className="mb-1.5 text-[14px] text-white/80 truncate">{phoneScope}</div>
+            {/* on a phone: Paid, Unpaid and Total side by side in one dark strip, short amounts (the board 'Admin on mobile', compact) */}
+            <div className="sm:hidden grid grid-cols-3 bg-lilac-dark tabular-nums">
                 {summary.map((r) => {
                     const on = r.id !== 'all' && payFilter === r.id;
                     const lines = curs.filter((c) => r.money[c] > 0);
                     return (
                         <button key={r.id} type="button" aria-pressed={on} onClick={() => setPayFilter(r.id === 'all' || on ? 'all' : (r.id as 'paid' | 'unpaid'))}
-                            className={`w-full flex items-baseline h-8 text-left ${on ? 'underline decoration-white/50 underline-offset-4' : ''}`}>
-                            <span className={`w-[74px] text-[15px] font-semibold ${r.id === 'unpaid' && r.count > 0 ? 'text-amber-300' : 'text-white'}`}>{r.label}</span>
-                            <span className="text-[13.5px] text-white/70">{r.count}</span>
-                            <span className="ml-auto whitespace-nowrap text-[18px] font-bold text-white">
-                                {lines.length === 0 ? fmtMoney(0, curs[0]) : <>{fmtMoney(r.money[lines[0]], lines[0])}{lines.slice(1).map((c) => <span key={c} className="text-[15px] font-semibold text-white/80"> + {fmtMoney(r.money[c], c)}</span>)}</>}
-                            </span>
+                            className={`min-w-0 text-left pl-4 pr-1 pt-[7px] pb-2 ${on ? 'bg-white/15' : ''}`}>
+                            <span className={`block text-[13px] font-semibold ${r.id === 'unpaid' && r.count > 0 ? 'text-amber-300' : 'text-white'}`}>{r.label} {r.count}</span>
+                            <span className="block truncate text-[15px] font-bold text-white">{fmtShort(lines.length ? r.money[lines[0]] : 0, lines[0] || curs[0])}</span>
+                            {lines.slice(1).map((c) => <span key={c} className="block truncate text-[12.5px] text-white/75">+ {fmtShort(r.money[c], c)}</span>)}
                         </button>
                     );
                 })}
@@ -374,9 +376,35 @@ const SalesView: React.FC = () => {
 
             {/* which orders (tabs, left), then the filters (right) */}
             {/* search on the left of the filters' line, the filters on the right */}
-            <div className="sm:hidden flex gap-2">
-                <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or number" />
-                <PhoneFilter count={filtered.length} noun={['order', 'orders']} active={!!phoneActive} onClear={clearAll}>
+            {/* on a phone: what the list covers (opens the filters), then Search and Filter as icons */}
+            <PhoneToolbar search={{ value: q, onChange: setQ, placeholder: 'Search name or number' }}
+                filter={<PhoneFilter icon count={filtered.length} noun={['order', 'orders']} active={!!phoneActive} onClear={clearAll}>
+                    <PhoneFilterGroup label="Date">
+                        {PHONE_DATES.map(([label, range]) => {
+                            const [f, t] = range();
+                            return <PhoneChip key={label} on={!pickDates && dateFrom === f && dateTo === t} onPick={() => { setPickDates(false); setDateFrom(f); setDateTo(t); }}>{label}</PhoneChip>;
+                        })}
+                        <PhoneChip on={pickDates || !quickRangeOf(dateFrom, dateTo) && !!(dateFrom || dateTo)} onPick={() => setPickDates(true)}>Pick dates</PhoneChip>
+                        {(pickDates || !quickRangeOf(dateFrom, dateTo) && !!(dateFrom || dateTo)) && (
+                            <div className="w-full grid grid-cols-2 gap-2 pt-1">
+                                <MenuDate label="From" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+                                <MenuDate label="Until" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                            </div>
+                        )}
+                    </PhoneFilterGroup>
+                    <PhoneFilterGroup label="Payment">
+                        {(['all', 'paid', 'unpaid'] as const).map((id) => <PhoneChip key={id} on={payFilter === id} onPick={() => setPayFilter(id)}>{id === 'all' ? 'All' : PAY[id]}</PhoneChip>)}
+                    </PhoneFilterGroup>
+                    <PhoneFilterGroup label="Market">
+                        {(['all', 'ID', 'Global'] as const).map((id) => <PhoneChip key={id} on={market === id} onPick={() => { setMarket(id); setServiceFilter('all'); setSubFilter('all'); }}>{id === 'all' ? 'All' : id === 'ID' ? 'Indonesia' : 'Global'}</PhoneChip>)}
+                    </PhoneFilterGroup>
+                    <PhoneFilterGroup label="Service">
+                        <PhoneSelect value={subFilter !== 'all' ? `${serviceFilter}\u0000${subFilter}` : serviceFilter}
+                            onChange={(v) => { const [svc, sub] = v.split('\u0000'); setServiceFilter(svc); setSubFilter(sub || 'all'); }}
+                            options={[['all', 'All services'], ...serviceOptions.flatMap(({ name, subs }): [string, string][] => [[name, name], ...subs.map((x): [string, string] => [`${name}\u0000${x.name}`, `${name} · ${x.name}`])])]} />
+                    </PhoneFilterGroup>
+                </PhoneFilter>}>
+                <PhoneFilter label={phoneScope} count={filtered.length} noun={['order', 'orders']} active={!!phoneActive} onClear={clearAll}>
                     <PhoneFilterGroup label="Date">
                         {PHONE_DATES.map(([label, range]) => {
                             const [f, t] = range();
@@ -402,7 +430,7 @@ const SalesView: React.FC = () => {
                             options={[['all', 'All services'], ...serviceOptions.flatMap(({ name, subs }): [string, string][] => [[name, name], ...subs.map((x): [string, string] => [`${name}\u0000${x.name}`, `${name} · ${x.name}`])])]} />
                     </PhoneFilterGroup>
                 </PhoneFilter>
-            </div>
+            </PhoneToolbar>
             <FilterBar className="max-sm:hidden" tabs={<div className="w-full sm:w-72 pb-1.5"><SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, ref or note" /></div>}>
                 {/* paid or not is a filter like the rest, not a tab */}
                 <FilterMenu active={payFilter !== 'all'} label={PAY[payFilter]}>
@@ -446,7 +474,7 @@ const SalesView: React.FC = () => {
             </FilterBar>
 
             {/* one list: not paid first, then month by month (on a big screen it reaches the bottom) */}
-            <div className="rounded-2xl max-sm:rounded-[14px] max-sm:border max-sm:border-adm-line-2 bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
+            <div className="rounded-2xl max-sm:rounded-none bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
                 <div className={`hidden sm:grid ${COLS} gap-x-5 px-5 py-3 text-[12.5px] text-text-subtle border-b border-adm-line`}>
                     <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" />
                     <SortHead label="ID" k="ref" sort={sort} onSort={onSort} />

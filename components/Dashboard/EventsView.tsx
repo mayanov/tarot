@@ -127,7 +127,7 @@ const EventsView: React.FC = () => {
     }, [events]);
 
     return (
-        <div className="space-y-6 max-sm:space-y-3.5 pt-20 lg:pt-8 p-4 md:px-8 pb-16">
+        <div className="space-y-6 max-sm:space-y-3.5 pt-20 lg:pt-8 max-sm:pt-[48px] p-4 md:px-8 pb-16">
             <PageHeader
                 title="Site events"
                 tone="admin"

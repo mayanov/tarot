@@ -2,7 +2,7 @@ import PageHeader from './ui/PageHeader';
 import EmptyState from './ui/EmptyState';
 import { bundleState } from '../../shared/chatBundle.js';
 import { SearchInput } from './ui/Field';
-import { FilterBar, FilterMenu, MenuHead, MenuOption, ClearFilters, PhoneTabs, PhoneFilter, PhoneFilterGroup, PhoneChip } from './ui/Filters';
+import { FilterBar, FilterMenu, MenuHead, MenuOption, ClearFilters, PhoneTabs, PhoneFilter, PhoneFilterGroup, PhoneChip, PhoneToolbar } from './ui/Filters';
 import { SortHead, useSort, compare } from './ui/SortHead';
 
 const WHERE = { all: 'Anywhere', ID: 'Indonesia', Global: 'Abroad' } as const;
@@ -12,10 +12,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Copy, X } from 'lucide-react';
 import { getAllBookings, updateBookingDetails, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
-import { amountForBooking, paymentParts, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle, serviceGroup, subServiceOf } from './lib/format';
+import { amountForBooking, paymentParts, matchesSearch, fmtMoney, fmtDate, serviceLabel, sessionWhen, fmtPhone, nameOf, birthOf, serviceTitle, serviceGroup, subServiceOf, fmtShort } from './lib/format';
 import { colorFor } from './lib/serviceColor';
 import { PayBadge, StatusBadge } from './lib/status';
-import { extractPhone, normPhone, extractEmail, contactTokens, groupBookings, moneyLabel, eventNames, type Money } from './lib/customers';
+import { extractPhone, normPhone, extractEmail, contactTokens, groupBookings, moneyLabel, moneyShort, eventNames, type Money } from './lib/customers';
 import { firstNameKey } from './lib/calendarEntry';
 import { OPEN_CUSTOMER, takePendingCustomer } from './lib/nav';
 import BookingsView from './BookingsView';
@@ -278,7 +278,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
     );
 
     return (
-        <div className={popup ? '' : 'space-y-5 max-sm:space-y-3.5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col'}>
+        <div className={popup ? '' : 'space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0'}>
             {!popup && <>
             <PageHeader
                 title="Customers"
@@ -290,20 +290,17 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
             {error && <div className="text-sm text-coral-deep bg-coral/10 border border-coral/30 rounded-xl px-3 py-2.5">{error}</div>}
 
             {/* as on Sales: search on the left; where they live and the order they're listed in on the right */}
-            {/* on a phone: where they live as tabs, then the search and Filter (the order) — the board 'Admin on mobile' */}
-            <div className="sm:hidden space-y-3.5">
-                <PhoneTabs label="Where they live" value={market} onChange={setMarket} options={[
+            {/* on a phone: where they live as tabs, Search and Filter (the order) as icons — the board 'Admin on mobile', compact */}
+            <PhoneToolbar search={{ value: q, onChange: setQ, placeholder: 'Search name or number' }}
+                filter={<PhoneFilter icon count={filtered.length} noun={['customer', 'customers']} active={sort !== 'name'} onClear={() => setSort('name')}>
+                    <PhoneFilterGroup label="List them by">
+                        {(Object.keys(SORT) as (keyof typeof SORT)[]).map((id) => <PhoneChip key={id} on={sort === id} onPick={() => setSort(id)}>{SORT[id]}</PhoneChip>)}
+                    </PhoneFilterGroup>
+                </PhoneFilter>}>
+                <PhoneTabs bare label="Where they live" value={market} onChange={setMarket} options={[
                     { id: 'all', label: 'All' }, { id: 'ID', label: 'Indonesia' }, { id: 'Global', label: 'Abroad' },
                 ]} />
-                <div className="flex gap-2">
-                    <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or number" />
-                    <PhoneFilter count={filtered.length} noun={['customer', 'customers']} active={sort !== 'name'} onClear={() => setSort('name')}>
-                        <PhoneFilterGroup label="List them by">
-                            {(Object.keys(SORT) as (keyof typeof SORT)[]).map((id) => <PhoneChip key={id} on={sort === id} onPick={() => setSort(id)}>{SORT[id]}</PhoneChip>)}
-                        </PhoneFilterGroup>
-                    </PhoneFilter>
-                </div>
-            </div>
+            </PhoneToolbar>
             <FilterBar className="max-sm:hidden" tabs={<div className="w-full sm:w-72 pb-1.5"><SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, email or note" /></div>}>
                 <FilterMenu active={market !== 'all'} label={WHERE[market]}>
                     <MenuHead>Where they live</MenuHead>
@@ -325,7 +322,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
             </FilterBar>
 
             {/* list (on a big screen it reaches the bottom) */}
-            <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col max-sm:rounded-[14px] max-sm:border max-sm:border-adm-line">
+            <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col max-sm:rounded-none">
                 {/* one line per person; their history is in their details */}
                 <div className="hidden lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_8rem_7.5rem] gap-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line">
                     <SortHead label="ID" k="id" sort={sortBy} onSort={onSort} />
@@ -343,20 +340,19 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                     const count = liveCount(c);
                     return (
                         <button key={c.key} onClick={() => setSelected(c)}
-                            className="w-full block lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_8rem_7.5rem] lg:gap-4 px-4 max-sm:px-3.5 max-sm:py-[11px] lg:px-5 py-3 lg:py-3.5 text-left border-b border-adm-line last:border-0 hover:bg-adm-hover transition-colors items-center">
+                            className="w-full block lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_8rem_7.5rem] lg:gap-4 px-4 max-sm:px-4 max-sm:py-[9px] max-sm:min-h-[64px] max-sm:flex max-sm:items-center lg:px-5 py-3 lg:py-3.5 text-left border-b border-adm-line last:border-0 hover:bg-adm-hover transition-colors items-center">
                             {/* narrow screens: name and what they paid, then one grey line with the rest */}
                             {/* a phone: the name and what they paid, then how many bookings over since when */}
-                            <div className="sm:hidden flex items-center gap-3 tabular-nums">
+                            <div className="sm:hidden w-full flex items-center gap-3 tabular-nums">
                                 <div className="flex-1 min-w-0">
-                                    <div className="text-[15px] font-semibold text-text-light truncate">{nameOf(c)}</div>
-                                    <div className="mt-[3px] text-[14px] text-text-subtle">
-                                        <span className="block truncate">{eventNames(c.bookings).length > 0 ? `Event · ${eventNames(c.bookings).join(', ')}` : `${count} booking${count === 1 ? '' : 's'}`}</span>
-                                        <span className="block">since {fmtDate(c.since, true)}</span>
+                                    <div className="text-[15.5px] font-semibold text-text-light truncate">{nameOf(c)}</div>
+                                    <div className="mt-[2px] truncate text-[14px] text-text-subtle">
+                                        {eventNames(c.bookings).length > 0 ? `Event · ${eventNames(c.bookings).join(', ')}` : `${count} booking${count === 1 ? '' : 's'}`}, since {fmtDate(c.since, true)}
                                     </div>
                                 </div>
                                 <div className="shrink-0 text-right">
-                                    <div className="text-[15px] font-semibold text-text-light whitespace-nowrap">{spentLabel(c)}</div>
-                                    {owedLabel(c) && <div className="text-[14px] due-soon-text whitespace-nowrap">{owedLabel(c)} unpaid</div>}
+                                    <div className="text-[15.5px] font-semibold text-text-light whitespace-nowrap">{moneyShort(c.paid) || '—'}</div>
+                                    {owedLabel(c) && <div className="text-[14px] due-soon-text whitespace-nowrap">{moneyShort(c.owed)} unpaid</div>}
                                 </div>
                             </div>
                             <div className="lg:hidden max-sm:hidden">
@@ -434,6 +430,10 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                 const lines = (label: string) => label.split(' + ').map((x, i) => <span key={i} className="block truncate">{x}</span>);
                 return (
                     <Dialog size="page" fixedBody phoneNoHead onClose={() => setSelected(null)} label={`Customer ${selected.name}`} title={nameOf(selected)}
+                        phoneFooter={editOpen ? undefined : selected.phone
+                            ? <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer"
+                                className="inline-flex items-center justify-center gap-2 h-[44px] rounded-[10px] bg-[#25D366] text-[#1F1A2B] text-[15px] font-semibold"><FaWhatsapp size={18} />WhatsApp</a>
+                            : selected.email ? <a href={`mailto:${selected.email}`} className="inline-flex items-center justify-center h-[44px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">Email</a> : undefined}
                         head={<div>
                             {/* who they are: their initials, the name with where they're from, the id and
                                 since when under it; how to reach them, Edit and close on the right */}
@@ -480,41 +480,32 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                             </div>
                         </div>}>
                         <div className="flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
-                        {/* on a phone (the board 'Admin on mobile'): who they are, two buttons, the four numbers
-                            in a 2 by 2, all scrolling with the rest */}
+                        {/* on a phone (the board 'Admin on mobile', compact): the name with where they're from and the id,
+                            Edit and close; then three numbers on one line, all scrolling with the rest */}
                         <div className="sm:hidden">
-                            <div className="px-4 pt-2.5 pb-3.5">
-                                <div className="flex items-center gap-3">
-                                    <span aria-hidden className="grid place-items-center w-12 h-12 shrink-0 rounded-full bg-[#6B3FA0] text-white text-[17px] font-bold">{initials}</span>
-                                    <div className="flex-1 min-w-0">
-                                        <div className="font-serif text-[24px] font-bold leading-[1.15] text-text-light truncate">{nameOf(selected)}</div>
-                                        <div className="text-[14px] text-text-subtle truncate">{[selected.clientId, ...[...selected.markets].sort().reverse().map((m) => m === 'ID' ? 'Indonesia' : 'Global')].join(', ')}</div>
-                                    </div>
-                                    <button type="button" aria-label="Close" onClick={() => setSelected(null)} className="grid place-items-center w-[44px] h-[44px] -mr-2.5 text-text-subtle"><X size={20} /></button>
+                            <div className="flex items-center gap-1 min-h-[58px] pl-4 pr-1.5 py-1.5">
+                                <div className="flex-1 min-w-0">
+                                    <div className="font-serif text-[22px] font-bold leading-[1.15] text-text-light truncate">{nameOf(selected)}</div>
+                                    <div className="text-[14px] text-text-subtle truncate">{[...[...selected.markets].sort().reverse().map((m) => m === 'ID' ? 'Indonesia' : 'Global'), selected.clientId].join(', ')}</div>
                                 </div>
-                                <div className="mt-3 flex gap-2.5">
-                                    {selected.phone && <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer"
-                                        className="flex-1 inline-flex items-center justify-center gap-2 h-[44px] rounded-[10px] bg-[#25D366] text-[#1F1A2B] text-[15px] font-semibold"><FaWhatsapp size={18} />WhatsApp</a>}
-                                    {!selected.phone && selected.email && <a href={`mailto:${selected.email}`} className="flex-1 inline-flex items-center justify-center h-[44px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">Email</a>}
-                                    {!editOpen && <button type="button" onClick={() => setEditOpen(true)} className="flex-1 inline-flex items-center justify-center h-[44px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">Edit</button>}
-                                </div>
+                                {!editOpen && <button type="button" onClick={() => setEditOpen(true)} className="shrink-0 h-[44px] px-2.5 text-[15px] font-semibold text-lilac">Edit</button>}
+                                <button type="button" aria-label="Close" onClick={() => setSelected(null)} className="grid place-items-center w-[44px] h-[44px] shrink-0 text-text-subtle"><X size={20} /></button>
                             </div>
-                            <div className="grid grid-cols-2 border-y border-adm-line bg-adm-hover/60">
+                            <div className="grid grid-cols-3 border-y border-adm-line">
                                 {[
                                     { k: 'Bookings', v: <>{liveCount(selected)}</> },
-                                    { k: 'Paid', v: lines(spentLabel(selected)) },
-                                    { k: 'Not paid', v: owedLabel(selected) ? <span className="due-soon-text">{lines(owedLabel(selected))}</span> : 'Nothing' },
-                                    { k: 'Last booking', v: <>{selected.lastSeen ? fmtDate(selected.lastSeen, true) : '—'}</> },
+                                    { k: 'Paid', v: lines(moneyShort(selected.paid) || '—') },
+                                    { k: 'Not paid', v: owedLabel(selected) ? <span className="due-soon-text">{lines(moneyShort(selected.owed))}</span> : 'Nothing' },
                                 ].map((t, i) => (
-                                    <div key={t.k} className={`min-w-0 px-3.5 py-2.5 ${i % 2 ? '' : 'border-r border-adm-line'} ${i < 2 ? 'border-b border-adm-line' : ''}`}>
-                                        <div className="text-[14px] text-text-subtle">{t.k}</div>
-                                        <div className="mt-0.5 text-[17px] font-bold tabular-nums text-text-light">{t.v}</div>
+                                    <div key={t.k} className={`min-w-0 py-[7px] ${i ? 'pl-3 border-l border-adm-line' : 'pl-4'}`}>
+                                        <div className="text-[13.5px] text-text-subtle">{t.k}</div>
+                                        <div className="text-[16px] font-bold tabular-nums text-text-light">{t.v}</div>
                                     </div>
                                 ))}
                             </div>
                         </div>
                         {/* overview, on a soft tint: their details and what they book, side by side */}
-                        <div className="border-t border-adm-line px-5 sm:px-6 py-4 max-sm:border-t-0 max-sm:px-4 max-sm:pt-3.5 max-sm:pb-3 max-sm:!bg-transparent" style={{ background: `color-mix(in srgb, ${PLUM} 4%, var(--adm-surface-1))` }}>
+                        <div className="border-t border-adm-line px-5 sm:px-6 py-4 max-sm:border-t-0 max-sm:px-4 max-sm:pt-2 max-sm:pb-2.5 max-sm:!bg-transparent" style={{ background: `color-mix(in srgb, ${PLUM} 4%, var(--adm-surface-1))` }}>
                             {editOpen ? (
                                 <div className={CARD}>
                                     <EditCustomer key={`edit-${selected.key}`} c={selected} dob={dob || ''} onCancel={() => setEditOpen(false)}
@@ -522,8 +513,8 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                 </div>
                             ) : (
                             <div className="grid md:grid-cols-2 gap-4">
-                                <div className={`${CARD} px-4 py-3.5 max-sm:rounded-[14px] max-sm:border-adm-line max-sm:px-3.5 max-sm:py-3`}>
-                                    <div className="mb-1 text-[17px] font-bold text-text-light max-sm:text-[14px] max-sm:font-semibold max-sm:text-text-subtle">Details</div>
+                                <div className={`${CARD} px-4 py-3.5 max-sm:!border-0 max-sm:!rounded-none max-sm:!bg-transparent max-sm:!shadow-none max-sm:p-0`}>
+                                    <div className="mb-1 text-[17px] font-bold text-text-light max-sm:hidden">Details</div>
                                     {[
                                         { k: 'WhatsApp', v: selected.phone ? fmtPhone(selected.phone) : '' },
                                         { k: 'Email', v: selected.email || '' },
@@ -532,9 +523,9 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                         ...(selected.since ? [{ k: 'Customer since', v: fmtDate(selected.since, true), phone: true }] : []),
                                         ...(qLeft.left ? [{ k: 'Questions left', v: <>{qLeft.left} <span className="text-text-subtle">· Chat, bought {fmtDate(qLeft.since, true)}</span></> }] : []),
                                     ].map((r: { k: string; v: React.ReactNode; phone?: boolean }, i) => (
-                                        <div key={r.k} className={`flex items-baseline justify-between gap-3 py-2 max-sm:items-center max-sm:min-h-[40px] max-sm:py-1 ${r.phone ? 'sm:hidden' : ''} ${i ? 'border-t border-adm-line' : ''}`}>
-                                            <span className="shrink-0 text-[13px] text-text-subtle max-sm:text-[15px] max-sm:text-text-light">{r.k}</span>
-                                            <span className="min-w-0 text-right text-[14px] text-text-light max-sm:text-text-subtle tabular-nums break-all">{r.v || <span className="text-text-subtle"><span className="max-sm:hidden">—</span><span className="sm:hidden">Not given</span></span>}</span>
+                                        <div key={r.k} className={`flex items-baseline justify-between gap-3 py-2 max-sm:items-center max-sm:justify-start max-sm:min-h-[32px] max-sm:py-0.5 max-sm:border-0 ${r.phone ? 'sm:hidden' : ''} ${i ? 'border-t border-adm-line' : ''}`}>
+                                            <span className="shrink-0 text-[13px] text-text-subtle max-sm:w-[112px] max-sm:text-[14px]">{r.k}</span>
+                                            <span className="min-w-0 text-right max-sm:text-left text-[14px] max-sm:text-[15px] text-text-light tabular-nums break-all">{r.v || <span className="text-text-subtle"><span className="max-sm:hidden">—</span><span className="sm:hidden">Not given</span></span>}</span>
                                         </div>
                                     ))}
                                     {/* their next session, a click away */}
@@ -557,8 +548,8 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                         </p>
                                     )}
                                 </div>
-                                <div className={`${CARD} px-4 py-3.5 max-sm:hidden`}>
-                                    <div className="mb-3 text-[17px] font-bold text-text-light">What they book</div>
+                                <div className={`${CARD} px-4 py-3.5 max-sm:!border-0 max-sm:!rounded-none max-sm:!bg-transparent max-sm:!shadow-none max-sm:p-0 max-sm:-mx-4 max-sm:px-4 max-sm:pt-2.5 max-sm:border-t-[6px] max-sm:!border-adm-hover max-sm:[&_.grid]:text-[14px]`}>
+                                    <div className="mb-3 text-[17px] font-bold text-text-light max-sm:mb-2 max-sm:text-[15px]">What they book</div>
                                     {tastes.length ? (() => {
                                         const total = tastes.reduce((n, [, x]) => n + x, 0);
                                         return (<>
@@ -599,19 +590,19 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                 const STATUS_WORD: Record<string, [string, string]> = { pending: ['Pending', 'due-soon-text'], confirmed: ['Confirmed', 'text-[#2F7A4F]'], done: ['Done', 'text-[#2C6493]'], cancelled: ['Cancelled', 'text-text-subtle'] };
                                 return (<>
                                     {/* on a phone: a card, each booking on two lines (service and amount, then date and status) */}
-                                    <div className="sm:hidden rounded-[14px] border border-adm-line px-3.5 pt-3 pb-1">
-                                        <div className="mb-1 text-[14px] font-semibold text-text-subtle">Booking history</div>
+                                    <div className="sm:hidden -mx-4 px-4 pt-2.5 border-t-[6px] border-adm-hover">
+                                        <div className="mb-0.5 text-[15px] font-bold text-text-light">Booking history <span className="font-normal text-text-subtle">· {selected.bookings.length}</span></div>
                                         {shown.map((b, i) => {
                                             const amt = amountForBooking(b);
                                             const day = b.date || jktDay(b.createdAt);
                                             const [word, cls] = STATUS_WORD[b.status] || [b.status, 'text-text-subtle'];
                                             return (
-                                                <button key={b.id} type="button" onClick={() => setOpenBooking(b.id)} className={`block w-full py-2.5 text-left text-[15px] text-text-light tabular-nums ${i ? 'border-t border-adm-line' : ''}`}>
+                                                <button key={b.id} type="button" onClick={() => setOpenBooking(b.id)} className={`block w-full min-h-[46px] py-[5px] text-left text-[15px] text-text-light tabular-nums ${i ? 'border-t border-adm-line' : ''}`}>
                                                     <span className="flex justify-between gap-3">
                                                         <span className="min-w-0 flex items-center gap-2"><span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} /><span className="truncate">{serviceGroup(b)}</span></span>
-                                                        <span className={`shrink-0 ${b.status === 'cancelled' ? 'text-text-subtle line-through decoration-1' : ''}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
+                                                        <span className={`shrink-0 ${b.status === 'cancelled' ? 'text-text-subtle line-through decoration-1' : ''}`}>{amt ? fmtShort(amt.amount, amt.currency) : '—'}</span>
                                                     </span>
-                                                    <span className="mt-[3px] ml-4 flex justify-between gap-3 text-[14px] text-text-subtle">
+                                                    <span className="mt-px ml-4 flex justify-between gap-3 text-[14px] text-text-subtle">
                                                         <span>{day ? fmtDate(day, true) : '—'}</span>
                                                         <span className={`font-semibold ${cls}`}>{word}</span>
                                                     </span>

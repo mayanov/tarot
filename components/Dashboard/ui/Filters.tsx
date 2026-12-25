@@ -172,14 +172,16 @@ export const ClearFilters: React.FC<{ show: boolean; onClear: () => void }> = ({
 // ---- on a phone (the board 'Admin on mobile') ----
 
 /** the views on a phone: plain words with their counts, the picked one violet and underlined */
-export function PhoneTabs<T extends string>({ value, options, onChange, label }: {
+export function PhoneTabs<T extends string>({ value, options, onChange, label, bare = false }: {
     value: T;
     options: TabOption<T>[];
     onChange: (v: NoInfer<T>) => void;
     label: string;
+    /** inside a PhoneToolbar: no line of its own, 44px tall */
+    bare?: boolean;
 }) {
     return (
-        <div role="tablist" aria-label={label} className="flex gap-[22px] border-b border-adm-line-2 overflow-x-auto">
+        <div role="tablist" aria-label={label} className={`flex overflow-x-auto ${bare ? 'gap-[18px] min-w-0 [&>button]:h-[44px] [scrollbar-width:none]' : 'gap-[22px] border-b border-adm-line-2'}`}>
             {options.map((o) => {
                 const on = o.id === value;
                 return (
@@ -216,7 +218,11 @@ export const PhoneFilter: React.FC<{
     active?: boolean;
     onClear: () => void;
     children: React.ReactNode;
-}> = ({ count, noun, active = false, onClear, children }) => {
+    /** just the icon, no box (on a PhoneToolbar) */
+    icon?: boolean;
+    /** or opened by these words, e.g. "December 2026 ▾" */
+    label?: React.ReactNode;
+}> = ({ count, noun, active = false, onClear, children, icon = false, label }) => {
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLButtonElement>(null);
     useEffect(() => {
@@ -227,10 +233,21 @@ export const PhoneFilter: React.FC<{
     }, [open]);
     return (
         <>
+            {label ? (
+                <button ref={ref} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
+                    className="min-w-0 h-[44px] inline-flex items-center gap-1 text-[15px] font-bold text-text-light whitespace-nowrap"><span className="truncate">{label}</span><ChevronDown size={16} className="shrink-0" /></button>
+            ) : icon ? (
+                <button ref={ref} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={active ? 'Filter, on' : 'Filter'}
+                    className={`relative shrink-0 grid place-items-center w-[44px] h-[44px] rounded-[10px] active:bg-adm-hover ${active ? 'text-lilac' : 'text-text-light'}`}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M4 7h16" /><path d="M7 12h10" /><path d="M10 17h4" /></svg>
+                    {active && <span aria-hidden className="absolute top-[9px] right-[9px] w-2 h-2 rounded-full bg-lilac" />}
+                </button>
+            ) : (
             <button ref={ref} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
                 className={`shrink-0 inline-flex items-center gap-2 h-[44px] px-4 rounded-[10px] border text-[15px] font-semibold whitespace-nowrap ${active ? 'border-lilac/40 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden><path d="M4 7h16" /><path d="M7 12h10" /><path d="M10 17h4" /></svg>Filter
             </button>
+            )}
             {open && createPortal(
                 <div className="admin-shell fixed inset-0 z-[95] flex flex-col justify-end text-text-light font-sans"
                     data-theme={document.querySelector('.admin-shell[data-theme]')?.getAttribute('data-theme') || 'light'}>
@@ -263,3 +280,39 @@ export const PhoneSelect: React.FC<{ value: string; onChange: (v: string) => voi
         <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-subtle" />
     </div>
 );
+
+/** a phone list's one row of controls (the board 'Admin on mobile', compact): the tabs (or what
+ *  the list is, e.g. the month), then Search and Filter as icons at the right. Search opens a
+ *  field under the row, and stays open while something is typed. */
+export const PhoneToolbar: React.FC<{
+    children: React.ReactNode;
+    search?: { value: string; onChange: (v: string) => void; placeholder: string };
+    filter?: React.ReactNode;
+    className?: string;
+}> = ({ children, search, filter, className = '' }) => {
+    const [open, setOpen] = useState(false);
+    const shown = open || !!search?.value;
+    const input = useRef<HTMLInputElement>(null);
+    useEffect(() => { if (open) input.current?.focus(); }, [open]);
+    return (
+        <div className={`sm:hidden bg-surface-1 border-b border-adm-line ${className}`}>
+            <div className="flex items-center gap-2 pl-4 pr-1.5">
+                <div className="min-w-0 flex-1 flex items-center">{children}</div>
+                {search && (
+                    <button type="button" onClick={() => setOpen((o) => !o)} aria-label="Search" aria-expanded={shown}
+                        className={`shrink-0 grid place-items-center w-[44px] h-[44px] rounded-[10px] active:bg-adm-hover ${search.value ? 'text-lilac' : 'text-text-light'}`}>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14" /><path d="M16 16l4 4" /></svg>
+                    </button>
+                )}
+                {filter}
+            </div>
+            {search && shown && (
+                <div className="flex items-center gap-2 px-4 pb-2.5">
+                    <input ref={input} type="search" value={search.value} onChange={(e) => search.onChange(e.target.value)} placeholder={search.placeholder}
+                        className="min-w-0 flex-1 h-[44px] px-3 rounded-[10px] border border-adm-line-2 bg-bg-dark text-[16px] text-text-light focus:border-lilac focus:outline-none" />
+                    <button type="button" onClick={() => { search.onChange(''); setOpen(false); }} className="shrink-0 h-[44px] px-1.5 text-[15px] font-semibold text-lilac">Cancel</button>
+                </div>
+            )}
+        </div>
+    );
+};

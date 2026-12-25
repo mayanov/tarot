@@ -4,11 +4,12 @@ import { ChevronLeft, ChevronRight, ChevronDown, Plus, ArrowRight, Pencil, Mail,
 import { FaWhatsapp } from 'react-icons/fa';
 import Dialog, { DialogIconButton, Section } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
+import { PhoneBar, PHONE_BAND, PHONE_ROW } from './ui/PhoneBar';
 import { useFitRoom, fitHour } from './lib/useFitHour';
 import QuietDay from './ui/QuietDay';
 import Button, { IconButton, SOFT_BTN, PHONE_BTN } from './ui/Button';
 import Card from './ui/Card';
-import { FilterBar, ViewTabs, FilterMenu, MenuOption, PhoneTabs, PhoneFilter, PhoneFilterGroup, PhoneSelect } from './ui/Filters';
+import { FilterBar, ViewTabs, FilterMenu, MenuOption, PhoneTabs, PhoneFilter, PhoneFilterGroup, PhoneSelect, PhoneToolbar } from './ui/Filters';
 import { SortHead, useSort, compare } from './ui/SortHead';
 import { SearchInput } from './ui/Field';
 import RowMenu, { type RowMenuItem } from './ui/RowMenu';
@@ -18,7 +19,7 @@ import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, sendWaConfirmation, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
 import BookingHistory from './BookingHistory';
-import { amountForBooking, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
+import { amountForBooking, amountShort, fmtShort, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
 import { StatusSelect, StatusButton, PaymentPill, TimePill } from './lib/status';
 import { sameCustomer, groupBookings, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf, openNewYearReading, newYearDraftNote } from './lib/nav';
@@ -172,8 +173,9 @@ const searchClients = (q: string, clients: Client[], max = 6): Client[] => {
 const rupiah = (digits: string) => (digits ? `Rp ${Number(digits).toLocaleString('id-ID')}` : '');
 const onlyDigits = (v: string) => v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
 // (the add-booking board: sections with a 17px title, fields 32px tall like the filters, choices as filter buttons)
-const SEC = 'px-5 sm:px-6 pt-4 pb-1 max-sm:px-4 max-sm:pt-3.5';
-const SEC_T = 'text-[17px] font-bold text-text-light';
+const SEC = 'px-5 sm:px-6 pt-4 pb-1 max-sm:px-4 max-sm:pt-0 max-sm:first:pt-2.5';
+// (on a phone no section titles: the labels on the left say it all — the board 'Admin on mobile', compact)
+const SEC_T = 'text-[17px] font-bold text-text-light max-sm:hidden';
 const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[16px]';
 const CHIP = (on: boolean) => `inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[44px] max-sm:rounded-[10px] max-sm:px-3.5 max-sm:text-[15px] max-sm:font-medium ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`;
 type EvPay = 'unpaid' | 'dp' | 'paid';
@@ -398,7 +400,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
             className={`${F8} !w-24 tabular-nums ${!phoneTip && !tip ? 'max-sm:hidden' : ''}`} />
     </>;
     const row = (label: string, field: React.ReactNode, first = false, cls = '') => (
-        <div className={`grid grid-cols-[76px_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)] gap-x-2 sm:gap-x-3 items-start py-[4.5px] sm:py-1.5 ${cls}`}>
+        <div className={`grid grid-cols-[72px_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)] gap-x-2 sm:gap-x-3 items-start py-[3px] sm:py-1.5 ${cls}`}>
             <span className="text-[14px] leading-[44px] sm:text-[13px] sm:leading-8 text-text-subtle">{label}</span>
             <div className="min-w-0 flex flex-wrap items-center gap-2">{field}</div>
         </div>
@@ -508,8 +510,9 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         </>)}
                         {!eventForm && !payl && opts.length > 1 && row(optLabel, <>
                             {opts.map((o, i) => (
-                                <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i} className={`${CHIP(detailIdx === i)} max-sm:w-full max-sm:justify-between max-sm:px-3 max-sm:!font-semibold`}>
-                                    <span>{packageEn(o.label).replace(' · ', ' ')}</span><span className="ml-1.5 font-normal opacity-80 tabular-nums max-sm:font-medium max-sm:opacity-100">{fmtOptPrice(o)}</span>
+                                <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i} className={`${CHIP(detailIdx === i)} max-sm:grow max-sm:basis-[calc(33.333%-6px)] max-sm:min-w-0 max-sm:h-auto max-sm:min-h-[44px] max-sm:flex-col max-sm:items-start max-sm:justify-center max-sm:px-2 max-sm:py-[5px] max-sm:whitespace-normal max-sm:text-left max-sm:!font-semibold`}>
+                                    {/* (on a phone three side by side, the name over its price — the board) */}
+                                    <span className="max-sm:text-[14px] max-sm:leading-[1.2]">{packageEn(o.label).replace(' · ', ' ')}</span><span className="ml-1.5 font-normal opacity-80 tabular-nums max-sm:ml-0 max-sm:text-[13px] max-sm:whitespace-nowrap max-sm:font-medium max-sm:opacity-100">{fmtOptPrice(o)}</span>
                                 </button>
                             ))}
                         </>)}
@@ -525,16 +528,15 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                             <div className={SEC_T}>When</div>
                             {eventForm ? row('Date', <input type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} aria-label="Date" className={`${F8} !w-52`} />, true) : (<>
                                 {schedule && row('Date', <>
-                                    <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className={`${F8} !w-48 max-sm:!w-full`} />
-                                    <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={`${F8} !w-32 max-sm:hidden`} />
+                                    <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className={`${F8} !w-48 max-sm:!w-auto max-sm:flex-1 max-sm:min-w-0`} />
+                                    <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={`${F8} !w-32 max-sm:!w-[122px]`} />
                                     <span className="relative max-sm:hidden">
                                         <input type="number" min="15" step="15" value={durationMin} onChange={(e) => setDurationMin(e.target.value)} aria-label="Minutes" className={`${F8} !w-24 pr-10`} />
                                         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-text-subtle pointer-events-none">min</span>
                                     </span>
                                 </>, true)}
-                                {/* on a phone the time is its own row */}
-                                {schedule && row('Time', <>
-                                    <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={`${F8} flex-1 !w-auto`} />
+                                {/* on a phone the date and time share a row (the board); the minutes go under them */}
+                                {schedule && row('Minutes', <>
                                     <span className="relative w-28">
                                         <input type="number" min="15" step="15" value={durationMin} onChange={(e) => setDurationMin(e.target.value)} aria-label="Minutes" className={`${F8} pr-12`} />
                                         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-text-subtle pointer-events-none">min</span>
@@ -1641,9 +1643,12 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     const initialLoading = loading && bookings.length === 0;
 
     return (
-        <div className={detailOnly ? '' : 'space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col'}>
+        <div className={detailOnly ? '' : 'space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0'}>
+            {!detailOnly && tab === 'today' && <PhoneBar title="Today">
+                <button type="button" onClick={() => setShowAdd(true)} aria-label="Add booking"><Plus size={22} /></button>
+            </PhoneBar>}
             {!detailOnly && tab === 'today' && (
-                <div className="flex items-center sm:items-end justify-between gap-4 max-sm:h-[44px]">
+                <div className="max-sm:hidden flex items-center sm:items-end justify-between gap-4">
                     <div>
                         <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Today</h1>
                     </div>
@@ -1690,8 +1695,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
             {/* ---------------- CALENDAR — weekly time grid ---------------- */}
             {!initialLoading && tab === 'calendar' && (
-                <div className="space-y-5">
-                    <div className="rounded-2xl bg-surface-1 border border-adm-line overflow-hidden">
+                <div className="space-y-5 max-sm:space-y-0">
+                    <div className="rounded-2xl bg-surface-1 border border-adm-line overflow-hidden max-sm:rounded-none max-sm:border-x-0 max-sm:border-t-0">
                         {/* week nav */}
                         <div className="flex items-center justify-between px-3 py-2.5 border-b border-adm-line">
                             <div className="flex items-center gap-2">
@@ -1844,7 +1849,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
                     <div className="max-sm:hidden"><ScheduleKey /></div>
                     {/* on a phone the colours fold away (the board 'Admin on mobile') */}
-                    <details className="sm:hidden group rounded-[14px] border border-adm-line bg-surface-1">
+                    <details className="sm:hidden group mx-4 my-3 rounded-[14px] border border-adm-line bg-surface-1">
                         <summary className="flex items-center justify-between h-[44px] px-3.5 text-[15px] font-semibold text-text-light cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                             What the colours mean<ChevronDown size={18} className="text-text-subtle transition-transform group-open:rotate-180" />
                         </summary>
@@ -1931,7 +1936,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         key: `pay-${b.id}`, b, rank: 3, done: 'paid',
                         title: `Ask ${(nameOf(b) || 'them').split(/\s+/)[0]} to pay`,
                         name: nameOf(b, 'Someone'),
-                        sub: amountLabel(b),
+                        sub: amountShort(b),
                         phone: <AskToPay b={b} label="Ask" onSent={(f, at2) => markWa(b.id, f, at2)} onNote={flash} />,
                         when: <>{[shortLabel(b), restLabel(b)].filter(Boolean).join(' · ')}{b.date && b.time ? ` · ${dayWord(b.date)} ${b.time}` : ''}</>,
                         actions: <AskToPay short b={b} onSent={(f, at2) => markWa(b.id, f, at2)} onNote={flash} />,
@@ -2015,10 +2020,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 ].filter((g) => g.items.length);
 
                 return (
-                    <div className="space-y-6">
-                        {/* the day in one sentence, instead of a row of numbers */}
-                        {/* (one paragraph for phone and computer, so the space above stays as it was) */}
-                        <p className="max-sm:-mt-1.5 text-[14px] max-sm:text-[15px] text-text-subtle"><span className="sm:hidden">
+                    <div className="space-y-6 max-sm:space-y-0">
+                        {/* the day in one sentence, instead of a row of numbers (on a phone the lists say it) */}
+                        <p className="max-sm:hidden text-[14px] text-text-subtle"><span className="sm:hidden">
                             {jobs.length ? <><b className="text-text-light">{jobs.length} {jobs.length === 1 ? 'thing' : 'things'} to do</b>{lateCount > 0 && <>, <b className="due-late-text">{lateCount} late</b></>}</> : <b className="text-text-light">Nothing to do</b>}
                             , {sessionsLeft ? `${sessionsLeft} ${sessionsLeft === 1 ? 'session' : 'sessions'} today` : 'no sessions today'}
                         </span><span className="max-sm:hidden">
@@ -2026,9 +2030,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             {' · '}{sessionsLeft ? `${sessionsLeft} ${sessionsLeft === 1 ? 'session' : 'sessions'} left today` : 'no more sessions today'}
                         </span></p>
 
-                        <div className="grid gap-6 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start">
-                            {/* LEFT: the calendar */}
-                            <section aria-label="Your day" className="order-2 lg:order-1 min-w-0">
+                        <div className="grid gap-6 max-sm:gap-0 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start">
+                            {/* LEFT: the calendar (on a phone: short rows under To do instead) */}
+                            <section aria-label="Your day" className="max-sm:hidden order-2 lg:order-1 min-w-0">
                                 {/* the heading sits above the panel, like To do's */}
                                 <h2 className="flex items-baseline gap-2 text-[18px] font-semibold text-text-light">Today
                                     <span className="font-normal text-text-subtle">{parseISO(todayISO).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></h2>
@@ -2076,30 +2080,31 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     </div>
                                 )}
                                 {jobs.length === 0 && (
-                                    <div className="mt-3 rounded-2xl bg-surface-1">
+                                    <div className="mt-3 rounded-2xl bg-surface-1 max-sm:mx-4">
                                         <EmptyState art="done" title="All done for today"
                                             note={<>{doneToday ? `You finished ${doneToday} ${doneToday === 1 ? 'thing' : 'things'} today. ` : ''}Every reading is sent and every order is paid.</>} />
                                     </div>
                                 )}
                                 <div className="mt-3 max-sm:mt-0">
-                                {/* on a phone: one row each, the button at the right (the board 'Admin on mobile') */}
-                                <div className="sm:hidden space-y-3.5">
+                                {/* on a phone: edge to edge, a band per group and one row each, the button at the right
+                                    (the board 'Admin on mobile', compact); then today's sessions and what's done */}
+                                <div className="sm:hidden bg-surface-1">
                                 {groups.map((g) => (
-                                    <div key={`${g.id}-phone`} className="rounded-[14px] border border-adm-line-2 bg-surface-1 overflow-hidden">
-                                        <div className="px-3.5 py-[9px] bg-adm-hover text-[14px] font-bold text-text-light">{g.label} <span className="font-medium text-text-subtle">{g.items.length}</span></div>
+                                    <div key={`${g.id}-phone`}>
+                                        <div className={PHONE_BAND}>{g.label} <span className="font-medium text-text-subtle">{g.items.length}</span></div>
                                         {g.items.map((j, k) => {
                                             const done = !!pendingTick[j.b.id];
                                             return (
                                                 <div key={j.key} onClick={() => setSelectedId(j.b.id)}
-                                                    className={`flex items-center gap-2.5 pl-2.5 pr-3.5 py-3 cursor-pointer ${k ? 'border-t border-adm-line-2' : ''} ${j.rank === 0 && !done ? 'bg-red-500/[0.05]' : ''}`}>
+                                                    className={`flex items-center gap-2.5 min-h-[64px] pl-1.5 pr-4 py-[9px] cursor-pointer ${k ? 'border-t border-adm-line' : ''} ${j.rank === 0 && !done ? 'bg-red-500/[0.05]' : ''}`}>
                                                     <button type="button" onClick={(ev) => { ev.stopPropagation(); if (done) undoTick(j.b.id); else startTick(j.b, j.done); }}
                                                         aria-label={done ? `Undo: ${j.b.name || 'this booking'}` : `Mark ${j.done}: ${j.b.name || 'this booking'}`}
-                                                        className="grid place-items-center w-[44px] h-[44px] -ml-1.5 shrink-0">
+                                                        className="grid place-items-center w-[40px] h-[44px] shrink-0">
                                                         <span className={`grid place-items-center w-6 h-6 rounded-full border-2 ${done ? 'bg-sage border-sage text-white' : 'border-adm-line-3 text-transparent'}`}><Check size={13} strokeWidth={3} /></span>
                                                     </button>
-                                                    <div className="min-w-0 flex-1 -ml-1.5">
-                                                        <div className={`truncate text-[15px] font-semibold ${done ? 'line-through text-text-subtle' : 'text-text-light'}`}>{j.name}</div>
-                                                        <div className="mt-[3px] flex items-center gap-[7px] whitespace-nowrap overflow-hidden text-[13.5px] text-text-subtle">{done ? <>Marked {j.done}</> : j.sub}</div>
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className={`truncate text-[15.5px] font-semibold ${done ? 'line-through text-text-subtle' : 'text-text-light'}`}>{j.name}</div>
+                                                        <div className="mt-[2px] flex items-center gap-[7px] whitespace-nowrap overflow-hidden text-[14px] text-text-subtle">{done ? <>Marked {j.done}</> : j.sub}</div>
                                                     </div>
                                                     <span onClick={(ev) => ev.stopPropagation()} className="shrink-0">
                                                         {done ? <button type="button" onClick={() => undoTick(j.b.id)} className={PHONE_BTN}>Undo</button> : j.phone}
@@ -2109,6 +2114,33 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         })}
                                     </div>
                                 ))}
+                                {todaySlots.length > 0 && <div>
+                                    <div className={PHONE_BAND}>Sessions today <span className="font-medium text-text-subtle">{todaySlots.length}</span></div>
+                                    {todaySlots.map((sl, k) => (
+                                        <div key={`${sl.key}-phone`} onClick={() => sl.b ? setSelectedId(sl.b.id) : setFromEntry(sl.e!)}
+                                            className={`flex items-center gap-3 h-[48px] px-4 cursor-pointer ${k ? 'border-t border-adm-line' : ''} ${isOver(sl) ? 'text-text-subtle' : 'text-text-light'}`}>
+                                            <span className="w-[42px] shrink-0 text-[15px] font-semibold tabular-nums">{clock(sl.at)}</span>
+                                            <span className={`min-w-0 flex-1 truncate text-[15px] ${isOver(sl) ? 'line-through' : ''}`}>{sl.b ? nameOf(sl.b, 'someone') : sl.e!.title}</span>
+                                            <span className="shrink-0 flex items-center gap-[7px] text-[14px] text-text-subtle">
+                                                <span className="w-2 h-2 rounded-full" style={{ background: colorFor(sl.b?.serviceId || serviceFromTitle(sl.e?.title || '')) }} />
+                                                {sl.b ? shortLabel(sl.b) : 'Your calendar'}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>}
+                                {doneJobs.length > 0 && <details className="group">
+                                    <summary className={`${PHONE_BAND} list-none cursor-pointer [&::-webkit-details-marker]:hidden`}>Done today <span className="font-medium text-text-subtle">{doneJobs.length} <span className="inline-block transition-transform group-open:rotate-180">▾</span></span></summary>
+                                    {doneJobs.map((d, k) => (
+                                        <div key={`${d.b.id}-done`} onClick={() => setSelectedId(d.b.id)}
+                                            className={`flex items-center gap-3 min-h-[56px] px-4 py-2 cursor-pointer ${k ? 'border-t border-adm-line' : ''}`}>
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block truncate text-[15px] text-text-light">{d.title}</span>
+                                                <span className="block truncate text-[14px] text-text-subtle">{d.when}</span>
+                                            </span>
+                                            <button type="button" onClick={(ev) => { ev.stopPropagation(); reopen(d.b, d.sent); }} className={PHONE_BTN}>Undo</button>
+                                        </div>
+                                    ))}
+                                </details>}
                                 </div>
                                 <div className="max-sm:hidden space-y-4">
                                 {groups.map((g) => (
@@ -2153,7 +2185,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
                                 {/* done today: still there, but quiet, under what's left */}
                                 {doneJobs.length > 0 && (
-                                    <div className="mt-4 rounded-2xl bg-surface-1 overflow-hidden">
+                                    <div className="max-sm:hidden mt-4 rounded-2xl bg-surface-1 overflow-hidden">
                                         <div className="flex items-center gap-3 px-4 pt-4 pb-2">
                                             <span className="grid place-items-center w-8 h-8 shrink-0 rounded-full bg-sage/15 text-sage"><Check size={15} strokeWidth={2.5} /></span>
                                             <span className="min-w-0 flex-1">
@@ -2251,9 +2283,24 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const label = 'rounded-[9px] px-[11px] py-[3px] sm:rounded-xl sm:px-3.5 sm:py-0.5 text-white';
                 const head = (
                     <div>
-                        <div className="flex items-center justify-between gap-3 min-h-9">
-                            {/* on a phone: the status on the left; the ID and where it came from go under the name */}
-                            <span className="sm:hidden"><StatusButton status={b.status} onChange={(s) => s !== b.status && changeStatus(b.id, s)} /></span>
+                        {/* on a phone (the board 'Admin on mobile', compact): the chips and close on one line, then the status, where it's from and Edit */}
+                        <div className="sm:hidden">
+                            <div className="flex items-start gap-2">
+                                <div className="flex-1 min-w-0 pt-[7px] flex flex-wrap items-center gap-1.5 font-serif text-[19px] font-bold leading-tight">
+                                    <span className={label} style={{ background: tone }}>{kindLabel}</span>
+                                    {isEv ? <span className={label} style={{ background: tone }}>{evName || 'Event'}</span>
+                                        : real ? <button type="button" onClick={toCustomer} title={`Open ${nameOf(b)} on Customers`} className={label} style={{ background: tone }}>{nameOf(b, 'No name')}</button>
+                                        : <span className={label} style={{ background: tone }}>{nameOf(b, 'No name')}</span>}
+                                </div>
+                                <span className="-mr-2.5 shrink-0"><DialogIconButton label="Close" onClick={() => setSelectedId(null)}><X size={20} /></DialogIconButton></span>
+                            </div>
+                            <div className="mt-1.5 flex items-center gap-2.5 min-h-[32px]">
+                                <StatusButton status={b.status} onChange={(s) => s !== b.status && changeStatus(b.id, s)} />
+                                <span className="flex-1 min-w-0 truncate text-[14px] text-text-subtle">{[b.market === 'ID' ? 'Indonesia' : 'Global', b.ref].filter(Boolean).join(', ')}</span>
+                                {!editBooking && <button type="button" onClick={() => setEditBooking(true)} className="shrink-0 h-[44px] -my-1.5 -mr-1 px-1 text-[15px] font-semibold text-lilac">Edit</button>}
+                            </div>
+                        </div>
+                        <div className="max-sm:hidden flex items-center justify-between gap-3 min-h-9">
                             <span className="max-sm:hidden flex flex-wrap items-center gap-1.5 min-w-0">
                                 {b.ref && <button type="button" onClick={() => copy(b.ref!, b.ref!)} title="Copy booking number"
                                     className="font-mono text-[12px] text-text-subtle hover:text-lilac mr-1">{b.ref}</button>}
@@ -2266,13 +2313,12 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 <DialogIconButton label="Close" onClick={() => setSelectedId(null)}><X size={18} /></DialogIconButton>
                             </span>
                         </div>
-                        <div className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2.5 font-serif text-[22px] sm:text-[28px] font-bold leading-tight">
+                        <div className="max-sm:hidden mt-1.5 sm:mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2.5 font-serif text-[22px] sm:text-[28px] font-bold leading-tight">
                             <span className={label} style={{ background: tone }}>{kindLabel}</span>
                             {isEv ? <span className={label} style={{ background: tone }}>{evName || 'Event'}</span>
                                 : real ? <button type="button" onClick={toCustomer} title={`Open ${nameOf(b)} on Customers`} className={`${label} hover:opacity-90`} style={{ background: tone }}>{nameOf(b, 'No name')}</button>
                                 : <span className={label} style={{ background: tone }}>{nameOf(b, 'No name')}</span>}
                         </div>
-                        <div className="sm:hidden mt-[9px] text-[14px] text-text-subtle">{[b.ref, b.market === 'ID' ? 'Indonesia' : 'Global', sourceWord].filter(Boolean).join(', ')}</div>
                         {(contactShown || isEv) && (
                             <div className="max-sm:hidden mt-2.5 inline-flex max-w-full items-center gap-2 rounded-full border border-adm-line-2 py-1 pl-3 pr-1.5 text-[14px] text-text-light tabular-nums" style={glass}>
                                 {isEv && <><span className="truncate">{nameOf(b, 'No client')}</span>{contactShown && <span className="text-text-subtle">·</span>}</>}
@@ -2673,7 +2719,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 // the count in a small pill beside it
                 const groupHead = (text: string, count: number, note?: string) => (<React.Fragment key={`head-${text}`}>
                     {/* on a phone: a grey band, the count beside the word */}
-                    <div className="sm:hidden px-3.5 py-[9px] bg-adm-hover text-[14px] font-bold text-text-light">{text} <span className="font-medium text-text-subtle">{count}</span></div>
+                    <div className={`sm:hidden ${PHONE_BAND}`}>{text} <span className="font-medium text-text-subtle">{count}</span></div>
                     <div className="max-sm:hidden flex items-center justify-between gap-3 px-4 sm:px-5 h-9 bg-adm-hover border-b border-adm-line">
                         <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-text-light">{text}<span className="inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full bg-surface-1 border border-adm-line text-[12px] font-semibold text-text-subtle tabular-nums">{count}</span></span>
                         {note && <span className="text-[12.5px] text-text-subtle">{note}</span>}
@@ -2743,10 +2789,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     return (
                         <React.Fragment key={b.id}>
                         <div role="button" tabIndex={0} onClick={() => setSelectedId(b.id)}
-                            className={`sm:hidden flex items-center gap-3 px-3.5 py-[11px] border-b border-adm-line-2 last:border-0 cursor-pointer ${busy ? 'opacity-60' : ''} ${orderView === 'cancelled' ? 'opacity-75' : ''}`}>
+                            className={`sm:hidden ${PHONE_ROW} border-b border-adm-line last:border-0 cursor-pointer ${busy ? 'opacity-60' : ''} ${orderView === 'cancelled' ? 'opacity-75' : ''}`}>
                             <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2 text-[15px] font-semibold text-text-light whitespace-nowrap"><span className="truncate">{nameOf(b)}</span>{when && <span className="shrink-0 text-[13px] font-semibold">{when}</span>}</div>
-                                <div className="mt-1 flex items-center gap-[7px] text-[14px] text-text-subtle whitespace-nowrap">
+                                <div className="flex items-center gap-2 text-[15.5px] font-semibold text-text-light whitespace-nowrap"><span className="truncate">{nameOf(b)}</span>{when && <span className="shrink-0 text-[13px] font-semibold">{when}</span>}</div>
+                                <div className="mt-[2px] flex items-center gap-[7px] text-[14px] text-text-subtle whitespace-nowrap">
                                     <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                                     <span className="truncate">{phoneSvc}</span>
                                 </div>
@@ -2780,18 +2826,15 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const tabOpts = ([['active', 'To do'], ['done', 'Done'], ['cancelled', 'Cancelled']] as const).map(([id, label]) => ({ id, label, count: lists[id].length, tone: id === 'active' ? 'due' as const : undefined }));
                 const pickTab = (v: 'active' | 'done' | 'cancelled') => { setOrderView(v); setOrderSortTo({ key: 'due', dir: v === 'active' ? 'asc' : 'desc' }); };
                 return (<>
-                    {/* on a phone: the tabs, then the search and one Filter button (the board 'Admin on mobile') */}
-                    <div className="sm:hidden space-y-3.5">
-                        <PhoneTabs label="Which orders" value={orderView} onChange={pickTab} options={tabOpts} />
-                        <div className="flex gap-2">
-                            <SearchInput value={orderQ} onChange={(e) => setOrderQ(e.target.value)} placeholder="Search name or ID" />
-                            <PhoneFilter count={rows.length} noun={['order', 'orders']} active={orderSvc !== 'all'} onClear={() => setOrderSvc('all')}>
-                                <PhoneFilterGroup label="Service">
-                                    <PhoneSelect value={orderSvc} onChange={setOrderSvc} options={[['all', 'All services'], ...svcNames.map((n): [string, string] => [n, n])]} />
-                                </PhoneFilterGroup>
-                            </PhoneFilter>
-                        </div>
-                    </div>
+                    {/* on a phone: one row, the tabs with Search and Filter as icons (the board 'Admin on mobile', compact) */}
+                    <PhoneToolbar search={{ value: orderQ, onChange: setOrderQ, placeholder: 'Search name or ID' }}
+                        filter={<PhoneFilter icon count={rows.length} noun={['order', 'orders']} active={orderSvc !== 'all'} onClear={() => setOrderSvc('all')}>
+                            <PhoneFilterGroup label="Service">
+                                <PhoneSelect value={orderSvc} onChange={setOrderSvc} options={[['all', 'All services'], ...svcNames.map((n): [string, string] => [n, n])]} />
+                            </PhoneFilterGroup>
+                        </PhoneFilter>}>
+                        <PhoneTabs bare label="Which orders" value={orderView} onChange={pickTab} options={tabOpts} />
+                    </PhoneToolbar>
                     <FilterBar className="max-sm:hidden" tabs={<ViewTabs label="Which orders" value={orderView} onChange={(v) => { setOrderView(v); setOrderSortTo({ key: 'due', dir: v === 'active' ? 'asc' : 'desc' }); }}
                         options={([['active', 'To do'], ['done', 'Done'], ['cancelled', 'Cancelled']] as const).map(([id, label]) => ({ id, label, count: lists[id].length, tone: id === 'active' ? 'due' as const : undefined }))} />}>
                         <div className="w-full sm:w-60"><SearchInput value={orderQ} onChange={(e) => setOrderQ(e.target.value)} placeholder="Search name or ID" /></div>
@@ -2801,7 +2844,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         </FilterMenu>
                     </FilterBar>
                     {/* the table ends after its last row (only an empty list fills the page, to centre its note) */}
-                    <div className={`rounded-2xl max-sm:rounded-[14px] max-sm:border max-sm:border-adm-line-2 bg-surface-1 overflow-hidden ${rows.length === 0 ? 'lg:flex-1 lg:flex lg:flex-col' : ''}`}>
+                    <div className={`rounded-2xl max-sm:rounded-none bg-surface-1 overflow-hidden ${rows.length === 0 ? 'lg:flex-1 lg:flex lg:flex-col' : ''}`}>
                         <div className={`hidden sm:grid ${COLS} gap-x-5 px-5 py-3 text-[12.5px] text-text-subtle border-b border-adm-line`}>
                             <SortHead label={orderView === 'active' ? 'Due' : orderView === 'done' ? 'Done' : 'Ordered'} k="due" sort={orderSort} onSort={onOrderSort} first={orderView === 'active' ? 'asc' : 'desc'} />
                             <SortHead label="Customer" k="customer" sort={orderSort} onSort={onOrderSort} />
