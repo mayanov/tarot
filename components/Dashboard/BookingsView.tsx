@@ -86,6 +86,9 @@ const extractPhone = (contact?: string) => {
 const normPhone = (p: string) => p.replace(/\D/g, '');
 const fmtAmt = (n: number, c: 'IDR' | 'USD') => c === 'USD' ? `$${n}` : `Rp ${n.toLocaleString('id-ID')}`;
 const fmtOptPrice = (o: SvcOpt) => fmtAmt(o.amount, o.currency);
+// an option's name in a word or two for the phone's boxes: "30-Min Call" → "30 min", "Global 30-Min Call" → "Global"
+const optShort = (label: string) => /^global\b/i.test(label) ? 'Global'
+    : packageEn(label).replace(' · ', ' ').replace(/(\d+)-Min\b/i, '$1 min').replace(/\s+(Call|Meetup|Chat|Live Session)$/i, '');
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const toHHMM = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -176,8 +179,8 @@ const onlyDigits = (v: string) => v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').
 const SEC = 'px-5 sm:px-6 pt-4 pb-1 max-sm:px-4 max-sm:pt-0 max-sm:first:pt-2.5';
 // (on a phone no section titles: the labels on the left say it all — the board 'Admin on mobile', compact)
 const SEC_T = 'text-[17px] font-bold text-text-light max-sm:hidden';
-const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[16px]';
-const CHIP = (on: boolean) => `inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[44px] max-sm:rounded-[10px] max-sm:px-3.5 max-sm:text-[15px] max-sm:font-medium ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`;
+const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none max-sm:h-[40px] max-sm:rounded-[10px] max-sm:text-[16px]';
+const CHIP = (on: boolean) => `inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[36px] max-sm:rounded-[10px] max-sm:px-3.5 max-sm:text-[15px] max-sm:font-medium ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`;
 type EvPay = 'unpaid' | 'dp' | 'paid';
 const EV_PAY: { id: EvPay; label: string }[] = [
     { id: 'unpaid', label: 'Not paid yet' }, { id: 'dp', label: 'DP paid' }, { id: 'paid', label: 'Paid in full' },
@@ -394,14 +397,14 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     // (on a phone: a 76px label beside 44px fields, the board 'Admin on mobile')
     // the tip: on a computer a small field after the price; on a phone "+ Tip" first, the field once tapped
     const tipField = <>
-        {!phoneTip && !tip && <button type="button" onClick={() => setPhoneTip(true)} className="sm:hidden h-[44px] px-3 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">+ Tip</button>}
+        {!phoneTip && !tip && <button type="button" onClick={() => setPhoneTip(true)} className="sm:hidden h-[40px] px-3 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">+ Tip</button>}
         <span className={`ml-2 text-[13px] text-text-subtle ${!phoneTip && !tip ? 'max-sm:hidden' : 'max-sm:ml-0 max-sm:text-[14px]'}`}>Tip</span>
         <input type="number" min="0" step="any" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" aria-label="Tip" autoFocus={phoneTip && !tip}
             className={`${F8} !w-24 tabular-nums ${!phoneTip && !tip ? 'max-sm:hidden' : ''}`} />
     </>;
     const row = (label: string, field: React.ReactNode, first = false, cls = '') => (
         <div className={`grid grid-cols-[72px_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)] gap-x-2 sm:gap-x-3 items-start py-[3px] sm:py-1.5 ${cls}`}>
-            <span className="text-[14px] leading-[44px] sm:text-[13px] sm:leading-8 text-text-subtle">{label}</span>
+            <span className="text-[14px] leading-[40px] sm:text-[13px] sm:leading-8 text-text-subtle">{label}</span>
             <div className="min-w-0 flex flex-wrap items-center gap-2">{field}</div>
         </div>
     );
@@ -441,7 +444,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         <section className={SEC}>
                             <div className={SEC_T}>Customer</div>
                             {picked ? row('Name', (
-                                <div className="flex-1 min-w-0 flex items-center justify-between gap-3 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 max-sm:h-[44px] max-sm:rounded-[10px]">
+                                <div className="flex-1 min-w-0 flex items-center justify-between gap-3 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 max-sm:h-[40px] max-sm:rounded-[10px]">
                                     <span className="min-w-0 truncate text-sm max-sm:text-[16px] text-text-light">{picked.name}{(picked.phone || picked.email) && <span className="max-sm:hidden text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
                                     <button type="button" onClick={change} className="shrink-0 text-[13px] max-sm:text-[14px] font-semibold text-lilac hover:underline">Change</button>
                                 </div>
@@ -510,9 +513,9 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         </>)}
                         {!eventForm && !payl && opts.length > 1 && row(optLabel, <>
                             {opts.map((o, i) => (
-                                <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i} className={`${CHIP(detailIdx === i)} max-sm:grow max-sm:basis-[calc(33.333%-6px)] max-sm:min-w-0 max-sm:h-auto max-sm:min-h-[44px] max-sm:flex-col max-sm:items-start max-sm:justify-center max-sm:px-2 max-sm:py-[5px] max-sm:whitespace-normal max-sm:text-left max-sm:!font-semibold`}>
-                                    {/* (on a phone three side by side, the name over its price — the board) */}
-                                    <span className="max-sm:text-[14px] max-sm:leading-[1.2]">{packageEn(o.label).replace(' · ', ' ')}</span><span className="ml-1.5 font-normal opacity-80 tabular-nums max-sm:ml-0 max-sm:text-[13px] max-sm:whitespace-nowrap max-sm:font-medium max-sm:opacity-100">{fmtOptPrice(o)}</span>
+                                <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i} className={`${CHIP(detailIdx === i)} max-sm:grow max-sm:basis-[calc(33.333%-6px)] max-sm:min-w-0 max-sm:!h-[44px] max-sm:flex-col max-sm:items-start max-sm:justify-center max-sm:gap-px max-sm:px-2.5 max-sm:text-left max-sm:!font-semibold`}>
+                                    {/* (on a phone three the same size side by side: a short name over the price in k — "30 min", "Rp 220k") */}
+                                    <span className="max-sm:hidden">{packageEn(o.label).replace(' · ', ' ')}</span><span className="sm:hidden max-w-full truncate text-[14px] leading-[1.15]">{optShort(o.label)}</span><span className="ml-1.5 font-normal opacity-80 tabular-nums max-sm:ml-0 max-sm:text-[13px] max-sm:leading-[1.15] max-sm:font-medium max-sm:opacity-100"><span className="max-sm:hidden">{fmtOptPrice(o)}</span><span className="sm:hidden">{fmtShort(o.amount, o.currency)}</span></span>
                                 </button>
                             ))}
                         </>)}
@@ -535,13 +538,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-text-subtle pointer-events-none">min</span>
                                     </span>
                                 </>, true)}
-                                {/* on a phone the date and time share a row (the board); the minutes go under them */}
-                                {schedule && row('Minutes', <>
-                                    <span className="relative w-28">
-                                        <input type="number" min="15" step="15" value={durationMin} onChange={(e) => setDurationMin(e.target.value)} aria-label="Minutes" className={`${F8} pr-12`} />
-                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-text-subtle pointer-events-none">min</span>
-                                    </span>
-                                </>, false, 'sm:hidden')}
+                                {/* on a phone the date and time share a row (the board); no minutes row (the length sets them) */}
                                 {row('Calendar', <>
                                     <button type="button" onClick={() => setSchedule(true)} aria-pressed={schedule} className={CHIP(schedule)}><span className="sm:hidden">Put on</span><span className="max-sm:hidden">Put on the calendar</span></button>
                                     <button type="button" onClick={() => setSchedule(false)} aria-pressed={!schedule} className={CHIP(!schedule)}>{payl ? 'No session time' : <><span className="sm:hidden">Leave off</span><span className="max-sm:hidden">Not on the calendar</span></>}</button>
@@ -577,7 +574,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                         aria-label="Amount they pay" className={`${F8} !w-32 tabular-nums`} />
                                     {tipField}
                                 </> : <>
-                                    <span className="text-sm font-semibold text-text-light tabular-nums max-sm:flex-1 max-sm:flex max-sm:items-center max-sm:h-[44px] max-sm:px-3 max-sm:rounded-[10px] max-sm:border max-sm:border-adm-line-2 max-sm:text-[16px] max-sm:font-normal">{fmtAmt(baseAmount, currency)}</span>
+                                    <span className="text-sm font-semibold text-text-light tabular-nums max-sm:flex-1 max-sm:flex max-sm:items-center max-sm:h-[40px] max-sm:px-3 max-sm:rounded-[10px] max-sm:border max-sm:border-adm-line-2 max-sm:text-[16px] max-sm:font-normal">{fmtAmt(baseAmount, currency)}</span>
                                     {tipField}
                                 </>, true)}
                                 {tipNum > 0 && <div className="-mt-1.5 pb-1.5 pl-[84px] sm:pl-[6.75rem] text-[12.5px] text-text-subtle tabular-nums">total {fmtAmt(total, currency)}</div>}
