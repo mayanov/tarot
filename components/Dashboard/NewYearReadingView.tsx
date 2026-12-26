@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles, Loader2, RotateCcw, Check, Undo2, Mail, X, PenLine, Image as ImageIcon, FileDown } from 'lucide-react';
+import { Sparkles, Loader2, RotateCcw, Check, Undo2, Mail, X, PenLine, Image as ImageIcon, FileDown, ChevronLeft } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import RowMenu from './ui/RowMenu';
 import { waNumberOf } from './WaConfirmButton';
@@ -342,7 +342,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     const PRIMARY = `${BTN} bg-lilac border border-lilac text-white hover:opacity-90`;
     const OUTLINE = `${BTN} border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`;
     // a phone's 44px buttons
-    const P_BTN = 'inline-flex items-center justify-center gap-2 h-[44px] rounded-[10px] border text-[15px] font-semibold whitespace-nowrap disabled:opacity-50';
+    const P_BTN = "relative inline-flex items-center justify-center gap-2 h-[40px] rounded-[10px] border text-[15px] font-semibold whitespace-nowrap disabled:opacity-50 before:content-[''] before:absolute before:inset-x-0 before:-inset-y-0.5";
     const P_OUT = `${P_BTN} border-adm-line-2 bg-surface-1 text-text-light`;
 
     // ---- the parts of the popup ----
@@ -351,7 +351,11 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
         <header className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 max-sm:px-4 max-sm:pt-2.5 max-sm:pb-1.5 border-b border-adm-line">
             <h2 className="max-sm:hidden min-w-0 truncate font-serif text-[24px] font-bold text-text-light">New Year reading · {(name || booking.name || '').trim() || 'No name yet'}</h2>
             {/* on a phone a short title: "Ayu's 2027 reading" */}
-            <h2 className="sm:hidden min-w-0 truncate font-serif text-[24px] font-bold text-text-light">{first ? `${first}’s ${YEAR} reading` : `${YEAR} reading`}</h2>
+            {/* (on the pages, a back arrow to the card notes: the one line on top, the board 'Admin on mobile') */}
+            <span className="sm:hidden min-w-0 flex items-center">
+                {view === 1 && <button type="button" aria-label="Back to the card notes" onClick={() => { setEditing(null); setView(0); }} className="shrink-0 grid place-items-center w-[40px] h-[44px] -ml-3 text-text-light"><ChevronLeft size={22} /></button>}
+                <h2 className="min-w-0 truncate font-serif text-[22px] font-bold text-text-light">{first ? `${first}’s ${YEAR} reading` : `${YEAR} reading`}</h2>
+            </span>
             <div className="shrink-0 flex items-center gap-3 max-sm:gap-0 max-sm:-mr-2.5">
                 <span className={`${SMALL} hidden sm:inline`} aria-live="polite">
                     {save === 'saving' ? 'Saving…' : save === 'error' ? <button type="button" onClick={() => saveNow()} className="font-semibold due-soon-text hover:underline">Not saved · Try again</button>
@@ -369,13 +373,6 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     );
 
     // 1 Card notes —— 2 Reading
-    // (on a phone, on the pages: a bar back to Card notes and a hint, the board 'Admin on mobile')
-    const phoneBar = (
-        <div className="sm:hidden shrink-0 flex items-center gap-2.5 px-4 py-2.5 border-b border-adm-line text-[15px]">
-            <button type="button" onClick={() => { setEditing(null); setView(0); }} className="-my-2 h-[44px] font-semibold text-lilac">‹ Card notes</button>
-            <span className="ml-auto text-text-subtle truncate">{done ? (sentAt ? `Sent ${when(sentAt)}` : 'Marked done') : 'Tap a paragraph to change it'}</span>
-        </div>
-    );
     const steps = (
         <ol className={`shrink-0 flex items-center px-6 py-3.5 max-sm:px-4 border-b border-adm-line ${view === 1 ? 'max-sm:hidden' : ''}`} aria-label="Steps">
             {STEPS.map((label, k) => {
@@ -545,20 +542,19 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
             <div role="dialog" aria-modal="true" aria-label={`New Year reading for ${(name || booking.name || '').trim()}`}
                 className="relative w-full sm:max-w-[70rem] h-[calc(100%-34px)] sm:h-[min(50rem,96vh)] flex flex-col bg-surface-1 border border-adm-line-2 rounded-t-[20px] sm:rounded-[14px] shadow-2xl overflow-hidden">
                 {head}
-                {view === 1 && phoneBar}
                 {steps}
                 <div className="flex-1 min-h-0 flex flex-col overflow-y-auto md:overflow-hidden" data-lenis-prevent>
                     {view === 0 ? stepNotes : stepReading}
                 </div>
-                {/* on a phone, on the pages: Photo, PDF and WhatsApp in a row, then Mark as sent */}
+                {/* on a phone, on the pages: one row — the cards photo and the PDF as icons, WhatsApp, Mark as sent (the board) */}
                 {view === 1 && (
-                    <footer className="sm:hidden shrink-0 flex flex-wrap gap-2.5 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] border-t border-adm-line bg-surface-1">
-                        <button type="button" onClick={() => fileRef.current?.click()} disabled={photoSave === 'saving'} className={`${P_OUT} flex-1`}><ImageIcon size={18} />{photoSave === 'saving' ? 'Saving…' : 'Photo'}</button>
-                        <button type="button" onClick={download} disabled={!allWritten || busy} className={`${P_OUT} flex-1`}>{busy ? <Loader2 size={18} className="animate-spin" /> : <FileDown size={18} />}PDF</button>
-                        {sendHref ? <a href={sendHref} target="_blank" rel="noopener noreferrer" className={`${P_BTN} flex-[1.2] ${wa ? 'bg-[#25D366] border-[#25D366] text-[#1F1A2B]' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>{wa ? <FaWhatsapp size={18} /> : <Mail size={18} />}{wa ? 'WhatsApp' : 'Email'}</a>
-                            : <button type="button" disabled className={`${P_OUT} flex-[1.2]`}>Send</button>}
-                        {done ? <button type="button" onClick={onClose} className={`${P_BTN} w-full bg-lilac border-lilac text-white`}>Close</button>
-                            : <button type="button" onClick={markSent} disabled={marking || !allWritten} className={`${P_BTN} w-full bg-lilac border-lilac text-white`}>{marking && <Loader2 size={18} className="animate-spin" />}Mark as sent</button>}
+                    <footer className="sm:hidden shrink-0 flex gap-2 px-4 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] border-t border-adm-line bg-surface-1">
+                        <button type="button" aria-label={photoSave === 'saving' ? 'Saving the photo' : 'Cards photo'} title="Cards photo" onClick={() => fileRef.current?.click()} disabled={photoSave === 'saving'} className={`${P_OUT} shrink-0 w-[40px]`}>{photoSave === 'saving' ? <Loader2 size={17} className="animate-spin" /> : <ImageIcon size={17} />}</button>
+                        <button type="button" aria-label="Download the PDF" title="Download the PDF" onClick={download} disabled={!allWritten || busy} className={`${P_OUT} shrink-0 w-[40px]`}>{busy ? <Loader2 size={17} className="animate-spin" /> : <FileDown size={17} />}</button>
+                        {sendHref ? <a href={sendHref} target="_blank" rel="noopener noreferrer" className={`${P_BTN} flex-1 min-w-0 ${wa ? 'bg-[#25D366] border-[#25D366] text-[#1F1A2B]' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>{wa ? <FaWhatsapp size={17} /> : <Mail size={17} />}{wa ? 'WhatsApp' : 'Email'}</a>
+                            : <button type="button" disabled className={`${P_OUT} flex-1 min-w-0`}>Send</button>}
+                        {done ? <button type="button" onClick={onClose} className={`${P_BTN} flex-1 min-w-0 bg-lilac border-lilac text-white`}>{sentAt ? `Sent ${when(sentAt)}` : 'Close'}</button>
+                            : <button type="button" onClick={markSent} disabled={marking || !allWritten} className={`${P_BTN} flex-1 min-w-0 bg-lilac border-lilac text-white`}>{marking && <Loader2 size={17} className="animate-spin" />}Mark as sent</button>}
                     </footer>
                 )}
                 <footer className={`shrink-0 flex items-center justify-between gap-4 px-6 py-3.5 max-sm:px-4 border-t border-adm-line bg-adm-hover ${view === 1 ? 'max-sm:hidden' : ''}`}>

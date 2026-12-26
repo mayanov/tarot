@@ -331,8 +331,7 @@ export const isSessionService = (b: Booking) => SESSION_SERVICES.has(b.serviceId
 // Dollars as they are. The exact amount stays in popups, forms and documents.
 export const fmtShort = (v: number, c: Cur) => {
     if (c !== 'IDR') return fmtUSD(v);
-    const one = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',');
-    if (Math.abs(v) >= 1_000_000) return `Rp ${one(v / 1_000_000)}jt`;
-    if (Math.abs(v) >= 1_000) return `Rp ${one(v / 1_000)}k`;
+    // thousands as k, millions too: "Rp 250k", "Rp 1.595k" (the board 'Admin on mobile')
+    if (Math.abs(v) >= 1_000) return `Rp ${Math.round(v / 1_000).toLocaleString('id-ID')}k`;
     return fmtIDR(v);
 };

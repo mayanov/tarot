@@ -1,3 +1,4 @@
+import { fmtShort } from './lib/format';
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
 import { RowMenu, type RowMenuItem } from './ui/RowMenu';
@@ -56,10 +57,10 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
     const ordered = [quote, invoice, ...receipts].filter(Boolean) as Paper[];
 
     return (
-        <div className="px-5 sm:px-6 pb-4 max-sm:px-4">
-            <div className="rounded-[14px] border border-adm-line-2 px-[18px] pt-2.5 pb-1.5 max-sm:px-3.5 max-sm:pt-3">
-                <div className="flex items-center justify-between h-6">
-                    <span className="text-[12px] max-sm:text-[13.5px] font-semibold text-text-subtle">Documents</span>
+        <div className="px-5 sm:px-6 pb-4 max-sm:px-4 max-sm:py-2.5">
+            <div className="rounded-[14px] border border-adm-line-2 px-[18px] pt-2.5 pb-1.5 max-sm:border-0 max-sm:rounded-none max-sm:p-0">
+                <div className="flex items-center justify-between h-6 max-sm:h-[28px]">
+                    <span className="text-[12px] font-semibold text-text-subtle max-sm:text-[15px] max-sm:font-bold max-sm:text-text-light">Documents</span>
                     {all && <RowMenu label="Make a document" trigger={<>+ Make <ChevronDown size={13} /></>} items={makeItems} />}
                 </div>
                 {failed ? <p className="py-2 text-[13.5px] text-text-subtle">Couldn’t load the documents just now.</p>
@@ -68,14 +69,14 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
                         <div key={x.id}>
                         {/* on a phone: what it is over its date, the amount, a download icon (the board 'Admin on mobile') */}
                         <div role="button" tabIndex={0} onClick={() => go(x)} onKeyDown={(e) => { if (e.key === 'Enter') go(x); }}
-                            className="sm:hidden flex items-center gap-3 py-2 tabular-nums cursor-pointer">
+                            className="sm:hidden flex items-center gap-3 min-h-[50px] py-1 tabular-nums cursor-pointer">
                             <span className="min-w-0 flex-1">
                                 <span className="block truncate text-[15px] font-semibold text-text-light">{name(x)}</span>
                                 <span className="block text-[13.5px] text-text-subtle">{longDay(x.issued)}</span>
                             </span>
-                            <span className="shrink-0 text-[15px] text-text-light">{money(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency)}</span>
+                            <span className="shrink-0 text-[15px] text-text-light">{fmtShort(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency)}</span>
                             <button type="button" onClick={(e) => { e.stopPropagation(); download(x); }} aria-label={`Download ${TYPE_WORD[x.type].toLowerCase()} ${x.no}`}
-                                className="shrink-0 grid place-items-center w-[44px] h-[44px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-text-light"><Download size={18} /></button>
+                                className="relative shrink-0 grid place-items-center w-[36px] h-[36px] rounded-[9px] border border-adm-line-2 bg-surface-1 text-text-light before:content-[''] before:absolute before:-inset-1"><Download size={16} /></button>
                         </div>
                         <div role="button" tabIndex={0} onClick={() => go(x)} onKeyDown={(e) => { if (e.key === 'Enter') go(x); }} title="Open it"
                             className="max-sm:hidden grid grid-cols-[minmax(0,1fr)_120px_140px_96px] items-center h-[46px] text-[14px] text-text-light tabular-nums cursor-pointer hover:text-lilac">

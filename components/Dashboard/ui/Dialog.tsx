@@ -35,7 +35,9 @@ export const Dialog: React.FC<{
     phoneFooter?: React.ReactNode;
     /** on a phone the popup draws its own header inside the scroll (so everything scrolls together) */
     phoneNoHead?: boolean;
-}> = ({ onClose, title, eyebrow, subtitle, actions, footer, size = 'md', children, label, accent, hero, fixedBody, head, phoneFooter, phoneNoHead }) => {
+    /** on a phone, only as tall as what's in it (the board 'Admin on mobile') */
+    phoneFit?: boolean;
+}> = ({ onClose, title, eyebrow, subtitle, actions, footer, size = 'md', children, label, accent, hero, fixedBody, head, phoneFooter, phoneNoHead, phoneFit }) => {
     const id = useRef(Symbol('dialog'));
     const close = useRef(onClose);
     close.current = onClose;
@@ -62,7 +64,7 @@ export const Dialog: React.FC<{
         <div className="admin-shell fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-4 text-text-light font-sans" data-theme={theme} role="presentation">
             <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
             <div role="dialog" aria-modal="true" aria-label={label || (typeof title === 'string' ? title : undefined)}
-                className={`relative w-full ${width} max-h-[92vh] ${size === 'sm' ? '' : 'max-sm:h-[calc(100%-34px)] max-sm:max-h-none'} ${size === 'page' ? 'sm:max-h-[96vh]' : 'sm:max-h-[88vh]'} flex flex-col bg-surface-1 border border-adm-line-2 rounded-t-[20px] sm:rounded-2xl shadow-2xl overflow-hidden`}>
+                className={`relative w-full ${width} max-h-[92vh] ${size === 'sm' ? '' : phoneFit ? 'max-sm:max-h-[calc(100%-34px)]' : 'max-sm:h-[calc(100%-34px)] max-sm:max-h-none'} ${size === 'page' ? 'sm:max-h-[96vh]' : 'sm:max-h-[88vh]'} flex flex-col bg-surface-1 border border-adm-line-2 rounded-t-[20px] sm:rounded-2xl shadow-2xl overflow-hidden`}>
                 {/* (on a phone: a sheet the full height from the start, the board 'Admin on mobile') */}
                 {head ? (
                     <header className={`shrink-0 px-5 sm:px-6 pt-3 sm:pt-4 pb-5 max-sm:px-4 max-sm:pt-2 max-sm:pb-3.5 ${phoneNoHead ? 'max-sm:hidden' : ''}`}
@@ -85,7 +87,7 @@ export const Dialog: React.FC<{
                 <div className={`flex-1 min-h-0 divide-y divide-adm-line ${fixedBody ? 'flex flex-col overflow-hidden' : 'overflow-y-auto overscroll-contain'}`} data-lenis-prevent>
                     {children}
                 </div>
-                {phoneFooter && <footer className="sm:hidden shrink-0 flex flex-wrap gap-2.5 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] border-t border-adm-line-2 bg-surface-1 [&>*]:flex-1">{phoneFooter}</footer>}
+                {phoneFooter && <footer className="sm:hidden shrink-0 flex flex-wrap gap-2.5 px-4 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] border-t border-adm-line-2 bg-surface-1 [&>*]:flex-1">{phoneFooter}</footer>}
                 {footer && <footer className={`shrink-0 flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 py-3.5 border-t border-adm-line bg-adm-hover ${phoneFooter ? 'max-sm:hidden' : ''}`}>{footer}</footer>}
             </div>
         </div>,

@@ -1933,7 +1933,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         key: `pay-${b.id}`, b, rank: 3, done: 'paid',
                         title: `Ask ${(nameOf(b) || 'them').split(/\s+/)[0]} to pay`,
                         name: nameOf(b, 'Someone'),
-                        sub: amountShort(b),
+                        // (what's left to pay: after a down payment only the rest — the board 'Admin on mobile')
+                        sub: (() => { const o = paidOwed(b).owed; const c = amountForBooking(b)?.currency || 'IDR'; return o > 0 ? fmtShort(o, c) : amountShort(b); })(),
                         phone: <AskToPay b={b} label="Ask" onSent={(f, at2) => markWa(b.id, f, at2)} onNote={flash} />,
                         when: <>{[shortLabel(b), restLabel(b)].filter(Boolean).join(' · ')}{b.date && b.time ? ` · ${dayWord(b.date)} ${b.time}` : ''}</>,
                         actions: <AskToPay short b={b} onSent={(f, at2) => markWa(b.id, f, at2)} onNote={flash} />,
@@ -2365,7 +2366,13 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 // a cancelled booking keeps its steps, but nothing is waiting on it any more
                 const steps = cancelled ? [s1, s2, { ...s3, tone: s3.tone === 'done' ? 'done' : 'later' } as Step] : [s1, s2, s3];
                 // on a phone: three boxes side by side, the date over the time, so nothing is cut off
-                const stepTwo = (x: string) => { const m = x.match(/^(.*\d{4}), (\d{2}:\d{2})$/); return m ? <>{m[1]}<br />{m[2]}</> : x || ' '; };
+                const stepTwo = (x: string) => { const m = x.match(/^(.*\d{4}), (\d{2}:\d{2}.*)$/); return m ? <>{m[1]}<br />{m[2]}</> : x || ' '; };
+                // (the third step on a phone: "05:50, 3 h left" or "19:00, 4 hours", so no Due or When line repeats it)
+                const hoursWord = (min: number) => durLabel(min).replace(/^1 h$/, '1 hour').replace(/^(\d+) h$/, '$1 hours');
+                const phoneSub = (st: Step, i: number) => i !== 2 || !st.sub ? st.sub
+                    : isEv && !done && b.eventDate && b.time && b.durationMin ? `${st.sub}, ${hoursWord(b.durationMin)}`
+                    : dueMs && !done && !cancelled && /\d{2}:\d{2}$/.test(st.sub) ? `${st.sub}, ${spanLabel(Math.abs(dueMs - now))} ${dueMs >= now ? 'left' : 'late'}`
+                    : st.sub;
                 const stepper = (<>
                     <div className="sm:hidden flex gap-1 px-4 pt-3.5">
                         {steps.map((st, i) => {
@@ -2373,7 +2380,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             return (
                                 <div key={i} className={`flex-1 min-w-0 rounded-[9px] px-2.5 py-2 ${bg}`}>
                                     <div className={`text-[14px] font-bold truncate ${t}`}>{st.title}</div>
-                                    <div className={`mt-0.5 text-[13px] leading-[1.4] whitespace-nowrap overflow-hidden tabular-nums ${sub}`}>{stepTwo(st.sub)}</div>
+                                    <div className={`mt-0.5 text-[13px] leading-[1.4] whitespace-nowrap overflow-hidden tabular-nums ${sub}`}>{stepTwo(phoneSub(st, i))}</div>
                                 </div>
                             );
                         })}
@@ -2486,16 +2493,22 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 // ---- on a phone (the board 'Admin on mobile') ----
                 // the facts, one per line: who to reach first, the due time with its pill at the right
                 const dueAt = dueMs ? at(new Date(dueMs).toISOString()) : '';
+                const phoneTag = b.bundleRef ? null
+                    : isEv ? (evOwed > 0 ? tag(`${fmtShort(evOwed, 'IDR')} to pay`, 'owed') : tag('paid', 'paid'))
+                    : owed > 0 ? tag(`${fmtShort(owed, 'IDR')} to pay`, 'owed')
+                    : paid ? tag('paid', 'paid') : tag('not paid yet', 'owed');
+                // (the steps already show the session or event time and how long is left, and the Questions
+                // box what was bought: those lines aren't repeated here — the board 'Admin on mobile')
                 const phoneFacts: { k: string; v: React.ReactNode; aside?: React.ReactNode }[] = [
                     ...(isEv ? [{ k: 'Client', v: nameOf(b, 'No client') }, ...(contactShown ? [{ k: 'PIC', v: contactShown }] : [])]
                         : contactShown ? [{ k: phone ? 'WhatsApp' : 'Email', v: contactShown }] : []),
-                    ...facts.filter((f) => !(isEv && f.k === 'Duration')).map((f) => f.k === 'Due' && dueMs
-                        ? { k: 'Due', v: dueAt, aside: !done ? <TimePill tone={left < 0 ? 'late' : left < soonMs(b.serviceId) ? 'soon' : 'ok'}>{spanLabel(Math.abs(left))} {left >= 0 ? 'left' : 'late'}</TimePill> : undefined }
-                        : f.k === 'When' && isEv && b.eventDate ? { k: 'When', v: `${at(b.eventDate)}${b.time ? `, ${b.time}` : ''}${b.durationMin ? ` (${durLabel(b.durationMin).replace(/^1 h$/, '1 hour').replace(/^(\d+) h$/, '$1 hours')})` : ''}` }
-                        : f),
+                    ...facts.filter((f) => !(isEv && f.k === 'Duration') && f.k !== 'Due' && !(f.k === 'When' && (isEv || timed)) && !(f.k === 'Sub-service' && qs))
+                        .map((f) => f.k === 'Price' && !b.bundleRef && !editing
+                            ? { ...f, v: <>{isEv ? amountShort(b) : <button type="button" onClick={() => setEditing(true)} title="Change the price">{amountShort(b)}</button>}{phoneTag}</> }
+                            : f),
                 ];
                 // the main buttons, at the bottom near the thumb: WhatsApp, then the next step
-                const PB = 'h-[44px] inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold whitespace-nowrap disabled:opacity-50';
+                const PB = 'h-[40px] inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold whitespace-nowrap disabled:opacity-50';
                 const P_PRI = `${PB} bg-lilac text-white`;
                 const waLink = phone ? <a key="wa" href={`https://wa.me/${waNumber(phone)}`} target="_blank" rel="noopener noreferrer" className={`${PB} bg-[#25D366] text-[#1F1A2B]`}><FaWhatsapp size={18} />WhatsApp</a> : null;
                 const nyWrittenAll = (nyr?.texts || []).filter((t) => t.trim()).length === 8;
@@ -2517,7 +2530,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     && (nyr?.texts || []).filter((t) => t.trim()).length === 8;
                 return (
                     <Dialog onClose={() => setSelectedId(null)} label={`${kindLabel} ${isEv ? evName : b.name || ''}`}
-                        size="wide" title={kindLabel} accent={tone} head={head} phoneFooter={phoneFooter}>
+                        size="wide" phoneFit title={kindLabel} accent={tone} head={head} phoneFooter={phoneFooter}>
                         {editBooking ? (
                             <BookingEdit key={`edit-${b.id}`} b={b} clients={clientOpts} onCancel={() => setEditBooking(false)}
                                 onSaved={(u) => { replaceBooking(u); setEditBooking(false); flash('Saved.', 'ok'); load(); }} />
@@ -2528,7 +2541,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 {phoneFacts.length > 0 && (
                                     <div className="sm:hidden">
                                         {phoneFacts.map((f) => (
-                                            <div key={f.k} className="flex items-center gap-2 min-h-[38px] text-[15px] text-text-light tabular-nums">
+                                            <div key={f.k} className="flex items-center gap-2 min-h-[40px] text-[15px] text-text-light tabular-nums">
                                                 <span className="w-[86px] shrink-0 text-[14px] text-text-subtle">{f.k}</span>
                                                 <span className="min-w-0 flex items-center gap-2 [&>*]:min-w-0">{f.v}</span>
                                                 {f.aside && <span className="ml-auto shrink-0 text-[14px]">{f.aside}</span>}
@@ -2550,7 +2563,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 )}
                                 </div>}
                                 {b.question && (
-                                    <blockquote className="border-l-2 max-sm:border-l-[3px] border-adm-line-3 pl-3 font-serif italic text-[16px] max-sm:text-[18px] leading-snug text-text-light">{b.question}</blockquote>
+                                    <blockquote className="border-l-2 max-sm:border-l-[3px] border-adm-line-3 pl-3 font-serif italic text-[16px] max-sm:text-[17px] leading-snug text-text-light">{b.question}</blockquote>
                                 )}
                                 {nyReady ? (
                                     // written, not sent yet: the reading's card with Check and send (the board "Booking detail, PDF ready")
@@ -2579,7 +2592,27 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     </div>
                                 )}
                                 {qs && (
-                                    <div className="rounded-[14px] border border-adm-line-2 px-4 py-3.5">
+                                    <div className="sm:hidden">
+                                        <div className="flex items-center justify-between gap-3 min-h-[28px] text-[15px] font-bold text-text-light">Questions<span className="text-[14px] font-normal text-text-subtle">{qs.left} left</span></div>
+                                        {/* the questions side by side, each with its time (the board) */}
+                                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                            {Array.from({ length: qs.total }, (_, i) => {
+                                                const d = qs.done[i];
+                                                const waiting = !d && qs.open && i === qs.used;
+                                                return (
+                                                    <div key={i} className="grow basis-[calc(33.333%-4px)] min-w-0 rounded-[9px] border border-adm-line-2 px-2.5 py-[7px]">
+                                                        <div className="text-[14px] font-semibold text-text-light truncate">Question {i + 1}</div>
+                                                        <div className="text-[12.5px] text-text-subtle tabular-nums truncate">
+                                                            {d ? `answered ${new Date(d.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : waiting ? (dueMs ? `due ${new Date(dueMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}` : 'asked') : 'not asked yet'}
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                )}
+                                {qs && (
+                                    <div className="max-sm:hidden rounded-[14px] border border-adm-line-2 px-4 py-3.5">
                                         <div className={`${boxHead} mb-2 max-sm:mb-1 max-sm:text-[14px] flex justify-between gap-3`}>Questions<span className="sm:hidden">{qs.left} left</span></div>
                                         <div className="max-sm:hidden flex items-center justify-between gap-3">
                                             {/* the same dots as on Orders */}
@@ -2641,10 +2674,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
                             <PrivateNote key={`note-${b.id}`} b={b} open={noteOpen} setOpen={setNoteOpen} onSaved={(u) => { replaceBooking(u); flash('Note saved.', 'ok'); }} />
 
-                            <BookingHistory key={`history-${b.id}`} b={b} />
+                            <BookingHistory key={`history-${b.id}`} b={b}
+                                phoneAction={!b.adminNote && !noteOpen ? <button type="button" onClick={() => setNoteOpen(true)} className="h-[40px] -my-2 text-[14px] font-semibold text-lilac">+ Note</button> : undefined} />
 
                             {/* a note to add (the status menu is in the header) */}
-                            {!b.adminNote && !noteOpen && <div className="flex items-center px-5 sm:px-6 py-3">
+                            {!b.adminNote && !noteOpen && <div className="max-sm:hidden flex items-center px-5 sm:px-6 py-3">
                                 <button type="button" onClick={() => setNoteOpen(true)} className="inline-flex items-center gap-1 text-[13px] text-text-subtle hover:text-lilac transition-colors"><Plus size={14} />Note</button>
                             </div>}
                         </>)}

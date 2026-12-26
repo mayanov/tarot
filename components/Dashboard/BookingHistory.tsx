@@ -158,7 +158,7 @@ function describe(e: HistoryEntry, i: number): Row {
     return { key: `${e.at}-${i}`, dot, title, detail: detail.filter(Boolean), at: e.at, by: e.by };
 }
 
-export const BookingHistory: React.FC<{ b: Booking; aside?: React.ReactNode }> = ({ b, aside }) => {
+export const BookingHistory: React.FC<{ b: Booking; aside?: React.ReactNode; phoneAction?: React.ReactNode }> = ({ b, aside, phoneAction }) => {
     const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
     const [failed, setFailed] = useState(false);
     const [open, setOpen] = useState(false);
@@ -203,9 +203,11 @@ export const BookingHistory: React.FC<{ b: Booking; aside?: React.ReactNode }> =
     void whenLabel; void SHOWN;
     const whoOf = (r: Row) => (r.title === 'Imported from the tracker' ? '' : r.by === 'admin' ? 'by hand' : whoPhrase(r.by, me));
     return (
-        <div className="px-5 sm:px-6 py-3.5">
-            <div className="flex items-baseline justify-between gap-3 mb-1.5">
-                <span className="text-[12px] font-semibold text-text-subtle">History{aside && <span className="ml-2 font-normal">{aside}</span>}</span>
+        <div className="px-5 sm:px-6 py-3.5 max-sm:px-4 max-sm:py-2.5">
+            <div className="flex items-baseline justify-between gap-3 mb-1.5 max-sm:mb-0.5 max-sm:items-center">
+                <span className="text-[12px] font-semibold text-text-subtle max-sm:text-[15px] max-sm:font-bold max-sm:text-text-light">History{aside && <span className="ml-2 font-normal">{aside}</span>}</span>
+                {/* on a phone: + Note at the right of the title (the board) */}
+                {phoneAction && <span className="sm:hidden ml-auto">{phoneAction}</span>}
                 {rows.length > 1 && (
                     <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
                         className="text-[13px] font-semibold text-lilac hover:underline">{open ? 'Show less ⌃' : `Show all ${rows.length} ⌄`}</button>
@@ -214,8 +216,8 @@ export const BookingHistory: React.FC<{ b: Booking; aside?: React.ReactNode }> =
             {failed && <p className="py-1 text-[13px] text-coral-deep">Couldn’t load the history. Close and open the booking to try again.</p>}
             <ol>
                 {shown.map((r) => (
-                    <li key={r.key} className="relative grid grid-cols-[1fr_auto] items-baseline gap-3 py-1 pl-5">
-                        <span aria-hidden="true" className={`absolute left-0 top-[11px] w-[7px] h-[7px] rounded-full ${r.dot}`} />
+                    <li key={r.key} className="relative grid grid-cols-[1fr_auto] items-baseline gap-3 py-1 pl-5 max-sm:pl-0 max-sm:min-h-[32px] max-sm:items-center">
+                        <span aria-hidden="true" className={`absolute left-0 top-[11px] w-[7px] h-[7px] rounded-full ${r.dot} max-sm:hidden`} />
                         <div className="min-w-0">
                             <div className="text-[14px] text-text-light">{r.title}{open && whoOf(r) && <span className="text-text-subtle"> · {whoOf(r)}</span>}</div>
                             {open && r.detail.map((d, i) => <div key={i} className="mt-0.5 text-[13px] text-text-subtle break-words tabular-nums">{d}</div>)}
