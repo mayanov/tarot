@@ -119,7 +119,7 @@ const durationFromText = (s?: string | null): number | null => {
 const PAYMENT = {
   bankName: 'BCA',
   accountNumber: '2671708182',
-  accountHolder: 'Maya Noviana',
+  accountHolder: 'Maya Noviana Andriana',
   qrSrc: '/payment-qris.png',
   qrFull: '/payment-qris-full.jpg',
   qrName: 'MAYANOV TAROT',

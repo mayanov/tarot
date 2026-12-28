@@ -70,7 +70,7 @@ export const confirmationText = (b: Booking) => {
 
 // "Ask to pay": the total and how to pay it (BCA transfer, or the QRIS picture Mayanov
 // sends right after, since a link can't carry an image), and to send the proof here
-const BANK = { name: 'BCA', number: '2671708182', holder: 'Maya Noviana' };
+const BANK = { name: 'BCA', number: '2671708182', holder: 'Maya Noviana Andriana' };
 export const paymentRequestText = (b: Booking) => {
   const id = b.market === 'ID';
   const first = (b.name || '').trim().split(/\s+/)[0] || (id ? 'kamu' : 'there');
