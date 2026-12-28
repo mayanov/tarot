@@ -491,8 +491,13 @@ function drawReceipt(ctx: CanvasRenderingContext2D, bg: HTMLImageElement, p: Pap
 export async function paperPdf(p: Paper, no: string, bank: Bank | null, all: Paper[] = []) {
     return makePdf([await drawPaper(p, no, bank, all)], { w: PT_W, h: PT_H });
 }
-export const fileName = (p: Paper, no: string) =>
-    `${TYPE_WORD[p.type]} ${no}${p.client.name ? ` ${p.client.name.replace(/[\\/:*?"<>|]/g, '')}` : ''}.pdf`;
+/** the PDF's name (Sasa, 28 Dec): "[Invoice DP] Year-End Gathering", "[Receipt] Year-End Gathering",
+ *  "[Quotation] …": DP only on a down payment invoice or receipt; the event, else the client */
+export const fileName = (p: Paper, _no?: string) => {
+    const dp = (p.type === 'invoice' && askOf(p) === 'dp') || (p.type === 'receipt' && owedOf(p) > 0);
+    const what = (p.client.event || p.client.name || '').replace(/[\\/:*?"<>|]/g, '').trim();
+    return `[${TYPE_WORD[p.type]}${dp ? ' DP' : ''}]${what ? ` ${what}` : ''}.pdf`;
+};
 
 /** a new paper for a booking, filled in from the papers it already has (an invoice from its
  *  quotation, a receipt from its newest invoice), else from the booking itself */
