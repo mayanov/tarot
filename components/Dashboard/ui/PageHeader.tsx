@@ -11,6 +11,7 @@ import { PhoneBar } from './PhoneBar';
 interface Props {
     title: string;
     note?: React.ReactNode;     // the finer print, behind the ⓘ
+    info?: React.ReactNode;     // in place of the ⓘ's tooltip: the page's own ⓘ (a panel)
     tone?: Tone;
     onRefresh?: () => void;
     refreshing?: boolean;
@@ -26,7 +27,7 @@ export const TitleWash: React.FC<{ tone: Tone }> = ({ tone }) => (
 );
 
 // (tone is kept for callers; the plum menu already says where a page belongs)
-const PageHeader: React.FC<Props> = ({ title, note, onRefresh, refreshing, children }) => {
+const PageHeader: React.FC<Props> = ({ title, note, info, onRefresh, refreshing, children }) => {
     return (
         <>
         {/* on a phone: the name and the page's buttons go up into the dark bar (the board 'Admin on mobile', compact) */}
@@ -35,6 +36,7 @@ const PageHeader: React.FC<Props> = ({ title, note, onRefresh, refreshing, child
             <div className="min-w-0">
                 <div className="flex items-center gap-2.5">
                     <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light max-sm:truncate">{title}</h1>
+                    {info && <span className="max-sm:hidden inline-flex">{info}</span>}
                     {note && (
                         <span className="max-sm:hidden inline-flex"><Tooltip text={note} align="start" size="wide" label="More about this page">
                             <span className="p-1 rounded-full text-text-subtle hover:text-text-light transition-colors"><Info size={16} /></span>

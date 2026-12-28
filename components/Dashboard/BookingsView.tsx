@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './ui/EmptyState';
-import { ChevronLeft, ChevronRight, ChevronDown, Plus, ArrowRight, Pencil, Mail, Check, RefreshCcw, CalendarDays, Send, Wallet, PenLine, Phone, Users, MessageSquare, Copy, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, Plus, ArrowRight, Pencil, Mail, Check, RefreshCcw, CalendarDays, Send, Wallet, PenLine, Phone, Users, MessageSquare, Copy, X, Info } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import Dialog, { DialogIconButton, Section } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
@@ -113,10 +113,20 @@ const fmtHour = (h: number) => `${String(h).padStart(2, '0')}:00`;
 // 'YYYY-MM-DD' → 'dd Mon YYYY' (e.g. 08 Sep 2026)
 
 // Grid window: covers all bookable starts (11:00–19:30) and their durations (sessions end by 20:00).
-const DAY_START = 10 * 60; // 10:00 AM
-const DAY_END = 21 * 60;   // 9:00 PM
+// (all 24 hours, like Google Calendar — the board 'Schedule, 24 hours')
+const DAY_START = 0;
+const DAY_END = 24 * 60;
 const GRID_HOURS = (DAY_END - DAY_START) / 60;
 const HOURS = Array.from({ length: (DAY_END - DAY_START) / 60 + 1 }, (_, i) => DAY_START / 60 + i);
+// an hour 48px tall, as in Google Calendar
+const HOUR_PX = 48;
+// where a day calendar opens: now a third of the way down when it's today, else 08:00
+const openAt = (box: HTMLElement | null, showsToday: boolean, now: number) => {
+    if (!box) return;
+    const jkt = new Date(now + 7 * 3_600_000);
+    const nowMin = jkt.getUTCHours() * 60 + jkt.getUTCMinutes();
+    box.scrollTop = showsToday ? Math.max(0, (nowMin / 60) * HOUR_PX - box.clientHeight / 3) : 8 * HOUR_PX;
+};
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const FLD = "w-full rounded-lg border border-adm-line-2 bg-bg-dark px-3 py-2 text-sm text-text-light focus:border-lilac focus:outline-none";
@@ -725,7 +735,7 @@ const ScheduleKey: React.FC = () => (
         {([['call', 'Call'], ['meetup', 'Meetup'], ['other', 'Readings & other']] as const).map(([k, label]) => (
             <span key={k} className={`svc-${k} inline-flex items-center gap-1.5`}><span className="svc-dot w-2.5 h-2.5 rounded-sm" />{label}</span>
         ))}
-        <span className="text-text-subtle/40">|</span>
+        <span className="key-sep text-text-subtle/40">|</span>
         <span className="svc-call inline-flex items-center gap-1.5"><span className="blk blk-confirmed w-4 h-3 rounded-sm" />Confirmed</span>
         <span className="svc-call inline-flex items-center gap-1.5"><span className="blk blk-pending w-4 h-3 rounded-sm" />Pending</span>
         <span className="svc-call inline-flex items-center gap-1.5"><span className="blk blk-done w-4 h-3 rounded-sm" />Done</span>
@@ -734,6 +744,33 @@ const ScheduleKey: React.FC = () => (
         <span className="inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" />Not paid</span>
     </div>
 );
+
+// the Schedule's ⓘ: a light panel with what the colours mean and the note on cancelled
+// sessions (the board 'Schedule, 24 hours': nothing below the calendar)
+const InfoPanel: React.FC<{ children: React.ReactNode; align?: 'start' | 'end'; label: string }> = ({ children, align = 'start', label }) => {
+    const [open, setOpen] = useState(false);
+    const ref = useRef<HTMLSpanElement>(null);
+    useEffect(() => {
+        if (!open) return;
+        const onDown = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+        document.addEventListener('pointerdown', onDown);
+        document.addEventListener('keydown', onKey);
+        return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+    }, [open]);
+    return (
+        <span ref={ref} className="relative inline-flex">
+            <button type="button" aria-label={label} aria-expanded={open} onClick={() => setOpen((v) => !v)}
+                className="grid place-items-center w-8 h-8 max-sm:w-[40px] max-sm:h-[40px] rounded-full text-text-subtle hover:text-text-light transition-colors"><Info size={17} /></button>
+            {open && (
+                <span role="dialog" aria-label={label}
+                    className={`absolute z-40 top-full mt-1.5 ${align === 'end' ? 'right-0' : 'left-0'} w-[min(26rem,calc(100vw-1.5rem))] max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[150px] max-sm:w-auto rounded-xl border border-adm-line-2 bg-surface-1 shadow-lg p-3.5 text-left text-[13px] font-normal leading-relaxed text-text-light [&_.justify-center]:justify-start [&_.key-sep]:hidden`}>
+                    {children}
+                </span>
+            )}
+        </span>
+    );
+};
 
 // One day of the calendar (Today, and the Schedule on a phone): hours down the side, each session a block
 // as tall as it lasts (the Schedule's colours: colour = service, style = status), her own
@@ -761,24 +798,28 @@ const DayTimeline: React.FC<{
         lane.set(it.id, l); group.push(it); groupEnd = Math.max(groupEnd, it.end);
     }
     close();
-    // the hours shown: 10:00–20:00, wider when something's earlier or later
-    const from = Math.min(10 * 60, ...items.map((i) => Math.floor(i.start / 60) * 60));
-    const to = Math.max(20 * 60, ...items.map((i) => Math.ceil(i.end / 60) * 60));
-    // an hour's height: the hours fill the screen down to its bottom (64px on a phone)
-    const [fitRef, room] = useFitRoom();
-    const hourH = fitHour(room, (to - from) / 60, 64);
+    // all 24 hours, 48px each; only the hours scroll, down to the bottom of the screen
+    // (on a phone, down to the bar of buttons at the bottom)
+    const from = 0, to = 24 * 60;
+    const [fitRef, room] = useFitRoom(0);
+    const hourH = HOUR_PX;
+    const boxRef = useRef<HTMLDivElement | null>(null);
     const y = (min: number) => ((min - from) / 60) * hourH;
     const hours = Array.from({ length: (to - from) / 60 + 1 }, (_, i) => from + i * 60);
     // now, in Jakarta
     const jkt = new Date(now + 7 * 3_600_000);
     const nowMin = jkt.getUTCHours() * 60 + jkt.getUTCMinutes();
     const showNow = jkt.toISOString().slice(0, 10) === iso && nowMin >= from && nowMin <= to;
-    const sessions = items.filter((i) => i.k === 'b').length;
+    // (opens near now on today, at 08:00 on another day)
+    const [opened, setOpened] = useState('');
+    useLayoutEffect(() => {
+        if (room == null || opened === iso) return;
+        openAt(boxRef.current, showNow, now); setOpened(iso);
+    }, [iso, room]); // eslint-disable-line react-hooks/exhaustive-deps
     return (
-        <div className="px-3 pt-3 pb-4">
-            {!sessions && <p className="px-1 pb-2 text-sm text-text-subtle">No sessions today.</p>}
-            <div ref={fitRef} className="relative" style={{ height: y(to) + 8 }}>
-                {hours.map((h) => (
+        <div ref={(el) => { fitRef(el); boxRef.current = el; }} className="overflow-y-auto overscroll-contain px-3" style={{ height: Math.max(280, (room ?? 560) - (typeof window !== 'undefined' && window.innerWidth < 640 ? 64 : 0)) }} data-lenis-prevent>
+            <div className="relative" style={{ height: y(to) + 12, marginTop: 10 }}>
+                {hours.filter((h) => h > 0 && h < to).map((h) => (
                     <div key={h} className="absolute left-0 right-0 flex items-start" style={{ top: y(h) }}>
                         <span className="w-11 shrink-0 -mt-[7px] pr-2 text-right text-[0.65rem] tabular-nums text-text-subtle">{toHHMM(h)}</span>
                         <span className="flex-1 border-t border-adm-line" />
@@ -1331,7 +1372,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     // the hours of Today's calendar and the Schedule's week fill the screen down to its bottom
     const [todayFitRef, todayRoom] = useFitRoom();
     const [weekFitRef, weekRoom] = useFitRoom(1280);
-    const HOUR_H = fitHour(weekRoom, GRID_HOURS, 56); // px per hour on the week
+    const HOUR_H = HOUR_PX; // px per hour on the week (48, as in Google Calendar)
+    const weekBox = useRef<HTMLDivElement | null>(null);
     const GRID_H = GRID_HOURS * HOUR_H;
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(true);
@@ -1596,7 +1638,6 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     // the day the phone's calendar shows: picked in the week strip; today when it's this
     // week, else the week's first day
     const [pickDay, setPickDay] = useState<string | null>(null);
-    useEffect(() => setPickDay(null), [weekStart]);
     const dayShown = pickDay && weekDays.some((d) => toISO(d) === pickDay) ? pickDay
         : weekDays.some((d) => toISO(d) === toISO(new Date())) ? toISO(new Date()) : toISO(weekDays[0]);
     const byDay = useMemo(() => {
@@ -1635,7 +1676,28 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     );
 
 
-    const navBtn = 'grid place-items-center w-9 h-9 max-sm:w-[44px] max-sm:h-[44px] max-sm:rounded-[10px] rounded-lg bg-adm-hover text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors';
+    const scheduleNote = (
+        <span className="block space-y-2.5">
+            <span className="block">Click a session for its details, drag it to move it. Grey is your own calendar: click a session there to make it a booking.</span>
+            <span className="block"><ScheduleKey /></span>
+            <span className="block">Cancelled sessions leave the calendar and free their time. They're kept under Orders → Cancelled.</span>
+        </span>
+    );
+    // the week opens near now (a third of the way down) when it's this week, else at 08:00
+    const [weekOpened, setWeekOpened] = useState('');
+    useLayoutEffect(() => {
+        const key = toISO(weekStart);
+        if (weekRoom == null || weekOpened === key || tab !== 'calendar' || !weekBox.current) return;
+        openAt(weekBox.current, weekDays.some((d) => toISO(d) === toISO(new Date())), Date.now()); setWeekOpened(key);
+    }, [weekStart, weekRoom, tab, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+    const navBtn = 'grid place-items-center w-8 h-8 max-sm:w-[40px] max-sm:h-[40px] max-sm:rounded-[10px] rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover transition-colors';
+    // a day back or on (the week follows when it's crossed)
+    const stepDay = (n: number) => {
+        const next = addDays(parseISO(dayShown), n);
+        const iso = toISO(next);
+        if (!weekDays.some((d) => toISO(d) === iso)) setWeekStart(startOfWeek(next));
+        setPickDay(iso);
+    };
 
     const initialLoading = loading && bookings.length === 0;
 
@@ -1660,7 +1722,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
             {!detailOnly && tab !== 'today' && <PageHeader
                 title={tab === 'calendar' ? 'Schedule' : 'Orders'}
                 tone="work"
-                note={tab === 'calendar' ? 'Click a session for its details, drag it to move it. Grey is your own calendar: click a session there to make it a booking.'
+                info={tab === 'calendar' ? <InfoPanel label="What the colours mean">{scheduleNote}</InfoPanel> : undefined}
+                note={tab === 'calendar' ? undefined
                     : 'Readings and chats have no fixed time; each has until when it’s due. Click one for its details, tick its circle once it’s sent.'}
                 onRefresh={load}
                 refreshing={loading}
@@ -1696,12 +1759,19 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     <div className="rounded-2xl bg-surface-1 border border-adm-line overflow-hidden max-sm:rounded-none max-sm:border-x-0 max-sm:border-t-0">
                         {/* week nav */}
                         <div className="flex items-center justify-between px-3 py-2.5 border-b border-adm-line">
+                            {/* (a week at a time on the computer; a day at a time where the strip of days shows — the board) */}
                             <div className="flex items-center gap-2">
-                                <button aria-label="Previous week" className={navBtn} onClick={() => setWeekStart(addDays(weekStart, -7))}><ChevronLeft size={16} /></button>
-                                <button className="px-3 h-9 max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[15px] rounded-lg bg-adm-hover text-text-light text-sm font-medium hover:bg-adm-hover-2 transition-colors" onClick={() => setWeekStart(startOfWeek(new Date()))}>Today</button>
-                                <button aria-label="Next week" className={navBtn} onClick={() => setWeekStart(addDays(weekStart, 7))}><ChevronRight size={16} /></button>
+                                <button aria-label="Previous week" className={`${navBtn} max-xl:hidden`} onClick={() => setWeekStart(addDays(weekStart, -7))}><ChevronLeft size={16} /></button>
+                                <button aria-label="Previous day" className={`${navBtn} xl:hidden`} onClick={() => stepDay(-1)}><ChevronLeft size={16} /></button>
+                                <button className="px-3 h-8 max-sm:h-[40px] max-sm:rounded-[10px] max-sm:text-[15px] rounded-lg border border-adm-line-2 bg-surface-1 text-text-light text-[13px] font-semibold hover:bg-adm-hover transition-colors" onClick={() => { setWeekStart(startOfWeek(new Date())); setPickDay(null); setWeekOpened(''); }}>Today</button>
+                                <button aria-label="Next week" className={`${navBtn} max-xl:hidden`} onClick={() => setWeekStart(addDays(weekStart, 7))}><ChevronRight size={16} /></button>
+                                <button aria-label="Next day" className={`${navBtn} xl:hidden`} onClick={() => stepDay(1)}><ChevronRight size={16} /></button>
                             </div>
-                            <h2 className="text-text-light font-semibold text-sm">{weekLabel}</h2>
+                            <h2 className="max-xl:hidden text-text-light font-semibold text-sm">{weekLabel}</h2>
+                            <span className="xl:hidden flex items-center gap-1">
+                                <h2 className="text-text-light font-semibold text-[15px] tabular-nums">{parseISO(dayShown).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(/^(\w+) /, '$1, ')}</h2>
+                                <span className="sm:hidden -mr-1.5 inline-flex"><InfoPanel align="end" label="What the colours mean">{scheduleNote}</InfoPanel></span>
+                            </span>
                         </div>
 
                         {/* on a phone: the week as a strip of days, and the day picked as a calendar */}
@@ -1715,7 +1785,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     return (
                                         <button key={iso} onClick={() => setPickDay(iso)} aria-pressed={on} aria-label={`${WEEKDAYS[i]} ${d.getDate()}${n ? `, ${n} session${n > 1 ? 's' : ''}` : ''}`}
                                             className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl transition-colors ${on ? 'bg-lilac text-white' : isToday ? 'bg-lilac/10 text-lilac' : 'text-text-light hover:bg-adm-hover'}`}>
-                                            <span className={`text-[10px] uppercase tracking-wider ${on ? 'text-white/80' : 'text-text-subtle'}`}>{WEEKDAYS[i].slice(0, 2)}</span>
+                                            <span className={`text-[11px] ${on ? 'text-white/85' : 'text-text-subtle'}`}>{WEEKDAYS[i].slice(0, 3)}</span>
                                             <span className="text-[15px] font-bold tracking-[-0.01em] leading-none">{d.getDate()}</span>
                                             <span className={`h-1 w-1 rounded-full ${n ? (on ? 'bg-white' : 'bg-lilac') : 'bg-transparent'}`} />
                                         </button>
@@ -1729,25 +1799,26 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         {/* grid */}
                         <div className="hidden xl:block overflow-x-auto">
                             <div className="min-w-[760px]">
-                                {/* day headers */}
-                                <div className="grid border-b border-adm-line" style={{ gridTemplateColumns: '3.5rem repeat(7, minmax(0,1fr))' }}>
+                                {/* day headers (they stay on top; only the hours scroll under them) */}
+                                <div className="grid border-b border-adm-line overflow-y-hidden" style={{ gridTemplateColumns: '3.5rem repeat(7, minmax(0,1fr))', scrollbarGutter: 'stable' }}>
                                     <div />
                                     {weekDays.map((d, i) => {
                                         const isToday = toISO(d) === todayISO;
                                         return (
                                             <div key={i} className={`py-2 text-center border-l border-adm-line ${isToday ? 'bg-lilac/10' : ''}`}>
-                                                <div className="text-[0.65rem] uppercase tracking-wider text-text-subtle">{WEEKDAYS[i]}</div>
+                                                <div className={`text-[12px] ${isToday ? 'text-lilac' : 'text-text-subtle'}`}>{WEEKDAYS[i]}</div>
                                                 <div className={`text-lg font-bold tracking-[-0.01em] ${isToday ? 'text-lilac' : 'text-text-light'}`}>{d.getDate()}</div>
                                             </div>
                                         );
                                     })}
                                 </div>
 
-                                {/* body: time gutter + 7 day columns */}
+                                {/* body: time gutter + 7 day columns, 24 hours, scrolling to the bottom of the window */}
+                                <div ref={(el) => { weekFitRef(el); weekBox.current = el; }} className="overflow-y-auto overscroll-contain" style={{ height: Math.max(320, weekRoom ?? 640), scrollbarGutter: 'stable' }} data-lenis-prevent>
                                 <div ref={gridRef} className="grid relative select-none" style={{ gridTemplateColumns: '3.5rem repeat(7, minmax(0,1fr))' }}>
                                     {/* time gutter */}
-                                    <div ref={weekFitRef} className="relative" style={{ height: GRID_H }}>
-                                        {HOURS.map((h) => (
+                                    <div className="relative" style={{ height: GRID_H }}>
+                                        {HOURS.filter((h) => h > DAY_START / 60 && h < DAY_END / 60).map((h) => (
                                             <div key={h} className="absolute right-2 -translate-y-1/2 text-[0.65rem] text-text-subtle tabular-nums" style={{ top: (h - DAY_START / 60) * HOUR_H }}>{fmtHour(h)}</div>
                                         ))}
                                     </div>
@@ -1763,6 +1834,18 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                 {HOURS.map((h) => (
                                                     <div key={h} className="absolute left-0 right-0 border-t border-adm-line" style={{ top: (h - DAY_START / 60) * HOUR_H }} />
                                                 ))}
+                                                {/* now: a red line across today (as on the phone, and in Google Calendar) */}
+                                                {isToday && (() => {
+                                                    const j = new Date(now + 7 * 3_600_000);
+                                                    const m = j.getUTCHours() * 60 + j.getUTCMinutes();
+                                                    return (
+                                                        <div className="absolute left-0 right-0 z-20 pointer-events-none" style={{ top: ((m - DAY_START) / 60) * HOUR_H }}>
+                                                            <div className="relative border-t-2" style={{ borderColor: '#e5484d' }}>
+                                                                <span className="absolute -left-1 -top-[5px] w-2 h-2 rounded-full" style={{ background: '#e5484d' }} />
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })()}
                                                 {/* Google Calendar events (read-only context, behind sessions) */}
                                                 {(gcalByDay[dayISO] || []).map((e) => {
                                                     const s = toMin(e.time!);
@@ -1840,27 +1923,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         </div>
                                     )}
                                 </div>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <div className="max-sm:hidden"><ScheduleKey /></div>
-                    {/* on a phone the colours fold away (the board 'Admin on mobile') */}
-                    <details className="sm:hidden group mx-4 my-3 rounded-[14px] border border-adm-line bg-surface-1">
-                        <summary className="flex items-center justify-between h-[44px] px-3.5 text-[15px] font-semibold text-text-light cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                            What the colours mean<ChevronDown size={18} className="text-text-subtle transition-transform group-open:rotate-180" />
-                        </summary>
-                        <div className="px-3.5 pb-3.5"><ScheduleKey /></div>
-                    </details>
-                    {drag && (
-                        <p className="text-center text-lilac text-[12.5px]">Drop to move to {WEEKDAYS[drag.curDay]} {toHHMM(drag.curStart)}</p>
-                    )}
-                    {calendarSessions.length === 0 && !loading && !error && (
-                        <EmptyState art="moon" size="sm" title="No sessions booked yet" note="Calls and meetups show on the calendar once they're booked." />
-                    )}
-                    {cancelledBookings.some((b) => b.date && b.time) && (
-                        <p className="text-center text-text-subtle text-[12.5px]">Cancelled sessions leave the calendar and free their time. They're kept under Orders → Cancelled.</p>
-                    )}
 
                 </div>
             )}
