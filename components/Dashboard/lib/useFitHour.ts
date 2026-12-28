@@ -28,16 +28,20 @@ export function useFitRoom(fromWidth = 1024) {
             if (window.innerWidth < fromWidth || !el.isConnected) { setRoom(null); return; }
             const box = scroller.getBoundingClientRect();
             const isDoc = scroller === document.documentElement;
-            // where the calendar starts and ends inside the scrolling page (not on screen)
+            // where the calendar starts inside the scrolling page (not on screen)
             const top = el.getBoundingClientRect().top - (isDoc ? 0 : box.top) + scroller.scrollTop;
-            const bottom = top + el.offsetHeight;
-            // the room left under it to the page's end (its panel's padding, the page's):
-            // kept, but no more than 120px, so a long list beside or below it doesn't shrink it
-            // (measured to the end of the page's content, not the scroll height, which is never
-            // less than the screen and so would count the empty space too)
-            const page = scroller.firstElementChild as HTMLElement | null;
-            const end = page ? page.getBoundingClientRect().bottom - (isDoc ? 0 : box.top) + scroller.scrollTop : scroller.scrollHeight;
-            const below = Math.min(120, Math.max(0, end - bottom));
+            // the room kept under it: only its parents' own bottom padding, borders and
+            // margins up to the page (not the page's empty space, which would be counted
+            // too, since the page is at least as tall as the screen)
+            let below = 0;
+            const page = scroller.firstElementChild;
+            for (let p = el.parentElement; p && p !== scroller; p = p.parentElement) {
+                const cs = getComputedStyle(p);
+                below += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0)
+                    + (p === page ? 0 : parseFloat(cs.marginBottom) || 0);
+            }
+            // and what comes after the page in the scroller: the room kept for the phone's bottom bar
+            for (let n = page?.nextElementSibling; n; n = n.nextElementSibling) below += (n as HTMLElement).offsetHeight || 0;
             const next = Math.floor((isDoc ? window.innerHeight : scroller.clientHeight) - top - below);
             setRoom((cur) => (cur != null && Math.abs(cur - next) < 2 ? cur : next));
         };

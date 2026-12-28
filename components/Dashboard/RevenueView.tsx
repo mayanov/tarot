@@ -313,7 +313,7 @@ const RevenueView: React.FC = () => {
                 <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                     <CartesianGrid stroke="rgba(128,128,128,0.14)" vertical={false} />
                     <XAxis dataKey="label" {...axis} interval={tick} />
-                    <YAxis {...axis} tickFormatter={(v) => axisMoney(v, currency)} width={44} tickCount={4} />
+                    <YAxis {...axis} tickFormatter={(v) => (phone && v !== 0 ? fmtShort(v, currency).replace('Rp ', '') : axisMoney(v, currency))} width={44} tickCount={4} />
                     <Tooltip cursor={{ fill: 'rgba(128,128,128,0.08)' }} content={<StackTooltip currency={currency} />} />
                     {services.map((id, i) => (
                         <Bar key={id} dataKey={id} stackId="rev" fill={colorFor(id)} name={SERVICE_LABEL[id] || id} maxBarSize={32}

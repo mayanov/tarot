@@ -799,7 +799,7 @@ const DayTimeline: React.FC<{
     }
     close();
     // all 24 hours, 48px each; only the hours scroll, down to the bottom of the screen
-    // (on a phone, down to the bar of buttons at the bottom)
+    // (on a phone, down to the bar of buttons at the bottom: the page's own padding keeps its room)
     const from = 0, to = 24 * 60;
     const [fitRef, room] = useFitRoom(0);
     const hourH = HOUR_PX;
@@ -817,7 +817,7 @@ const DayTimeline: React.FC<{
         openAt(boxRef.current, showNow, now); setOpened(iso);
     }, [iso, room]); // eslint-disable-line react-hooks/exhaustive-deps
     return (
-        <div ref={(el) => { fitRef(el); boxRef.current = el; }} className="overflow-y-auto overscroll-contain px-3" style={{ height: Math.max(280, (room ?? 560) - (typeof window !== 'undefined' && window.innerWidth < 640 ? 64 : 0)) }} data-lenis-prevent>
+        <div ref={(el) => { fitRef(el); boxRef.current = el; }} className="overflow-y-auto overscroll-contain px-3" style={{ height: Math.max(280, room ?? 560) }} data-lenis-prevent>
             <div className="relative" style={{ height: y(to) + 12, marginTop: 10 }}>
                 {hours.filter((h) => h > 0 && h < to).map((h) => (
                     <div key={h} className="absolute left-0 right-0 flex items-start" style={{ top: y(h) }}>
@@ -1668,7 +1668,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
     const selectedBooking = useMemo(() => bookings.find((b) => b.id === selectedId) || null, [bookings, selectedId]);
     const todayISO = toISO(new Date());
-    const weekLabel = `${weekDays[0].toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} – ${weekDays[6].toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    const weekLabel = `${weekDays[0].toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} – ${weekDays[6].toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
     // the status as one pill; pick another from its menu
     const StatusControl: React.FC<{ b: Booking }> = ({ b }) => (
@@ -2053,7 +2053,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const durOf = (s: Slot) => s.b?.durationMin || 60;
                 const startH = Math.min(9, ...todaySlots.map((s) => Math.floor(mins(s.at) / 60)));
                 const endH = Math.max(19, ...todaySlots.map((s) => Math.ceil((mins(s.at) + durOf(s)) / 60)));
-                const HOUR = fitHour(todayRoom, endH - startH, 52); // px per hour
+                const HOUR = todayRoom == null ? 52 : Math.min(140, Math.max(36, todayRoom / (endH - startH))); // px per hour (not rounded down, so no pixels are lost at the bottom)
                 const nowMin = mins(now);
                 const block = (s: Slot, placed: boolean) => {
                     const svc = s.b?.serviceId || (s.e ? serviceFromTitle(s.e.title) : '');
@@ -2435,10 +2435,12 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 // on a phone: three boxes side by side, the date over the time, so nothing is cut off
                 const stepTwo = (x: string) => { const m = x.match(/^(.*\d{4}), (\d{2}:\d{2}.*)$/); return m ? <>{m[1]}<br />{m[2]}</> : x || ' '; };
                 // (the third step on a phone: "05:50, 3 h left" or "19:00, 4 hours", so no Due or When line repeats it)
+                // (short so it's never cut off: "2 d" from a day on, "3 h" under a day, "40 min" under an hour)
+                const shortSpan = (ms: number) => ms >= 86_400_000 ? `${Math.floor(ms / 86_400_000)} d` : spanLabel(ms);
                 const hoursWord = (min: number) => durLabel(min).replace(/^1 h$/, '1 hour').replace(/^(\d+) h$/, '$1 hours');
                 const phoneSub = (st: Step, i: number) => i !== 2 || !st.sub ? st.sub
                     : isEv && !done && b.eventDate && b.time && b.durationMin ? `${st.sub}, ${hoursWord(b.durationMin)}`
-                    : dueMs && !done && !cancelled && /\d{2}:\d{2}$/.test(st.sub) ? `${st.sub}, ${spanLabel(Math.abs(dueMs - now))} ${dueMs >= now ? 'left' : 'late'}`
+                    : dueMs && !done && !cancelled && /\d{2}:\d{2}$/.test(st.sub) ? `${st.sub}, ${shortSpan(Math.abs(dueMs - now))} ${dueMs >= now ? 'left' : 'late'}`
                     : st.sub;
                 const stepper = (<>
                     <div className="sm:hidden flex gap-1 px-4 pt-3.5">
@@ -2629,9 +2631,6 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     </div>
                                 )}
                                 </div>}
-                                {b.question && (
-                                    <blockquote className="border-l-2 max-sm:border-l-[3px] border-adm-line-3 pl-3 font-serif italic text-[16px] max-sm:text-[17px] leading-snug text-text-light">{b.question}</blockquote>
-                                )}
                                 {nyReady ? (
                                     // written, not sent yet: the reading's card with Check and send (the board "Booking detail, PDF ready")
                                     <NewYearPdfCard booking={b} sent={false} onOpen={() => { setSelectedId(null); openNewYearReading(b, { maker: true }); }} />

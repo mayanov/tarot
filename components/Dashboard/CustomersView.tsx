@@ -556,7 +556,16 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                             <div className="flex h-4 rounded-full overflow-hidden gap-[3px]" role="img" aria-label="Bookings by service">
                                                 {tastes.map(([name, n]) => <span key={name} style={{ flex: n, background: colorFor(svcOf.get(name) || '') }} />)}
                                             </div>
-                                            <div className="mt-2.5">
+                                            {/* on a phone: one line under the bar, a dot, a short name and the count (the board 'Admin on mobile') */}
+                                            <div className="sm:hidden mt-2.5 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[13px] text-text-light">
+                                                {tastes.map(([name, n]) => (
+                                                    <span key={name} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                                        <span className="w-2 h-2 rounded-full shrink-0" style={{ background: colorFor(svcOf.get(name) || '') }} />
+                                                        {name.replace(/ Reading$/, '').replace(/^Pay as you like$/, 'Pay any')} <span className="tabular-nums">{n}</span>
+                                                    </span>
+                                                ))}
+                                            </div>
+                                            <div className="mt-2.5 max-sm:hidden">
                                                 {tastes.map(([name, n], i) => (
                                                     <div key={name} className={`grid grid-cols-[10px_minmax(0,1fr)_2rem_2.75rem] items-center gap-x-2.5 py-1.5 text-[13px] ${i ? 'border-t border-adm-line' : ''}`}>
                                                         <span className="w-2 h-2 rounded-full" style={{ background: colorFor(svcOf.get(name) || '') }} />

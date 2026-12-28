@@ -1055,7 +1055,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     </div>
                 )}
                 {/* room for the phone's bottom bar */}
-                <div aria-hidden className="h-20 max-sm:h-[64px] lg:hidden" />
+                <div aria-hidden className="h-20 max-sm:h-[calc(53px+env(safe-area-inset-bottom))] lg:hidden" />
             </main>
 
             {/* PHONE BOTTOM BAR — the day's pages one tap away; the rest are under Menu */}
