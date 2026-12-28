@@ -2,23 +2,24 @@ import { fmtShort } from './lib/format';
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
 import { RowMenu, type RowMenuItem } from './ui/RowMenu';
-import { openPaper } from './lib/nav';
+import PaperPopup from './PaperPopup';
 import type { Booking } from '../../services/booking';
 import {
-    type Paper, type Bank, TYPE_WORD, loadPapersShared, papersOfBooking, paperState, fromBooking, nextFrom,
-    amountOf, askOf, invoiceFor, money, longDay, paperPdf, fileName,
+    type Paper, type Bank, type PaperType, TYPE_WORD, loadPapersShared, papersOfBooking, paperState, paperForBooking,
+    amountOf, askOf, money, longDay, paperPdf, fileName,
 } from './lib/papers';
 
 // A booking's papers, in its details popup: the quotation, invoice and receipts made for it
 // (from the booking, and the ones made from those), each to open or download, and the next
-// one to make from "+ Make" in the heading (quotation, invoice or receipt), which opens Quotes & invoices
-// with it filled in. Uses the admin's one copy of the papers, so it adds no reads of its own.
+// one to make from "+ Make" in the heading (quotation, invoice or receipt), which opens the paper
+// popup over this one, filled in (the board 'Quotes, invoices and receipts, cleaner'). Uses the admin's one copy of the papers, so it adds no reads of its own.
 // Nothing here changes the booking.
 
-const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLeave }) => {
+const BookingPapers: React.FC<{ b: Booking; onLeave?: () => void }> = ({ b }) => {
     const [all, setAll] = useState<Paper[] | null>(null);
     const [bank, setBank] = useState<Bank | null>(null);
     const [failed, setFailed] = useState(false);
+    const [popup, setPopup] = useState<{ start: Paper; type: PaperType } | null>(null);
 
     useEffect(() => {
         let off = false;
@@ -26,7 +27,7 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
         return () => { off = true; };
     }, [b.id]);
 
-    const go = (p: Paper) => { onLeave(); openPaper(p); };
+    const go = (p: Paper) => setPopup({ start: p, type: p.type });
     const download = async (x: Paper) => {
         const url = URL.createObjectURL(await paperPdf(x, x.no!, bank, all || []));
         const a = Object.assign(document.createElement('a'), { href: url, download: fileName(x, x.no!) });
@@ -36,17 +37,14 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
 
     const mine = all ? papersOfBooking(b.id, all).sort((x, y) => (x.createdAt || '').localeCompare(y.createdAt || '')) : [];
     const quote = [...mine].reverse().find((x) => x.type === 'quotation');
-    const invoice = [...mine].reverse().find((x) => x.type === 'invoice');
 
     // as the board "Booking detail, documents": a box titled Documents with "+ Make ▾" (the
     // same 3 choices every time, each filled in from the paper before it when there is one,
     // else from the booking), then only the documents that exist, one row each: what it is,
     // its date, the amount and Download. Click a row to open it.
     const makeItems: RowMenuItem[] = all ? [
-        { label: 'Quotation', onSelect: () => go(fromBooking(b, 'quotation')) },
-        // an invoice: paid so far from the booking and its receipts; it asks for the DP until one's paid, then the final payment
-        { label: 'Invoice', onSelect: () => go(invoiceFor({ ...(quote ? nextFrom(quote, all) : fromBooking(b, 'invoice')), paid: fromBooking(b, 'invoice').paid }, all)) },
-        { label: 'Receipt', onSelect: () => go(invoice ? nextFrom(invoice, all) : fromBooking(b, 'receipt')) },
+        // (an invoice: paid so far from the booking and its receipts; it asks for the DP until one's paid, then the final payment)
+        ...(['quotation', 'invoice', 'receipt'] as PaperType[]).map((t) => ({ label: TYPE_WORD[t], onSelect: () => go(paperForBooking(b, t, all)) })),
     ] : [];
     const receipts = mine.filter((x) => x.type === 'receipt');
     const name = (x: Paper) => {
@@ -93,6 +91,8 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
                         </div>
                     ))}</div>}
             </div>
+            {popup && all && <PaperPopup start={popup.start} type={popup.type} papers={all} bank={bank} onClose={() => setPopup(null)}
+                onSaved={(x) => { setAll((l) => [x, ...(l || []).filter((y) => y.id !== x.id)]); setPopup(null); }} />}
         </div>
     );
 };

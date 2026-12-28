@@ -492,3 +492,17 @@ export async function paperPdf(p: Paper, no: string, bank: Bank | null, all: Pap
 }
 export const fileName = (p: Paper, no: string) =>
     `${TYPE_WORD[p.type]} ${no}${p.client.name ? ` ${p.client.name.replace(/[\\/:*?"<>|]/g, '')}` : ''}.pdf`;
+
+/** a new paper for a booking, filled in from the papers it already has (an invoice from its
+ *  quotation, a receipt from its newest invoice), else from the booking itself */
+export function paperForBooking(b: Booking, type: PaperType, all: Paper[]): Paper {
+    const mine = papersOfBooking(b.id, all).sort((x, y) => (x.createdAt || '').localeCompare(y.createdAt || ''));
+    const last = (t: PaperType) => [...mine].reverse().find((x) => x.type === t);
+    if (type === 'quotation') return fromBooking(b, 'quotation');
+    if (type === 'invoice') {
+        const quote = last('quotation');
+        return invoiceFor({ ...(quote ? nextFrom(quote, all) : fromBooking(b, 'invoice')), paid: fromBooking(b, 'invoice').paid }, all);
+    }
+    const inv = last('invoice');
+    return inv ? nextFrom(inv, all) : fromBooking(b, 'receipt');
+}
