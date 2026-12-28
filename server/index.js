@@ -840,7 +840,7 @@ async function settleMidtrans(orderId) {
 }
 
 app.get('/api/midtrans/config', (req, res) => {
-    if (!midtrans.configured() || invoiceGateway()) return res.json({ enabled: false });
+    if (ID_PAYMENT_MANUAL || !midtrans.configured() || invoiceGateway()) return res.json({ enabled: false });
     res.json({ enabled: true, ...midtrans.publicConfig() });
 });
 
@@ -886,7 +886,7 @@ async function holdForPayment(req, res, provider, extra) {
 }
 
 app.post('/api/midtrans/checkout', async (req, res) => {
-    if (!midtrans.configured() || invoiceGateway()) return res.status(503).json({ error: 'Midtrans not configured' });
+    if (ID_PAYMENT_MANUAL || !midtrans.configured() || invoiceGateway()) return res.status(503).json({ error: 'Midtrans not configured' });
     const held = await holdForPayment(req, res, 'Midtrans', (orderId) => ({ midtransOrderId: orderId }));
     if (!held) return;
     const { q, orderId, hold } = held;
@@ -975,8 +975,12 @@ const GATEWAYS = {
         paidFields: (st) => ({ xenditPaymentId: st.transactionId }),
     },
 };
+// Sasa (28 Dec 2026): Indonesian bookings are paid by hand (QRIS or bank transfer, the proof on
+// WhatsApp), on staging and once live, whatever gateway keys are set. No gateway opens a new
+// payment; one already opened can still finish (its status and webhook routes stay).
+const ID_PAYMENT_MANUAL = true;
 /** the gateway the Indonesian form pays with right now (instead of Midtrans), or null */
-const invoiceGateway = () => (mayar.active() ? 'mayar' : xendit.active() ? 'xendit' : null);
+const invoiceGateway = () => (ID_PAYMENT_MANUAL ? null : mayar.active() ? 'mayar' : xendit.active() ? 'xendit' : null);
 
 async function settleInvoice(gw, orderId) {
     const booking = await gw.findByOrder(orderId);
