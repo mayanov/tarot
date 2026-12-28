@@ -6,7 +6,7 @@ import { openPaper } from './lib/nav';
 import type { Booking } from '../../services/booking';
 import {
     type Paper, type Bank, TYPE_WORD, loadPapersShared, papersOfBooking, paperState, fromBooking, nextFrom,
-    totalOf, receivedOf, coveredOf, money, longDay, paperPdf, fileName,
+    amountOf, askOf, invoiceFor, money, longDay, paperPdf, fileName,
 } from './lib/papers';
 
 // A booking's papers, in its details popup: the quotation, invoice and receipts made for it
@@ -37,7 +37,6 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
     const mine = all ? papersOfBooking(b.id, all).sort((x, y) => (x.createdAt || '').localeCompare(y.createdAt || '')) : [];
     const quote = [...mine].reverse().find((x) => x.type === 'quotation');
     const invoice = [...mine].reverse().find((x) => x.type === 'invoice');
-    const owing = invoice && all ? totalOf(invoice) - coveredOf(invoice, all) > 0 : false;
 
     // as the board "Booking detail, documents": a box titled Documents with "+ Make ▾" (the
     // same 3 choices every time, each filled in from the paper before it when there is one,
@@ -45,16 +44,21 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
     // its date, the amount and Download. Click a row to open it.
     const makeItems: RowMenuItem[] = all ? [
         { label: 'Quotation', onSelect: () => go(fromBooking(b, 'quotation')) },
-        { label: 'Invoice', onSelect: () => go(quote ? nextFrom(quote, all) : fromBooking(b, 'invoice')) },
+        // an invoice: paid so far from the booking and its receipts; it asks for the DP until one's paid, then the final payment
+        { label: 'Invoice', onSelect: () => go(invoiceFor({ ...(quote ? nextFrom(quote, all) : fromBooking(b, 'invoice')), paid: fromBooking(b, 'invoice').paid }, all)) },
         { label: 'Receipt', onSelect: () => go(invoice ? nextFrom(invoice, all) : fromBooking(b, 'receipt')) },
     ] : [];
     const receipts = mine.filter((x) => x.type === 'receipt');
     const name = (x: Paper) => {
+        if (x.type === 'invoice') return askOf(x) === 'dp' ? 'Invoice, down payment' : askOf(x) === 'final' ? 'Invoice, final payment' : 'Invoice';
         if (x.type !== 'receipt') return TYPE_WORD[x.type];
         if (paperState(x, all || []) === 'dp') return 'Receipt, down payment';
         return receipts.length > 1 || (x.paidBefore || 0) > 0 ? 'Receipt, final payment' : 'Receipt, full payment';
     };
-    const ordered = [quote, invoice, ...receipts].filter(Boolean) as Paper[];
+    // every invoice (a DP one and a final one), each followed by its receipts
+    const invoices = mine.filter((x) => x.type === 'invoice');
+    const ordered = [quote, ...invoices.flatMap((inv) => [inv, ...receipts.filter((r) => r.fromId === inv.id)]),
+        ...receipts.filter((r) => !invoices.some((inv) => inv.id === r.fromId))].filter(Boolean) as Paper[];
 
     return (
         <div className="px-5 sm:px-6 pb-4 max-sm:px-4 max-sm:py-2.5">
@@ -74,7 +78,7 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
                                 <span className="block truncate text-[15px] font-semibold text-text-light">{name(x)}</span>
                                 <span className="block text-[13.5px] text-text-subtle">{longDay(x.issued)}</span>
                             </span>
-                            <span className="shrink-0 text-[15px] text-text-light">{fmtShort(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency)}</span>
+                            <span className="shrink-0 text-[15px] text-text-light">{fmtShort(amountOf(x), x.currency)}</span>
                             <button type="button" onClick={(e) => { e.stopPropagation(); download(x); }} aria-label={`Download ${TYPE_WORD[x.type].toLowerCase()} ${x.no}`}
                                 className="relative shrink-0 grid place-items-center w-[36px] h-[36px] rounded-[9px] border border-adm-line-2 bg-surface-1 text-text-light before:content-[''] before:absolute before:-inset-1"><Download size={16} /></button>
                         </div>
@@ -82,7 +86,7 @@ const BookingPapers: React.FC<{ b: Booking; onLeave: () => void }> = ({ b, onLea
                             className="max-sm:hidden grid grid-cols-[minmax(0,1fr)_120px_140px_96px] items-center h-[46px] text-[14px] text-text-light tabular-nums cursor-pointer hover:text-lilac">
                             <span className="truncate">{name(x)}</span>
                             <span className="whitespace-nowrap">{longDay(x.issued)}</span>
-                            <span className="whitespace-nowrap text-right pr-5">{money(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency)}</span>
+                            <span className="whitespace-nowrap text-right pr-5">{money(amountOf(x), x.currency)}</span>
                             <button type="button" onClick={(e) => { e.stopPropagation(); download(x); }} aria-label={`Download ${TYPE_WORD[x.type].toLowerCase()} ${x.no}`}
                                 className="w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] font-semibold text-text-light hover:bg-adm-hover">Download</button>
                         </div>

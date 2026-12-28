@@ -16,7 +16,7 @@ import { getAllBookings, type Booking } from '../../services/booking';
 import { matchesSearch, nameOf, serviceLabel, fmtDate, fmtShort } from './lib/format';
 import {
     type Paper, type Bank, type PaperType, type PaperService, SERVICES, TYPE_WORD, TYPE_COLOR, blankPaper, numberFor, totalOf, owedOf,
-    receivedOf, receiptsOf, coveredOf, receiptKind, lineTotal, money, longDay, todayJkt, loadPapersShared, savePaper, fromBooking, nextFrom, paperState, removePaper, drawPaper, paperPdf, fileName,
+    receivedOf, receiptsOf, receiptKind, dueOf, leftOf, amountOf, askOf, invoiceFor, familyOf, type InvoiceAsk, lineTotal, money, longDay, todayJkt, loadPapersShared, savePaper, fromBooking, nextFrom, paperState, removePaper, drawPaper, paperPdf, fileName,
 } from './lib/papers';
 
 // Quotes & invoices (Money): the page opens on the list of papers made (quotations, invoices,
@@ -100,6 +100,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     const pick = (b: Booking) => {
         setP((x) => {
             const f = fromBooking(b, x.type === 'receipt' ? 'invoice' : x.type);
+            if (x.type === 'invoice') return invoiceFor({ ...f, issued: x.issued }, papers);
             return { ...f, type: x.type, issued: x.issued, ...(x.type === 'receipt' ? { paidBefore: f.paid < totalOf(f) ? f.paid : 0, paid: 0, paidOn: x.paidOn || todayJkt(), method: x.method || '' } : {}) };
         });
         setFind(''); setFindOpen(false);
@@ -156,7 +157,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     const STATE_ORDER: Record<string, number> = { none: 0, unpaid: 1, dp: 2, paid: 3 };
     const sortVal = (x: Paper): string | number => sort.key === 'date' ? x.issued : sort.key === 'customer' ? x.client.name
         : sort.key === 'event' ? x.client.event
-        : sort.key === 'paper' ? `${x.type} ${x.no || ''}` : sort.key === 'amount' ? (x.type === 'receipt' ? receivedOf(x) : totalOf(x)) * (x.currency === 'USD' ? 16000 : 1)
+        : sort.key === 'paper' ? `${x.type} ${x.no || ''}` : sort.key === 'amount' ? amountOf(x) * (x.currency === 'USD' ? 16000 : 1)
         : STATE_ORDER[paperState(x, papers)] ?? 9;
     const shown = papers.filter((x) => (filter === 'all' || x.type === filter) && matchesSearch(q, x.client.name, x.client.event, x.client.contact, x.no))
         .sort((a, b) => compare(sortVal(a), sortVal(b), sort.dir));
@@ -231,16 +232,16 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     </div>
                 )}
                 {shown.map((x) => {
-                    const owed = x.type === 'invoice' ? Math.max(0, totalOf(x) - coveredOf(x, papers)) : x.type === 'receipt' ? owedOf(x) : 0;
+                    const owed = x.type === 'invoice' ? leftOf(x, papers) : x.type === 'receipt' ? owedOf(x) : 0;
                     const settled = x.type === 'invoice' && owed === 0 && receiptsOf(x, papers).length > 0;
-                    const amount = money(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency);
+                    const amount = money(amountOf(x), x.currency);
                     const paper = `${TYPE_WORD[x.type]} ${x.no}`;
                     return (
                         <React.Fragment key={x.id}>
                         {/* on a phone: the name, what it is over its date, the amount and a download icon */}
                         <div onClick={() => open(x)} className={`sm:hidden ${PHONE_ROW} border-b border-adm-line last:border-0 cursor-pointer text-[15.5px] tabular-nums`}>
                             <div className="flex-1 min-w-0">
-                                <div className="flex justify-between gap-3 font-semibold text-text-light"><span className="truncate">{x.client.name || 'No name'}</span><span className="shrink-0">{fmtShort(x.type === 'receipt' ? receivedOf(x) : totalOf(x), x.currency)}</span></div>
+                                <div className="flex justify-between gap-3 font-semibold text-text-light"><span className="truncate">{x.client.name || 'No name'}</span><span className="shrink-0">{fmtShort(amountOf(x), x.currency)}</span></div>
                                 <div className="mt-[2px] truncate text-[14px] text-text-subtle">{TYPE_WORD[x.type]} · {longDay(x.issued)}</div>
                             </div>
                             <button type="button" aria-label={`Download ${paper}`} onClick={(e) => { e.stopPropagation(); downloadOnly(x); }}
@@ -288,7 +289,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     <Card className="p-5 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             {p.id ? <span className="text-sm font-semibold text-text-light">{word}</span> : (
-                                <Segmented value={p.type} onChange={(v) => set({ type: v, ...(v === 'receipt' ? { paidOn: p.paidOn || todayJkt(), paidBefore: p.paidBefore || 0, method: p.method || '' } : {}) })}
+                                <Segmented value={p.type} onChange={(v) => (v === 'invoice' ? setP(invoiceFor({ ...p, type: v }, papers)) : set({ type: v, ...(v === 'receipt' ? { paidOn: p.paidOn || todayJkt(), paidBefore: p.paidBefore || 0, method: p.method || '' } : {}) }))}
                                     options={[{ id: 'quotation', label: 'Quotation' }, { id: 'invoice', label: 'Invoice' }, { id: 'receipt', label: 'Receipt' }]} />
                             )}
                             <span className="text-sm text-text-subtle">{word} no. <b className="text-text-light tabular-nums">{no}</b></span>
@@ -376,23 +377,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                         </div>
                     </Card>
 
-                    {p.type === 'invoice' && (
-                        <Card className="p-5">
-                            <h2 className={H2}>Payment</h2>
-                            <div className="mt-4 grid sm:grid-cols-3 gap-4">
-                                <label className={LABEL}>Already paid (DP)
-                                    <input inputMode="decimal" className={`${INPUT} tabular-nums`} value={shownAmount(p.paid, p.currency)}
-                                        onChange={(e) => set({ paid: amountIn(e.target.value, p.currency) })} placeholder="0" />
-                                </label>
-                                <label className={LABEL}>Pay by
-                                    <input type="date" className={INPUT} value={p.payBy} onChange={(e) => set({ payBy: e.target.value })} />
-                                </label>
-                                <div className={LABEL}>Still to pay
-                                    <span className="py-2 text-[15px] font-semibold tabular-nums text-text-light">{money(owedOf(p), p.currency)}</span>
-                                </div>
-                            </div>
-                        </Card>
-                    )}
+                    {p.type === 'invoice' && <InvoicePayment p={p} papers={papers} set={set} />}
 
                     {p.type === 'receipt' && (
                         <Card className="p-5">
@@ -428,6 +413,58 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                 </div>
             </div>
         </div>
+    );
+};
+
+/** an invoice's payment (the board 'Down payment invoice, step by step'): first what it asks for,
+ *  then the amount follows; paid so far comes from the booking and its receipts */
+const InvoicePayment: React.FC<{ p: Paper; papers: Paper[]; set: (patch: Partial<Paper>) => void }> = ({ p, papers, set }) => {
+    const ask = askOf(p), total = totalOf(p), paid = p.paid || 0, due = dueOf(p);
+    const after = Math.max(0, total - paid - due);
+    const pct = p.dpPct ?? 50;
+    // once there are receipts, paid so far is theirs and can't be typed over
+    const fromReceipts = familyOf(p, papers).some((x) => x.type === 'receipt' && x.id !== p.id);
+    const row = 'flex items-center justify-between gap-3';
+    const pick = (v: InvoiceAsk) => set({ ask: v, ...(v === 'dp' && p.dpPct === undefined ? { dpPct: 50 } : {}), ...(v === 'final' && !p.payBy ? { payBy: p.sessionDay } : {}) });
+    return (
+        <Card className="p-5">
+            <h2 className={H2}>This invoice asks for</h2>
+            <Segmented className="mt-3" value={ask} onChange={pick}
+                options={[{ id: 'dp', label: 'Down payment' }, { id: 'final', label: 'Final payment' }, { id: 'full', label: 'Full amount' }]} />
+            <div className="mt-4 grid sm:grid-cols-3 gap-4">
+                {ask === 'dp' && (
+                    <label className={LABEL}>Down payment
+                        <Select className="w-full" value={String(pct)} onChange={(e) => { const v = Number(e.target.value); set({ dpPct: v, due: v ? 0 : due }); }}>
+                            <option value="50">50%</option><option value="30">30%</option><option value="0">Other amount</option>
+                        </Select>
+                    </label>
+                )}
+                {ask === 'dp' && pct === 0 ? (
+                    <label className={LABEL}>Amount to pay now
+                        <input inputMode="decimal" className={`${INPUT} tabular-nums`} value={shownAmount(p.due || 0, p.currency)}
+                            onChange={(e) => set({ due: amountIn(e.target.value, p.currency) })} placeholder="0" />
+                    </label>
+                ) : (
+                    <div className={LABEL}>{ask === 'final' ? 'Final payment to pay' : 'Amount to pay now'}
+                        <span className="py-2 text-[15px] font-semibold tabular-nums text-text-light">{money(due, p.currency)}</span>
+                    </div>
+                )}
+                <label className={LABEL}>Pay by
+                    <input type="date" className={INPUT} value={p.payBy} onChange={(e) => set({ payBy: e.target.value })} />
+                </label>
+            </div>
+            <div className="mt-4 pt-4 border-t border-adm-line space-y-2 text-sm tabular-nums">
+                <p className={row}><span className="text-text-subtle">Order total{p.bookingId ? ', from the booking' : ''}</span><span className="text-text-light">{money(total, p.currency)}</span></p>
+                <div className={row}>
+                    <span className="text-text-subtle">Paid so far{fromReceipts ? ', from the receipts' : ''}</span>
+                    {fromReceipts ? <span className="text-text-light">{money(paid, p.currency)}</span> : (
+                        <input aria-label="Paid so far" inputMode="decimal" className={`w-36 px-3 py-1.5 text-right ${CONTROL}`} value={shownAmount(paid, p.currency)}
+                            onChange={(e) => set({ paid: amountIn(e.target.value, p.currency) })} placeholder="0" />
+                    )}
+                </div>
+                <p className={row}><span className="text-text-subtle">Left after this payment</span><b className="text-text-light">{money(after, p.currency)}</b></p>
+            </div>
+        </Card>
     );
 };
 

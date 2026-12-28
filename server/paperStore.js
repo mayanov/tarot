@@ -84,6 +84,12 @@ function clean(p) {
     items,
     paid: type === 'quotation' ? 0 : num(p?.paid),
     payBy: type === 'invoice' && isDay(p?.payBy) ? p.payBy : '',
+    // an invoice: what it asks for (the DP, the final payment or the full amount) and the DP's share or amount
+    ...(type === 'invoice' ? {
+      ask: ['dp', 'final', 'full'].includes(p?.ask) ? p.ask : (num(p?.paid) > 0 ? 'final' : 'full'),
+      dpPct: [50, 30].includes(Number(p?.dpPct)) ? Number(p.dpPct) : 0,
+      due: num(p?.due),
+    } : {}),
     ...(type === 'receipt' ? { paidBefore: num(p?.paidBefore), paidOn: isDay(p?.paidOn) ? p.paidOn : '', method: str(p?.method, 60) } : {}),
     bookingId: str(p?.bookingId, 80),
     fromId: str(p?.fromId, 40),

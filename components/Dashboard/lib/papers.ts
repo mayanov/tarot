@@ -14,6 +14,8 @@ const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || '';
 export type PaperType = 'quotation' | 'invoice' | 'receipt';
 export type PaperService = 'event' | 'call' | 'meetup' | 'chat' | 'newyear' | '3card' | '5card' | 'payl';
 export type PaperCurrency = 'IDR' | 'USD';
+/** what an invoice asks the client to pay: the down payment, the rest (final), or all of it at once */
+export type InvoiceAsk = 'dp' | 'final' | 'full';
 export interface PaperItem { service: string; qty: string; price: number }
 export interface Paper {
     id?: string;
@@ -26,8 +28,11 @@ export interface Paper {
     sessionDay: string; // 'YYYY-MM-DD' or ''
     sessionTime: string; // '18:00 - 20:00'
     items: PaperItem[];
-    paid: number; // an invoice: already paid (DP); a receipt: the amount received (0: what's left of the total)
+    paid: number; // an invoice: paid so far (filled in from the booking and its receipts); a receipt: the amount received (0: what's left of the total)
     payBy: string; // an invoice: pay by this day
+    ask?: InvoiceAsk; // an invoice: what it asks for (none: an older invoice, asks for what's left)
+    dpPct?: number; // an invoice asking for the DP: its share of the total (50, 30), or 0: the amount in due
+    due?: number; // an invoice asking for the DP with dpPct 0: the amount typed
     paidBefore?: number; // a receipt: paid earlier (the invoice's DP)
     paidOn?: string; // a receipt: the day it was paid
     method?: string; // a receipt: how (Transfer BCA, QRIS…)
@@ -63,10 +68,26 @@ export const totalOf = (p: Paper) => p.items.reduce((t, it) => t + lineTotal(it)
 export const receivedOf = (p: Paper) => (p.type === 'receipt' ? p.paid || Math.max(0, totalOf(p) - (p.paidBefore || 0)) : 0);
 export const owedOf = (p: Paper) => Math.max(0, totalOf(p) - (p.type === 'invoice' ? p.paid || 0 : p.type === 'receipt' ? (p.paidBefore || 0) + receivedOf(p) : 0));
 
+const roundFor = (v: number, c: PaperCurrency) => (c === 'IDR' ? Math.round(v) : Math.round(v * 100) / 100);
+/** an invoice: what it asks for (an older one: what was left) */
+export const askOf = (p: Paper): InvoiceAsk => p.ask || ((p.paid || 0) > 0 ? 'final' : 'full');
+/** an invoice: the amount to pay now (the DP, or what's left of the order) */
+export const dueOf = (p: Paper) => {
+    if (p.type !== 'invoice') return 0;
+    const total = totalOf(p), rest = Math.max(0, total - (p.paid || 0));
+    if (askOf(p) !== 'dp') return rest;
+    return Math.min(rest, p.dpPct ? roundFor(total * p.dpPct / 100, p.currency) : p.due || 0);
+};
+/** what a paper is for: a receipt the amount received, an invoice the amount it asks for, a quotation the total */
+export const amountOf = (p: Paper) => (p.type === 'receipt' ? receivedOf(p) : p.type === 'invoice' ? dueOf(p) : totalOf(p));
+export const ASK_WORD: Record<InvoiceAsk, string> = { dp: 'Down payment', final: 'Final payment', full: 'Full amount' };
+
 /** the receipts made for an invoice */
 export const receiptsOf = (inv: Paper, all: Paper[]) => all.filter((x) => x.type === 'receipt' && !!inv.id && x.fromId === inv.id);
 /** an invoice: what's been paid so far (its DP and every receipt made for it) */
 export const coveredOf = (inv: Paper, all: Paper[]) => (inv.paid || 0) + receiptsOf(inv, all).reduce((t, r) => t + receivedOf(r), 0);
+/** an invoice: what's still to pay of what it asks for, once its receipts are counted */
+export const leftOf = (inv: Paper, all: Paper[]) => Math.max(0, dueOf(inv) - receiptsOf(inv, all).reduce((t, r) => t + receivedOf(r), 0));
 /** a receipt: what it's for */
 export const receiptKind = (p: Paper) => (owedOf(p) > 0 ? (p.paidBefore ? 'Part payment' : 'Down payment') : p.paidBefore ? 'Final payment' : 'Paid in full');
 
@@ -109,6 +130,7 @@ export const blankPaper = (type: PaperType = 'quotation'): Paper => ({
     type, service: 'event', currency: 'IDR', issued: todayJkt(),
     client: { name: '', contact: '', event: '' }, sessionDay: '', sessionTime: '',
     items: [{ service: '', qty: '1', price: 0 }], paid: 0, payBy: '',
+    ...(type === 'invoice' ? { ask: 'dp' as InvoiceAsk, dpPct: 50 } : {}),
     ...(type === 'receipt' ? { paidBefore: 0, paidOn: todayJkt(), method: '' } : {}),
 });
 
@@ -174,10 +196,37 @@ export function fromBooking(b: Booking, type: PaperType): Paper {
 export function nextFrom(x: Paper, all: Paper[]): Paper {
     const { id: _i, no: _n, createdAt: _c, updatedAt: _u, ...rest } = x;
     const base = { ...rest, issued: todayJkt(), fromId: x.id, payBy: '' };
-    if (x.type === 'quotation') return { ...base, type: 'invoice', paid: 0 };
+    if (x.type === 'quotation') return invoiceFor({ ...base, type: 'invoice', paid: 0 }, all);
+    const { ask: _a, dpPct: _p, due: _d, ...plain } = base;
+    // a receipt for what the invoice asks for (the DP, or the rest), less any receipt made for it already
     const before = coveredOf(x, all);
-    return { ...base, type: 'receipt', paidBefore: before, paid: Math.max(0, totalOf(x) - before) || totalOf(x), paidOn: todayJkt(), method: '' };
+    return { ...plain, type: 'receipt', paidBefore: before, payBy: '', paid: leftOf(x, all) || dueOf(x) || totalOf(x), paidOn: todayJkt(), method: '' };
 }
+/** the papers that go together: the same booking's, or made one from another */
+export function familyOf(p: Paper, all: Paper[]): Paper[] {
+    if (p.bookingId) return papersOfBooking(p.bookingId, all);
+    let root: Paper | undefined = p;
+    for (let i = 0; root?.fromId && i < 10; i++) root = all.find((x) => x.id === root!.fromId) || undefined;
+    if (!root?.id) return [];
+    const ids = new Set([root.id]);
+    for (let grew = true; grew;) {
+        grew = false;
+        for (const x of all) if (x.fromId && ids.has(x.fromId) && !ids.has(x.id)) { ids.add(x.id); grew = true; }
+    }
+    return all.filter((x) => ids.has(x.id));
+}
+/** a new invoice: paid so far from the booking and every receipt made, and what it asks for picks itself:
+ *  nothing paid yet, an event asks for the 50% DP (anything else the full amount); once something's paid, the final payment */
+export function invoiceFor(inv: Paper, all: Paper[]): Paper {
+    const receipts = familyOf(inv, all).filter((x) => x.type === 'receipt' && x.id !== inv.id);
+    const paid = Math.max(inv.paid || 0, receipts.reduce((t, r) => t + receivedOf(r), 0));
+    const ask: InvoiceAsk = paid > 0 ? 'final' : inv.service === 'event' ? 'dp' : 'full';
+    return { ...inv, type: 'invoice', paid, ask, dpPct: 50, due: 0, payBy: ask === 'final' ? inv.sessionDay || '' : inv.payBy || '' };
+}
+/** an invoice's receipts' numbers (the ones it counts as paid so far, from the same booking) */
+export const paidRefs = (inv: Paper, all: Paper[]) => familyOf(inv, all)
+    .filter((x) => x.type === 'receipt' && x.no && (!inv.createdAt || (x.createdAt || '') < inv.createdAt))
+    .sort((x, y) => (x.createdAt || '').localeCompare(y.createdAt || '')).map((x) => x.no!);
 /** the papers that belong to a booking: made from it, and the ones made from those */
 export function papersOfBooking(bookingId: string, all: Paper[]): Paper[] {
     const ids = new Set(all.filter((x) => x.bookingId === bookingId).map((x) => x.id));
@@ -191,8 +240,8 @@ export function papersOfBooking(bookingId: string, all: Paper[]): Paper[] {
 export function paperState(x: Paper, all: Paper[]): 'none' | 'paid' | 'dp' | 'unpaid' {
     if (x.type === 'quotation') return 'none';
     if (x.type === 'invoice') {
-        const got = coveredOf(x, all), total = totalOf(x);
-        return total > 0 && got >= total ? 'paid' : got > 0 ? 'dp' : 'unpaid';
+        const due = dueOf(x);
+        return due > 0 && leftOf(x, all) === 0 && receiptsOf(x, all).length > 0 ? 'paid' : coveredOf(x, all) > 0 ? 'dp' : 'unpaid';
     }
     return owedOf(x) === 0 ? 'paid' : 'dp';
 }
@@ -201,6 +250,7 @@ export function paperState(x: Paper, all: Paper[]): 'none' | 'paid' | 'dp' | 'un
 
 const PT_W = 595.276, PT_H = 841.89, K = 200 / 72; // A4 in points, drawn at 200 dpi
 const NOTE_INK = 'rgba(34, 29, 60, 0.66)', NOTE1_BASE = 759.7;
+const TOTAL_INK = '#563C8A'; // the template's TOTAL label
 const INK = '#221D3C', TITLE = '#39234E', LABEL = '#85788F', SOFT = '#646074';
 const ALEGREYA = 'PP Alegreya', SWITZER = 'PP Switzer';
 
@@ -297,7 +347,9 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null, all: Pa
     ctx.fillStyle = TITLE;
     ctx.fillText(TYPE_WORD[p.type], 50.4, 128.9 + top);
     // a receipt says what it's for beside it, smaller: Receipt · Down payment / Final payment
-    const kind = p.type === 'receipt' && receiptKind(p) !== 'Paid in full' ? receiptKind(p) : '';
+    // an invoice too: Invoice · Down payment / Final payment
+    const kind = p.type === 'receipt' ? (receiptKind(p) !== 'Paid in full' ? receiptKind(p) : '')
+        : p.type === 'invoice' && askOf(p) !== 'full' ? ASK_WORD[askOf(p)] : '';
     if (kind) {
         const x0 = 50.4 + ctx.measureText(TYPE_WORD[p.type]).width;
         ctx.font = `italic 400 ${size * 0.48}px "${ALEGREYA}"`;
@@ -322,7 +374,12 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null, all: Pa
         field(ctx, money(lineTotal(it), p.currency), COLS.amount[0], COLS.amount[1], y1, y2, 'right');
     });
     const t = BOX.total;
-    field(ctx, money(p.type === 'receipt' ? receivedOf(p) : totalOf(p), p.currency), t[0], t[2], t[1], t[3], 'right', 18, true);
+    field(ctx, money(amountOf(p), p.currency), t[0], t[2], t[1], t[3], 'right', 18, true);
+    // an invoice for part of the order: its big number is what to pay now, so the label says so
+    if (p.type === 'invoice' && dueOf(p) !== totalOf(p)) {
+        ctx.drawImage(bg, 388 * K, 650 * K, 46 * K, 14 * K, 388, 634, 46, 14); // clean paper from just under it, with the same glow
+        label(ctx, 'TO PAY NOW', 391.1, 642.6, TOTAL_INK);
+    }
 
     if (p.type === 'receipt') { drawReceipt(ctx, bg, p, all); return c; }
 
@@ -336,18 +393,20 @@ export async function drawPaper(p: Paper, no: string, bank: Bank | null, all: Pa
         ctx.fillText(bank.holder, 51.5, 681.5);
     }
 
-    // an invoice: what's been paid, what's left, and by when
-    if (p.type === 'invoice') {
-        const paid = p.paid || 0;
+    // an invoice for part of the order, under its number: the order total, then what's paid so far
+    // (a final payment) or what's left after this one (a down payment)
+    if (p.type === 'invoice' && dueOf(p) !== totalOf(p)) {
+        const paid = p.paid || 0, after = Math.max(0, totalOf(p) - paid - dueOf(p));
+        const refs = paidRefs(p, all);
+        const ref = refs.length ? ` (receipt${refs.length > 1 ? 's' : ''} ${refs.join(', ')})` : '';
         ctx.textAlign = 'right';
-        if (paid > 0) {
-            ctx.fillStyle = SOFT;
-            ctx.font = `400 9px "${SWITZER}"`;
-            ctx.fillText(`Already paid   ${money(paid, p.currency)}`, 542, 693);
-            ctx.fillStyle = INK;
-            ctx.font = `600 10.5px "${SWITZER}"`;
-            ctx.fillText(`Still to pay   ${money(owedOf(p), p.currency)}`, 542, 707);
-        }
+        ctx.fillStyle = SOFT;
+        ctx.font = `400 9px "${SWITZER}"`;
+        let y = 693;
+        ctx.fillText(`Order total   ${money(totalOf(p), p.currency)}`, 542, y);
+        if (paid > 0) { y += 12; ctx.fillText(`Paid so far${ref}   ${money(paid, p.currency)}`, 542, y); }
+        // (soft: the big number above is the one to pay now)
+        if (after > 0) { y += 12; ctx.fillText(`The rest, due before the event   ${money(after, p.currency)}`, 542, y); }
         ctx.textAlign = 'left';
     }
     if (p.type === 'invoice' && p.payBy) {
