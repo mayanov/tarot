@@ -1533,8 +1533,24 @@ app.post('/api/admin/bookings/:id/email-confirm', verifyToken, async (req, res) 
 // Admin: fix a booking's details after it's saved: the customer's name, contact and date of
 // birth, the service, the price, and a private note only the dashboard shows (adminNote). Only the fields sent change.
 app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
-    const { name, contact, amount, adminNote, dob, question, serviceId, serviceName, unschedule } = req.body || {};
+    const { name, contact, amount, adminNote, dob, question, serviceId, serviceName, unschedule, eventDate, time, durationMin } = req.body || {};
     const fields = {};
+    // an event's day, start time and length: kept on the booking only (an event has no session
+    // date, so no calendar entry and no emails come from it)
+    const eventWhen = eventDate !== undefined || time !== undefined || durationMin !== undefined;
+    if (eventDate !== undefined) {
+        if (eventDate !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(eventDate))) return res.status(400).json({ error: 'Invalid event date' });
+        fields.eventDate = String(eventDate);
+    }
+    if (time !== undefined) {
+        if (time !== '' && !/^\d{2}:\d{2}$/.test(String(time))) return res.status(400).json({ error: 'Invalid time' });
+        fields.time = String(time);
+    }
+    if (durationMin !== undefined) {
+        const d = Number(durationMin);
+        if (!Number.isFinite(d) || d < 0 || d > 1440) return res.status(400).json({ error: 'Invalid length' });
+        fields.durationMin = Math.round(d);
+    }
     if (dob !== undefined) {
         if (dob !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(dob))) return res.status(400).json({ error: 'Invalid date of birth' });
         fields.dob = String(dob);
@@ -1561,6 +1577,11 @@ app.post('/api/admin/bookings/:id/details', verifyToken, async (req, res) => {
             // in the booking's own currency; the edited price replaces what was charged online
             fields.price = b.market === 'ID' ? 'Rp ' + Math.round(amt) : '$' + amt;
             fields.amountDue = null;
+        }
+        if (eventWhen) {
+            const b = await bookingStore.getBooking(req.params.id);
+            if (!b) return res.status(404).json({ error: 'Not found' });
+            if (b.serviceId !== 'event' || b.date) return res.status(400).json({ error: 'Only an event’s time can be set here' });
         }
         // a session changed into a reading: its date and time go too
         const toReading = unschedule === true && fields.serviceId && !['call', 'meetup'].includes(fields.serviceId);

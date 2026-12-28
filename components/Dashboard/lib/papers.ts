@@ -172,7 +172,8 @@ export function fromBooking(b: Booking, type: PaperType): Paper {
     let time = '';
     if (b.time) {
         const [h, m] = b.time.split(':').map(Number);
-        time = `${b.time} - ${hhmm(h * 60 + m + (b.durationMin > 0 ? b.durationMin : 30))}`;
+        // (an event with no end time: just its start)
+        time = b.serviceId === 'event' && !(b.durationMin > 0) ? b.time : `${b.time} - ${hhmm(h * 60 + m + (b.durationMin > 0 ? b.durationMin : 30))}`;
     }
     const service = (SERVICES.some((s) => s.id === b.serviceId) ? b.serviceId : 'event') as PaperService;
     const total = a?.amount || 0;
@@ -498,11 +499,14 @@ export const fileName = (p: Paper, no: string) =>
 export function paperForBooking(b: Booking, type: PaperType, all: Paper[]): Paper {
     const mine = papersOfBooking(b.id, all).sort((x, y) => (x.createdAt || '').localeCompare(y.createdAt || ''));
     const last = (t: PaperType) => [...mine].reverse().find((x) => x.type === t);
+    const now = fromBooking(b, 'invoice');
+    // the session day and time as the booking has them now (a time added after the first paper shows up too)
+    const when = (p: Paper): Paper => ({ ...p, sessionDay: now.sessionDay || p.sessionDay, sessionTime: now.sessionTime || p.sessionTime });
     if (type === 'quotation') return fromBooking(b, 'quotation');
     if (type === 'invoice') {
         const quote = last('quotation');
-        return invoiceFor({ ...(quote ? nextFrom(quote, all) : fromBooking(b, 'invoice')), paid: fromBooking(b, 'invoice').paid }, all);
+        return invoiceFor(when({ ...(quote ? nextFrom(quote, all) : now), paid: now.paid }), all);
     }
     const inv = last('invoice');
-    return inv ? nextFrom(inv, all) : fromBooking(b, 'receipt');
+    return inv ? when(nextFrom(inv, all)) : fromBooking(b, 'receipt');
 }

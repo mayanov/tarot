@@ -131,6 +131,19 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const FLD = "w-full rounded-lg border border-adm-line-2 bg-bg-dark px-3 py-2 text-sm text-text-light focus:border-lilac focus:outline-none";
 const LBL = "block text-[12.5px] font-medium text-text-subtle mb-1.5";
+/** an event's length from its start and end time ('19:00', '23:00'), past midnight too; 0 when either is missing */
+const spanMin = (start: string, end: string) => {
+    if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) return 0;
+    const m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+    const d = m(end) - m(start);
+    return d > 0 ? d : d + 1440;
+};
+/** an event's end time from its start and length */
+const endOf = (start?: string, dur?: number) => {
+    if (!start || !/^\d{2}:\d{2}$/.test(start) || !dur) return '';
+    const t = (Number(start.slice(0, 2)) * 60 + Number(start.slice(3)) + dur) % 1440;
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
 
 // Sessions with a time of their own (they go on the calendar); readings and chats don't.
 const TIMED = new Set(['call', 'meetup']);
@@ -221,6 +234,9 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const [question, setQuestion] = useState('');
     const [eventName, setEventName] = useState('');
     const [evDate, setEvDate] = useState(today);
+    // an event's start and end time (no calendar entry, no emails: an event has no session date)
+    const [evStart, setEvStart] = useState('');
+    const [evEnd, setEvEnd] = useState('');
     const [evPay, setEvPay] = useState<EvPay>('unpaid');
     const [evDp, setEvDp] = useState('');
     const [showNote, setShowNote] = useState(false);
@@ -358,6 +374,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                 amount: evTotal, currency: 'IDR', orderDate: today, status: 'done',
                 paymentStatus: evPay === 'paid' ? 'paid' : 'unpaid',
                 eventDate: evDate, ...(evPay === 'dp' ? { deposit: evDpNum } : {}),
+                ...(evStart ? { time: evStart, durationMin: spanMin(evStart, evEnd) } : {}),
             }, token);
             onCreated(`Event added: ${ev}`);
         } catch {
@@ -539,7 +556,12 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {serviceId && (eventForm || showWhen) && (
                         <section className={SEC}>
                             <div className={SEC_T}>When</div>
-                            {eventForm ? row('Date', <input type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} aria-label="Date" className={`${F8} !w-52`} />, true) : (<>
+                            {eventForm ? row('Date', <>
+                                <input type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} aria-label="Date" className={`${F8} !w-48 max-sm:!w-auto max-sm:flex-1 max-sm:min-w-0`} />
+                                <input type="time" step={900} value={evStart} onChange={(e) => setEvStart(e.target.value)} aria-label="Start time" className={`${F8} !w-32 max-sm:!w-[110px]`} />
+                                <span className="text-text-subtle">–</span>
+                                <input type="time" step={900} value={evEnd} onChange={(e) => setEvEnd(e.target.value)} aria-label="End time" className={`${F8} !w-32 max-sm:!w-[110px]`} />
+                            </>, true) : (<>
                                 {schedule && row('Date', <>
                                     <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className={`${F8} !w-48 max-sm:!w-auto max-sm:flex-1 max-sm:min-w-0`} />
                                     <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={`${F8} !w-32 max-sm:!w-[122px]`} />
@@ -1054,6 +1076,11 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
     const toReading = canService && wasTimed && !timed;
     const [date, setDate] = useState(b.date || '');
     const [time, setTime] = useState(b.time || '');
+    // an event: its day, start and end time (kept on the booking only: no calendar entry, no emails)
+    const isEvt = b.serviceId === 'event' && !imported;
+    const [evDay, setEvDay] = useState(b.eventDate || '');
+    const [evStart, setEvStart] = useState(b.serviceId === 'event' ? b.time || '' : '');
+    const [evEnd, setEvEnd] = useState(b.serviceId === 'event' ? endOf(b.time, b.durationMin) : '');
     const cur = amountForBooking(b);
     const canPrice = !b.bundleRef && b.serviceId !== 'event';
     const [amount, setAmount] = useState(cur ? String(cur.amount) : '');
@@ -1069,7 +1096,12 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
 
     const save = async (e: React.FormEvent) => {
         e.preventDefault();
-        const f: { name?: string; contact?: string; amount?: number; serviceId?: ServiceId; serviceName?: string; unschedule?: boolean } = {};
+        const f: { name?: string; contact?: string; amount?: number; serviceId?: ServiceId; serviceName?: string; unschedule?: boolean; eventDate?: string; time?: string; durationMin?: number } = {};
+        if (isEvt) {
+            if (evDay !== (b.eventDate || '')) f.eventDate = evDay;
+            const dur = evStart ? spanMin(evStart, evEnd) : 0;
+            if (evStart !== (b.time || '') || dur !== (b.time ? b.durationMin || 0 : 0)) { f.time = evStart; f.durationMin = dur; }
+        }
         if (client.name && client.name !== b.name) f.name = client.name;
         if (client.contact !== (b.contact || '')) f.contact = client.contact;
         const sub = subs.find((x) => x.key === subKey);
@@ -1166,6 +1198,11 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
                 </div>
             </div>}
 
+            {isEvt && <div className="grid grid-cols-3 gap-3">
+                <div><label className={LBL}>Date</label><input type="date" value={evDay} onChange={(e) => setEvDay(e.target.value)} className={FLD} /></div>
+                <div><label className={LBL}>Start</label><input type="time" step={900} value={evStart} onChange={(e) => setEvStart(e.target.value)} className={FLD} /></div>
+                <div><label className={LBL}>End</label><input type="time" step={900} value={evEnd} onChange={(e) => setEvEnd(e.target.value)} className={FLD} /></div>
+            </div>}
             {timed && <div className="grid grid-cols-2 gap-3">
                 <div><label className={LBL}>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={FLD} /></div>
                 <div><label className={LBL}>Time</label><input type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} className={FLD} /></div>

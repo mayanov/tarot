@@ -149,7 +149,11 @@ export const PaperPopup: React.FC<{
                 <div className="flex items-start justify-between gap-4 rounded-xl bg-adm-hover-2 px-4 py-3">
                     <div className="min-w-0">
                         <div className="text-[15px] font-semibold text-text-light">{[p.client.name, p.client.event].filter(Boolean).join(' · ')}</div>
-                        <div className="mt-0.5 text-[13.5px] text-text-subtle">{[sessionText(p), p.client.contact].filter(Boolean).join(' · ') || 'No session date'}</div>
+                        <div className="mt-0.5 text-[13.5px] text-text-subtle">
+                            {[sessionText(p) || 'No session date', p.client.contact].filter(Boolean).join(' · ')}
+                            {/* no time on it: say so, so it's added before the PDF goes out */}
+                            {!p.sessionTime.trim() && <> · <button type="button" onClick={() => setEditFor(true)} className="font-semibold text-lilac hover:underline">No time yet, add it</button></>}
+                        </div>
                     </div>
                     <button type="button" onClick={() => setEditFor(true)} className="shrink-0 text-[14px] font-semibold text-lilac">Edit</button>
                 </div>
