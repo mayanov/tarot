@@ -129,7 +129,7 @@ const PAYMENT = {
 // Indonesian bookings are paid inside the form with Midtrans when its keys are on the
 // server (sandbox on staging); without them, QRIS or bank transfer (PAYMENT) and the
 // proof sent on WhatsApp. Set this to false to go back to paying by hand.
-const MIDTRANS_ON = true;
+const MIDTRANS_ON = false;
 
 // Everything global is paid with PayPal: its buttons on the review step (services/paypal.ts)
 // when the API has PayPal keys; until then, once saved as pending, on these payment
