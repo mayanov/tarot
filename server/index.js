@@ -95,7 +95,7 @@ const JWT_SECRET = process.env.JWT_SECRET || (HOSTED ? '' : `dev-only-${crypto.r
 if (!JWT_SECRET) console.error('[Server] JWT_SECRET is not set: admin sign-in is switched off');
 
 // Security Middleware: Verify Token
-const verifyToken = (req, res, next) => {
+const verifyToken = async (req, res, next) => {
     // Check cookie first, then auth header
     const token = req.cookies.admin_token || req.headers['authorization']?.split(' ')[1];
 
@@ -106,6 +106,10 @@ const verifyToken = (req, res, next) => {
 
     try {
         const verified = jwt.verify(token, JWT_SECRET);
+        // removed, or the email was changed: signed out (within 5 minutes everywhere). If the
+        // database can't be asked, the pass still counts, as it did before.
+        const still = await userStore.isAdmin(verified.email).catch(() => true);
+        if (!still) return res.status(401).json({ error: 'Invalid or Expired Token' });
         req.user = verified;
         userStore.touch(verified.email); // last active (at most every 10 minutes; never waited on)
         next();
@@ -188,6 +192,9 @@ app.post('/api/logout', (req, res) => {
 
 // Admin User Management (backed by userStore — Firestore in prod, CSV in dev)
 
+// an email as typed: something@something.something, no spaces or slashes (it's a document id)
+const EMAIL_OK = /^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/;
+
 app.post('/api/users/add', verifyToken, async (req, res) => {
     const { email, password, name } = req.body;
 
@@ -195,15 +202,16 @@ app.post('/api/users/add', verifyToken, async (req, res) => {
         return res.status(400).json({ error: 'Email and password are required' });
     }
     if (password.length < 6) {
-        return res.status(400).json({ error: 'Password must be at least 6 characters' });
+        return res.status(400).json({ error: 'At least 6 characters.', field: 'password' });
     }
+    if (typeof email !== 'string' || !EMAIL_OK.test(email.trim())) return res.status(400).json({ error: 'This email doesn’t look right.', field: 'email' });
 
     try {
         await userStore.addUser(email.trim(), password, typeof name === 'string' ? name : '');
         console.log(`[Server] New admin user added: ${email}`);
         res.json({ success: true });
     } catch (e) {
-        if (e.code === 'EXISTS') return res.status(400).json({ error: 'User already exists' });
+        if (e.code === 'EXISTS') return res.status(400).json({ error: e.message, field: 'email' });
         console.error('[Server] Add User Error:', e);
         res.status(500).json({ error: 'Failed to add user' });
     }
@@ -228,39 +236,46 @@ app.get('/api/users/details', verifyToken, async (req, res) => {
     }
 });
 
-// An admin's name (shown in Manage users and in booking history).
-app.post('/api/users/name', verifyToken, async (req, res) => {
-    const { email, name } = req.body || {};
-    if (!email || typeof email !== 'string' || typeof name !== 'string') return res.status(400).json({ error: 'Email and name are required' });
+// email → name for "marked paid by Dimas": earlier emails and removed admins too.
+app.get('/api/users/names', verifyToken, async (req, res) => {
     try {
-        await userStore.setName(email.trim(), name);
-        res.json({ success: true });
+        res.json(await userStore.historyNames());
     } catch (e) {
-        if (e.code === 'NOT_FOUND') return res.status(404).json({ error: 'User not found' });
-        console.error('[Server] Set Name Error:', e);
-        res.status(500).json({ error: 'Failed to save the name' });
+        console.error('[Server] User Names Error:', e);
+        res.status(500).json({ error: 'Failed to list names' });
     }
 });
 
-// Reset / change a user's password.
-app.post('/api/users/reset-password', verifyToken, async (req, res) => {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-        return res.status(400).json({ error: 'Email and new password are required' });
+// Edit admin: name, email (what they sign in with) and, if given, a new password. Changing
+// your own email sends back a fresh pass, so you stay signed in.
+app.post('/api/users/update', verifyToken, async (req, res) => {
+    const { email, name, newEmail, password } = req.body || {};
+    if (!email || typeof email !== 'string') return res.status(400).json({ error: 'Email is required' });
+    if (name !== undefined && typeof name !== 'string') return res.status(400).json({ error: 'The name is not valid' });
+    if (password !== undefined && password !== '' && (typeof password !== 'string' || password.length < 6)) {
+        return res.status(400).json({ error: 'At least 6 characters.', field: 'password' });
     }
-    if (password.length < 6) {
-        return res.status(400).json({ error: 'Password must be at least 6 characters' });
-    }
-
+    const to = newEmail === undefined ? email : String(newEmail).trim();
+    if (to !== email && !EMAIL_OK.test(to)) return res.status(400).json({ error: 'This email doesn’t look right.', field: 'email' });
     try {
-        await userStore.setPassword(email.trim(), password);
-        console.log(`[Server] Password reset for ${email} by ${req.user.email}`);
+        await userStore.updateUser(email, { name, newEmail: to, password });
+        console.log(`[Server] Admin updated by ${req.user.email}${to !== email ? ' (email changed)' : ''}${password ? ' (password changed)' : ''}`);
+        if (to !== email && email === req.user.email) {
+            const token = jwt.sign({ email: to }, JWT_SECRET, { expiresIn: '7d' });
+            res.cookie('admin_token', token, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'strict',
+                maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+            });
+            return res.json({ success: true, token });
+        }
         res.json({ success: true });
     } catch (e) {
+        if (e.code === 'EXISTS') return res.status(400).json({ error: e.message, field: 'email' });
         if (e.code === 'NOT_FOUND') return res.status(404).json({ error: 'User not found' });
-        console.error('[Server] Reset Password Error:', e);
-        res.status(500).json({ error: 'Failed to reset password' });
+        console.error('[Server] Update User Error:', e);
+        res.status(500).json({ error: 'Failed to save' });
     }
 });
 

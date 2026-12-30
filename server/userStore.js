@@ -14,6 +14,7 @@ import { hashPassword, verifyPassword } from './auth.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CSV_PATH = path.join(__dirname, 'admin_users.csv');
 const COLLECTION = 'admin_users';
+const REMOVED = 'admin_removed'; // the names of removed admins, for booking history
 
 // ---- Firestore init (mirrors bookingStore.js) ----
 let db = null;
@@ -88,22 +89,33 @@ export async function userCount() {
   return readCsv().length;
 }
 
+const fail = (code, message) => Object.assign(new Error(message), { code });
+
+/** no other admin signs in with this email (whatever its capitals); says who does */
+async function assertFree(email, except = '') {
+  const want = email.toLowerCase();
+  const taken = (await listUserDetails()).find((u) => u.email !== except && u.email.toLowerCase() === want);
+  if (taken) throw fail('EXISTS', `${taken.name || 'Another admin'} already uses this email.`);
+}
+
 export async function addUser(email, password, name = '') {
-  if (await getUser(email)) { const err = new Error('User already exists'); err.code = 'EXISTS'; throw err; }
+  await assertFree(email);
   const passwordHash = hashPassword(password);
   const createdAt = new Date().toISOString();
   name = cleanName(name);
+  forget(email);
   if (db) { await db.collection(COLLECTION).doc(email).set({ email, passwordHash, createdAt, ...(name ? { name } : {}) }); return; }
   const users = readCsv(); users.push({ email, passwordHash }); writeCsv(users);
   localMeta.set(email, { ...localMeta.get(email), createdAt, ...(name ? { name } : {}) });
 }
 
 // ---- Who each admin is: a name, since when, last active ----
-// name: set in Add an admin / Edit name. createdAt: saved when added; for admins added
+// name: set in Add an admin / Edit admin. createdAt: saved when added; for admins added
 // before it existed, the account's own create time (Firestore keeps one per document).
 // lastActiveAt: any signed-in request (verifyToken), written at most every 10 minutes.
 // Locally (the CSV) these live in memory only.
 const localMeta = new Map();
+const localRemoved = new Map();
 export const cleanName = (n) => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
 /** every admin with their name, since and last active, oldest first */
@@ -122,11 +134,74 @@ export async function listUserDetails() {
   return rows.sort((a, b) => String(a.since || '').localeCompare(String(b.since || '')));
 }
 
-export async function setName(email, name) {
-  if (!(await getUser(email))) { const err = new Error('User not found'); err.code = 'NOT_FOUND'; throw err; }
-  name = cleanName(name);
-  if (db) { await db.collection(COLLECTION).doc(email).set({ name }, { merge: true }); return; }
-  localMeta.set(email, { ...localMeta.get(email), name });
+/** Edit admin: name, sign-in email and password in one go (only the fields given). The email
+ *  is the document's id, so a new one moves the admin to a new document, in one transaction;
+ *  the old email is kept in previousEmails, so booking history still shows their name. */
+export async function updateUser(email, { name, newEmail, password } = {}) {
+  const to = newEmail && newEmail !== email ? newEmail : email;
+  if (!(await getUser(email))) throw fail('NOT_FOUND', 'User not found');
+  if (to !== email) await assertFree(to, email);
+  const set = {};
+  if (typeof name === 'string') set.name = cleanName(name);
+  if (password) set.passwordHash = hashPassword(password);
+  if (db) {
+    const from = db.collection(COLLECTION).doc(email), dest = db.collection(COLLECTION).doc(to);
+    await db.runTransaction(async (t) => {
+      const cur = await t.get(from);
+      if (!cur.exists) throw fail('NOT_FOUND', 'User not found');
+      if (to === email) { t.update(from, set); return; }
+      if ((await t.get(dest)).exists) throw fail('EXISTS', 'Another admin already uses this email.');
+      const old = cur.data();
+      t.create(dest, {
+        ...old, ...set, email: to,
+        createdAt: old.createdAt || cur.createTime.toDate().toISOString(),
+        previousEmails: [...new Set([...(old.previousEmails || []), email])].filter((e) => e !== to),
+      });
+      t.delete(from);
+    });
+  } else {
+    writeCsv(readCsv().map((u) => (u.email === email ? { email: to, passwordHash: set.passwordHash || u.passwordHash } : u)));
+    const m = { ...localMeta.get(email) };
+    if ('name' in set) m.name = set.name;
+    if (to !== email) { m.previousEmails = [...new Set([...(m.previousEmails || []), email])].filter((e) => e !== to); localMeta.delete(email); }
+    localMeta.set(to, m);
+  }
+  forget(email); forget(to);
+}
+
+/** email → name for booking history: admins now, their earlier emails, and removed admins */
+export async function historyNames() {
+  let past, now;
+  if (db) {
+    await ensureSeeded();
+    const [gone, here] = await Promise.all([db.collection(REMOVED).get(), db.collection(COLLECTION).get()]);
+    past = gone.docs.map((d) => ({ email: d.id, ...d.data() }));
+    now = here.docs.map((d) => ({ ...d.data(), email: d.id }));
+  } else {
+    past = [...localRemoved.values()];
+    now = readCsv().map((u) => ({ ...localMeta.get(u.email), email: u.email }));
+  }
+  const out = {};
+  // later ones win: a removed admin, then earlier emails, then who uses the email now
+  for (const u of past) if (u.name) for (const e of [...(u.previousEmails || []), u.email]) out[e.toLowerCase()] = u.name;
+  for (const u of now) if (u.name) for (const e of u.previousEmails || []) out[e.toLowerCase()] = u.name;
+  for (const u of now) if (u.name) out[u.email.toLowerCase()] = u.name;
+  return out;
+}
+
+// Is this still an admin? Asked on every signed-in request, so someone removed (or signed in
+// with an email that was changed) is signed out. Remembered for 5 minutes per server instance
+// to keep database reads few.
+export const EXISTS_FOR_MS = 5 * 60_000;
+const exists = new Map();
+const forget = (email) => { exists.delete(email); };
+export async function isAdmin(email, now = Date.now()) {
+  if (!email) return false;
+  const seen = exists.get(email);
+  if (seen && now - seen.at < EXISTS_FOR_MS) return seen.ok;
+  const ok = Boolean(await getUser(email));
+  if (ok) exists.set(email, { ok, at: now }); // (a no is never remembered: they may be added back)
+  return ok;
 }
 
 // last active: kept per server instance so a busy dashboard writes once per 10 minutes
@@ -142,17 +217,22 @@ export async function touch(email, now = Date.now()) {
   } catch { /* a removed admin or a hiccup: not worth failing the request for */ }
 }
 
-export async function setPassword(email, password) {
-  if (!(await getUser(email))) { const err = new Error('User not found'); err.code = 'NOT_FOUND'; throw err; }
-  const passwordHash = hashPassword(password);
-  if (db) { await db.collection(COLLECTION).doc(email).set({ email, passwordHash }, { merge: true }); return; }
-  const users = readCsv().map((u) => (u.email === email ? { ...u, passwordHash } : u)); writeCsv(users);
-}
-
+/** removes the sign-in; only the name (no password) is kept, for booking history */
 export async function deleteUser(email) {
-  if (!(await getUser(email))) { const err = new Error('User not found'); err.code = 'NOT_FOUND'; throw err; }
-  if (db) { await db.collection(COLLECTION).doc(email).delete(); return; }
-  writeCsv(readCsv().filter((u) => u.email !== email));
+  const u = await getUser(email);
+  if (!u) throw fail('NOT_FOUND', 'User not found');
+  if (db) {
+    const batch = db.batch();
+    batch.delete(db.collection(COLLECTION).doc(email));
+    if (u.name) batch.set(db.collection(REMOVED).doc(email), { name: u.name, previousEmails: u.previousEmails || [], removedAt: new Date().toISOString() });
+    await batch.commit();
+  } else {
+    const m = localMeta.get(email);
+    writeCsv(readCsv().filter((x) => x.email !== email));
+    if (m?.name) localRemoved.set(email, { ...m, email });
+    localMeta.delete(email);
+  }
+  forget(email);
 }
 
 // ---- Wrong passwords: 5 in a row lock that email for 15 minutes ----
