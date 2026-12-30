@@ -3,7 +3,8 @@ import { ChevronDown, CircleCheck, Wallet } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import type { Booking } from '../../services/booking';
 import { amountForBooking, fmtMoney, paidOwed } from './lib/format';
-import { SOFT_BTN, PHONE_BTN } from './ui/Button';
+import { BTN } from './ui/Button';
+import { WA_BTN, WA_ICON_BTN, WA_PHONE_BTN, WA_WIDE_BTN, WaLogo } from './ui/WhatsApp';
 
 // "Send confirmation" for a booking: opens Mayanov's own WhatsApp (app or web) on the
 // customer's chat with the confirmation already typed, to send with one tap. An
@@ -162,7 +163,7 @@ export async function sendWaConfirmation(b: Booking): Promise<{ field: WaField; 
  *  button itself shows the latest one sent. The menu is fixed to the screen, so a table
  *  that clips its rows doesn't cut it off. */
 // direct 'pay': no menu, the button itself sends Ask to pay (Today's Not paid yet)
-const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote?: (text: string, kind: 'ok' | 'err') => void; compact?: boolean; direct?: 'pay' | 'confirm'; big?: boolean; short?: boolean; secondary?: boolean; withOpen?: boolean; iconOnly?: boolean; label?: string }> = ({ b, onSent, onNote, direct, big, short, secondary, withOpen, iconOnly, label }) => {
+const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote?: (text: string, kind: 'ok' | 'err') => void; direct?: 'pay' | 'confirm'; big?: boolean; withOpen?: boolean; iconOnly?: boolean; label?: string }> = ({ b, onSent, onNote, direct, big, withOpen, iconOnly, label }) => {
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<{ top: number; left: number; up: boolean } | null>(null);
   const [qrFailed, setQrFailed] = useState(false);
@@ -222,9 +223,6 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
     setMenu({ top: up ? r.top - 6 : r.bottom + 6, left: Math.max(8, Math.min(r.right - W, window.innerWidth - W - 8)), up });
   };
 
-  // the button shows the latest message sent: the confirmation, else the payment request
-  const last = b.waConfirmSentAt ? `Confirmed ${sentLabel(b.waConfirmSentAt).split(',')[0]}`
-    : b.waPayAskSentAt && !paid ? `Asked to pay ${sentLabel(b.waPayAskSentAt).split(',')[0]}` : '';
   // one message: an icon, its name with when it was last sent, and one quiet line on what it says
   const Item: React.FC<{ kind: Kind }> = ({ kind }) => {
     const k = KIND[kind];
@@ -251,40 +249,34 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
   const qrRetry = qrFailed && (
     <button type="button" title="Copy the QRIS picture, to paste it in the chat"
       onClick={(e) => { e.stopPropagation(); copyQris().then((ok) => { setQrFailed(!ok); onNote?.(ok ? 'QRIS copied: paste it in the chat.' : 'Couldn’t copy the QRIS on this browser.', ok ? 'ok' : 'err'); }); }}
-      className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-8 px-3 text-[13px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Copy QRIS</button>
+      className={BTN}>Copy QRIS</button>
   );
   // direct 'confirm': one button that sends the confirmation (Sales, for a paid booking)
   if (direct === 'confirm') return (
     <button type="button" disabled={busy} onClick={(e) => { e.stopPropagation(); send('confirm'); }}
-      title="Opens WhatsApp with the confirmation typed in" className={SOFT_BTN}>
-      <FaWhatsapp size={14} />{short ? 'Confirm' : 'Send confirmation'}
+      title="Opens WhatsApp with the confirmation typed in" className={WA_BTN}>
+      <WaLogo />Confirm
     </button>
   );
   if (direct === 'pay') {
     const asked = b.waPayAskSentAt ? `Asked ${sentLabel(b.waPayAskSentAt).split(',')[0]}` : '';
-    const first = (b.name || '').trim().split(/\s+/)[0] || 'them';
+    const word = asked ? 'Ask again' : 'Ask to pay';
+    const hint = asked ? `${asked} · click to ask again (opens WhatsApp with the total, BCA and QRIS)` : 'Opens WhatsApp with the total, BCA and QRIS';
+    const ask = (e: React.MouseEvent) => { e.stopPropagation(); send('pay'); };
     if (big) return (
       <span className="block">
-        <button type="button" disabled={busy || paid} onClick={(e) => { e.stopPropagation(); send('pay'); }}
-          title="Opens WhatsApp with the total, BCA and QRIS"
-          className={secondary ? 'w-full h-[42px] inline-flex items-center justify-center gap-2 rounded-[10px] border border-adm-line-2 bg-surface-1 text-text-light px-4 text-[14px] font-semibold hover:bg-adm-hover transition-colors disabled:opacity-50'
-            : 'w-full inline-flex items-center justify-center gap-2 rounded-xl bg-lilac text-white px-4 py-3 text-[14px] font-semibold hover:bg-lilac/90 transition-colors disabled:opacity-50'}>
-          <FaWhatsapp size={16} />{secondary ? (asked ? 'Send payment details again' : 'Send payment details') : asked ? `Ask ${first} again` : `Ask ${first} to pay on WhatsApp`}
-        </button>
-        {asked && <span className="block mt-1.5 text-center text-[12.5px] text-text-subtle">{asked}</span>}
+        <button type="button" disabled={busy || paid} onClick={ask} title={hint} className={WA_WIDE_BTN}><WaLogo />{word}</button>
+        {asked && <span className="block max-sm:hidden mt-1.5 text-center text-[12.5px] text-text-subtle">{asked}</span>}
         {qrRetry && <span className="mt-1.5 flex justify-center">{qrRetry}</span>}
       </span>
     );
     return (
       <span className="inline-flex items-center gap-1.5">
-        <button type="button" disabled={busy || paid} onClick={(e) => { e.stopPropagation(); send('pay'); }}
-          title={asked ? `${asked} · click to ask again (opens WhatsApp with the total, BCA and QRIS)` : 'Opens WhatsApp with the total, BCA and QRIS'}
+        {/* once asked, still a button ("Ask again"); the date it was asked shows beside it in the row */}
+        <button type="button" disabled={busy || paid} onClick={ask} title={hint}
           aria-label={iconOnly ? (asked ? `${asked}, ask again on WhatsApp` : 'Ask to pay on WhatsApp') : undefined}
-          className={label ? PHONE_BTN : iconOnly ? `inline-flex items-center justify-center h-8 w-8 rounded-lg border border-adm-line-2 bg-surface-1 hover:bg-adm-hover transition-colors disabled:opacity-50 ${asked ? 'text-text-subtle' : 'text-text-light'}`
-            : asked && short ? 'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[13px] whitespace-nowrap text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors disabled:opacity-50' : SOFT_BTN}>
-          {!label && <FaWhatsapp size={iconOnly ? 16 : 14} />}
-          {/* once asked, still a real button ("Ask again"); the date it was asked shows beside it in the row */}
-          {label || !iconOnly && (asked ? (short ? asked : 'Ask again') : short ? 'WhatsApp' : 'Ask to pay')}
+          className={label ? WA_PHONE_BTN : iconOnly ? WA_ICON_BTN : WA_BTN}>
+          <WaLogo size={iconOnly ? 16 : 14} />{iconOnly ? null : label || word}
         </button>
         {qrRetry}
       </span>
@@ -293,22 +285,12 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
 
   // just the chat, nothing typed (to answer a question, send a voice note)
   const openChat = () => { setMenu(null); window.open(`https://api.whatsapp.com/send?phone=${number}`, '_blank', 'noopener'); };
-  const trigger = big
-    ? <button ref={btnRef} type="button" onClick={open} onMouseDown={(e) => e.stopPropagation()} disabled={busy} aria-haspopup="menu" aria-expanded={!!menu}
-        title="Pick a message to send on WhatsApp"
-        className={`w-full h-[42px] inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-colors disabled:opacity-50 ${secondary ? 'border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover' : 'bg-lilac text-white hover:bg-lilac/90'}`}>
-        <FaWhatsapp size={16} />WhatsApp<ChevronDown size={14} className={`transition-transform ${menu ? 'rotate-180' : ''}`} />
-      </button>
-    : null;
   return (
     <>
-      {trigger || <button ref={btnRef} type="button" onClick={open} onMouseDown={(e) => e.stopPropagation()} disabled={busy} aria-haspopup="menu" aria-expanded={!!menu}
-        title={last ? `${last} · click to send a message` : 'Send a WhatsApp message: ask to pay, or the confirmation'}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12.5px] whitespace-nowrap transition-colors disabled:opacity-50 ${last ? 'text-text-subtle hover:text-text-light hover:bg-adm-hover-2' : 'border border-adm-line-2 text-text-light font-medium hover:bg-adm-hover-2'}`}>
-        <span className={last ? '' : 'text-[#1fae55]'}><FaWhatsapp size={13} /></span>
-        {last || 'WhatsApp'}
-        <ChevronDown size={12} className={`transition-transform ${menu ? 'rotate-180' : ''}`} />
-      </button>}
+      <button ref={btnRef} type="button" onClick={open} onMouseDown={(e) => e.stopPropagation()} disabled={busy} aria-haspopup="menu" aria-expanded={!!menu}
+        title="Pick a message to send on WhatsApp" className={WA_WIDE_BTN}>
+        <WaLogo />WhatsApp<ChevronDown size={14} className={`transition-transform ${menu ? 'rotate-180' : ''}`} />
+      </button>
       {qrRetry}
       {menu && (
         <div role="menu" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}

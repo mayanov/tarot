@@ -19,7 +19,7 @@ import { extractPhone, normPhone, extractEmail, contactTokens, groupBookings, mo
 import { firstNameKey } from './lib/calendarEntry';
 import { OPEN_CUSTOMER, takePendingCustomer } from './lib/nav';
 import BookingsView from './BookingsView';
-import { FaWhatsapp } from 'react-icons/fa';
+import { WA_BTN, WA_WIDE_BTN, WaLogo } from './ui/WhatsApp';
 
 // Stable, opaque client id derived from the identity key (phone/email) — same client
 // always gets the same id, and it never exposes the raw phone number.
@@ -60,19 +60,6 @@ const ORDER_RATE = 16_000;
 
 // a customer's colour: the admin's plum (a booking takes its service's colour)
 const PLUM = '#4A3482';
-// a WhatsApp number or email in the header, with a copy button (as on a booking)
-const ContactChip: React.FC<{ kind: string; text: string; onCopy: () => void; wa?: string }> = ({ kind, text, onCopy, wa }) => (
-    <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-adm-line-2 py-1 pl-3 pr-1.5 text-[14px] text-text-light tabular-nums"
-        style={{ background: 'color-mix(in srgb, var(--adm-surface-1) 65%, transparent)' }}>
-        <span className="text-[13px] text-text-subtle">{kind}</span>
-        <span className="truncate">{text}</span>
-        {wa
-            ? <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" aria-label="Open WhatsApp" title="Open WhatsApp"
-                className="inline-flex items-center gap-1 rounded-full bg-[#25D366] text-[#0b2e17] px-2.5 py-0.5 text-[12.5px] font-semibold hover:bg-[#1fbe5b]"><FaWhatsapp size={13} />Chat</a>
-            : <button type="button" onClick={onCopy} aria-label="Copy" title="Copy" className="grid place-items-center pl-1.5 pr-1 border-l border-adm-line-2 text-text-subtle hover:text-lilac"><Copy size={13} /></button>}
-    </span>
-);
-
 // Change a customer's name, date of birth, WhatsApp and email: written on every booking of theirs, so
 // their bookings, the calendar and the messages all use the new ones.
 const EditCustomer: React.FC<{ c: Customer; dob: string; onSaved: (firstId: string) => void; onCancel: () => void }> = ({ c, dob: dob0, onSaved, onCancel }) => {
@@ -140,7 +127,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
     const [error, setError] = useState('');
     const [q, setQ] = useState('');
     // sorted by a column heading (or, on a small screen, the menu): which column and which way
-    type CKey = 'id' | 'name' | 'phone' | 'email' | 'bookings' | 'spent' | 'since' | 'recent';
+    type CKey = 'id' | 'name' | 'phone' | 'email' | 'bookings' | 'spent' | 'since' | 'recent' | 'owed';
     const [sortBy, onSort, setSortBy] = useSort<CKey>({ key: 'name', dir: 'asc' });
     const sort: keyof typeof SORT | '' = sortBy.key === 'name' && sortBy.dir === 'asc' ? 'name' : sortBy.key === 'spent' && sortBy.dir === 'desc' ? 'spent'
         : sortBy.key === 'bookings' && sortBy.dir === 'desc' ? 'bookings' : sortBy.key === 'recent' && sortBy.dir === 'desc' ? 'recent' : '';
@@ -262,12 +249,16 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
             matchesSearch(needle, c.name, c.phone, c.email, ...c.bookings.map((b) => b.contact), ...c.bookings.map((b) => b.adminNote), ...eventNames(c.bookings)));
         const val = (c: Customer): string | number => sortBy.key === 'id' ? c.clientId : sortBy.key === 'name' ? nameOf(c) : sortBy.key === 'phone' ? c.phone
             : sortBy.key === 'email' ? c.email : sortBy.key === 'bookings' ? liveCount(c)
-            : sortBy.key === 'spent' ? rank(c.paid) : sortBy.key === 'since' ? c.since : c.lastSeen;
+            : sortBy.key === 'spent' ? rank(c.paid) : sortBy.key === 'owed' ? rank(c.owed) : sortBy.key === 'since' ? c.since : c.lastSeen;
         return [...list].sort((a, b) => compare(val(a), val(b), sortBy.dir) || nameOf(a).localeCompare(nameOf(b), 'id', { sensitivity: 'base' }));
     }, [inMarket, q, sortBy, market]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const repeatCount = useMemo(() => inMarket.filter((c) => liveCount(c) > 1).length, [inMarket]);
 
+    // ID · Customer · WhatsApp · Email · Bookings · Paid · Not paid · Customer since · Last booking, one
+    // fact and one line each. A smaller screen leaves out Customer since, then ID and Email (all in the details).
+    const TABLE = 'lg:grid-cols-[minmax(0,1fr)_7.8rem_4.7rem_9.2rem_6.5rem_6.6rem] xl:grid-cols-[8.2rem_minmax(0,1fr)_7.8rem_minmax(0,1.25fr)_4.7rem_9.2rem_6.5rem_6.6rem] min-[1400px]:grid-cols-[8.2rem_minmax(0,1fr)_7.8rem_minmax(0,1.3fr)_4.7rem_9.2rem_6.5rem_7.8rem_6.6rem]';
+    const DASH = <span className="text-text-subtle">—</span>;
     const spentLabel = (c: Customer) => moneyLabel(c.paid) || '—';
     const owedLabel = (c: Customer) => moneyLabel(c.owed);
     // where they booked, in their details only (the list has the Indonesia / Global switch)
@@ -324,15 +315,16 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
             {/* list (on a big screen it reaches the bottom) */}
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col max-sm:rounded-none">
                 {/* one line per person; their history is in their details */}
-                <div className="hidden lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_8rem_7.5rem] gap-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line">
-                    <SortHead label="ID" k="id" sort={sortBy} onSort={onSort} />
+                <div className={`hidden lg:grid ${TABLE} gap-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
+                    <SortHead label="ID" k="id" sort={sortBy} onSort={onSort} className="lg:max-xl:hidden" />
                     <SortHead label="Customer" k="name" sort={sortBy} onSort={onSort} />
                     <SortHead label="WhatsApp" k="phone" sort={sortBy} onSort={onSort} />
-                    <SortHead label="Email" k="email" sort={sortBy} onSort={onSort} />
-                    <SortHead label="Bookings" k="bookings" sort={sortBy} onSort={onSort} first="desc" align="center" />
+                    <SortHead label="Email" k="email" sort={sortBy} onSort={onSort} className="lg:max-xl:hidden" />
+                    <SortHead label="Bookings" k="bookings" sort={sortBy} onSort={onSort} first="desc" align="right" />
                     <SortHead label="Paid" k="spent" sort={sortBy} onSort={onSort} first="desc" align="right" />
-                    <SortHead label="Customer since" k="since" sort={sortBy} onSort={onSort} first="desc" align="right" />
-                    <SortHead label="Last booking" k="recent" sort={sortBy} onSort={onSort} first="desc" align="right" />
+                    <SortHead label="Not paid" k="owed" sort={sortBy} onSort={onSort} first="desc" align="right" />
+                    <SortHead label="Customer since" k="since" sort={sortBy} onSort={onSort} first="desc" className="lg:max-[1399px]:hidden" />
+                    <SortHead label="Last booking" k="recent" sort={sortBy} onSort={onSort} first="desc" />
                 </div>
                 {filtered.length === 0 ? (
                     loading ? <InlineLoader /> : <div className="lg:flex-1 lg:grid lg:place-items-center"><EmptyState art="search" title={q.trim() ? `No one matches “${q.trim()}”` : 'No customers here'} note="Try another name or number, or clear the filters." /></div>
@@ -340,7 +332,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                     const count = liveCount(c);
                     return (
                         <button key={c.key} onClick={() => setSelected(c)}
-                            className="w-full block lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)_4.5rem_minmax(0,1fr)_8rem_7.5rem] lg:gap-4 px-4 max-sm:px-4 max-sm:py-[9px] max-sm:min-h-[64px] max-sm:flex max-sm:items-center lg:px-5 py-3 lg:py-3.5 text-left border-b border-adm-line last:border-0 hover:bg-adm-hover transition-colors items-center">
+                            className={`w-full block lg:grid ${TABLE} lg:gap-4 px-4 max-sm:px-4 max-sm:py-[9px] max-sm:min-h-[64px] max-sm:flex max-sm:items-center lg:px-5 py-3 lg:py-3.5 text-left border-b border-adm-line last:border-0 hover:bg-adm-hover transition-colors items-center`}>
                             {/* narrow screens: name and what they paid, then one grey line with the rest */}
                             {/* a phone: the name and what they paid, then how many bookings over since when */}
                             <div className="sm:hidden w-full flex items-center gap-3 tabular-nums">
@@ -366,22 +358,18 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                     {owedLabel(c) && <span className="whitespace-nowrap">{owedLabel(c)} unpaid</span>}
                                 </div>
                             </div>
-                            <div className="hidden lg:block text-[13px] text-text-subtle tabular-nums truncate">{c.clientId}</div>
-                            <div className="hidden lg:block min-w-0">
-                                <span className="block text-[14px] text-text-light truncate">{nameOf(c)}</span>
-                                {/* who booked an event: which one(s), in a grey line under the name */}
-                                {eventNames(c.bookings).length > 0 && <span className="block text-[12.5px] text-text-subtle truncate" title={eventNames(c.bookings).join(', ')}>Event · {eventNames(c.bookings).join(', ')}</span>}
-                            </div>
-                            <div className="hidden lg:block text-[14px] text-text-light tabular-nums truncate">{c.phone ? fmtPhone(c.phone) : '-'}</div>
-                            <div className="hidden lg:block text-[14px] text-text-light truncate" title={c.email || undefined}>{c.email || '-'}</div>
-                            <div className="hidden lg:block lg:text-center text-[14px] text-text-light tabular-nums">{count}</div>
+                            <div className="hidden xl:block text-[14px] text-text-light tabular-nums truncate">{c.clientId}</div>
+                            <div className="hidden lg:block text-[14px] text-text-light truncate">{nameOf(c)}</div>
+                            <div className="hidden lg:block text-[14px] text-text-light tabular-nums truncate">{c.phone ? fmtPhone(c.phone) : DASH}</div>
+                            <div className="hidden xl:block text-[14px] text-text-light truncate" title={c.email || undefined}>{c.email || DASH}</div>
+                            <div className="hidden lg:block lg:text-right text-[14px] text-text-light tabular-nums">{count}</div>
                             <div className="hidden lg:block lg:text-right text-[14px] text-text-light tabular-nums">
-                                {spentLabel(c)}
-                                {/* what they still owe, only when they do */}
-                                {owedLabel(c) && <div className="text-[14px]">{owedLabel(c)} unpaid</div>}
+                                {moneyLabel(c.paid) || DASH}
                             </div>
-                            <div className="hidden lg:block lg:text-right text-[14px] text-text-light tabular-nums">{fmtDate(c.since, true)}</div>
-                            <div className="hidden lg:block lg:text-right text-[14px] text-text-light tabular-nums">{fmtDate(c.lastSeen, true)}</div>
+                            {/* what they still owe, in its own column; empty when it's nothing */}
+                            <div className="hidden lg:block lg:text-right text-[14px] text-text-light tabular-nums">{owedLabel(c)}</div>
+                            <div className="hidden min-[1400px]:block text-[14px] text-text-light tabular-nums whitespace-nowrap">{fmtDate(c.since, true)}</div>
+                            <div className="hidden lg:block text-[14px] text-text-light tabular-nums whitespace-nowrap">{fmtDate(c.lastSeen, true)}</div>
                         </button>
                     );
                 })}
@@ -432,8 +420,8 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                     <Dialog size="page" fixedBody phoneNoHead onClose={() => setSelected(null)} label={`Customer ${selected.name}`} title={nameOf(selected)}
                         phoneFooter={editOpen ? undefined : selected.phone
                             ? <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer"
-                                className="inline-flex items-center justify-center gap-2 h-[44px] rounded-[10px] bg-[#25D366] text-[#1F1A2B] text-[15px] font-semibold"><FaWhatsapp size={18} />WhatsApp</a>
-                            : selected.email ? <a href={`mailto:${selected.email}`} className="inline-flex items-center justify-center h-[44px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">Email</a> : undefined}
+                                className={WA_WIDE_BTN}><WaLogo size={16} />WhatsApp</a>
+                            : selected.email ? <a href={`mailto:${selected.email}`} className="inline-flex items-center justify-center h-[40px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">Email</a> : undefined}
                         head={<div>
                             {/* who they are: their initials, the name with where they're from, the id and
                                 since when under it; how to reach them, Edit and close on the right */}
@@ -455,7 +443,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                 <div className="flex items-center gap-2">
                                     {selected.phone && (
                                         <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer" title="Open WhatsApp"
-                                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#25D366] hover:bg-[#1fbe5b] text-[#0b2e17] text-[13px] font-semibold"><FaWhatsapp size={15} />WhatsApp</a>
+                                            className={WA_BTN}><WaLogo />WhatsApp</a>
                                     )}
                                     {selected.email && (
                                         <a href={`mailto:${selected.email}`} className={BTN}>Email</a>
@@ -641,8 +629,8 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                                     <li key={b.id}>
                                                         <button type="button" onClick={() => setOpenBooking(b.id)}
                                                             className={`w-full ${COLS} px-5 py-2.5 md:py-0 md:h-11 text-left text-[14px] hover:bg-adm-hover transition-colors`}>
-                                                            <span className="hidden md:block text-text-subtle tabular-nums whitespace-nowrap">{day ? fmtDate(day, true) : '—'}</span>
-                                                            <span className="hidden md:block text-text-subtle truncate">{b.ref || '—'}</span>
+                                                            <span className="hidden md:block text-text-light tabular-nums whitespace-nowrap">{day ? fmtDate(day, true) : '—'}</span>
+                                                            <span className="hidden md:block text-text-light tabular-nums truncate">{b.ref || '—'}</span>
                                                             <span className={`min-w-0 flex items-center gap-2 ${off ? 'text-text-subtle' : 'text-text-light'}`}>
                                                                 <span aria-hidden className={`w-2 h-2 shrink-0 rounded-full ${off ? 'opacity-50' : ''}`} style={{ background: colorFor(b.serviceId) }} />
                                                                 <span className="min-w-0">
@@ -651,7 +639,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                                                     <span className="md:hidden block truncate text-[12.5px] text-text-subtle tabular-nums">{[subServiceOf(b), day ? fmtDate(day, true) : ''].filter(Boolean).join(' · ')}</span>
                                                                 </span>
                                                             </span>
-                                                            <span className="hidden md:block text-text-subtle truncate">{subServiceOf(b) || '—'}</span>
+                                                            <span className="hidden md:block text-text-light truncate">{subServiceOf(b) || DASH}</span>
                                                             <span className={`text-right tabular-nums whitespace-nowrap ${off ? 'text-text-subtle line-through decoration-1' : 'text-text-light'}`}>{amt ? fmtMoney(amt.amount, amt.currency) : '—'}</span>
                                                             <span className={`hidden md:block ${off ? 'opacity-50' : ''}`}><PayBadge paid={b.paymentStatus === 'paid'} dp={!!b.deposit} /></span>
                                                             <span><StatusBadge status={b.status} /></span>

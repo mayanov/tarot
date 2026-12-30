@@ -1,6 +1,6 @@
 import React from 'react';
 import { Check, Mail } from 'lucide-react';
-import { FaWhatsapp } from 'react-icons/fa';
+import { WA_BTN, WaLogo } from './ui/WhatsApp';
 import type { Todo } from './lib/notifications';
 import { replyLink } from './lib/reply';
 import { colorFor } from './lib/serviceColor';
@@ -59,9 +59,8 @@ const TodoCard: React.FC<{
                         {reply && (
                             <a href={reply.href} target="_blank" rel="noopener noreferrer"
                                 title={reply.kind === 'email' ? `Open ${reply.to}'s emails in Gmail` : `Open ${t.b.name || 'their'} WhatsApp chat`}
-                                className={SOFT_BTN}>
-                                {reply.kind === 'email' ? <Mail size={13} /> : <FaWhatsapp size={13} />}
-                                {reply.kind === 'email' ? 'Send by email' : 'Reply on WhatsApp'}
+                                className={reply.kind === 'email' ? `${SOFT_BTN} max-sm:!h-[36px] max-sm:!text-[14px]` : WA_BTN}>
+                                {reply.kind === 'email' ? <><Mail size={14} />Email</> : <><WaLogo />Reply</>}
                             </a>
                         )}
                         {footer}

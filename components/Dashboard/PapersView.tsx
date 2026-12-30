@@ -98,18 +98,12 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
 
     // ---- the list ----------------------------------------------------------------------
     // one fact per column: Date · Paper (its number) · Customer · Event (the widest: names can be long; from lg) · Amount · Status · Action
-    const COLS = 'sm:grid-cols-[5rem_13.5rem_minmax(0,1fr)_8rem_9.5rem_9rem] lg:grid-cols-[5rem_13.5rem_minmax(0,1fr)_minmax(0,1.6fr)_8rem_9.5rem_9rem]';
+    const COLS = 'sm:grid-cols-[6.4rem_12rem_minmax(0,1fr)_7.2rem_5rem_7.2rem_10.4rem] min-[1360px]:grid-cols-[6.4rem_12.6rem_minmax(0,1fr)_minmax(0,1.3fr)_7.2rem_5rem_7.2rem_10.4rem]';
     /** where a paper stands: a quotation nothing; an invoice paid, DP paid or not paid; a receipt paid or DP */
-    const statusOf = (x: Paper, owed: number) => {
+    const statusOf = (x: Paper) => {
         const st = paperState(x, papers);
         if (st === 'none') return <span className="text-[14px] text-text-subtle">—</span>;
-        // partly paid: the pill, and what's still to pay under it
-        return (
-            <span className="flex flex-col items-start gap-0.5">
-                <PayBadge paid={st === 'paid'} dp={st === 'dp'} />
-                {st !== 'paid' && owed > 0 && <span className="text-[12.5px] tabular-nums text-text-subtle whitespace-nowrap">{money(owed, x.currency)} left</span>}
-            </span>
-        );
+        return <PayBadge paid={st === 'paid'} dp={st === 'dp'} />;
     };
     return (
         <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0">
@@ -154,7 +148,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
 
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col max-sm:rounded-none">
                 <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
-                    <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" /><SortHead label="Paper" k="paper" sort={sort} onSort={onSort} /><SortHead label="Customer" k="customer" sort={sort} onSort={onSort} /><SortHead label="Event" k="event" sort={sort} onSort={onSort} className="hidden lg:inline-flex" /><SortHead label="Amount" k="amount" sort={sort} onSort={onSort} first="desc" align="right" /><SortHead label="Status" k="status" sort={sort} onSort={onSort} /><span className="text-right font-semibold">Action</span>
+                    <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" /><SortHead label="Paper" k="paper" sort={sort} onSort={onSort} /><SortHead label="Customer" k="customer" sort={sort} onSort={onSort} /><SortHead label="Event" k="event" sort={sort} onSort={onSort} className="max-[1359px]:hidden" /><SortHead label="Amount" k="amount" sort={sort} onSort={onSort} first="desc" align="right" /><SortHead label="Payment" k="status" sort={sort} onSort={onSort} /><span className="text-right font-semibold">Left to pay</span><span className="text-right font-semibold">Next</span>
                 </div>
                 {!loaded && <InlineLoader />}
                 {loaded && shown.length === 0 && (
@@ -182,7 +176,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                         </div>
                         <div onClick={() => open(x)}
                             className={`max-sm:hidden grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-4 gap-y-1 items-center px-4 sm:px-5 py-3.5 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
-                            <span className="hidden sm:block text-[14px] text-text-light tabular-nums">{shortDay(x.issued)}</span>
+                            <span className="hidden sm:block text-[14px] text-text-light tabular-nums whitespace-nowrap">{shortDay(x.issued)}</span>
                             <span className="hidden sm:flex min-w-0 items-center gap-2 text-[14px] text-text-light">
                                 <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: TYPE_COLOR[x.type] }} />
                                 <span className="truncate tabular-nums">{paper}</span>
@@ -190,13 +184,15 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                             <span className="min-w-0 truncate text-[14px] text-text-light">{x.client.name || 'No name'}</span>
                             {/* (on a phone the amount sits beside the name) */}
                             <span className="sm:hidden text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{amount}</span>
-                            <span className="hidden lg:block min-w-0 text-[14px] text-text-light leading-snug">{x.client.event || '—'}</span>
+                            <span className="hidden min-[1360px]:block min-w-0 truncate text-[14px] text-text-light">{x.client.event || <span className="text-text-subtle">—</span>}</span>
                             <span className="sm:hidden col-span-2 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
                                 <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: TYPE_COLOR[x.type] }} />
                                 <span className="truncate">{[paper, shortDay(x.issued), owed > 0 ? `${money(owed, x.currency)} to pay` : ''].filter(Boolean).join(' · ')}</span>
                             </span>
                             <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{amount}</span>
-                            <span className="hidden sm:block">{statusOf(x, owed)}</span>
+                            <span className="hidden sm:block">{statusOf(x)}</span>
+                            {/* (empty when there's nothing left) */}
+                            <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{owed > 0 && paperState(x, papers) !== 'none' && paperState(x, papers) !== 'paid' ? money(owed, x.currency) : ''}</span>
                             <span className="col-span-2 sm:col-span-1 mt-1.5 sm:mt-0 flex items-center sm:justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                                 {x.type === 'quotation' && <button type="button" className={SOFT_BTN} onClick={() => makeFrom(x)}>Make invoice</button>}
                                 {x.type === 'invoice' && !settled && <button type="button" className={SOFT_BTN} onClick={() => makeFrom(x)}>Make receipt</button>}

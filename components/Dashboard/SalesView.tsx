@@ -238,13 +238,13 @@ const SalesView: React.FC = () => {
         if (b.status === 'done' || b.serviceId === 'event' || b.source === 'import') return null;
         if (b.date && b.time && Date.parse(`${b.date}T${b.time}:00+07:00`) < Date.now()) return null;
         if (b.market !== 'ID') return <EmailConfirmButton hideIdle soft b={b} onSent={(at) => setBookings((prev) => prev.map((x) => (x.id === b.id ? { ...x, paidEmailSentAt: at } : x)))} />;
-        if (b.waConfirmSentAt) return <span className="inline-flex items-center gap-1.5 text-[14px] text-text-subtle whitespace-nowrap" title="Confirmation sent on WhatsApp"><Check size={13} />Sent {dayOf(b.waConfirmSentAt)}</span>;
-        return <WaConfirmButton direct="confirm" short b={b} onSent={markWa(b.id)} />;
+        if (b.waConfirmSentAt) return <span className="inline-flex items-center gap-1.5 text-[14px] text-text-light whitespace-nowrap" title="Confirmation sent on WhatsApp"><Check size={13} />Sent {dayOf(b.waConfirmSentAt)}</span>;
+        return <WaConfirmButton direct="confirm" b={b} onSent={markWa(b.id)} />;
     };
 
     // Date · Customer · Service · Sub-service · Amount · Payment · Booking · Next. On a smaller
     // screen the sub-service goes under the service, and Payment and Booking share a column.
-    const COLS = 'sm:grid-cols-[6.5rem_6rem_minmax(0,1.1fr)_minmax(0,1fr)_7.5rem_6.5rem_10rem] xl:grid-cols-[6.5rem_6.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_8rem_6.5rem_7rem_10rem]';
+    const COLS = 'sm:grid-cols-[6.5rem_6rem_minmax(0,1.1fr)_minmax(0,1fr)_7.5rem_6.5rem_10rem] xl:grid-cols-[6.3rem_4.8rem_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.9fr)_7rem_5rem_5.6rem_9.4rem]';
     const row = (b: Booking) => {
         const a = amountOf(b);
         const paid = b.paymentStatus === 'paid';
@@ -269,8 +269,8 @@ const SalesView: React.FC = () => {
             </div>
             <div onClick={() => setOpenId(b.id)}
                 className={`max-sm:hidden grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-5 gap-y-1.5 items-center px-4 sm:px-5 py-3 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
-                <span className="hidden sm:block text-[14px] text-text-subtle tabular-nums">{dayOf(b.createdAt)}</span>
-                <span className="hidden sm:block text-[14px] text-text-subtle tabular-nums truncate">{b.ref || '—'}</span>
+                <span className="hidden sm:block text-[14px] text-text-light tabular-nums whitespace-nowrap">{dayOf(b.createdAt)}</span>
+                <span className="hidden sm:block text-[14px] text-text-light tabular-nums truncate">{b.ref || '—'}</span>
                 <span className="min-w-0 truncate text-[14px] text-text-light">{nameOf(b)}</span>
                 {/* (on a phone the amount sits beside the name) */}
                 <span className="sm:hidden text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
@@ -281,21 +281,22 @@ const SalesView: React.FC = () => {
                         {detail && <span className="hidden sm:block xl:hidden truncate text-[14px] text-text-subtle">{detail}</span>}
                     </span>
                 </span>
-                <span className="hidden xl:block min-w-0 truncate text-[14px] text-text-subtle">{detail || '—'}</span>
+                <span className="hidden xl:block min-w-0 truncate text-[14px] text-text-light">{detail || <span className="text-text-subtle">—</span>}</span>
                 <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
                 <span className="col-span-2 sm:col-span-1 flex sm:flex-col xl:contents items-start gap-1.5">
                     <span className="xl:block"><PayBadge paid={paid} dp={!!b.deposit} /></span>
                     <span className="xl:block"><StatusBadge status={b.status} /></span>
                 </span>
                 <span className="col-span-2 sm:col-span-1 flex flex-wrap sm:flex-nowrap items-center sm:justify-end gap-2 empty:hidden" onClick={(e) => e.stopPropagation()}>
-                    {act || <span className="hidden sm:inline text-text-subtle">—</span>}
+                    {act}
                 </span>
             </div>
         </React.Fragment>);
     };
     // (on a phone: a grey band, the count beside the word)
     const phoneHead = (text: string, n: number) => <div className={`sm:hidden ${PHONE_BAND}`}>{text} <span className="font-medium text-text-subtle">{n}</span></div>;
-    const groupHead = (text: string) => <div className="max-sm:hidden px-4 sm:px-5 pt-5 pb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle border-b border-adm-line">{text}</div>;
+    // (on the computer: the same band as on Orders and Today)
+    const groupHead = (text: string, n?: number) => <div className="max-sm:hidden flex items-center gap-2 h-9 px-4 sm:px-5 bg-adm-hover border-b border-adm-line text-[13px] font-semibold text-text-light">{text}{n !== undefined && <span className="font-medium text-text-subtle tabular-nums">{n}</span>}</div>;
 
     return (
         <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0">
@@ -493,7 +494,7 @@ const SalesView: React.FC = () => {
                 {loading && filtered.length === 0 && <InlineLoader />}
                 {!loading && filtered.length === 0 && <div className="lg:flex-1 lg:grid lg:place-items-center"><EmptyState art="search" title={q.trim() ? `No orders match “${q.trim()}”` : 'No orders in these dates'} note="Try other dates or filters, or Any date to see everything." /></div>}
                 {grouped ? <>
-                    {unpaidRows.length > 0 && <>{phoneHead('Not paid yet', unpaidRows.length)}{groupHead(`Not paid yet · ${unpaidRows.length}`)}{unpaidRows.map(row)}</>}
+                    {unpaidRows.length > 0 && <>{phoneHead('Not paid yet', unpaidRows.length)}{groupHead('Not paid yet', unpaidRows.length)}{unpaidRows.map(row)}</>}
                     {paidRows.map((b, i) => (
                         <React.Fragment key={b.id}>
                             {(i === 0 || monthOf(paidRows[i - 1]) !== monthOf(b)) && <>{phoneHead(monthName(monthOf(b)), paidRows.filter((x) => monthOf(x) === monthOf(b)).length)}{groupHead(monthName(monthOf(b)))}</>}

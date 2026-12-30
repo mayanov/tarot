@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './ui/EmptyState';
 import { ChevronLeft, ChevronRight, ChevronDown, Plus, ArrowRight, Pencil, Mail, Check, RefreshCcw, CalendarDays, Send, Wallet, PenLine, Phone, Users, MessageSquare, Copy, X, Info } from 'lucide-react';
-import { FaWhatsapp } from 'react-icons/fa';
+import { WA_BTN, WA_PHONE_BTN, WA_WIDE_BTN, WaLogo } from './ui/WhatsApp';
 import Dialog, { DialogIconButton, Section } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
 import { PhoneBar, PHONE_BAND, PHONE_ROW } from './ui/PhoneBar';
@@ -20,7 +20,7 @@ import WaConfirmButton, { waNumberOf, paymentRequestText, sendWaConfirmation, ty
 import EmailConfirmButton from './EmailConfirmButton';
 import BookingHistory from './BookingHistory';
 import { ALL_SERVICES, amountForBooking, amountShort, fmtShort, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
-import { StatusSelect, StatusButton, PaymentPill, TimePill } from './lib/status';
+import { PayBadge, StatusSelect, StatusButton, PaymentPill, TimePill } from './lib/status';
 import { sameCustomer, groupBookings, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf, openNewYearReading, newYearDraftNote } from './lib/nav';
 import NewYearPdfCard from './NewYearPdfCard';
@@ -650,7 +650,7 @@ const QuestionDots: React.FC<{ used: number; total: number; label?: string; titl
             <span className={`inline-flex ${total > 5 ? 'gap-[3px]' : 'gap-1'}`} aria-hidden>
                 {Array.from({ length: total }, (_, i) => <span key={i} className={`${total > 5 ? 'w-1.5 h-1.5' : 'w-2 h-2'} rounded-full ${i < used ? 'bg-lilac' : 'border border-lilac/50'}`} />)}
             </span>
-            <span className="text-[13.5px] tabular-nums text-text-subtle">{label ?? (left ? `${left} left` : 'all used')}</span>
+            <span className="text-[14px] tabular-nums text-text-light">{label ?? (left ? `${left} left` : 'all used')}</span>
         </span>
     );
 };
@@ -1249,7 +1249,7 @@ const RecordPayment: React.FC<{ b: Booking; owed: number; currency: 'IDR' | 'USD
     const [amount, setAmount] = useState(String(owed));
     const [saving, setSaving] = useState(false);
     const [err, setErr] = useState('');
-    const btn = 'h-[42px] w-full inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-colors disabled:opacity-50';
+    const btn = 'h-[32px] w-full inline-flex items-center justify-center gap-2 rounded-[8px] px-[12px] text-[13px] font-semibold transition-colors disabled:opacity-50 max-sm:h-[40px] max-sm:rounded-[10px] max-sm:text-[15px]';
     if (!open) return (
         <div className="grid gap-2 sm:grid-cols-2">
             <button type="button" onClick={() => { setAmount(String(owed)); setErr(''); setOpen(true); }} className={`${btn} bg-lilac text-white hover:bg-lilac/90`}>Record payment</button>
@@ -1366,9 +1366,8 @@ const serviceAfterName = (b: Booking) => {
 // Ask an unpaid customer to pay, in one click: on WhatsApp when there's a number (the
 // total, BCA and QRIS), else a Gmail draft to their address with the same message
 const BUSINESS_GMAIL = 'tarotreadingbymayanov@gmail.com';
-export const AskToPay: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote: (text: string, kind: 'ok' | 'err') => void; big?: boolean; short?: boolean; secondary?: boolean; iconOnly?: boolean; label?: string }> = ({ b, onSent, onNote, big, short, secondary, iconOnly, label }) => {
-    // short: just the channel (Today's row already says "Ask Lee to pay")
-    if (waNumberOf(b.contact)) return <WaConfirmButton direct="pay" big={big} short={short} secondary={secondary} iconOnly={iconOnly} label={label} b={b} onSent={onSent} onNote={onNote} />;
+export const AskToPay: React.FC<{ b: Booking; onSent: (field: WaField, at: string) => void; onNote: (text: string, kind: 'ok' | 'err') => void; big?: boolean; iconOnly?: boolean; label?: string }> = ({ b, onSent, onNote, big, iconOnly, label }) => {
+    if (waNumberOf(b.contact)) return <WaConfirmButton direct="pay" big={big} iconOnly={iconOnly} label={label} b={b} onSent={onSent} onNote={onNote} />;
     const email = emailOf(b.contact);
     if (!email) return null;
     const href = `https://mail.google.com/mail/?authuser=${encodeURIComponent(BUSINESS_GMAIL)}&view=cm&fs=1&to=${encodeURIComponent(email)}`
@@ -1376,11 +1375,10 @@ export const AskToPay: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
     if (label) return <a href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title={`Opens a Gmail draft to ${email} with the total`} className={PHONE_BTN}>{label}</a>;
     return (
         <a href={href} target="_blank" rel="noopener noreferrer" title={`Opens a Gmail draft to ${email} with the total`}
-            className={big && secondary ? 'w-full h-10 inline-flex items-center justify-center gap-2 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light px-4 text-[14px] font-semibold hover:bg-adm-hover transition-colors'
-                : big ? 'w-full h-10 inline-flex items-center justify-center gap-2 rounded-lg bg-lilac text-white px-4 text-[14px] font-semibold hover:bg-lilac/90 transition-colors'
-                : iconOnly ? 'inline-flex items-center justify-center h-8 w-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover transition-colors disabled:opacity-50'
+            className={big ? `${SOFT_BTN} w-full`
+                : iconOnly ? 'inline-flex items-center justify-center h-[32px] w-[32px] rounded-[8px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover transition-colors disabled:opacity-50'
                 : SOFT_BTN} aria-label={iconOnly ? 'Ask to pay by email' : undefined}>
-            <Mail size={big ? 16 : 14} />{iconOnly ? null : big && secondary ? 'Send payment details' : big ? `Ask ${(b.name || '').trim().split(/\s+/)[0] || 'them'} to pay by email` : short ? 'Email' : 'Ask to pay'}
+            <Mail size={14} />{iconOnly ? null : 'Ask to pay'}
         </a>
     );
 };
@@ -2000,7 +1998,6 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     when: string;                                     // when it's due, or when the session is
                     action: React.ReactNode; phone: React.ReactNode;
                 };
-                const GREEN = '!bg-[#25D366] !border-[#25D366] !text-[#1F1A2B] hover:!bg-[#1fbe5b]'; // WhatsApp
                 const jobs: Job[] = [
                     ...todos.map((t): Job => {
                         const b = t.b;
@@ -2020,10 +2017,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             phoneSub: ny ? '' : subServiceOf(b),
                             pill, phonePill: pill, when: timed ? fullAt(t.at) : '',
                             action: ny ? <button type="button" onClick={() => openNewYearReading(b)} className={SOFT_BTN}>{draft ? 'Continue' : 'Write'}</button>
-                                : reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={`${SOFT_BTN} ${wa ? GREEN : ''}`}
-                                    title={wa ? `Open ${b.name || 'their'} WhatsApp chat` : `Open ${reply.to}'s emails in Gmail`}>{wa ? 'Reply' : 'Email'}</a>,
+                                : reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={wa ? WA_BTN : SOFT_BTN}
+                                    title={wa ? `Open ${b.name || 'their'} WhatsApp chat` : `Open ${reply.to}'s emails in Gmail`}>{wa ? <><WaLogo />Reply</> : 'Email'}</a>,
                             phone: ny ? <button type="button" onClick={() => openNewYearReading(b)} className={PHONE_BTN}>{draft ? 'Continue' : 'Write'}</button>
-                                : reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={`${PHONE_BTN} ${wa ? GREEN : ''}`}>{wa ? 'Reply' : 'Email'}</a>,
+                                : reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={wa ? WA_PHONE_BTN : PHONE_BTN}>{wa ? <><WaLogo />Reply</> : 'Email'}</a>,
                         };
                     }),
                     ...unpaid.map((b): Job => {
@@ -2270,7 +2267,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                                     {j.pill}
                                                                     {j.when && <span className="text-[12.5px] leading-snug text-text-subtle tabular-nums whitespace-nowrap">{j.when}</span>}
                                                                 </span>
-                                                                <span onClick={(ev) => ev.stopPropagation()} className="shrink-0 w-[84px] xl:w-[100px] [&_svg]:hidden [&>*]:w-full [&_button]:w-full [&_button]:px-0 [&_a]:px-0">{j.action}</span>
+                                                                <span onClick={(ev) => ev.stopPropagation()} className="shrink-0 w-[100px] [&_svg:not([data-wa])]:hidden [&>*]:w-full [&_button]:w-full [&_button]:px-0 [&_a]:px-0">{j.action}</span>
                                                             </>}
                                                     </li>
                                                 );
@@ -2413,14 +2410,14 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 : <span className={label} style={{ background: tone }}>{nameOf(b, 'No name')}</span>}
                         </div>
                         {(contactShown || isEv) && (
-                            <div className="max-sm:hidden mt-2.5 inline-flex max-w-full items-center gap-2 rounded-full border border-adm-line-2 py-1 pl-3 pr-1.5 text-[14px] text-text-light tabular-nums" style={glass}>
+                            <div className={`max-sm:hidden mt-2.5 inline-flex max-w-full items-center gap-3 text-[14px] text-text-light tabular-nums ${phone ? '' : 'rounded-full border border-adm-line-2 py-1 pl-3 pr-1.5'}`} style={phone ? undefined : glass}>
                                 {isEv && <><span className="truncate">{nameOf(b, 'No client')}</span>{contactShown && <span className="text-text-subtle">·</span>}</>}
                                 {contactShown && <>
-                                    <span className="text-[13px] text-text-subtle">{phone ? 'WhatsApp' : 'Email'}</span>
+                                    {!phone && <span className="text-[13px] text-text-subtle">Email</span>}
                                     <span className="truncate">{contactShown}</span>
                                     {phone
                                         ? <a href={`https://wa.me/${waNumber(phone)}`} target="_blank" rel="noopener noreferrer" aria-label="Open WhatsApp" title="Open WhatsApp"
-                                            className="inline-flex items-center gap-1 rounded-full bg-[#25D366] text-[#0b2e17] px-2.5 py-0.5 text-[12.5px] font-semibold hover:bg-[#1fbe5b]"><FaWhatsapp size={13} />Chat</a>
+                                            className={WA_BTN}><WaLogo />WhatsApp</a>
                                         : <button type="button" onClick={() => copy(email, 'Email')} aria-label="Copy" title="Copy"
                                             className="grid place-items-center pl-1.5 pr-1 border-l border-adm-line-2 text-text-subtle hover:text-lilac"><Copy size={13} /></button>}
                                 </>}
@@ -2548,7 +2545,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 if (service) facts.push({ k: 'Sub-service', v: service });
 
                 // the next step: what to do now and its buttons (none when nothing is left)
-                const btn = 'h-[42px] w-full inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-colors disabled:opacity-50';
+                const btn = 'h-[32px] w-full inline-flex items-center justify-center gap-2 rounded-[8px] px-[12px] text-[13px] font-semibold transition-colors disabled:opacity-50 max-sm:h-[40px] max-sm:rounded-[10px] max-sm:text-[15px]';
                 const primary = `${btn} bg-lilac text-white hover:bg-lilac/90`;
                 const secondary = `${btn} border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`;
                 const payOwed = async () => {
@@ -2557,9 +2554,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 };
                 const markSent = async () => { if (await changeStatus(b.id, 'done')) flash(`${b.name || 'Reading'} marked ${doneWord.replace('✓ ', '').toLowerCase()}.`, 'ok'); };
                 const reply = !timed ? replyLink(b) : null;
+                const CONFIRM_STEP = 'Send the confirmation';
                 const canConfirm = b.market === 'ID' ? !!waNumberOf(b.contact) : !!email;
                 const confirmSent = b.market === 'ID' ? !!b.waConfirmSentAt : !!b.paidEmailSentAt;
-                const askPay = <AskToPay big secondary b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} />;
+                const askPay = <AskToPay big b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} />;
                 const nextStep: { title: string; buttons: React.ReactNode[] } | null = cancelled || b.extraFor || b.bundleRef ? null
                     : isEv ? (evOwed > 0 ? { title: b.deposit ? `Get the final payment${b.eventDate ? ` by ${parseISO(b.eventDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}` : `Get ${first}'s payment`,
                         buttons: [<RecordPayment key={`rp-${b.id}-${evOwed}`} b={b} owed={evOwed} currency={amountForBooking(b)?.currency || 'IDR'} busy={payBusy === b.id}
@@ -2570,10 +2568,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     : qs && !done ? (qs.open
                         ? { title: `Answer question ${qs.used + 1} of ${qs.total} on WhatsApp`,
                             buttons: [<button key="d" type="button" disabled={qBusy === b.id} onClick={() => questionsAct(b, 'answered')} className={primary}><Check size={16} />Answered 1</button>,
-                                ...(reply && reply.kind !== 'email' ? [<div key="r"><WaConfirmButton big secondary withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] }
+                                ...(reply && reply.kind !== 'email' ? [<div key="r"><WaConfirmButton big withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] }
                         : { title: `Waiting for ${first}'s next question · ${qs.left} left`,
                             buttons: [<button key="a" type="button" disabled={qBusy === b.id} onClick={() => questionsAct(b, 'asked')} className={primary}><MessageSquare size={16} />New question</button>,
-                                ...(reply && reply.kind !== 'email' ? [<div key="r"><WaConfirmButton big secondary withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] })
+                                ...(reply && reply.kind !== 'email' ? [<div key="r"><WaConfirmButton big withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] })
                     : !timed && !done ? (ny
                         ? { title: `Finish the reading${nyDraft ? ` · ${nyDraft.replace(/^Draft · /, 'draft, ')}` : ''}`, buttons: [<button key="n" type="button" onClick={openNy} className={primary}><PenLine size={16} />{nyDraft ? 'Continue' : 'Write reading'}</button>] }
                         : { title: b.serviceId === '3card' || b.serviceId === '5card' ? 'Send the reading by email' : `Answer ${service && /\d/.test(service) ? service : 'the question'} on WhatsApp`.replace('1 questions', '1 question'),
@@ -2581,8 +2579,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 ...(reply ? [reply.kind === 'email'
                                     ? <a key="r" href={reply.href} target="_blank" rel="noopener noreferrer" className={secondary}><Mail size={16} />Open email</a>
                                     // WhatsApp: a menu to pick what to send (the chat as it is, the confirmation, ask to pay)
-                                    : <div key="r"><WaConfirmButton big secondary withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] })
-                    : timed && !over && canConfirm && !confirmSent ? { title: 'Send the confirmation', buttons: [<div key="c">{b.market === 'ID'
+                                    : <div key="r"><WaConfirmButton big withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] })
+                    : timed && !over && canConfirm && !confirmSent ? { title: CONFIRM_STEP, buttons: [<div key="c">{b.market === 'ID'
                         ? <WaConfirmButton big withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} />
                         : <EmailConfirmButton b={b} onSent={(t) => markEmailSent(b.id, t)} />}</div>] }
                     : null;
@@ -2607,7 +2605,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 // the main buttons, at the bottom near the thumb: WhatsApp, then the next step
                 const PB = 'h-[40px] inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold whitespace-nowrap disabled:opacity-50';
                 const P_PRI = `${PB} bg-lilac text-white`;
-                const waLink = phone ? <a key="wa" href={`https://wa.me/${waNumber(phone)}`} target="_blank" rel="noopener noreferrer" className={`${PB} bg-[#25D366] text-[#1F1A2B]`}><FaWhatsapp size={18} />WhatsApp</a> : null;
+                const waLink = phone ? <a key="wa" href={`https://wa.me/${waNumber(phone)}`} target="_blank" rel="noopener noreferrer" className={WA_WIDE_BTN}><WaLogo size={16} />WhatsApp</a> : null;
                 const nyWrittenAll = (nyr?.texts || []).filter((t) => t.trim()).length === 8;
                 const phoneNext: React.ReactNode = cancelled || b.extraFor || b.bundleRef ? null
                     : isEv ? (evOwed > 0 ? <button key="m" type="button" onClick={() => setPhonePay(true)} className={P_PRI}>Record payment</button> : null)
@@ -2620,7 +2618,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         : <button key="m" type="button" onClick={markSent} className={P_PRI}>{doneWord.replace('✓ ', 'Mark ').replace('Answered', 'answered').replace('Sent', 'sent').replace('Done', 'done')}</button>)
                     : null;
                 // not paid yet: the WhatsApp button asks them to pay
-                const phoneWa = !paid && !isEv && !b.bundleRef && !cancelled ? <AskToPay key="wa" b={b} label="Ask to pay" onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /> : waLink;
+                // · the confirmation still to send: the one button opens the list of messages
+                const phoneConfirm = b.market === 'ID' && nextStep?.title === CONFIRM_STEP;
+                if (phoneConfirm) phoneFacts.push({ k: 'Next step', v: CONFIRM_STEP });
+                const phoneWa = !paid && !isEv && !b.bundleRef && !cancelled ? <AskToPay key="wa" big b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} />
+                    : phoneConfirm ? <div key="wa"><WaConfirmButton big withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div> : waLink;
                 const phoneFooter = editBooking ? null : (phoneNext || phoneWa) ? <>{phoneWa}{phoneNext}</> : null;
                 // a New Year reading with all 8 written, not sent yet: its pages are the next step
                 const nyReady = ny && !cancelled && !done && !nyr?.sentAt && !!nextStep?.title.startsWith('Finish the reading')
@@ -2664,7 +2666,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     <NewYearPdfCard booking={b} sent={false} onOpen={() => { setSelectedId(null); openNewYearReading(b, { maker: true }); }} />
                                 ) : nextStep && (
                                     // (on a phone its button is at the bottom instead; an event's payment form shows here once tapped)
-                                    <div className={`rounded-[14px] border border-adm-line-2 px-4 py-3.5 ${phoneNext ? 'max-sm:hidden' : ''}`}>
+                                    <div className={`rounded-[14px] border border-adm-line-2 px-4 py-3.5 ${phoneNext || phoneConfirm ? 'max-sm:hidden' : ''}`}>
                                         <div className={`${boxHead} mb-2`}>Next step</div>
                                         <div className="text-[16px] font-semibold text-text-light">{nextStep.title}</div>
                                         <div className={`mt-3.5 grid gap-2 ${nextStep.buttons.length > 1 ? 'sm:grid-cols-2' : ''}`}>{nextStep.buttons}</div>
@@ -2839,14 +2841,14 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     } catch { flash('Could not send the email. Try again.', 'err'); }
                 };
                 const sentDay = (iso?: string | null) => iso ? `Sent ${new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : undefined;
-                const COLS = 'sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(9rem,0.8fr)_minmax(0,0.9fr)_10.5rem_5.5rem_11.5rem]';
+                const COLS = 'sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(9rem,0.8fr)_minmax(0,0.9fr)_11.5rem_5.5rem_11.5rem]';
                 // a group's title: a slim tinted band across the table (like Linear's grouped lists),
-                // the count in a small pill beside it
+                // the count plain and grey beside it (as on Today)
                 const groupHead = (text: string, count: number, note?: string) => (<React.Fragment key={`head-${text}`}>
                     {/* on a phone: a grey band, the count beside the word */}
                     <div className={`sm:hidden ${PHONE_BAND}`}>{text} <span className="font-medium text-text-subtle">{count}</span></div>
                     <div className="max-sm:hidden flex items-center justify-between gap-3 px-4 sm:px-5 h-9 bg-adm-hover border-b border-adm-line">
-                        <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-text-light">{text}<span className="inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full bg-surface-1 border border-adm-line text-[12px] font-semibold text-text-subtle tabular-nums">{count}</span></span>
+                        <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-text-light">{text}<span className="font-medium text-text-subtle tabular-nums">{count}</span></span>
                         {note && <span className="text-[12.5px] text-text-subtle">{note}</span>}
                     </div>
                 </React.Fragment>);
@@ -2866,17 +2868,17 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     const nyWritten = (nyr?.texts || []).filter((x) => x.trim()).length;
                     const nyPoints = (nyr?.points || []).filter((x) => x.trim()).length;
                     // a booking not paid yet: when they were last asked to pay sits in Progress
-                    const askedPay = todo && unpaid && b.waPayAskSentAt ? <span className="text-[13.5px] text-text-subtle whitespace-nowrap">Asked {fmtDate(b.waPayAskSentAt)}</span> : null;
+                    const askedPay = todo && unpaid && b.waPayAskSentAt ? <span className="text-[14px] text-text-light whitespace-nowrap">Asked {fmtDate(b.waPayAskSentAt)}</span> : null;
                     const meter = askedPay ? askedPay : q ? <QuestionDots used={q.used} total={q.total} />
                         : nyr && (nyWritten || nyPoints) ? <QuestionDots used={nyWritten || nyPoints} total={8}
-                            label={nyWritten ? `${nyWritten}/8 written` : `${nyPoints}/8 points`} title={draft || undefined} />
+                            label={nyWritten ? `${nyWritten} of 8 written` : `${nyPoints} of 8 points`} title={draft || undefined} />
                         : null;
                     // the left cell: how close it's due (To do), else the day it was done / ordered
-                    const when = !todo ? <span className="text-text-subtle">{fmtDate(dayAt(b))}</span>
+                    const when = !todo ? <span className="text-text-light">{fmtDate(dayAt(b))}</span>
                         : qLeft ? null
-                        : unpaid ? <TimePill tone="soon">Not paid</TimePill>
+                        : unpaid ? <PayBadge paid={false} dp={!!b.deposit} />
                         : t && / (left|late)$/.test(t.pill) ? <TimePill tone={t.tone === 'calm' ? 'ok' : t.tone}>{t.pill}</TimePill>
-                        : <span className="text-text-subtle">{t?.pill}</span>;
+                        : <span className="text-text-light">{t?.pill}</span>;
                     // the one button: the next step
                     const main: React.ReactNode = !todo ? null
                         : unpaid ? <AskToPay b={b} onSent={(f, at) => markWa(b.id, f, at)} onNote={flash} />
@@ -2884,17 +2886,17 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         : q ? (q.open
                             ? <button type="button" disabled={busy} onClick={() => questionsAct(b, 'answered')} className={SOFT_BTN} title={q.left === 1 ? 'The last question: marks the chat done' : 'Count one question as used'}><Check size={14} />Answered 1</button>
                             : <button type="button" disabled={busy} onClick={() => questionsAct(b, 'asked')} className={SOFT_BTN} title="They asked their next question: starts the 6-hour clock"><MessageSquare size={14} />New question</button>)
-                        : reply ? <a href={reply.href} target="_blank" rel="noopener noreferrer" className={SOFT_BTN}>{reply.kind === 'email' ? <Mail size={14} /> : <FaWhatsapp size={14} />}{reply.kind === 'email' ? 'Send by email' : 'Reply'}</a>
+                        : reply ? <a href={reply.href} target="_blank" rel="noopener noreferrer" className={reply.kind === 'email' ? SOFT_BTN : WA_BTN}>{reply.kind === 'email' ? 'Email' : <><WaLogo />Reply</>}</a>
                         : <button type="button" disabled={busy} onClick={() => tickDone(b)} className={SOFT_BTN}><Check size={14} />Mark done</button>;
                     // the rest, in ⋯
                     const wa = waNumberOf(b.contact);
                     const items: RowMenuItem[] = [];
                     if (todo) {
                         if (!unpaid && !ny && !q && reply) items.push({ label: 'Mark done', icon: <Check size={14} />, onSelect: () => tickDone(b), disabled: busy });
-                        if (q && reply && reply.kind !== 'email') items.push({ label: 'Open WhatsApp chat', icon: <FaWhatsapp size={14} />, href: reply.href });
+                        if (q && reply && reply.kind !== 'email') items.push({ label: 'Open WhatsApp chat', icon: <WaLogo />, href: reply.href });
                         if (q && q.used > 0) items.push({ label: 'Undo last answer', icon: <RefreshCcw size={14} />, onSelect: () => { if (window.confirm('Take back the last answer? It counts as not answered again.')) questionsAct(b, 'undo'); } });
                         if (unpaid) items.push({ label: 'Mark paid', icon: <Wallet size={14} />, onSelect: () => togglePaid(b), disabled: payBusy === b.id });
-                        if (unpaid && wa) items.push({ label: 'Open WhatsApp chat', icon: <FaWhatsapp size={14} />, href: `https://api.whatsapp.com/send?phone=${wa}` });
+                        if (unpaid && wa) items.push({ label: 'Open WhatsApp chat', icon: <WaLogo />, href: `https://api.whatsapp.com/send?phone=${wa}` });
                         if (!unpaid && b.market === 'ID' && wa) items.push({ label: 'Send confirmation', icon: <Send size={14} />, hint: sentDay(b.waConfirmSentAt),
                             onSelect: () => { sendWaConfirmation(b).then((r) => { if (r) markWa(b.id, r.field, r.at); }); } });
                         if (!unpaid && b.market !== 'ID' && emailOf(b.contact)) items.push({ label: 'Email confirmation', icon: <Mail size={14} />, hint: sentDay(b.paidEmailSentAt), onSelect: () => emailConfirm(b) });
@@ -2907,7 +2909,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         : q ? (q.open
                             ? <button type="button" disabled={busy} onClick={() => questionsAct(b, 'answered')} className={PHONE_BTN}>Answered 1</button>
                             : <button type="button" disabled={busy} onClick={() => questionsAct(b, 'asked')} className={PHONE_BTN}>New question</button>)
-                        : reply ? <a href={reply.href} target="_blank" rel="noopener noreferrer" className={PHONE_BTN}>{reply.kind === 'email' ? 'Email' : 'Reply'}</a>
+                        : reply ? <a href={reply.href} target="_blank" rel="noopener noreferrer" className={reply.kind === 'email' ? PHONE_BTN : WA_PHONE_BTN}>{reply.kind === 'email' ? 'Email' : <><WaLogo />Reply</>}</a>
                         : <button type="button" disabled={busy} onClick={() => tickDone(b)} className={PHONE_BTN}>Mark done</button>;
                     const phoneSvc = [q ? serviceGroup(b) : sub || serviceGroup(b),
                         q && todo ? `${q.left} ${q.left === 1 ? 'question' : 'questions'} left` : nyWritten && nyWritten < 8 && todo ? `${nyWritten} of 8` : ''].filter(Boolean).join(', ');
@@ -2936,11 +2938,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 <span className="truncate">{serviceGroup(b)}<span className="sm:hidden text-text-subtle">{sub ? ` · ${sub}` : ''}{b.ref ? ` · ${b.ref}` : ''}</span></span>
                                 {meter && <span className="sm:hidden">{meter}</span>}
                             </span>
-                            <span className="hidden sm:block min-w-0 truncate text-[14px] text-text-subtle">{sub}</span>
+                            <span className="hidden sm:block min-w-0 truncate text-[14px] text-text-light">{sub || <span className="text-text-subtle">—</span>}</span>
                             <span className="hidden sm:block">{meter}</span>
-                            <span className="hidden sm:block text-[13px] text-text-subtle/80 tabular-nums truncate">{b.ref}</span>
+                            <span className="hidden sm:block text-[14px] text-text-light tabular-nums truncate">{b.ref}</span>
                             <span className="col-span-2 sm:col-span-1 flex items-center sm:justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                                {main && <span className="w-full sm:w-[8rem] [&_svg]:hidden [&>*]:w-full [&_button]:w-full [&_a]:w-full [&_button]:justify-center [&_a]:justify-center">{main}</span>}
+                                {main && <span className="w-full sm:w-[8rem] [&_svg:not([data-wa])]:hidden [&>*]:w-full [&_button]:w-full [&_a]:w-full [&_button]:justify-center [&_a]:justify-center">{main}</span>}
                                 {(todo || items.length > 1) && <RowMenu items={items} label={`More for ${nameOf(b)}`} />}
                             </span>
                         </div>

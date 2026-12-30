@@ -177,15 +177,18 @@ const EventsView: React.FC = () => {
                 ) : !events.length ? (
                     <EmptyState art="box" title="No events yet" note="Add the first one above." />
                 ) : (
-                    byYear.map((g) => (
+                    <>
+                    {/* Event and Venue side by side, a band per year (on a phone the venue sits under the name) */}
+                    <div className="hidden sm:grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_9rem] gap-x-5 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line"><span>Event</span><span>Venue</span></div>
+                    {byYear.map((g) => (
                         <div key={g.year} className="border-b border-adm-line last:border-0">
-                            <div className="px-5 py-2.5 bg-adm-hover/40 text-[12.5px] font-semibold tracking-[0.14em] text-text-subtle">{g.year}</div>
+                            <div className="flex items-center h-9 px-5 bg-adm-hover border-b border-adm-line text-[13px] font-semibold text-text-light">{g.year}</div>
                             <ul>
                                 {g.items.map((ev, idx) => {
                                     const editing = editId === ev.id;
                                     const busy = busyId === ev.id;
                                     return (
-                                        <li key={ev.id} className="px-5 py-3.5 max-sm:px-3.5 max-sm:py-2 border-t border-adm-line first:border-t-0">
+                                        <li key={ev.id} className="px-5 py-2 max-sm:px-3.5 max-sm:py-2 border-t border-adm-line first:border-t-0">
                                             {editing ? (
                                                 <div className="grid gap-3 sm:grid-cols-[6rem_1fr_1fr_auto] sm:items-center">
                                                     <input className={FLD} aria-label="Year" inputMode="numeric" maxLength={4} value={edit.year}
@@ -200,10 +203,10 @@ const EventsView: React.FC = () => {
                                                     </div>
                                                 </div>
                                             ) : (
-                                                <div className="flex items-center gap-4">
-                                                    <div className="min-w-0 flex-1">
-                                                        <p className="text-sm max-sm:text-[15px] font-medium text-text-light truncate">{ev.title}</p>
-                                                        {ev.loc && <p className="text-[12.5px] max-sm:text-[14px] font-medium text-lilac truncate mt-0.5">{ev.loc}</p>}
+                                                <div className="flex items-center gap-4 sm:grid sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_9rem] sm:gap-x-5">
+                                                    <div className="min-w-0 flex-1 sm:contents">
+                                                        <p className="text-[14px] max-sm:text-[15px] max-sm:font-medium text-text-light truncate">{ev.title}</p>
+                                                        <p className={`text-[14px] text-text-light max-sm:text-text-subtle truncate max-sm:mt-0.5 ${ev.loc ? '' : 'max-sm:hidden'}`}>{ev.loc || <span className="text-text-subtle">—</span>}</p>
                                                     </div>
                                                     {/* on a phone: Edit, and the rest in ⋯ (44px each) */}
                                                     <div className="sm:hidden flex items-center gap-1 shrink-0">
@@ -217,7 +220,7 @@ const EventsView: React.FC = () => {
                                                             { label: 'Delete', icon: <Trash2 size={14} />, onSelect: () => remove(ev), disabled: busy },
                                                         ]} />
                                                     </div>
-                                                    <div className="max-sm:hidden flex items-center gap-1 shrink-0">
+                                                    <div className="max-sm:hidden flex items-center justify-end gap-1 shrink-0">
                                                         {g.items.length > 1 && (
                                                             <div className="flex items-center mr-1 pr-1 border-r border-adm-line">
                                                                 <button onClick={() => move(ev, 'up')} disabled={busy || idx === 0} title="Move up" aria-label={`Move ${ev.title} up`}
@@ -246,7 +249,8 @@ const EventsView: React.FC = () => {
                                 })}
                             </ul>
                         </div>
-                    ))
+                    ))}
+                    </>
                 )}
             </Card>
         </div>

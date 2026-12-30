@@ -160,18 +160,18 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                                             <span aria-hidden className="w-9 h-9 shrink-0 rounded-full bg-lilac/10 grid place-items-center text-sm font-bold text-lilac">{callName(u).charAt(0).toUpperCase()}</span>
                                             <div className="min-w-0">
                                                 {u.name
-                                                    ? <span className="text-[14px] font-semibold text-text-light">{u.name}</span>
+                                                    ? <span className="text-[14px] max-md:font-semibold text-text-light">{u.name}</span>
                                                     : <span className="text-[14px] font-semibold text-lilac">Add a name</span>}
-                                                {mine && <span className="text-[12.5px] text-text-subtle"> · you</span>}
+                                                {mine && <span className="ml-2.5 rounded-full bg-adm-hover px-2 py-0.5 text-[12px] font-semibold text-text-subtle">You</span>}
                                                 {/* on a phone the other facts sit under the name */}
                                                 <div className="md:hidden text-[12.5px] text-text-subtle truncate">{u.email}</div>
                                                 <div className="md:hidden text-[12.5px] text-text-subtle">Since {sinceLabel(u.since)} · Last active <span className={a.now ? 'text-sage font-medium' : ''}>{a.text}</span></div>
                                             </div>
                                         </div>
-                                        <span className="hidden md:block text-[14px] text-text-subtle truncate">{u.email}</span>
+                                        <span className="hidden md:block text-[14px] text-text-light truncate">{u.email}</span>
                                         <span className="hidden md:block text-[14px] text-text-light tabular-nums">{sinceLabel(u.since)}</span>
-                                        <span className={`hidden md:flex items-center gap-2 text-[14px] tabular-nums ${a.now ? 'text-sage font-medium' : 'text-text-subtle'}`}>
-                                            {a.now && <span aria-hidden className="w-2 h-2 rounded-full bg-sage" />}{a.text}
+                                        <span className={`hidden md:flex items-center gap-2 text-[14px] tabular-nums ${a.now ? 'text-sage font-medium' : 'text-text-light'}`}>
+                                            {a.text}
                                         </span>
                                         <ChevronRight aria-hidden size={18} className="justify-self-end text-text-subtle" />
                                     </button>

@@ -26,7 +26,7 @@ const EmailConfirmButton: React.FC<{ b: Booking; onSent: (at: string) => void; h
   const [err, setErr] = useState('');
   const quiet = 'inline-flex items-center gap-1.5 px-2.5 py-1 text-[12.5px] text-text-subtle whitespace-nowrap';
   if (b.paidEmailSentAt) {
-    if (soft) return <span className="inline-flex items-center gap-1.5 text-[12.5px] text-text-subtle whitespace-nowrap" title={`Confirmation emailed ${fullLabel(b.paidEmailSentAt)}`}><Check size={13} />Sent {dayLabel(b.paidEmailSentAt)}</span>;
+    if (soft) return <span className="inline-flex items-center gap-1.5 text-[14px] text-text-light whitespace-nowrap" title={`Confirmation emailed ${fullLabel(b.paidEmailSentAt)}`}><Check size={13} />Sent {dayLabel(b.paidEmailSentAt)}</span>;
     return <span className={quiet} title={`Confirmation emailed ${fullLabel(b.paidEmailSentAt)}`}><Mail size={13} />Emailed {dayLabel(b.paidEmailSentAt)}</span>;
   }
   const email = emailOf(b.contact);

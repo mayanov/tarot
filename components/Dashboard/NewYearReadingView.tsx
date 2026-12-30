@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles, Loader2, RotateCcw, Check, Undo2, Mail, X, PenLine, Image as ImageIcon, FileDown, ChevronLeft } from 'lucide-react';
-import { FaWhatsapp } from 'react-icons/fa';
+import { WA_BTN, WaLogo } from './ui/WhatsApp';
 import RowMenu from './ui/RowMenu';
 import { waNumberOf } from './WaConfirmButton';
 import { emailOf } from './lib/format';
@@ -499,8 +499,8 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                     wa ? showNumber(wa) : email || <span className="text-text-subtle">No WhatsApp or email</span>,
                     sendHref ? (
                         <a href={sendHref} target="_blank" rel="noopener noreferrer" title={`Opens ${wa ? 'the chat' : 'an email'} with a short note typed in; attach the PDF you downloaded`}
-                            className={wa ? `${BTN} bg-[#25D366] border border-[#25D366] text-[#1F1A2B] hover:bg-[#1fbe5b]` : OUTLINE}>
-                            {wa ? <FaWhatsapp size={14} /> : <Mail size={14} />}{wa ? 'Send on WhatsApp' : 'Send by email'}
+                            className={wa ? WA_BTN : OUTLINE}>
+                            {wa ? <><WaLogo />WhatsApp</> : <><Mail size={14} />Email</>}
                         </a>
                     ) : <button type="button" disabled className={OUTLINE}>Send</button>, true)}
                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
@@ -551,7 +551,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                     <footer className="sm:hidden shrink-0 flex gap-2 px-4 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] border-t border-adm-line bg-surface-1">
                         <button type="button" aria-label={photoSave === 'saving' ? 'Saving the photo' : 'Cards photo'} title="Cards photo" onClick={() => fileRef.current?.click()} disabled={photoSave === 'saving'} className={`${P_OUT} shrink-0 w-[40px]`}>{photoSave === 'saving' ? <Loader2 size={17} className="animate-spin" /> : <ImageIcon size={17} />}</button>
                         <button type="button" aria-label="Download the PDF" title="Download the PDF" onClick={download} disabled={!allWritten || busy} className={`${P_OUT} shrink-0 w-[40px]`}>{busy ? <Loader2 size={17} className="animate-spin" /> : <FileDown size={17} />}</button>
-                        {sendHref ? <a href={sendHref} target="_blank" rel="noopener noreferrer" className={`${P_BTN} flex-1 min-w-0 ${wa ? 'bg-[#25D366] border-[#25D366] text-[#1F1A2B]' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>{wa ? <FaWhatsapp size={17} /> : <Mail size={17} />}{wa ? 'WhatsApp' : 'Email'}</a>
+                        {sendHref ? <a href={sendHref} target="_blank" rel="noopener noreferrer" className={`${P_BTN} flex-1 min-w-0 ${wa ? 'bg-[#25D366] border-[#25D366] text-[#1F1A2B]' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>{wa ? <WaLogo size={16} /> : <Mail size={17} />}{wa ? 'WhatsApp' : 'Email'}</a>
                             : <button type="button" disabled className={`${P_OUT} flex-1 min-w-0`}>Send</button>}
                         {done ? <button type="button" onClick={onClose} className={`${P_BTN} flex-1 min-w-0 bg-lilac border-lilac text-white`}>{sentAt ? `Sent ${when(sentAt)}` : 'Close'}</button>
                             : <button type="button" onClick={markSent} disabled={marking || !allWritten} className={`${P_BTN} flex-1 min-w-0 bg-lilac border-lilac text-white`}>{marking && <Loader2 size={17} className="animate-spin" />}Mark as sent</button>}
