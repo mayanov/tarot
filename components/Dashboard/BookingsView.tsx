@@ -5,7 +5,7 @@ import { WA_BTN, WA_PHONE_BTN, WA_WIDE_BTN, WaLogo } from './ui/WhatsApp';
 import Dialog, { DialogIconButton, Section } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
 import { PhoneBar, PHONE_BAND, PHONE_ROW } from './ui/PhoneBar';
-import { useFitRoom, fitHour } from './lib/useFitHour';
+import { useFitRoom } from './lib/useFitHour';
 import QuietDay from './ui/QuietDay';
 import Button, { IconButton, SOFT_BTN, PHONE_BTN } from './ui/Button';
 import Card from './ui/Card';
@@ -19,7 +19,7 @@ import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, sendWaConfirmation, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
 import BookingHistory from './BookingHistory';
-import { ALL_SERVICES, amountForBooking, amountShort, fmtShort, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
+import { ALL_SERVICES, amountForBooking, amountShort, fmtShort, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, nameOf, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
 import { PayBadge, StatusSelect, StatusButton, PaymentPill, TimePill } from './lib/status';
 import { sameCustomer, groupBookings, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf, openNewYearReading, newYearDraftNote } from './lib/nav';
@@ -794,7 +794,9 @@ const InfoPanel: React.FC<{ children: React.ReactNode; align?: 'start' | 'end'; 
 const DayTimeline: React.FC<{
     iso: string; bookings: Booking[]; entries: CalEvent[]; now: number;
     onBooking: (id: string) => void; onEntry: (e: CalEvent) => void;
-}> = ({ iso, bookings, entries, now, onBooking, onEntry }) => {
+    /** on a screen narrower than this it sits under other things: a set height instead of down to the bottom */
+    fitFrom?: number;
+}> = ({ iso, bookings, entries, now, onBooking, onEntry, fitFrom = 0 }) => {
     type Item = { id: string; start: number; end: number; k: 'b'; b: Booking } | { id: string; start: number; end: number; k: 'e'; e: CalEvent };
     const items: Item[] = [
         ...bookings.filter((b) => b.date === iso && b.time && b.status !== 'cancelled')
@@ -817,7 +819,7 @@ const DayTimeline: React.FC<{
     // all 24 hours, 48px each; only the hours scroll, down to the bottom of the screen
     // (on a phone, down to the bar of buttons at the bottom: the page's own padding keeps its room)
     const from = 0, to = 24 * 60;
-    const [fitRef, room] = useFitRoom(0);
+    const [fitRef, room] = useFitRoom(fitFrom);
     const hourH = HOUR_PX;
     const boxRef = useRef<HTMLDivElement | null>(null);
     const y = (min: number) => ((min - from) / 60) * hourH;
@@ -829,7 +831,7 @@ const DayTimeline: React.FC<{
     // (opens near now on today, at 08:00 on another day)
     const [opened, setOpened] = useState('');
     useLayoutEffect(() => {
-        if (room == null || opened === iso) return;
+        if ((room == null && window.innerWidth >= fitFrom) || opened === iso) return;
         openAt(boxRef.current, showNow, now); setOpened(iso);
     }, [iso, room]); // eslint-disable-line react-hooks/exhaustive-deps
     return (
@@ -2083,36 +2085,6 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const isOver = (s: Slot) => !!s.b && (s.b.status === 'done' || s.at + (s.b.durationMin || 60) * 60_000 < now);
                 const todaySlots = slots.filter((s) => s.day === todayISO);
 
-                // ---- the calendar: today as an hour grid, sessions placed at their time ----
-                const mins = (t: number) => { const [h, m] = clock(t).split(':').map(Number); return h * 60 + m; };
-                const durOf = (s: Slot) => s.b?.durationMin || 60;
-                const startH = Math.min(9, ...todaySlots.map((s) => Math.floor(mins(s.at) / 60)));
-                const endH = Math.max(19, ...todaySlots.map((s) => Math.ceil((mins(s.at) + durOf(s)) / 60)));
-                const HOUR = todayRoom == null ? 52 : Math.min(140, Math.max(36, todayRoom / (endH - startH))); // px per hour (not rounded down, so no pixels are lost at the bottom)
-                const nowMin = mins(now);
-                const block = (s: Slot, placed: boolean) => {
-                    const svc = s.b?.serviceId || (s.e ? serviceFromTitle(s.e.title) : '');
-                    const c = colorFor(svc);
-                    const over = isOver(s);
-                    const end = clock(s.at + durOf(s) * 60_000);
-                    const short = placed && durOf(s) < 45;
-                    return (
-                        <div key={s.key} onClick={() => s.b && setSelectedId(s.b.id)}
-                            className={`${placed ? 'absolute left-14 right-0' : ''} overflow-hidden rounded-lg px-3 ${short ? 'py-1 flex items-baseline gap-2' : 'py-2'} ${s.b ? 'cursor-pointer hover:brightness-95' : 'border border-dashed'} ${over ? 'opacity-50' : ''}`}
-                            style={{
-                                ...(placed ? { top: ((mins(s.at) - startH * 60) / 60) * HOUR + 1, height: Math.max(26, (durOf(s) / 60) * HOUR - 3) } : {}),
-                                ...(s.b ? { background: `color-mix(in srgb, ${c} 16%, transparent)`, boxShadow: `inset 3px 0 0 ${c}` } : { borderColor: c }),
-                            }}>
-                            <div className={`truncate text-[14px] font-semibold leading-snug ${s.e ? 'text-text-subtle' : 'text-text-light'} ${over ? 'line-through' : ''}`}>{s.b ? sessionTitle(s.b) : s.e!.title}</div>
-                            <div className="truncate text-[12.5px] leading-snug text-text-subtle">
-                                {!placed && <span className="font-semibold text-text-light tabular-nums">{clock(s.at)}–{end} · </span>}
-                                {s.b ? <>{placed ? `${clock(s.at)}–${end}` : durLabel(durOf(s))}{s.b.paymentStatus !== 'paid' && <> · <span className="due-soon-text font-semibold">not paid</span></>}</>
-                                    : <>only in your calendar · <button type="button" onClick={(ev) => { ev.stopPropagation(); setFromEntry(s.e!); }} className="font-semibold text-lilac hover:underline">make it a booking</button></>}
-                            </div>
-                        </div>
-                    );
-                };
-
                 return (
                     <div className="space-y-6 max-sm:space-y-0">
                         <div className="grid gap-6 max-sm:gap-0 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start">
@@ -2121,34 +2093,23 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 {/* the heading sits above the panel, like To do's */}
                                 <h2 className="flex items-baseline gap-2 text-[18px] font-semibold text-text-light">Sessions
                                     <span className="font-normal text-text-subtle">{parseISO(todayISO).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></h2>
-                                <div className="mt-3 rounded-2xl bg-surface-1 p-4 sm:p-5">
+                                {/* the same calendar as the Schedule's day (the board 'Today calendar, same as Schedule') */}
+                                <div className="mt-3 rounded-2xl border border-adm-line-2 bg-surface-1 overflow-hidden">
                                 {todaySlots.length === 0 ? (() => {
                                     // no sessions at all today: a drawing instead of an empty grid, and when the next one is
                                     const next = calendarSessions.filter((b) => !b.extraFor && b.date > todayISO)
                                         .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))[0];
                                     // (as tall as the calendar would be, so the panel keeps its place on the page)
                                     return (
-                                        <div ref={todayFitRef} className="flex flex-col items-center justify-center" style={{ minHeight: (endH - startH) * HOUR }}>
+                                        <div ref={todayFitRef} className="flex flex-col items-center justify-center p-5" style={{ minHeight: todayRoom == null ? 520 : Math.max(360, todayRoom) }}>
                                             <QuietDay
                                                 note={jobs.length ? 'A good day to catch up on what’s in To do.' : 'Nothing booked and nothing waiting. Enjoy the quiet.'}
                                                 next={next && <>Next session <b className="font-semibold text-text-light">{dayShort(next.date)} · {next.time}</b> · {nameOf(next, 'someone')}</>} />
                                         </div>
                                     );
                                 })() : (
-                                <div ref={todayFitRef} className="relative" style={{ height: (endH - startH) * HOUR }}>
-                                    {Array.from({ length: endH - startH + 1 }, (_, i) => (
-                                        <div key={i} className="absolute left-0 right-0 flex items-start" style={{ top: i * HOUR }}>
-                                            <span className="w-12 -mt-2 text-right pr-2 text-[12.5px] tabular-nums text-text-subtle">{String(startH + i).padStart(2, '0')}:00</span>
-                                            <span className="flex-1 border-t border-adm-line" />
-                                        </div>
-                                    ))}
-                                    {nowMin >= startH * 60 && nowMin <= endH * 60 && (
-                                        <div className="absolute left-12 right-0 z-10 flex items-center pointer-events-none" style={{ top: ((nowMin - startH * 60) / 60) * HOUR }}>
-                                            <span className="-ml-1 w-2 h-2 rounded-full bg-red-500" /><span className="flex-1 border-t-2 border-red-500" />
-                                        </div>
-                                    )}
-                                    {todaySlots.map((s) => block(s, true))}
-                                </div>
+                                <DayTimeline iso={todayISO} now={now} fitFrom={1024} onBooking={setSelectedId} onEntry={setFromEntry}
+                                    bookings={todaySlots.flatMap((s) => (s.b ? [s.b] : []))} entries={todaySlots.flatMap((s) => (s.e ? [s.e] : []))} />
                                 )}
                                 </div>
                             </section>
