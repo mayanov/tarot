@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { ChevronDown, Plus, X } from 'lucide-react';
 import Dialog from './ui/Dialog';
-import Button from './ui/Button';
+import Button, { SOFT_BTN } from './ui/Button';
 import Segmented from './ui/Segmented';
 import { CONTROL, SearchInput, Select } from './ui/Field';
 import { getAllBookings, type Booking } from '../../services/booking';
@@ -13,11 +13,12 @@ import {
 } from './lib/papers';
 
 // Making a quotation, invoice or receipt (the board 'Quotes, invoices and receipts, cleaner'):
-// one popup over the list or the booking, the same places every time. For at the top (the
-// client and event as one short box, Edit opens them), then only the part that paper needs
-// (a quotation its services, an invoice what it asks for, a receipt what came in), then the
-// totals, then Download PDF; the real page on the right. Started from New with no booking, it
-// first asks which booking it's for (or none).
+// one popup over the list or the booking, the same places every time. Booking at the top: the
+// field picks which one it's for and fills in the rest (the board 'Choose the booking inside
+// the form'), with its date and contact under it (Edit opens them), or No booking to type the
+// details. Then only the part that paper needs (a quotation its services, an invoice what it
+// asks for, a receipt what came in), then the totals, then Download PDF; the real page on the
+// right. Once it's downloaded it has its number, so its booking stays.
 
 const INPUT = `w-full px-3 py-2 ${CONTROL}`;
 const LABEL = 'flex flex-col gap-1.5 text-[12.5px] font-medium text-text-subtle';
@@ -40,8 +41,10 @@ const Rows: React.FC<{ rows: [React.ReactNode, React.ReactNode, boolean?][] }> =
 );
 
 export const PaperPopup: React.FC<{
-    /** the paper to show (a new one filled in, or a saved one); null: ask for the booking first */
+    /** the paper to show (a new one filled in, or a saved one); null: a new one, its booking not chosen yet */
     start: Paper | null;
+    /** start is one that was being typed before: ask before another booking replaces it */
+    resumed?: boolean;
     type: PaperType;
     papers: Paper[];
     bank: Bank | null;
@@ -49,22 +52,41 @@ export const PaperPopup: React.FC<{
     onSaved: (p: Paper) => void;
     /** a new one being typed: kept in this browser as it changes */
     onDraft?: (p: Paper) => void;
-}> = ({ start, type, papers, bank, onClose, onSaved, onDraft }) => {
-    const [p, setP] = useState<Paper | null>(start);
-    const [editFor, setEditFor] = useState(() => !!start && !start.id && !start.client.name.trim());
+}> = ({ start, resumed, type, papers, bank, onClose, onSaved, onDraft }) => {
+    const [p, setP] = useState<Paper>(() => start || blankPaper(type));
+    // a new one without a booking: its details are typed here
+    const [manual, setManual] = useState(() => !!start && !start.id && !start.bookingId);
+    const [editFor, setEditFor] = useState(false);
+    // as it was last filled in: anything typed since is asked about before a booking replaces it
+    const filled = useRef(resumed ? '' : JSON.stringify(p));
+    const [ask, setAsk] = useState<Booking | 'none' | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const previewRef = useRef<HTMLDivElement>(null);
 
-    const no = useMemo(() => (p ? numberFor(p, papers) : ''), [p, papers]);
-    const set = (patch: Partial<Paper>) => setP((x) => (x ? { ...x, ...patch } : x));
-    const setClient = (k: keyof Paper['client'], v: string) => setP((x) => (x ? { ...x, client: { ...x.client, [k]: v } } : x));
-    const setItem = (i: number, patch: Partial<Paper['items'][number]>) => setP((x) => (x ? { ...x, items: x.items.map((it, k) => (k === i ? { ...it, ...patch } : it)) } : x));
-    useEffect(() => { if (p && !p.id) onDraft?.(p); }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
+    const no = useMemo(() => numberFor(p, papers), [p, papers]);
+    const set = (patch: Partial<Paper>) => setP((x) => ({ ...x, ...patch }));
+    const setClient = (k: keyof Paper['client'], v: string) => setP((x) => ({ ...x, client: { ...x.client, [k]: v } }));
+    const setItem = (i: number, patch: Partial<Paper['items'][number]>) => setP((x) => ({ ...x, items: x.items.map((it, k) => (k === i ? { ...it, ...patch } : it)) }));
+    useEffect(() => { if (!p.id) onDraft?.(p); }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // the page, redrawn a moment after typing stops
+    /** fill the form in from a booking, or empty it for one without */
+    const fill = (b: Booking | 'none') => {
+        const next = b === 'none' ? blankPaper(type) : paperForBooking(b, type, papers);
+        filled.current = JSON.stringify(next);
+        setP(next); setManual(b === 'none'); setEditFor(false); setAsk(null); setError('');
+    };
+    const pick = (b: Booking | 'none') => {
+        // (no booking, and none chosen yet: what's typed stays)
+        if (b === 'none' && !p.bookingId) { setManual(true); setAsk(null); return; }
+        if (b !== 'none' && b.id === p.bookingId) { setAsk(null); return; }
+        if (JSON.stringify(p) !== filled.current) setAsk(b); else fill(b);
+    };
+
+    // the page, redrawn a moment after typing stops (nothing on it yet: a line saying so)
+    const started = !!(p.bookingId || p.client.name.trim() || p.items.some((it) => it.service.trim() || it.price));
     useEffect(() => {
-        if (!p) return;
+        if (!started) { previewRef.current?.replaceChildren(); return; }
         let off = false;
         const id = window.setTimeout(() => {
             drawPaper(p, no, bank, papers).then((c) => {
@@ -74,12 +96,10 @@ export const PaperPopup: React.FC<{
             }).catch(() => { /* tries again on the next change */ });
         }, 250);
         return () => { off = true; window.clearTimeout(id); };
-    }, [p, no, bank, papers]);
+    }, [p, no, bank, papers, started]);
 
-    const word = TYPE_WORD[p?.type || type];
-    const title = p?.id ? `${word} ${p.no}` : `New ${word.toLowerCase()}`;
-
-    if (!p) return <PickBooking type={type} papers={papers} onClose={onClose} onPick={(x, open) => { setP(x); setEditFor(open); }} />;
+    const word = TYPE_WORD[p.type];
+    const title = p.id ? `${word} ${p.no}` : `New ${word.toLowerCase()}`;
 
     const total = totalOf(p);
     const canSave = !!p.client.name.trim() && p.items.some((it) => it.service.trim() && it.price > 0) && !busy;
@@ -121,53 +141,70 @@ export const PaperPopup: React.FC<{
         </div>
     );
 
-    // For: one short box (Edit opens the fields)
-    const forBox = (
+    const details = (
+        <div className="grid sm:grid-cols-2 gap-3.5">
+            <label className={LABEL}>Name<input className={INPUT} value={p.client.name} onChange={(e) => setClient('name', e.target.value)} placeholder="Who it’s for" /></label>
+            <label className={LABEL}>WhatsApp or email<input className={INPUT} value={p.client.contact} onChange={(e) => setClient('contact', e.target.value)} placeholder="+62 812…" /></label>
+            <label className={`${LABEL} ${p.bookingId ? 'sm:col-span-2' : ''}`}>Event<input className={INPUT} value={p.client.event} onChange={(e) => setClient('event', e.target.value)} placeholder="e.g. New Year’s Eve at the hotel" /></label>
+            {!p.bookingId && (
+                <label className={LABEL}>Service
+                    <Select className="w-full" value={p.service} onChange={(e) => set({ service: e.target.value as PaperService })}>
+                        {SERVICES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                    </Select>
+                </label>
+            )}
+            <label className={LABEL}>Session date<input type="date" className={INPUT} value={p.sessionDay} onChange={(e) => set({ sessionDay: e.target.value })} /></label>
+            <label className={LABEL}>Session time<input className={INPUT} value={p.sessionTime} onChange={(e) => set({ sessionTime: e.target.value })} placeholder="18:00 - 20:00" /></label>
+            {!manual && <label className={LABEL}>Date on the {word.toLowerCase()}<input type="date" className={INPUT} value={p.issued} onChange={(e) => set({ issued: e.target.value })} /></label>}
+        </div>
+    );
+
+    // Booking: the field that picks it, then its date and contact (Edit opens the fields), or,
+    // without a booking, the fields themselves. A saved paper only shows who it's for.
+    const kind = SERVICES.find((s) => s.id === p.service)?.label || '';
+    // (the event line of a booking that isn't an event already starts with its service)
+    const who = [p.client.name, p.client.event.startsWith(kind) ? p.client.event : [kind, p.client.event].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+    const forPart = (
         <section className="space-y-2.5">
-            <h3 className={H2}>For</h3>
-            {editFor ? (
+            <h3 className={H2}>{p.id && !p.bookingId ? 'For' : 'Booking'}</h3>
+            {p.id
+                ? <div className="flex items-center min-h-[42px] px-3.5 rounded-[10px] bg-adm-hover-2 text-[15px] font-semibold text-text-light">{who}</div>
+                : <BookingField value={p.bookingId ? who : manual ? 'No booking' : ''} current={p.bookingId} onPick={pick} />}
+            {ask && (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] bg-adm-hover-2 px-3.5 py-2.5 text-[14px] text-text-light">
+                    <span>{ask === 'none' ? 'Clear what you typed?' : 'Replace what you typed with this booking?'}</span>
+                    <span className="flex gap-2">
+                        <button type="button" className={SOFT_BTN} onClick={() => setAsk(null)}>Keep mine</button>
+                        <Button size="sm" onClick={() => fill(ask)}>{ask === 'none' ? 'Clear' : 'Replace'}</Button>
+                    </span>
+                </div>
+            )}
+            {manual ? details : (p.bookingId || p.id) && (editFor ? (
                 <div className="space-y-4 rounded-xl border border-adm-line-2 p-4">
-                    <div className="grid sm:grid-cols-2 gap-3.5">
-                        <label className={LABEL}>Name<input className={INPUT} value={p.client.name} onChange={(e) => setClient('name', e.target.value)} placeholder="Who it’s for" /></label>
-                        <label className={LABEL}>WhatsApp or email<input className={INPUT} value={p.client.contact} onChange={(e) => setClient('contact', e.target.value)} placeholder="+62 812…" /></label>
-                        <label className={`${LABEL} sm:col-span-2`}>Event<input className={INPUT} value={p.client.event} onChange={(e) => setClient('event', e.target.value)} placeholder="e.g. New Year’s Eve at the hotel" /></label>
-                        <label className={LABEL}>Session date<input type="date" className={INPUT} value={p.sessionDay} onChange={(e) => set({ sessionDay: e.target.value })} /></label>
-                        <label className={LABEL}>Session time<input className={INPUT} value={p.sessionTime} onChange={(e) => set({ sessionTime: e.target.value })} placeholder="18:00 - 20:00" /></label>
-                        {!p.bookingId && (
-                            <label className={LABEL}>Service
-                                <Select className="w-full" value={p.service} onChange={(e) => set({ service: e.target.value as PaperService })}>
-                                    {SERVICES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                                </Select>
-                            </label>
-                        )}
-                        <label className={LABEL}>Date on the {word.toLowerCase()}<input type="date" className={INPUT} value={p.issued} onChange={(e) => set({ issued: e.target.value })} /></label>
-                    </div>
+                    {details}
                     {p.type !== 'quotation' && <div className="pt-3.5 border-t border-adm-line">{services}</div>}
                     {p.client.name.trim() && <button type="button" onClick={() => setEditFor(false)} className="text-[14px] font-semibold text-lilac">Done</button>}
                 </div>
             ) : (
-                <div className="flex items-start justify-between gap-4 rounded-xl bg-adm-hover-2 px-4 py-3">
-                    <div className="min-w-0">
-                        <div className="text-[15px] font-semibold text-text-light">{[p.client.name, p.client.event].filter(Boolean).join(' · ')}</div>
-                        <div className="mt-0.5 text-[13.5px] text-text-subtle">
-                            {[sessionText(p) || 'No session date', p.client.contact].filter(Boolean).join(' · ')}
-                            {/* no time on it: say so, so it's added before the PDF goes out */}
-                            {!p.sessionTime.trim() && <> · <button type="button" onClick={() => setEditFor(true)} className="font-semibold text-lilac hover:underline">No time yet, add it</button></>}
-                        </div>
+                <div className="flex items-start justify-between gap-4 px-0.5 text-[14px] leading-snug text-text-subtle">
+                    <div className="min-w-0 break-words">
+                        {[sessionText(p).replace(' - ', ' – ') || 'No session date', p.client.contact].filter(Boolean).join(' · ')}
+                        {/* no time on it: say so, so it's added before the PDF goes out */}
+                        {!p.sessionTime.trim() && <> · <button type="button" onClick={() => setEditFor(true)} className="font-semibold text-lilac hover:underline">No time yet, add it</button></>}
                     </div>
-                    <button type="button" onClick={() => setEditFor(true)} className="shrink-0 text-[14px] font-semibold text-lilac">Edit</button>
+                    <button type="button" onClick={() => setEditFor(true)} className="shrink-0 font-semibold text-lilac">Edit</button>
                 </div>
-            )}
+            ))}
         </section>
     );
 
     return (
         <Dialog onClose={onClose} size="page" label={title}
-            title={<span className="flex items-baseline gap-3 flex-wrap">{title}{!p.id && <span className="text-[14px] font-normal tracking-normal text-text-subtle tabular-nums">{no}</span>}</span>}>
+            title={<span className="flex items-baseline gap-3 flex-wrap">{title}{!p.id && started && <span className="text-[14px] font-normal tracking-normal text-text-subtle tabular-nums">{no}</span>}</span>}>
             <div className="flex flex-col md:flex-row gap-7 px-5 sm:px-6 py-5">
                 <div className="flex-1 min-w-0 flex flex-col gap-6">
-                    {forBox}
-                    {p.type === 'quotation' && <section className="space-y-2.5"><h3 className={H2}>Services</h3>{services}</section>}
+                    {forPart}
+                    {(p.type === 'quotation' || manual) && <section className="space-y-2.5"><h3 className={H2}>Services</h3>{services}</section>}
                     {p.type === 'invoice' && <InvoicePart p={p} set={set} />}
                     {p.type === 'receipt' && <ReceiptPart p={p} set={set} />}
                     {p.type === 'quotation' && <Rows rows={[['Total', money(total, p.currency), true]]} />}
@@ -181,11 +218,14 @@ export const PaperPopup: React.FC<{
                     <div className="mt-auto space-y-2">
                         {error && <p className="text-[13.5px] text-coral-deep">{error}</p>}
                         <Button className="w-full !h-auto !py-3 !text-[15px]" onClick={download} disabled={!canSave}>{busy ? 'Making the PDF…' : 'Download PDF'}</Button>
-                        {!canSave && !busy && <p className="text-[13px] text-text-subtle text-center">Add a name and at least one service with a price.</p>}
+                        {!canSave && !busy && <p className="text-[13px] text-text-subtle text-center">{p.bookingId || p.id || manual ? 'Add a name and at least one service with a price.' : 'Choose a booking first, or No booking.'}</p>}
                     </div>
                 </div>
                 <div className="w-full md:w-[360px] flex-none">
-                    <div ref={previewRef} className="md:sticky md:top-0 rounded overflow-hidden bg-[#F6F3EE] aspect-[595/842] shadow-[0_10px_30px_rgba(37,27,58,0.22)]" role="img" aria-label={`Preview of the ${word.toLowerCase()}`} />
+                    <div className="relative md:sticky md:top-0 rounded overflow-hidden bg-[#F6F3EE] aspect-[595/842] shadow-[0_10px_30px_rgba(37,27,58,0.22)]">
+                        <div ref={previewRef} role="img" aria-label={`Preview of the ${word.toLowerCase()}`} />
+                        {!started && <p className="absolute inset-0 grid place-items-center text-center text-[14px] leading-normal text-[#5E5670]"><span>The page appears here<br />as you fill it in</span></p>}
+                    </div>
                 </div>
             </div>
         </Dialog>
@@ -265,16 +305,21 @@ const ReceiptPart: React.FC<{ p: Paper; set: (patch: Partial<Paper>) => void }> 
     );
 };
 
-/** started from New: which booking is it for? (or none) */
-const PickBooking: React.FC<{ type: PaperType; papers: Paper[]; onClose: () => void; onPick: (p: Paper, openFor: boolean) => void }> = ({ type, papers, onClose, onPick }) => {
+/** which booking it's for: a field that opens a list to search (coming sessions first), or none */
+const BookingField: React.FC<{ value: string; current?: string; onPick: (b: Booking | 'none') => void }> = ({ value, current, onPick }) => {
+    const [open, setOpen] = useState(!value); // (nothing chosen yet: the list is open from the start)
     const [bookings, setBookings] = useState<Booking[] | null>(null);
     const [q, setQ] = useState('');
+    const [at, setAt] = useState(0);
+    const field = useRef<HTMLButtonElement>(null);
+    const list = useRef<HTMLDivElement>(null);
     useEffect(() => {
+        if (!open || bookings) return;
         // the admin's own copy of the bookings (no extra reads when it's fresh)
         getAllBookings(localStorage.getItem('authToken') || undefined, { maxAgeMs: 120_000 })
             .then((all) => setBookings(all.filter((b) => b.status !== 'cancelled' && b.source !== 'import')))
             .catch(() => setBookings([]));
-    }, []);
+    }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
     const today = todayJkt();
     const dayOf = (b: Booking) => b.eventDate || b.date || (b.createdAt || '').slice(0, 10);
     // with nothing typed: the coming sessions first, nearest first
@@ -282,26 +327,53 @@ const PickBooking: React.FC<{ type: PaperType; papers: Paper[]; onClose: () => v
         .filter((b) => (q.trim() ? matchesSearch(q, b.name, b.contact, b.ref, b.serviceName) : dayOf(b) >= today))
         .sort((a, b) => (q.trim() ? dayOf(b).localeCompare(dayOf(a)) : dayOf(a).localeCompare(dayOf(b))))
         .slice(0, 8);
-    const word = TYPE_WORD[type];
+    const close = () => { setOpen(false); setQ(''); setAt(0); field.current?.focus(); };
+    const choose = (b: Booking | 'none') => { close(); onPick(b); };
+    // the arrows move through the list (No booking is the last one), Enter picks, Escape closes only the list
+    const onKey = (e: React.KeyboardEvent) => {
+        if (e.key === 'Escape') { e.stopPropagation(); close(); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(i + 1, shown.length)); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.max(i - 1, 0)); }
+        else if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && bookings) {
+            e.preventDefault();
+            if (shown[at]) choose(shown[at]); else if (at === shown.length && !q.trim()) choose('none');
+        }
+    };
+    useEffect(() => { list.current?.querySelector('[data-on]')?.scrollIntoView({ block: 'nearest' }); }, [at]);
     return (
-        <Dialog onClose={onClose} size="lg" title={`New ${word.toLowerCase()}`}>
-            <div className="px-5 sm:px-6 py-5 space-y-3">
-                <h3 className={H2}>Which booking is it for?</h3>
-                <SearchInput autoFocus aria-label="Search bookings" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name or booking code…" />
-                <div className="divide-y divide-adm-line">
-                    {bookings === null ? <p className="py-3 text-[14px] text-text-subtle">Loading bookings…</p>
-                        : shown.length === 0 ? <p className="py-3 text-[14px] text-text-subtle">{q.trim() ? 'No booking matches.' : 'No coming sessions. Search a name to find an older one.'}</p>
-                        : shown.map((b) => (
-                            <button key={b.id} type="button" onClick={() => onPick(paperForBooking(b, type, papers), false)}
-                                className="w-full flex justify-between gap-3 py-2.5 px-1 text-left text-[14.5px] hover:text-lilac">
-                                <span className="min-w-0 truncate"><b className="font-semibold">{nameOf(b)}</b> <span className="text-text-subtle">· {serviceLabel(b)}</span></span>
-                                <span className="shrink-0 text-text-subtle tabular-nums">{longDay(dayOf(b))}</span>
-                            </button>
-                        ))}
-                </div>
-                <button type="button" onClick={() => onPick(blankPaper(type), true)} className="text-[14px] font-semibold text-lilac">Make it without a booking</button>
-            </div>
-        </Dialog>
+        <div className="relative" onKeyDown={open ? onKey : undefined}>
+            <button ref={field} type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={value ? `Booking: ${value}` : 'Choose a booking'} onClick={() => (open ? close() : setOpen(true))}
+                className={`w-full flex items-center justify-between gap-2.5 h-[42px] max-sm:h-[48px] px-3.5 rounded-[10px] bg-surface-1 text-left text-[15px] max-sm:text-[16px] focus:outline-none focus-visible:border-lilac ${open ? 'border-2 border-lilac' : 'border border-adm-line-2'} ${value ? 'font-semibold text-text-light' : 'text-text-subtle'}`}>
+                <span className="truncate">{value || 'Choose a booking'}</span><ChevronDown size={16} className="shrink-0 text-text-subtle" />
+            </button>
+            {open && (
+                <>
+                    <button type="button" tabIndex={-1} aria-label="Close the list" className="fixed inset-0 z-10 cursor-default" onClick={close} />
+                    <div className="absolute z-20 left-0 right-0 top-full mt-1.5 p-2 rounded-xl border border-adm-line-2 bg-surface-1 shadow-[0_14px_34px_rgba(37,27,58,0.2)]">
+                        <SearchInput autoFocus role="combobox" aria-expanded aria-controls="paper-bookings" aria-activedescendant={`paper-booking-${at}`} aria-label="Search bookings"
+                            value={q} onChange={(e) => { setQ(e.target.value); setAt(0); }} placeholder="Search a name or booking code" />
+                        {!q.trim() && shown.length > 0 && <div className="px-3 pt-2.5 pb-1 text-[12.5px] font-semibold text-text-subtle">Coming up</div>}
+                        <div ref={list} id="paper-bookings" role="listbox" aria-label="Bookings" className={`max-h-[209px] max-sm:max-h-[345px] overflow-y-auto overscroll-contain ${q.trim() ? 'mt-1.5' : ''}`}>
+                            {bookings === null ? <p className="px-3 py-2.5 text-[14px] text-text-subtle">Loading bookings…</p>
+                                : shown.length === 0 ? <p className="px-3 py-2.5 text-[14px] text-text-subtle">{q.trim() ? 'No booking matches.' : 'No coming sessions. Search a name to find an older one.'}</p>
+                                : shown.map((b, i) => (
+                                    <button key={b.id} id={`paper-booking-${i}`} type="button" role="option" aria-selected={b.id === current} tabIndex={-1} data-on={i === at || undefined}
+                                        onMouseMove={() => i !== at && setAt(i)} onClick={() => choose(b)}
+                                        className={`w-full grid grid-cols-[130px_minmax(0,1fr)_auto] items-center gap-x-3 h-[38px] px-3 rounded-lg text-left text-[14px] max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:h-auto max-sm:py-2.5 ${i === at ? 'bg-adm-hover-2' : ''}`}>
+                                        <span className="truncate font-semibold text-text-light max-sm:text-[15.5px]">{nameOf(b)}</span>
+                                        <span className="truncate text-text-subtle max-sm:row-start-2 max-sm:col-span-2 max-sm:mt-0.5">{serviceLabel(b).replace(/ · /g, ', ')}</span>
+                                        <span className="tabular-nums whitespace-nowrap text-text-light max-sm:text-text-subtle">{longDay(dayOf(b))}</span>
+                                    </button>
+                                ))}
+                        </div>
+                        <div className="mt-1.5 pt-1.5 border-t border-adm-line">
+                            <button id={`paper-booking-${shown.length}`} type="button" onClick={() => choose('none')} onMouseMove={() => at !== shown.length && setAt(shown.length)}
+                                className={`w-full px-3 py-2 max-sm:py-3 rounded-lg text-left text-[14px] font-semibold text-lilac ${at === shown.length ? 'bg-adm-hover-2' : ''}`}>No booking, type the details</button>
+                        </div>
+                    </div>
+                </>
+            )}
+        </div>
     );
 };
 

@@ -18,7 +18,7 @@ import {
 } from './lib/papers';
 
 // Quotes & invoices (Money): the page opens on the list of papers made (quotations, invoices,
-// receipts). New ▾ asks which booking it's for, then opens the one popup (PaperPopup); a row
+// receipts). New ▾ opens the one popup (PaperPopup), where the booking is the first field; a row
 // opens that one again. Download PDF saves it (it gets its number then) and makes the file here
 // in the browser. From a quotation, Make invoice; from an invoice, Make receipt (bukti bayar).
 // A new one being typed stays in this browser until it's saved.
@@ -35,7 +35,7 @@ type Filter = 'all' | PaperType;
 const hasContent = (p: Paper) => !!(p.client.name.trim() || p.items.some((it) => it.service.trim() || it.price));
 
 const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'error') => void }> = ({ showToast }) => {
-    const [popup, setPopup] = useState<{ start: Paper | null; type: PaperType } | null>(null);
+    const [popup, setPopup] = useState<{ start: Paper | null; type: PaperType; resumed?: boolean } | null>(null);
     const [papers, setPapers] = useState<Paper[]>([]);
     const [bank, setBank] = useState<Bank | null>(null);
     const [loaded, setLoaded] = useState(false);
@@ -70,9 +70,9 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
         try { await saveFile(x); } catch (e) { showToast(e instanceof Error ? e.message : 'The PDF couldn’t be made. Try again.', 'error'); }
     };
 
-    // each opens the one popup (the board 'Quotes, invoices and receipts, cleaner'); New asks for the booking first
+    // each opens the one popup (the board 'Quotes, invoices and receipts, cleaner'), the booking is chosen in it
     const startNew = (type: PaperType) => { setNewOpen(false); setPopup({ start: null, type }); };
-    const resume = () => { const d = kept(); setPopup({ start: d, type: d.type }); };
+    const resume = () => { const d = kept(); setPopup({ start: d, type: d.type, resumed: true }); };
     const open = (x: Paper) => setPopup({ start: x, type: x.type });
     /** a quotation's invoice, or an invoice's receipt: the same client, session and services */
     const makeFrom = (x: Paper) => { const n = nextFrom(x, papers); setPopup({ start: n, type: n.type }); };
@@ -204,7 +204,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     );
                 })}
             </div>
-            {popup && <PaperPopup key={popup.start?.id || popup.type} start={popup.start} type={popup.type} papers={papers} bank={bank}
+            {popup && <PaperPopup key={popup.start?.id || popup.type} start={popup.start} resumed={popup.resumed} type={popup.type} papers={papers} bank={bank}
                 onClose={() => setPopup(null)} onSaved={saved} onDraft={keepDraft} />}
         </div>
     );
