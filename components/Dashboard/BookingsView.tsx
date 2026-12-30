@@ -19,7 +19,7 @@ import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, sendWaConfirmation, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
 import BookingHistory from './BookingHistory';
-import { amountForBooking, amountShort, fmtShort, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, dayWord, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
+import { ALL_SERVICES, amountForBooking, amountShort, fmtShort, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, nameOf, sessionTitle, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
 import { StatusSelect, StatusButton, PaymentPill, TimePill } from './lib/status';
 import { sameCustomer, groupBookings, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf, openNewYearReading, newYearDraftNote } from './lib/nav';
@@ -160,12 +160,6 @@ type Client = { key: string; name: string; contact: string; phone: string; email
 // a phone written any way (0812…, 62812…, +62 812…) → the same digits
 const phoneTail = (p: string) => normPhone(p).replace(/^(62|0)/, '');
 const dayShort = (iso: string) => parseISO(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-// what's still owed: an event with its DP in asks for the rest
-const restLabel = (b: Booking) => {
-    if (!b.deposit) return amountLabel(b);
-    const a = amountForBooking(b);
-    return a ? `rest ${fmtMoney(paidOwed(b).owed, a.currency)}` : amountLabel(b);
-};
 // '12 Oct' (a payment's day)
 const fmtDayMon = (iso: string) => {
     const t = Date.parse(iso);
@@ -1426,6 +1420,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     // a session paid also confirms it and sends the invite, which can't be taken back
     const [pendingTick, setPendingTick] = useState<Record<string, 'sent' | 'paid'>>({});
     const tickTimers = useRef<Record<string, number>>({});
+    // Today's to-do list on a computer: one service at a time, or only what's not paid ('all': everything)
+    const [todoKind, setTodoKind] = useState('all');
     const detailOnly = tab === 'detail';
     useEffect(() => { if (detailOnly && !selectedId) onClosed?.(); }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
     const [editing, setEditing] = useState(false);
@@ -1751,7 +1747,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     <div className="flex items-center gap-2 shrink-0">
                         <IconButton onClick={load} title="Refresh" aria-label="Refresh" className="max-sm:hidden"><RefreshCcw size={16} className={loading ? 'animate-spin' : ''} /></IconButton>
                         <button type="button" onClick={() => setShowAdd(true)} aria-label="Add booking" className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90 max-sm:h-[44px] max-sm:w-[44px] max-sm:px-0 max-sm:rounded-[10px]">
-                            <Plus size={17} /><span className="hidden sm:inline">New booking</span>
+                            <Plus size={17} /><span className="hidden sm:inline">Add booking</span>
                         </button>
                     </div>
                 </div>
@@ -1971,7 +1967,6 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
             {/* ---------------- TODAY — the day as one list in time order ---------------- */}
             {!initialLoading && tab === 'today' && (() => {
-                const tomorrowISO = toISO(addDays(new Date(), 1));
                 const at = (iso: string, hhmm: string) => Date.parse(`${iso}T${hhmm}:00+07:00`);
                 const dayOf = (t: number) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
                 const clock = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
@@ -1991,60 +1986,71 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     delete tickTimers.current[id];
                     dropPending(id);
                 };
-                // a deadline said as a time: "Due by 14:56 · 2 h left", "Was due Sat 14 Nov 14:56 · 2 d late"
-                const dueText = (t: Todo): React.ReactNode => {
-                    if (!Number.isFinite(t.at)) return t.pill;
-                    const d = dayOf(t.at);
-                    const day = d === todayISO ? '' : `${d === tomorrowISO ? 'tomorrow' : parseISO(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} `;
-                    const left = t.at - now;
-                    return left <= 0
-                        ? <>Was due {day}{clock(t.at)} <TimePill tone="late" className="ml-1">{spanLabel(-left)} late</TimePill></>
-                        : <>Due by {day}{clock(t.at)} <TimePill tone={t.tone === 'soon' ? 'soon' : 'ok'} className="ml-1">{spanLabel(left)} left</TimePill></>;
-                };
-                const dot = (id?: string, dashed = false) => dashed
-                    ? <span aria-hidden className="mt-[7px] w-2.5 h-2.5 shrink-0 rounded-full border-2 border-dashed" style={{ borderColor: colorFor(id) }} />
-                    : <span aria-hidden className="mt-[7px] w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: colorFor(id) }} />;
+                // a day and time in full: "28 Dec 2026, 14:10"
+                const fullAt = (t: number) => `${new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })}, ${clock(t)}`;
 
-                // 1. TO DO: only what's waiting on her. Readings and chats to answer, then orders
-                // not paid yet. One bold line saying what to do, one grey line saying how close it is.
-                // (name, sub and phone: the same row on a phone, one line each and the button at the right)
-                type Job = { key: string; b: Booking; rank: number; title: string; when: React.ReactNode; actions: React.ReactNode; done: 'sent' | 'paid'; name: string; sub: React.ReactNode; phone: React.ReactNode };
+                // 1. TO DO (the board 'Today, a clearer to-do list', A): every row says the service first
+                // and what was bought, then who; at the right how close it is and its one button, the next
+                // step. In the same groups as Orders: Late, Due today, Later, Not paid yet.
+                const GROUPS = ['Late', 'Due today', 'Later', 'Not paid yet'] as const;
+                type Job = {
+                    key: string; b: Booking; group: (typeof GROUPS)[number]; kind: string; done: 'sent' | 'paid';
+                    sub: string; phoneSub: string;                    // after the service: "1 question", "3-Card Spread", "3 of 8 written"
+                    pill: React.ReactNode; phonePill: React.ReactNode; // how close it's due, or what's owed
+                    when: string;                                     // when it's due, or when the session is
+                    action: React.ReactNode; phone: React.ReactNode;
+                };
+                const GREEN = '!bg-[#25D366] !border-[#25D366] !text-[#1F1A2B] hover:!bg-[#1fbe5b]'; // WhatsApp
                 const jobs: Job[] = [
                     ...todos.map((t): Job => {
-                        const reply = replyLink(t.b);
-                        // a New Year Reading: its one button opens the reading maker
-                        const ny = t.b.serviceId === 'newyear';
-                        const draft = ny ? newYearDraftNote(t.b) : null;
-                        const left = Number.isFinite(t.at) ? t.at - now : NaN;
+                        const b = t.b;
+                        const reply = replyLink(b);
+                        const wa = !!reply && reply.kind !== 'email';
+                        // a New Year Reading: its button opens the reading maker, and it says how far it is
+                        const ny = b.serviceId === 'newyear';
+                        const draft = ny ? newYearDraftNote(b) : null;
+                        const timed = Number.isFinite(t.at);
+                        const pill = timed
+                            ? <TimePill tone={t.tone === 'calm' ? 'ok' : t.tone}>{t.pill}</TimePill>
+                            : <span className="text-[13px] text-text-subtle whitespace-nowrap">{t.pill}</span>;
                         return {
-                            key: t.b.id, b: t.b, done: 'sent',
-                            rank: t.tone === 'late' ? 0 : t.tone === 'soon' ? 1 : 2,
-                            title: t.title,
-                            name: nameOf(t.b, 'Someone'),
-                            sub: <>{shortLabel(t.b)}{Number.isFinite(left) && <TimePill tone={left <= 0 ? 'late' : t.tone === 'soon' ? 'soon' : 'ok'}>{spanLabel(Math.abs(left))} {left <= 0 ? 'late' : 'left'}</TimePill>}</>,
-                            phone: ny ? <button type="button" onClick={() => openNewYearReading(t.b)} className={PHONE_BTN}>{draft ? 'Continue' : 'Write'}</button>
-                                : reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={PHONE_BTN}>{reply.kind === 'email' ? 'Email' : 'Reply'}</a>,
-                            when: <><span>{dueText(t)}</span>{draft && ` · ${draft}`}</>,
-                            actions: ny ? <button type="button" onClick={() => openNewYearReading(t.b)} className={SOFT_BTN}>
-                                <PenLine size={14} />{draft ? 'Continue' : 'Write reading'}
-                            </button> : reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={SOFT_BTN}
-                                title={reply.kind === 'email' ? `Open ${reply.to}'s emails in Gmail` : `Open ${t.b.name || 'their'} WhatsApp chat`}>
-                                {reply.kind === 'email' ? <Mail size={14} /> : <FaWhatsapp size={14} />}{reply.kind === 'email' ? 'Email' : 'WhatsApp'}
-                            </a>,
+                            key: b.id, b, done: 'sent', kind: serviceGroup(b),
+                            group: !timed ? 'Later' : t.at <= now ? 'Late' : dayOf(t.at) === todayISO ? 'Due today' : 'Later',
+                            sub: ny ? (draft ? draft.replace(/^Draft · /, '') : 'Not started') : subServiceOf(b),
+                            phoneSub: ny ? '' : subServiceOf(b),
+                            pill, phonePill: pill, when: timed ? fullAt(t.at) : '',
+                            action: ny ? <button type="button" onClick={() => openNewYearReading(b)} className={SOFT_BTN}>{draft ? 'Continue' : 'Write'}</button>
+                                : reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={`${SOFT_BTN} ${wa ? GREEN : ''}`}
+                                    title={wa ? `Open ${b.name || 'their'} WhatsApp chat` : `Open ${reply.to}'s emails in Gmail`}>{wa ? 'Reply' : 'Email'}</a>,
+                            phone: ny ? <button type="button" onClick={() => openNewYearReading(b)} className={PHONE_BTN}>{draft ? 'Continue' : 'Write'}</button>
+                                : reply && <a href={reply.href} target="_blank" rel="noopener noreferrer" className={`${PHONE_BTN} ${wa ? GREEN : ''}`}>{wa ? 'Reply' : 'Email'}</a>,
                         };
                     }),
-                    ...unpaid.map((b): Job => ({
-                        key: `pay-${b.id}`, b, rank: 3, done: 'paid',
-                        title: `Ask ${(nameOf(b) || 'them').split(/\s+/)[0]} to pay`,
-                        name: nameOf(b, 'Someone'),
-                        // (what's left to pay: after a down payment only the rest — the board 'Admin on mobile')
-                        sub: (() => { const o = paidOwed(b).owed; const c = amountForBooking(b)?.currency || 'IDR'; return o > 0 ? fmtShort(o, c) : amountShort(b); })(),
-                        phone: <AskToPay b={b} label="Ask" onSent={(f, at2) => markWa(b.id, f, at2)} onNote={flash} />,
-                        when: <>{[shortLabel(b), restLabel(b)].filter(Boolean).join(' · ')}{b.date && b.time ? ` · ${dayWord(b.date)} ${b.time}` : ''}</>,
-                        actions: <AskToPay short b={b} onSent={(f, at2) => markWa(b.id, f, at2)} onNote={flash} />,
-                    })),
-                ].sort((x, y) => x.rank - y.rank);
-                const lateCount = todos.filter((t) => t.tone === 'late').length;
+                    ...unpaid.map((b): Job => {
+                        // (what's left to pay: after a down payment only the rest)
+                        const { owed } = paidOwed(b);
+                        const cur = amountForBooking(b)?.currency || 'IDR';
+                        const money = (text: string) => <span className="text-[14px] font-semibold text-text-light tabular-nums whitespace-nowrap">{text}</span>;
+                        return {
+                            key: `pay-${b.id}`, b, group: 'Not paid yet', kind: 'Not paid', done: 'paid',
+                            sub: subServiceOf(b), phoneSub: subServiceOf(b),
+                            pill: money(owed > 0 ? fmtMoney(owed, cur) : amountLabel(b)),
+                            phonePill: money(owed > 0 ? fmtShort(owed, cur) : amountShort(b)),
+                            when: b.date && b.time ? fullAt(at(b.date, b.time)) : b.eventDate ? fmtDate(b.eventDate) : '',
+                            action: <AskToPay b={b} onSent={(f, at2) => markWa(b.id, f, at2)} onNote={flash} />,
+                            phone: <AskToPay b={b} label="Ask" onSent={(f, at2) => markWa(b.id, f, at2)} onNote={flash} />,
+                        };
+                    }),
+                ];
+                // (3-Card and 5-Card are both an Email reading here: one name, one dot)
+                const dotOf = (b: Booking) => colorFor(b.serviceId === '5card' ? '3card' : b.serviceId);
+                const inGroups = (list: Job[]) => GROUPS.map((label) => ({ label, items: list.filter((j) => j.group === label) })).filter((g) => g.items.length);
+                // the buttons that show one kind at a time (a kind with nothing left goes back to All)
+                const kinds = [...new Set(['Chat', 'Email reading', 'New Year Reading', ...ALL_SERVICES.map((x) => x.name), 'Not paid'])].filter((k) => jobs.some((j) => j.kind === k));
+                jobs.forEach((j) => { if (!kinds.includes(j.kind)) kinds.push(j.kind); });
+                const kind = kinds.includes(todoKind) ? todoKind : 'all';
+                const groups = inGroups(jobs);
+                const shownGroups = kind === 'all' ? groups : inGroups(jobs.filter((j) => j.kind === kind));
                 const onToday = (iso?: string | null) => !!iso && dayOf(Date.parse(iso)) === todayISO;
                 // what's been done today: readings and chats sent, and orders she marked paid (not ones
                 // paid at checkout, which never waited on her). A reading paid and sent today shows once, as sent.
@@ -2054,24 +2060,20 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     .map((b) => {
                         const sent = sentToday(b);
                         const t = Date.parse((sent ? b.doneAt : b.paidAt)!);
-                        const name = nameOf(b, 'someone');
+                        const name = nameOf(b, 'Someone');
                         return {
                             b, t, sent,
-                            title: sent ? (b.serviceId === 'chat' ? `Answered ${name}’s chat` : `Sent ${name}’s reading`) : `${name.split(/\s+/)[0]} paid`,
-                            when: `${sent ? 'Sent' : 'Paid'} ${clock(t)} · ${[shortLabel(b), sent ? '' : amountLabel(b)].filter(Boolean).join(' · ')}`,
+                            name, sub: subServiceOf(b),
+                            when: `${sent ? 'Sent' : 'Paid'} ${clock(t)}`,
                         };
                     })
                     .sort((x, y) => y.t - x.t);
                 const doneToday = doneJobs.length;
-                // un-done: a reading goes back to To send, an order back to Waiting for payment
+                // un-done: a reading goes back to its group, an order back to Not paid yet
                 const reopen = async (b: Booking, sent: boolean) => {
-                    if (sent) { if (await changeStatus(b.id, 'confirmed')) flash(`${b.name || 'It'}'s back in To send.`, 'ok'); }
-                    else { await togglePaid(b); flash(`${b.name || 'It'}'s back in Waiting for payment.`, 'ok'); }
+                    if (sent) { if (await changeStatus(b.id, 'confirmed')) flash(`${b.name || 'It'}'s back in To do.`, 'ok'); }
+                    else { await togglePaid(b); flash(`${b.name || 'It'}'s back in Not paid yet.`, 'ok'); }
                 };
-                const pendingCount = jobs.filter((j) => pendingTick[j.b.id]).length;
-                const doneCount = doneToday + pendingCount;
-                const totalCount = doneToday + jobs.length;
-
                 // 2. COMING UP: sessions today and tomorrow (and ones only in her calendar), just
                 // the time and who. Asking to pay lives in To do, so these rows have no buttons.
                 type Slot = { key: string; at: number; day: string; b?: Booking; e?: CalEvent };
@@ -2083,7 +2085,6 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 ].sort((x, y) => x.at - y.at);
                 const isOver = (s: Slot) => !!s.b && (s.b.status === 'done' || s.at + (s.b.durationMin || 60) * 60_000 < now);
                 const todaySlots = slots.filter((s) => s.day === todayISO);
-                const sessionsLeft = todaySlots.filter((s) => s.b && !isOver(s)).length;
 
                 // ---- the calendar: today as an hour grid, sessions placed at their time ----
                 const mins = (t: number) => { const [h, m] = clock(t).split(':').map(Number); return h * 60 + m; };
@@ -2115,28 +2116,13 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     );
                 };
 
-                // ---- the to-do list, grouped by how urgent ----
-                const groups: { id: string; label: string; hint: string; icon: React.ReactNode; chip: string; items: Job[] }[] = [
-                    { id: 'send', label: 'To send', hint: lateCount ? `Readings and chats · ${lateCount} late, at the top` : 'Readings and chats, soonest first', icon: <Send size={14} />, chip: 'bg-lilac/10 text-lilac', items: jobs.filter((j) => j.rank <= 2) },
-                    { id: 'pay', label: 'Waiting for payment', hint: 'Tick when the money is in', icon: <Wallet size={15} />, chip: 'bg-amber-400/15 due-soon-text', items: jobs.filter((j) => j.rank === 3) },
-                ].filter((g) => g.items.length);
-
                 return (
                     <div className="space-y-6 max-sm:space-y-0">
-                        {/* the day in one sentence, instead of a row of numbers (on a phone the lists say it) */}
-                        <p className="max-sm:hidden text-[14px] text-text-subtle"><span className="sm:hidden">
-                            {jobs.length ? <><b className="text-text-light">{jobs.length} {jobs.length === 1 ? 'thing' : 'things'} to do</b>{lateCount > 0 && <>, <b className="due-late-text">{lateCount} late</b></>}</> : <b className="text-text-light">Nothing to do</b>}
-                            , {sessionsLeft ? `${sessionsLeft} ${sessionsLeft === 1 ? 'session' : 'sessions'} today` : 'no sessions today'}
-                        </span><span className="max-sm:hidden">
-                            {jobs.length ? <><b className="text-text-light">{jobs.length} {jobs.length === 1 ? 'thing' : 'things'} to do</b>{lateCount > 0 && <>, <span className="due-late-text font-semibold">{lateCount} late</span></>}</> : <b className="text-text-light">Nothing to do</b>}
-                            {' · '}{sessionsLeft ? `${sessionsLeft} ${sessionsLeft === 1 ? 'session' : 'sessions'} left today` : 'no more sessions today'}
-                        </span></p>
-
-                        <div className="grid gap-6 max-sm:gap-0 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start">
+                        <div className="grid gap-6 max-sm:gap-0 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start">
                             {/* LEFT: the calendar (on a phone: short rows under To do instead) */}
                             <section aria-label="Your day" className="max-sm:hidden order-2 lg:order-1 min-w-0">
                                 {/* the heading sits above the panel, like To do's */}
-                                <h2 className="flex items-baseline gap-2 text-[18px] font-semibold text-text-light">Today
+                                <h2 className="flex items-baseline gap-2 text-[18px] font-semibold text-text-light">Sessions
                                     <span className="font-normal text-text-subtle">{parseISO(todayISO).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></h2>
                                 <div className="mt-3 rounded-2xl bg-surface-1 p-4 sm:p-5">
                                 {todaySlots.length === 0 ? (() => {
@@ -2172,13 +2158,14 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
                             {/* RIGHT: what's waiting on her, most urgent first */}
                             <section aria-label="To do" className="order-1 lg:order-2 min-w-0">
-                                <div className="max-sm:hidden flex items-baseline justify-between gap-3">
-                                    <h2 className="text-[18px] font-semibold text-text-light">To do</h2>
-                                    {totalCount > 0 && jobs.length > 0 && <span className="text-[12.5px] text-text-subtle tabular-nums"><b className="text-text-light">{doneCount} of {totalCount}</b> done today</span>}
-                                </div>
-                                {totalCount > 0 && jobs.length > 0 && (
-                                    <div className="max-sm:hidden mt-2 h-1.5 rounded-full bg-adm-hover-2 overflow-hidden" aria-hidden>
-                                        <div className="h-full rounded-full bg-sage transition-[width] duration-500" style={{ width: `${(doneCount / totalCount) * 100}%` }} />
+                                <h2 className="max-sm:hidden text-[18px] font-semibold text-text-light">To do</h2>
+                                {kinds.length > 1 && (
+                                    <div role="group" aria-label="Show" className="max-sm:hidden mt-3 flex flex-wrap gap-2">
+                                        {[['all', 'All', jobs.length] as const, ...kinds.map((k) => [k, k, jobs.filter((j) => j.kind === k).length] as const)].map(([id, label, n]) => (
+                                            <button key={id} type="button" aria-pressed={kind === id} onClick={() => setTodoKind(id)} className={CHIP(kind === id)}>
+                                                {label}<span className="ml-1 font-medium tabular-nums">{n}</span>
+                                            </button>
+                                        ))}
                                     </div>
                                 )}
                                 {jobs.length === 0 && (
@@ -2192,21 +2179,28 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     (the board 'Admin on mobile', compact); then today's sessions and what's done */}
                                 <div className="sm:hidden bg-surface-1">
                                 {groups.map((g) => (
-                                    <div key={`${g.id}-phone`}>
-                                        <div className={PHONE_BAND}>{g.label} <span className="font-medium text-text-subtle">{g.items.length}</span></div>
+                                    <div key={`${g.label}-phone`}>
+                                        <div className={PHONE_BAND}><span className={g.label === 'Late' ? 'due-late-text' : ''}>{g.label}</span> <span className="font-medium text-text-subtle">{g.items.length}</span></div>
                                         {g.items.map((j, k) => {
                                             const done = !!pendingTick[j.b.id];
                                             return (
                                                 <div key={j.key} onClick={() => setSelectedId(j.b.id)}
-                                                    className={`flex items-center gap-2.5 min-h-[64px] pl-1.5 pr-4 py-[9px] cursor-pointer ${k ? 'border-t border-adm-line' : ''} ${j.rank === 0 && !done ? 'bg-red-500/[0.05]' : ''}`}>
+                                                    className={`flex items-center gap-1.5 min-h-[68px] pl-1.5 pr-4 py-[9px] cursor-pointer ${k ? 'border-t border-adm-line' : ''} ${j.group === 'Late' && !done ? 'bg-red-500/[0.05]' : ''}`}>
                                                     <button type="button" onClick={(ev) => { ev.stopPropagation(); if (done) undoTick(j.b.id); else startTick(j.b, j.done); }}
                                                         aria-label={done ? `Undo: ${j.b.name || 'this booking'}` : `Mark ${j.done}: ${j.b.name || 'this booking'}`}
                                                         className="grid place-items-center w-[40px] h-[44px] shrink-0">
                                                         <span className={`grid place-items-center w-6 h-6 rounded-full border-2 ${done ? 'bg-sage border-sage text-white' : 'border-adm-line-3 text-transparent'}`}><Check size={13} strokeWidth={3} /></span>
                                                     </button>
                                                     <div className="min-w-0 flex-1">
-                                                        <div className={`truncate text-[15.5px] font-semibold ${done ? 'line-through text-text-subtle' : 'text-text-light'}`}>{j.name}</div>
-                                                        <div className="mt-[2px] flex items-center gap-[7px] whitespace-nowrap overflow-hidden text-[14px] text-text-subtle">{done ? <>Marked {j.done}</> : j.sub}</div>
+                                                        <div className="flex items-center gap-[7px] whitespace-nowrap">
+                                                            <span aria-hidden className="w-[9px] h-[9px] shrink-0 rounded-full" style={{ background: dotOf(j.b) }} />
+                                                            <span className={`shrink-0 text-[15.5px] font-bold ${done ? 'line-through text-text-subtle' : 'text-text-light'}`}>{serviceGroup(j.b)}</span>
+                                                            <span className="min-w-0 truncate text-[13.5px] text-text-subtle">{j.phoneSub}</span>
+                                                        </div>
+                                                        <div className="mt-[3px] pl-4 flex items-center gap-2 whitespace-nowrap text-[14px] text-text-light">
+                                                            <span className="min-w-0 truncate">{nameOf(j.b, 'Someone')}</span>
+                                                            <span className="shrink-0">{done ? <span className="text-text-subtle">Marked {j.done}</span> : j.phonePill}</span>
+                                                        </div>
                                                     </div>
                                                     <span onClick={(ev) => ev.stopPropagation()} className="shrink-0">
                                                         {done ? <button type="button" onClick={() => undoTick(j.b.id)} className={PHONE_BTN}>Undo</button> : j.phone}
@@ -2236,83 +2230,80 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         <div key={`${d.b.id}-done`} onClick={() => setSelectedId(d.b.id)}
                                             className={`flex items-center gap-3 min-h-[56px] px-4 py-2 cursor-pointer ${k ? 'border-t border-adm-line' : ''}`}>
                                             <span className="min-w-0 flex-1">
-                                                <span className="block truncate text-[15px] text-text-light">{d.title}</span>
-                                                <span className="block truncate text-[14px] text-text-subtle">{d.when}</span>
+                                                <span className="block truncate text-[15px] text-text-light">{serviceGroup(d.b)}{d.sub && <span className="text-[13.5px] text-text-subtle"> {d.sub}</span>}</span>
+                                                <span className="block truncate text-[14px] text-text-subtle">{d.name}, {d.when.replace(/^./, (c) => c.toLowerCase())}</span>
                                             </span>
                                             <button type="button" onClick={(ev) => { ev.stopPropagation(); reopen(d.b, d.sent); }} className={PHONE_BTN}>Undo</button>
                                         </div>
                                     ))}
                                 </details>}
                                 </div>
-                                <div className="max-sm:hidden space-y-4">
-                                {groups.map((g) => (
-                                    <div key={g.id} className="rounded-2xl bg-surface-1 overflow-hidden">
-                                        <div className="flex items-center gap-3 px-4 pt-4 pb-2">
-                                            <span className={`grid place-items-center w-8 h-8 shrink-0 rounded-full ${g.chip}`}>{g.icon}</span>
-                                            <span className="min-w-0 flex-1">
-                                                <span className="flex items-center gap-2 text-[14px] font-semibold text-text-light">{g.label}
-                                                    <span className="rounded-full bg-adm-hover-2 px-2 py-px text-[12.5px] font-semibold tabular-nums text-text-subtle">{g.items.length}</span></span>
-                                                <span className="block text-[12.5px] text-text-subtle">{g.hint}</span>
-                                            </span>
-                                        </div>
-                                        <ul className="px-4 pb-1">
-                                            {g.items.map((j) => {
+                                {shownGroups.length > 0 && <div className="max-sm:hidden rounded-2xl border border-adm-line-2 bg-surface-1 overflow-hidden">
+                                {shownGroups.map((g) => (
+                                    <div key={g.label}>
+                                        <h3 className="flex items-center gap-2 h-[34px] px-4 bg-adm-hover text-[13.5px] font-bold">
+                                            <span className={g.label === 'Late' ? 'due-late-text' : 'text-text-light'}>{g.label}</span><span className="font-medium text-text-subtle tabular-nums">{g.items.length}</span>
+                                        </h3>
+                                        <ul>
+                                            {g.items.map((j, k) => {
                                                 const done = !!pendingTick[j.b.id];
-                                                const late = j.rank === 0;
                                                 return (
                                                     <li key={j.key} onClick={() => setSelectedId(j.b.id)}
-                                                        className={`group flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 py-3 border-t border-adm-line cursor-pointer ${late && !done ? 'bg-red-500/[0.04] -mx-4 px-4' : ''}`}>
+                                                        className={`flex items-center gap-3.5 min-h-[60px] px-4 py-2 cursor-pointer transition-colors ${k ? 'border-t border-adm-line' : ''} ${j.group === 'Late' && !done ? 'bg-red-500/[0.04] hover:bg-red-500/[0.07]' : 'hover:bg-adm-hover'}`}>
                                                         <button type="button" onClick={(ev) => { ev.stopPropagation(); if (done) undoTick(j.b.id); else startTick(j.b, j.done); }}
                                                             aria-label={done ? `Undo: ${j.b.name || 'this booking'}` : `Mark ${j.done}: ${j.b.name || 'this booking'}`} title={done ? 'Undo' : `Mark ${j.done}`}
                                                             className={`grid place-items-center w-6 h-6 shrink-0 rounded-full border-2 transition-colors ${done ? 'bg-sage border-sage text-white' : 'border-adm-line-3 text-transparent hover:border-sage hover:text-sage'}`}>
                                                             <Check size={13} strokeWidth={3} />
                                                         </button>
                                                         <span className="min-w-0 flex-1">
-                                                            <span className={`block text-[14px] font-semibold leading-snug group-hover:underline ${done ? 'line-through text-text-subtle' : 'text-text-light'}`}>{j.title}</span>
-                                                            <span className={`block text-[12.5px] leading-snug text-text-subtle ${done ? 'opacity-60' : ''}`}>{j.when}</span>
+                                                            <span className="flex items-center gap-2.5 whitespace-nowrap">
+                                                                <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: dotOf(j.b) }} />
+                                                                <span className={`shrink-0 text-[15px] font-bold leading-snug ${done ? 'line-through text-text-subtle' : 'text-text-light'}`}>{serviceGroup(j.b)}</span>
+                                                                <span className="min-w-0 truncate text-[14px] text-text-subtle">{j.sub}</span>
+                                                            </span>
+                                                            <span className={`block truncate pl-5 mt-0.5 text-[14px] leading-snug ${done ? 'text-text-subtle' : 'text-text-light'}`}>{nameOf(j.b, 'Someone')}</span>
                                                         </span>
-                                                        <span onClick={(ev) => ev.stopPropagation()} className="w-full sm:w-auto pl-9 sm:pl-0 flex items-center gap-1 shrink-0">
-                                                            {done
-                                                                ? <span role="status" className="text-[12.5px] text-text-subtle">Marked {j.done} · <button type="button" onClick={() => undoTick(j.b.id)} className="font-semibold text-lilac hover:underline">Undo</button></span>
-                                                                : j.actions}
-                                                        </span>
+                                                        {done
+                                                            ? <span role="status" onClick={(ev) => ev.stopPropagation()} className="shrink-0 text-[13px] text-text-subtle">Marked {j.done} · <button type="button" onClick={() => undoTick(j.b.id)} className="font-semibold text-lilac hover:underline">Undo</button></span>
+                                                            : <>
+                                                                <span className="shrink-0 w-[124px] xl:w-[136px] flex flex-col items-end gap-[3px]">
+                                                                    {j.pill}
+                                                                    {j.when && <span className="text-[12.5px] leading-snug text-text-subtle tabular-nums whitespace-nowrap">{j.when}</span>}
+                                                                </span>
+                                                                <span onClick={(ev) => ev.stopPropagation()} className="shrink-0 w-[84px] xl:w-[100px] [&_svg]:hidden [&>*]:w-full [&_button]:w-full [&_button]:px-0 [&_a]:px-0">{j.action}</span>
+                                                            </>}
                                                     </li>
                                                 );
                                             })}
                                         </ul>
                                     </div>
                                 ))}
-                                </div>
+                                </div>}
                                 </div>
 
-                                {/* done today: still there, but quiet, under what's left */}
+                                {/* done today: one line under what's left, it opens to the list */}
                                 {doneJobs.length > 0 && (
-                                    <div className="max-sm:hidden mt-4 rounded-2xl bg-surface-1 overflow-hidden">
-                                        <div className="flex items-center gap-3 px-4 pt-4 pb-2">
-                                            <span className="grid place-items-center w-8 h-8 shrink-0 rounded-full bg-sage/15 text-sage"><Check size={15} strokeWidth={2.5} /></span>
-                                            <span className="min-w-0 flex-1">
-                                                <span className="flex items-center gap-2 text-[14px] font-semibold text-text-light">Done today
-                                                    <span className="rounded-full bg-adm-hover-2 px-2 py-px text-[12.5px] font-semibold tabular-nums text-text-subtle">{doneJobs.length}</span></span>
-                                                <span className="block text-[12.5px] text-text-subtle">Sent and paid today, newest first</span>
-                                            </span>
-                                        </div>
-                                        <ul className="px-4 pb-1">
+                                    <details className="group max-sm:hidden mt-3 rounded-2xl border border-adm-line-2 bg-surface-1 overflow-hidden">
+                                        <summary className="flex items-center gap-2 h-11 px-4 cursor-pointer list-none text-[13.5px] font-bold text-text-light hover:bg-adm-hover transition-colors [&::-webkit-details-marker]:hidden">
+                                            Done today <span className="font-medium text-text-subtle tabular-nums">{doneJobs.length} <span aria-hidden className="inline-block transition-transform group-open:rotate-180">▾</span></span>
+                                        </summary>
+                                        <ul>
                                             {doneJobs.map((d) => (
                                                 <li key={d.b.id} onClick={() => setSelectedId(d.b.id)}
-                                                    className="group flex items-center gap-3 py-3 border-t border-adm-line cursor-pointer">
-                                                    <button type="button" onClick={(ev) => { ev.stopPropagation(); reopen(d.b, d.sent); }}
-                                                        aria-label={`Not done yet: ${d.b.name || 'this booking'}`} title={d.sent ? 'Not sent yet: put it back' : 'Not paid yet: put it back'}
-                                                        className="grid place-items-center w-6 h-6 shrink-0 rounded-full bg-sage/20 text-sage hover:bg-adm-hover-2 hover:text-text-subtle transition-colors"><Check size={13} strokeWidth={3} /></button>
+                                                    className="flex items-center gap-3.5 min-h-[56px] px-4 py-2 border-t border-adm-line cursor-pointer hover:bg-adm-hover transition-colors">
+                                                    <span aria-hidden className="grid place-items-center w-6 h-6 shrink-0 rounded-full bg-sage/20 text-sage"><Check size={13} strokeWidth={3} /></span>
                                                     <span className="min-w-0 flex-1">
-                                                        <span className="block text-[14px] leading-snug text-text-subtle line-through decoration-text-subtle/50 group-hover:underline">{d.title}</span>
-                                                        <span className="block text-[12.5px] leading-snug text-text-subtle/70">{d.when}</span>
+                                                        <span className="block truncate text-[14px] leading-snug text-text-light">{serviceGroup(d.b)}{d.sub && <span className="text-text-subtle"> {d.sub}</span>}</span>
+                                                        <span className="block truncate text-[14px] leading-snug text-text-subtle">{d.name}</span>
                                                     </span>
+                                                    <span className="shrink-0 text-[12.5px] text-text-subtle tabular-nums">{d.when}</span>
                                                     <button type="button" onClick={(ev) => { ev.stopPropagation(); reopen(d.b, d.sent); }} disabled={payBusy === d.b.id}
-                                                        className="shrink-0 h-8 px-2 rounded-lg text-[12.5px] text-text-subtle hover:text-lilac hover:bg-lilac/10 transition-colors disabled:opacity-50">Undo</button>
+                                                        aria-label={`Not done yet: ${d.b.name || 'this booking'}`} title={d.sent ? 'Not sent yet: put it back' : 'Not paid yet: put it back'}
+                                                        className={`${SOFT_BTN} w-[100px]`}>Undo</button>
                                                 </li>
                                             ))}
                                         </ul>
-                                    </div>
+                                    </details>
                                 )}
                             </section>
                         </div>
