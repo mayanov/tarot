@@ -5,7 +5,7 @@ import EmptyState from './ui/EmptyState';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
-import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell, BookOpen, DatabaseBackup, FileText } from 'lucide-react';
+import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell, BookOpen, DatabaseBackup, FileText, WandSparkles } from 'lucide-react';
 import { getMockAnalyticsData, DailyVisit, UserLocation, UserDevice, AnalyticsSummary, ServicePerformance, WhatsAppClicks, FormFunnels, Journey } from '../../services/mockAnalytics';
 import { FaWhatsapp } from 'react-icons/fa';
 import { initGoogleAPI, loginToGoogle, fetchGA4Data, resetAnalytics, undoAnalyticsReset } from '../../services/ga4';
@@ -20,6 +20,8 @@ import BackupView from './BackupView';
 import NewYearReadingView from './NewYearReadingView';
 import NewYearFinishedView from './NewYearFinishedView';
 import PapersView from './PapersView';
+import AgentView from './AgentView';
+import { AGENT_CHANGED, loadAgent, type AgentList } from '../../services/agent';
 import { backupStatus, backupDue, daysSince, download, BACKUP_DONE, type LastBackup } from '../../services/backup';
 import { OPEN_CUSTOMER, OPEN_PAPER, OPEN_NEW_YEAR, takePendingNewYear, takePendingNewYearOpts, newYearIsFinished } from './lib/nav';
 import NotificationsView from './NotificationsView';
@@ -43,7 +45,7 @@ interface AnalyticsDashboardProps {
 
 // Sidebar nav, grouped by purpose and ordered most-used first (day-to-day
 // operations → money → insights → admin). Data-driven so it stays tidy.
-type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events' | 'rules' | 'backup' | 'newyear' | 'papers';
+type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events' | 'rules' | 'backup' | 'newyear' | 'papers' | 'agent';
 // Grouped by the job each page is for, each group with its own colour (lib/sections):
 // the day's work first, then clients and their payments, the reports, the settings. A hover hint says what
 // each page is for.
@@ -52,6 +54,7 @@ const NAV_GROUPS: { label: string; tone: Tone; items: { id: View; name: string; 
         { id: 'today', name: 'Today', hint: "Who's coming and what to send", icon: Home },
         { id: 'schedule', name: 'Schedule', hint: 'Every session with a time', icon: Calendar },
         { id: 'orders', name: 'Orders', hint: 'Readings and chats to send', icon: Inbox },
+        { id: 'agent', name: 'AI agent', hint: 'Instagram drafts and SEO fixes to approve', icon: WandSparkles },
     ] },
     { label: 'Clients & payments', tone: 'money', items: [
         { id: 'sales', name: 'Sales', hint: 'Mark payments as they come in', icon: Receipt },
@@ -235,6 +238,15 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
             setBackupBusy(false);
         },
     } : null;
+    // the AI agent's count in the menu: asked once when the admin opens (its page asks by
+    // itself), then kept up by the page's own changes
+    const [agentWaiting, setAgentWaiting] = useState(0);
+    useEffect(() => {
+        const on = (e: Event) => setAgentWaiting(((e as CustomEvent<AgentList>).detail?.items || []).filter((x) => x.status === 'waiting').length);
+        window.addEventListener(AGENT_CHANGED, on);
+        if (viewNow.current !== 'agent') loadAgent().catch(() => { /* its page says what's wrong */ });
+        return () => window.removeEventListener(AGENT_CHANGED, on);
+    }, []);
     const [notesOpen, setNotesOpen] = useState(false);
     const onNotesPage = notesOpen;
     useEffect(() => {
@@ -446,6 +458,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                 const active = menuView === item.id;
                                 const Icon = item.icon;
                                 const count = item.id === 'today' ? (menuCounts.today ? String(menuCounts.today) : '')
+                                    : item.id === 'agent' ? (agentWaiting ? String(agentWaiting) : '')
                                     : item.id === 'sales' ? (menuCounts.unpaid ? `${menuCounts.unpaid} not paid` : '') : '';
                                 return (
                                     <button
@@ -533,6 +546,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                     <BackupView showToast={showToast} />
                 ) : activeView === 'papers' ? (
                     <PapersView showToast={showToast} />
+                ) : activeView === 'agent' ? (
+                    <AgentView showToast={showToast} />
                 ) : isLoading ? (
                     <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8">
                         <LoaderCard />

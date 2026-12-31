@@ -70,21 +70,16 @@ function textOf(body) {
     return '';
 }
 
-/** points[0..7] -> "1. …\n\n2. …" */
-export async function writeReading(points) {
+/** one question to the free AI (also the AI agent's, server/agentWriter.js) -> its text */
+export async function askAI(messages, { maxTokens = 4000, temperature = 0.8, timeout = 55_000 } = {}) {
     const account = process.env.CLOUDFLARE_ACCOUNT_ID;
     const token = process.env.CLOUDFLARE_AI_TOKEN;
     const model = process.env.CLOUDFLARE_AI_MODEL || DEFAULT_MODEL;
     const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/v1/chat/completions`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            model,
-            messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: pointsMessage(points) }],
-            max_tokens: 4000,
-            temperature: 0.8,
-        }),
-        signal: AbortSignal.timeout(55_000),
+        body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature }),
+        signal: AbortSignal.timeout(timeout),
     });
     const body = await res.json().catch(() => null);
     if (!res.ok) {
@@ -98,3 +93,6 @@ export async function writeReading(points) {
     if (!text) throw new Error('The AI sent back no text');
     return text;
 }
+
+/** points[0..7] -> "1. …\n\n2. …" */
+export const writeReading = (points) => askAI([{ role: 'system', content: SYSTEM }, { role: 'user', content: pointsMessage(points) }]);

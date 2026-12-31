@@ -21,6 +21,7 @@ import * as mailer from './mailer.js';
 import * as notices from './notices.js';
 import { moneyFrom } from './money.js';
 import * as newYearWriter from './newYearWriter.js';
+import * as agent from './agent.js';
 import { STATUSES, OFFERED_SERVICE_IDS } from '../shared/bookingFields.js';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
@@ -1145,7 +1146,9 @@ app.get('/api/cron/reconcile', async (req, res) => {
         const changed = (await bookingStore.reconcileWithCalendar()) + ((await bookingStore.completePastSessions().catch(() => 0)) || 0);
         // (the timed emails too, as a fallback for the clock that runs /api/cron/tick)
         const sent = await notices.runChecks().catch((e) => { console.error('checks failed:', e.message); return []; });
-        res.json({ ok: true, changed, sent });
+        // the AI agent: Monday's Instagram drafts and the month's SEO check, when they're due
+        const drafts = await agent.runDue().then((r) => r.made).catch((e) => { console.error('[agent] daily run failed:', e.message); return 0; });
+        res.json({ ok: true, changed, sent, drafts });
     } catch (e) {
         console.error('cron reconcile failed:', e.message);
         res.status(500).json({ error: 'reconcile failed' });
@@ -1205,6 +1208,23 @@ app.post('/api/admin/new-year-reading/write', verifyToken, async (req, res) => {
         res.status(502).json({ error: limit ? 'Today\u2019s free writing allowance is used up. It resets at 07:00 Jakarta time.' : 'The writing didn\u2019t work this time. Try again in a minute.' });
     }
 });
+
+// AI agent (Daily work > AI agent): drafts for Instagram and SEO fixes, all waiting for Sasa.
+// Nothing is posted or changed from here. The list is one document (1 read).
+const agentTry = (what, run) => async (req, res) => {
+    try { res.set('Cache-Control', 'no-store').json(await run(req)); }
+    catch (err) {
+        if (err.say) return res.status(err.code || 400).json({ error: err.say });
+        console.error(`[agent] ${what} failed:`, err.message);
+        const limit = err.status === 429 || /neuron|quota/i.test(err.message);
+        res.status(502).json({ error: limit ? 'Today\u2019s free writing allowance is used up. It resets at 07:00 Jakarta time.' : `${what} didn\u2019t work this time. Try again in a minute.` });
+    }
+};
+app.get('/api/admin/agent', verifyToken, agentTry('Loading the list', () => agent.list()));
+app.post('/api/admin/agent/run', verifyToken, agentTry('Making the drafts', () => agent.runDue()));
+app.post('/api/admin/agent/ask', verifyToken, agentTry('Making the drafts', (req) => agent.ask(req.body || {})));
+app.post('/api/admin/agent/:id/again', verifyToken, agentTry('Writing it again', (req) => agent.again(String(req.params.id))));
+app.put('/api/admin/agent/:id', verifyToken, agentTry('Saving', (req) => agent.change(String(req.params.id), req.body || {})));
 
 // Quotes & invoices (Money > Quotes & invoices): the list and the fixed bank details (1 read),
 // save one (it gets its number here), remove one. The PDF itself
@@ -1730,15 +1750,15 @@ app.get('/api/admin/backup/status', verifyToken, async (req, res) => {
 const jakartaDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
 app.get('/api/admin/backup', verifyToken, async (req, res) => {
     try {
-        const [bookings, history, events, settings, admins, papers] = await Promise.all([
+        const [bookings, history, events, settings, admins, papers, agentItems] = await Promise.all([
             bookingStore.getAllBookings(), bookingStore.getAllHistory(), eventStore.listEvents(),
-            settingsStore.getAll(), userStore.listUserDetails(), paperStore.getAll().then((p) => p.papers),
+            settingsStore.getAll(), userStore.listUserDetails(), paperStore.getAll().then((p) => p.papers), agent.list().then((a) => a.items),
         ]);
         const { lastBackup: _l, ...keep } = settings || {};
         const file = {
             kind: 'mayanov-backup', version: 1, exportedAt: new Date().toISOString(), by: adminOf(req),
             counts: { bookings: bookings.length, history: history.length, events: events.length, admins: admins.length, papers: papers.length },
-            bookings, history, events, settings: keep, papers,
+            bookings, history, events, settings: keep, papers, agent: agentItems,
             admins: admins.map((a) => ({ email: a.email, name: a.name || '', since: a.since || null })),
         };
         await settingsStore.setLastBackup(adminOf(req));
