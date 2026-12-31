@@ -7,7 +7,7 @@ import EmptyState from './ui/EmptyState';
 import InlineLoader from './ui/InlineLoader';
 import { PHONE_BAND, PHONE_ROW } from './ui/PhoneBar';
 import { AgentItem, AgentList, loadAgent, runAgent } from '../../services/agent';
-import { KIND_COLOR, KIND_WORD, dayLabel, isLate } from './lib/agent';
+import { KIND_COLOR, dayLabel, isLate, kindOf } from './lib/agent';
 import { AgentAskPopup, AgentReview } from './AgentPopups';
 
 // AI agent (Daily work): one list of what it made, what waits for Sasa first (the board 'AI
@@ -84,7 +84,7 @@ const AgentView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                                     return (
                                         <li key={x.id} onClick={go} className={`border-b border-adm-line cursor-pointer hover:bg-adm-hover transition-colors ${PHONE_ROW} sm:gap-4 sm:px-5 sm:py-2.5`}>
                                             <div className="min-w-0 flex-1">
-                                                <p className="flex items-center gap-2 text-[14px] max-sm:text-[15px] font-semibold text-text-light"><span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: KIND_COLOR[x.kind] }} />{KIND_WORD[x.kind]}</p>
+                                                <p className="flex items-center gap-2 text-[14px] max-sm:text-[15px] font-semibold text-text-light"><span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: KIND_COLOR[x.kind] }} />{kindOf(x)}</p>
                                                 <p className="mt-0.5 pl-[18px] text-[14px] text-text-light sm:truncate">{x.title}</p>
                                                 {day && <p className="sm:hidden mt-0.5 pl-[18px] text-[13px] text-text-subtle">{day}</p>}
                                             </div>
@@ -100,7 +100,7 @@ const AgentView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
             </Card>
 
             {open && <AgentReview key={open.id} item={open} showToast={showToast} onList={setData} onClose={() => setOpenId('')} />}
-            {asking && <AgentAskPopup onClose={() => setAsking(false)} onMade={(d) => { setData(d); setFilter('all'); setAsking(false); showToast(d.made === 1 ? 'A draft is waiting for you.' : `${d.made} drafts are waiting for you.`, 'success'); }} />}
+            {asking && <AgentAskPopup onClose={() => setAsking(false)} onMade={(d) => { setData(d); setFilter('all'); setAsking(false); showToast(`${d.made === 1 ? 'A draft is' : `${d.made} drafts are`} waiting for you.${d.partly ? ' The others didn’t work this time.' : ''}`, 'success'); }} />}
         </div>
     );
 };

@@ -1244,7 +1244,7 @@ const agentTry = (what, run) => async (req, res) => {
 app.get('/api/admin/agent', verifyToken, agentTry('Loading the list', () => agent.list()));
 app.post('/api/admin/agent/run', verifyToken, agentTry('Making the drafts', () => agent.runDue()));
 app.post('/api/admin/agent/ask', verifyToken, agentTry('Making the drafts', (req) => agent.ask(req.body || {})));
-app.post('/api/admin/agent/:id/again', verifyToken, agentTry('Writing it again', (req) => agent.again(String(req.params.id))));
+app.post('/api/admin/agent/:id/again', verifyToken, agentTry('Writing it again', (req) => agent.again(String(req.params.id), req.body?.other === true)));
 app.put('/api/admin/agent/:id', verifyToken, agentTry('Saving', (req) => agent.change(String(req.params.id), req.body || {})));
 
 // Quotes & invoices (Money > Quotes & invoices): the list and the fixed bank details (1 read),
