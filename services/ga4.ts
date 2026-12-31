@@ -1,5 +1,6 @@
 import { DailyVisit, UserLocation, UserDevice, AnalyticsSummary, ServicePerformance, WhatsAppClicks, FormFunnels, Journey } from './mockAnalytics';
-import { WHATSAPP_PLACES, WhatsAppPlace, FORM_STEPS, PAYMENT_ISSUES, PaymentIssue, BOOK_PLACES, BookPlace, PAGE_SECTIONS } from './analytics';
+import { WHATSAPP_PLACES, WhatsAppPlace, FORM_STEPS, PAYMENT_ISSUES, PaymentIssue, BOOK_PLACES, BookPlace, PAGE_SECTIONS, trackNameOf } from './analytics';
+import { pricesNow, offersFor } from './prices';
 
 // Types for Google API
 declare global {
@@ -200,14 +201,17 @@ const processReports = (reports: any[]) => {
     // Only the new pricelist's names are counted — the old pricelist (still on the
     // live site) uses other names and has no card-open step, so mixing it in would
     // show Pesan clicks with nobody opening a card.
-    const ID_SERVICES: [string, string, number][] = [
-        ['New Year Reading 2027', 'New Year Reading 2027', 250000],
-        ['Konsultasi via Chat', 'Konsultasi via Chat', 140000], ['Panggilan Suara & Video', 'Panggilan Suara & Video', 220000],
-        ['Sesi Tatap Muka', 'Sesi Tatap Muka', 450000],
-    ];
+    const p = pricesNow();
+    const sold = (market: 'ID' | 'Global'): [string, string, number][] => ['newyear', 'chat', 'call', 'meetup'].map((id) => {
+        const offers = offersFor(p, id, market === 'ID' ? 'idr' : 'usd').map((o) => o.amount);
+        return [trackNameOf(id, market), trackNameOf(id, market).replace(' (Global)', ''), offers.length ? Math.min(...offers) : 0];
+    });
+    const ID_SERVICES = sold('ID');
     const GLOBAL_SERVICES: [string, string, number][] = [
         ['Promo · Grand Opening (Global)', 'Grand Opening Special', 0],
-        ['3-Card Spread', '3-Card Spread', 12], ['5-Card Deep', '5-Card Deep', 20],
+        ...sold('Global'),
+        // not sold any more (only listed while they have visits in the days shown)
+        ['3-Card Spread', '3-Card Spread', 12], ['5-Card Deep', '5-Card Deep', 20], ['Live Session', 'Live Session', 45],
     ];
 
     type Counts = { views: number; clicks: number; bookings: number };
@@ -229,7 +233,8 @@ const processReports = (reports: any[]) => {
         return { name, ...c, revenuePotential: c.clicks * price };
     });
     const topServicesID = toRows(ID_SERVICES);
-    const topServicesGlobal = toRows(GLOBAL_SERVICES);
+    const OLD = new Set(['3-Card Spread', '5-Card Deep', 'Live Session']);
+    const topServicesGlobal = toRows(GLOBAL_SERVICES).filter((s) => !OLD.has(s.name) || s.views + s.clicks + s.bookings > 0);
 
     return { dailyVisits, locations, devices, summary, topServicesID, topServicesGlobal };
 };

@@ -111,6 +111,7 @@ const descriptionFor = (booking) => [
   `Client: ${booking.name}`,
   `Contact: ${booking.contact}`,
   booking.dob ? `Date of birth: ${booking.dob}` : '',
+  booking.answerBy ? `Answer by: ${booking.answerBy === 'email' ? 'email' : 'WhatsApp'}` : '',
   booking.question ? `Notes: ${booking.question}` : '',
   `Market: ${booking.market || 'Global'}`,
   `Booking ID: ${booking.id}`,
@@ -138,16 +139,34 @@ const MEETUP_MAP = 'https://maps.app.goo.gl/LE2YwZiM2exhqunh8';
 const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const minutesOf = (booking) => (booking.durationMin > 0 ? booking.durationMin : 60);
 
-// (the meetup's title keeps "Tatap Muka": reading an event back relies on it)
+const enMeetup = (booking) => isMeetup(booking) && booking?.market === 'Global';
 const inviteTitle = (booking) =>
-  `🔮 ${isMeetup(booking) ? 'Sesi Tarot Tatap Muka' : isIndonesian(booking) ? 'Sesi Tarot Online' : 'Live Tarot Reading'} · Mayanov × ${String(booking.name || '').trim().slice(0, 40)}`;
+  `🔮 ${isMeetup(booking) ? (enMeetup(booking) ? 'In-Person Tarot Reading' : 'Sesi Tarot Tatap Muka') : isIndonesian(booking) ? 'Sesi Tarot Online' : 'Live Tarot Reading'} · Mayanov × ${String(booking.name || '').trim().slice(0, 40)}`;
 
 const durationText = (min) => (min % 60 === 0 ? `${min / 60} jam` : `${min} menit`);
 
 const inviteDescription = (booking) => {
   const min = minutesOf(booking);
   const q = String(booking.question || '').trim();
-  const lines = isMeetup(booking)
+  const lines = enMeetup(booking)
+    ? [
+        `<b>Your in-person tarot reading with Mayanov</b> · ${min % 60 === 0 ? `${min / 60} hour${min > 60 ? 's' : ''}` : `${min} minutes`}, in South Jakarta`,
+        '',
+        '<b>Place</b>',
+        `The exact place is confirmed on WhatsApp before the session. Mayanov’s recommended spot: <a href="${MEETUP_MAP}">see it on Google Maps</a>.`,
+        'Please come 5–10 minutes early, so we can start on time.',
+        '',
+        '<b>Before we meet</b>',
+        'Have the one or two questions that matter most to you right now in mind.',
+        q ? `What you wrote: <i>“${esc(q)}”</i>` : '',
+        '',
+        '<b>Need another time?</b>',
+        `Message Mayanov on <a href="${WHATSAPP}">WhatsApp</a> at least 24 hours before and we’ll find a new slot.`,
+        '',
+        `See you soon ✨`,
+        `<a href="${SITE}">Mayanov Tarot</a> · Booking ${esc(booking.id)}`,
+      ]
+    : isMeetup(booking)
     ? [
         `<b>Sesi tarot tatap muka kamu bersama Mayanov</b> · ${durationText(min)}, di ${MEETUP_AREA}`,
         '',
@@ -210,7 +229,7 @@ const scheduledBody = (booking, invite = invites(booking)) => {
   const serviceLabel = (booking.serviceName || booking.serviceId || '').split(' · ')[0].trim();
   return {
     summary: invite ? inviteTitle(booking) : `${serviceLabel} — ${booking.name}`,
-    ...(invite && isMeetup(booking) ? { location: `${MEETUP_AREA} (tempat dikonfirmasi lewat WhatsApp)` } : {}),
+    ...(invite && isMeetup(booking) ? { location: enMeetup(booking) ? 'South Jakarta (place confirmed on WhatsApp)' : `${MEETUP_AREA} (tempat dikonfirmasi lewat WhatsApp)` } : {}),
     description: invite ? inviteDescription(booking) : descriptionFor(booking),
     start: { dateTime: rfc3339(booking.date, booking.time), timeZone: TZ },
     end: { dateTime: rfc3339(booking.date, toHHMM(toMin(booking.time) + dur + (invite ? 0 : restBufferFor(booking)))), timeZone: TZ },
@@ -594,7 +613,7 @@ export async function eventInfo(eventId) {
       const durTotal = Math.round((Date.parse(ev.end.dateTime) - Date.parse(ev.start.dateTime)) / 60000);
       // Meetup events carry no rest tail (travel blocks are separate), so don't subtract one.
       // Invites are exactly the session too.
-      const buf = /tatap muka/i.test(ev.summary || '') || ev.extendedProperties?.private?.mtInvite === '1' ? 0 : REST_BUFFER_MIN;
+      const buf = /tatap muka|in-person/i.test(ev.summary || '') || ev.extendedProperties?.private?.mtInvite === '1' ? 0 : REST_BUFFER_MIN;
       const durationMin = Math.max(30, durTotal - buf);
       // (durTotal: the entry's whole length, for one Mayanov made herself and linked)
       return s ? { status: 'exists', scheduled: true, date: s.date, time: s.time, durationMin, durTotal } : { status: 'exists', scheduled: true };

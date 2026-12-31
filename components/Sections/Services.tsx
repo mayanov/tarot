@@ -2,26 +2,25 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import FadeIn from '../UI/FadeIn';
 import Disclaimer from './Disclaimer';
-import { btnPrimaryDark, btnSecondaryDark } from '../UI/buttons';
-import ButtonInk, { PaintSwatch, MarkerFrame } from '../UI/ButtonInk';
+import { PaintSwatch, MarkerFrame } from '../UI/ButtonInk';
 import CelestialMark from '../UI/CelestialMark';
 import CardStock from '../UI/CardStock';
 import PencilRule from '../UI/PencilRule';
 import CardWash, { DECK_WASH } from '../UI/CardWash';
 import { PaperShadow, paperCut } from '../UI/PaperEdge';
 import { lockPage, unlockPage } from '../UI/scroll';
-import { trackEvent, trackWhatsApp, trackBookClick, SERVICE_TRACK_NAME, promoTrackName } from '../../services/analytics';
+import { trackEvent, trackWhatsApp, trackBookClick, trackNameOf, promoTrackName } from '../../services/analytics';
+import { usePrices, offersFor, fromText } from '../../services/prices';
+import { SERVICE_NAMES, packageText, priceText } from '../../shared/prices.js';
 
 const REVEAL_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+
+// where meetups usually happen
+const MEETUP_MAP = 'https://maps.app.goo.gl/LE2YwZiM2exhqunh8';
 
 interface ServicesProps {
     isIndonesian?: boolean;
 }
-
-// Standardised button styles (used across the pricelist bands, which sit on dark sky):
-// shared button system (dark-background variants — used on the dark card reveal).
-const btnPrimary = `${btnPrimaryDark} inline-flex px-7 py-3 text-[1.05rem]`;
-const btnSecondary = `${btnSecondaryDark} inline-flex px-7 py-3 text-[1.05rem]`;
 
 // Per-category card faces, painted in watercolour (CardWash) — each its own colour.
 const CAT_WASH = DECK_WASH;
@@ -30,14 +29,6 @@ const CAT_ACCENT = ['#262f6a', '#55246e', '#b04f74', '#c4604e', '#a26a30'];
 const CAT_MARKS = ['constellation', 'star', 'sparkle', 'crescent', 'sun'] as const;
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
-
-// Cheapest single price in a category (for the card's "from" line — not a range).
-const priceValue = (p: any) => { const n = parseFloat(String(p).replace(/[^0-9.]/g, '')); return isNaN(n) ? Infinity : n; };
-const fromPrice = (g: any): string => {
-    const prices = (g.offers || []).map((o: any) => o.price).filter(Boolean);
-    if (!prices.length) return g.priceLabel;
-    return prices.reduce((a: string, b: string) => (priceValue(b) < priceValue(a) ? b : a));
-};
 
 // The card face is sized in container units (cqw) against the fan card's 216px width,
 // so a bigger card — the focused one — is an exact enlargement of the fan card, and the
@@ -99,7 +90,7 @@ const TarotCard: React.FC<{ g: any; i: number; flipped: boolean; onFlip: () => v
                     </div>
                     <div className="flex flex-col items-center" style={{ gap: cq(4) }}>
                         {(!g.promo || g.promoLabel) && <span className="letterpress on-dark text-cream/55 tracking-[0.18em] uppercase leading-[1.5]" style={{ fontSize: cq(10.5) }}>{g.promo ? g.promoLabel : isIndonesian ? 'Mulai dari' : 'From'}</span>}
-                        <span className="letterpress on-dark font-serif font-semibold whitespace-nowrap leading-[1.55]" style={{ fontSize: cq(g.promo ? 16.8 : 18) }}>{g.promo ? g.priceLabel : fromPrice(g)}</span>
+                        <span className="letterpress on-dark font-serif font-semibold whitespace-nowrap leading-[1.55]" style={{ fontSize: cq(g.promo ? 16.8 : 18) }}>{g.priceLabel}</span>
                     </div>
                 </div>
                 <CardStock />
@@ -269,7 +260,8 @@ const CardBack: React.FC<{ seed?: number }> = ({ seed = 5 }) => (
 const DEAL_START = 120, DEAL_GAP = 130, DEAL_MOVE = 820, DEAL_FLIP = 420;
 
 const TarotFan: React.FC<{ groups: any[]; isIndonesian: boolean }> = ({ groups, isIndonesian }) => {
-    const [selected, setSelected] = useState<number | null>(null);
+    const [picked, setSelected] = useState<number | null>(null);
+    const selected = picked !== null && picked < groups.length ? picked : null; // (a service can stop being sold)
     const [revealed, setRevealed] = useState(false); // overlay card flipped to details
     const [hovered, setHovered] = useState<number | null>(null);
     const [isMobile, setIsMobile] = useState(false);
@@ -319,7 +311,7 @@ const TarotFan: React.FC<{ groups: any[]; isIndonesian: boolean }> = ({ groups, 
     useEffect(() => {
         if (selected === null || !groups[selected]) return;
         const g = groups[selected];
-        const name = g.promo ? promoTrackName(isIndonesian) : SERVICE_TRACK_NAME[BOOKING_MAP[g.type]] || g.type;
+        const name = g.promo ? promoTrackName(isIndonesian) : trackNameOf(g.service, isIndonesian ? 'ID' : 'Global');
         trackEvent('view_item', { item_name: name, market: isIndonesian ? 'ID' : 'Global' }, 'ViewContent', { content_name: name });
     }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -435,7 +427,7 @@ const TarotFan: React.FC<{ groups: any[]; isIndonesian: boolean }> = ({ groups, 
         setBooking(true);
         setUnflip(false);
         trackBookClick('card', isIndonesian ? 'ID' : 'Global');
-        openBooking(BOOKING_MAP[g.type], selected);
+        openBooking(g.service, selected);
     };
 
     useEffect(() => {
@@ -456,7 +448,7 @@ const TarotFan: React.FC<{ groups: any[]; isIndonesian: boolean }> = ({ groups, 
         // anywhere) and turns to its details
         const onOpen = (e: Event) => {
             const id = (e as CustomEvent<{ serviceId?: string }>).detail?.serviceId;
-            const index = groupsRef.current.findIndex((g) => BOOKING_MAP[g.type] === id);
+            const index = groupsRef.current.findIndex((g) => g.service === id);
             if (index < 0 || closingRef.current) return;
             setSwapDir(null);
             setBooking(false);
@@ -710,19 +702,6 @@ const TarotFan: React.FC<{ groups: any[]; isIndonesian: boolean }> = ({ groups, 
     );
 };
 
-// Maps a pricelist category to a booking-modal service id (by category name so it
-// works for both markets). Unmapped categories (e.g. Call, with 30/60 options) open
-// the booking modal on its service picker.
-const BOOKING_MAP: Record<string, string> = {
-    'New Year Reading 2027': 'newyear',
-    'Konsultasi via Chat': 'chat',
-    'Panggilan Suara & Video': 'call',
-    'Sesi Tatap Muka': 'meetup',
-    '3-Card Spread': '3card',
-    '5-Card Deep': '5card',
-    'Live Session': 'live',
-};
-
 // `returnToCard` (a pricelist card index) lets the booking form's "back" reopen that card.
 const openBooking = (serviceId?: string, returnToCard?: number) =>
     window.dispatchEvent(new CustomEvent('open-booking', { detail: { ...(serviceId ? { serviceId } : {}), ...(returnToCard !== undefined ? { returnToCard } : {}) } }));
@@ -735,196 +714,98 @@ const CLOSE_TURN_MS = 380;
 const LAND_EASE = 'cubic-bezier(0.55,0,0.45,1)';
 const HANDOVER_MS = 240;
 
-// The order button for a category — opens the on-site booking flow.
-const OrderButton: React.FC<{ g: any; isIndonesian: boolean }> = ({ g, isIndonesian }) => {
-    const label = isIndonesian ? 'Pesan' : 'Book a Reading';
-    return (
-        <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={() => openBooking(BOOKING_MAP[g.type])} className={btnPrimary}>
-                <ButtonInk kind="primary" tone="dark">
-                  {label}
-                </ButtonInk>
-            </button>
-            {g.mapUrl && (
-                <a href={g.mapUrl} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
-                    <ButtonInk kind="secondary" tone="dark">
-                      {isIndonesian ? 'Rekomendasi Tempat' : 'Recommended Spot'}
-                    </ButtonInk>
-                </a>
-            )}
-        </div>
-    );
-};
-
 const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
-    // Accordion — one pricelist open at a time; first open by default.
-    const [openIdx, setOpenIdx] = useState<number>(0);
-    const toggle = (i: number) => setOpenIdx((cur) => (cur === i ? -1 : i));
+    const prices = usePrices(); // set in the admin (Settings › Prices)
 
-    // Each category band reveals as it scrolls in: the top rule draws across and
-    // the title/price rise from behind a mask (clip reveal — no opacity fade).
-    const bandRefs = useRef<(HTMLDivElement | null)[]>([]);
-    const [shown, setShown] = useState<boolean[]>([]);
-    useEffect(() => {
-        const obs = new IntersectionObserver((entries) => {
-            entries.forEach((e) => {
-                if (!e.isIntersecting) return;
-                const idx = Number((e.target as HTMLElement).dataset.idx);
-                setShown((prev) => { if (prev[idx]) return prev; const n = [...prev]; n[idx] = true; return n; });
-                obs.unobserve(e.target);
-            });
-        }, { threshold: 0.28, rootMargin: '0px 0px -12% 0px' });
-        bandRefs.current.forEach((el) => el && obs.observe(el));
-        return () => obs.disconnect();
-    }, []);
-
-    // --- Handlers for Global (USD) ---
-    const handleBookBasic = () => trackEvent('initiate_checkout', { item_name: '3-Card Reading', market: 'Global' }, 'InitiateCheckout', { content_name: '3-Card Reading', value: 12.00, currency: 'USD', content_category: 'Global Service' });
-    const handleBookDeep = () => trackEvent('initiate_checkout', { item_name: '5-Card Reading', market: 'Global' }, 'InitiateCheckout', { content_name: '5-Card Reading', value: 20.00, currency: 'USD', content_category: 'Global Service' });
-
-    // --- Handlers for Indonesia (IDR) ---
-    const handleNewYear = () => trackEvent('begin_checkout', { item_name: 'New Year Reading 2027', market: 'ID' }, 'InitiateCheckout', { content_name: 'New Year Reading 2027', value: 250000, currency: 'IDR', content_category: 'ID Service' });
     const handleOpeningPromo = () => { trackWhatsApp('promo', 'Global'); trackEvent('begin_checkout', { item_name: promoTrackName(false), market: 'Global' }, 'InitiateCheckout', { content_name: promoTrackName(false), currency: 'USD', content_category: 'Global Service' }); };
-    const handleChat3Question = () => trackEvent('begin_checkout', { item_name: '3 Question Chat', market: 'ID' }, 'InitiateCheckout', { content_name: '3 Question Chat', value: 315000, currency: 'IDR', content_category: 'ID Service' });
-    const handleChat1Question = () => trackEvent('begin_checkout', { item_name: '1 Question Chat', market: 'ID' }, 'InitiateCheckout', { content_name: '1 Question Chat', value: 140000, currency: 'IDR', content_category: 'ID Service' });
-    const handleCall30Lynk = () => trackEvent('begin_checkout', { item_name: '30-Min Call', market: 'ID' }, 'InitiateCheckout', { content_name: '30-Min Call (Lynk)', value: 220000, currency: 'IDR', content_category: 'ID Service' });
-    const handleCall30Picktime = () => trackEvent('schedule', { item_name: '30-Min Call', market: 'ID' }, 'Schedule', { content_name: '30-Min Call (Picktime)', value: 220000, currency: 'IDR', content_category: 'ID Service' });
-    const handleCall60Lynk = () => trackEvent('begin_checkout', { item_name: '60-Min Call', market: 'ID' }, 'InitiateCheckout', { content_name: '60-Min Call (Lynk)', value: 360000, currency: 'IDR', content_category: 'ID Service' });
-    const handleCall60Picktime = () => trackEvent('schedule', { item_name: '60-Min Call', market: 'ID' }, 'Schedule', { content_name: '60-Min Call (Picktime)', value: 360000, currency: 'IDR', content_category: 'ID Service' });
-    const handleMeetup = () => trackEvent('schedule', { item_name: 'Meetup Session', market: 'ID' }, 'Schedule', { content_name: 'Meetup Session', value: 450000, currency: 'IDR', content_category: 'ID Service' });
-
-    // Editorial accordion pricelist — each service type is a row that expands to its options.
-    const groups = isIndonesian
+    // The services, a card each. What they cost comes from the admin; one without a price in
+    // this language isn't sold here, so it has no card.
+    const cur = isIndonesian ? 'idr' as const : 'usd' as const;
+    const line = (name: string, amount: number | null, sub?: string) => (amount === null ? [] : [{ name, sub, price: priceText(amount, cur) }]);
+    const packages = (id: string) => offersFor(prices, id, cur).flatMap((o) => line(id === 'call' && isIndonesian ? `${o.n}-Min Call` : id === 'call' ? `${o.n} minutes` : packageText(o, cur), o.amount));
+    const services = isIndonesian
         ? [
             {
-                id: 'service-newyear', theme: 0, numeral: 'I', type: 'New Year Reading 2027', tags: ['PDF', 'Musiman'], seasonal: true,
+                service: 'newyear', theme: 0,
                 blurb: 'Bacaan tahun baru, dikirim sebagai PDF.',
                 points: ['Gambaran umum sesuai momennya', 'Karier & keuangan, hingga percintaan', 'Saran strategis yang bisa dijalankan', 'PDF via WhatsApp, 2 hari kerja'],
                 steps: ['Klik “Pesan Sesi”, isi nama, tanggal lahir & nomor WhatsApp', 'Bayar lewat QRIS atau transfer, lalu kirim buktinya via WhatsApp', 'Bacaanmu dikirim sebagai PDF via WhatsApp, maks. 2 hari kerja'],
-                priceLabel: 'Rp 250K',
-                offers: [
-                    {
-                        name: 'New Year Reading 2027', price: 'Rp 250K',
-                        desc: 'Siap hadapi tahun depan dengan strategi matang.',
-                        features: 'General Overview 2027 · Harta, Tahta, Cinta · PDF via WhatsApp (2 hari kerja)',
-                        book: [{ href: 'https://forms.gle/xpMFUUhkyRW8FgY67', onClick: handleNewYear }],
-                    },
-                ],
+                offers: line('New Year Reading 2027', prices.newyear.idr),
             },
             {
-                id: 'service-chat', theme: 1, numeral: 'II', type: 'Konsultasi via Chat', tags: ['Chat', 'WhatsApp'],
-                blurb: 'Tanya-jawab tertulis via WhatsApp, per pertanyaan.',
+                service: 'chat', theme: 1,
+                blurb: 'Tanya-jawab tertulis via WhatsApp atau email, per pertanyaan.',
                 points: ['Analisa tertulis yang mendalam', 'Cocok untuk pertanyaan spesifik', 'Tanpa harus ngobrol langsung', 'Sisa pertanyaan bisa ditabung'],
-                steps: ['Pilih paket 1 atau 3 pertanyaan, lalu isi data dirimu', 'Bayar lewat QRIS atau transfer, lalu kirim buktinya via WhatsApp', 'Kirim pertanyaanmu di WhatsApp', 'Jawaban & analisa tertulis dikirim via WhatsApp'],
-                priceLabel: 'Rp 140rb–315rb',
-                offers: [
-                    {
-                        name: '1 Pertanyaan', price: 'Rp 140K',
-                        book: [{ href: 'https://lynk.id/mayanovtarot/AKbGK0X', onClick: handleChat1Question }],
-                    },
-                    {
-                        name: '3 Pertanyaan', price: 'Rp 315K',
-                        book: [{ href: 'https://lynk.id/mayanovtarot/XBpJGb5', onClick: handleChat3Question }],
-                    },
-                ],
+                steps: ['Pilih paket pertanyaan, dan jawaban lewat WhatsApp atau email', 'Isi data dirimu, bayar lewat QRIS atau transfer, lalu kirim buktinya via WhatsApp', 'Kirim pertanyaanmu di WhatsApp', 'Jawaban & analisa tertulis dikirim via WhatsApp atau email'],
+                offers: packages('chat'),
             },
             {
-                id: 'service-call', theme: 2, numeral: 'III', type: 'Panggilan Suara & Video', tags: ['Video', 'Real-time'],
+                service: 'call', theme: 2,
                 blurb: 'Ngobrol langsung via call atau video.',
                 points: ['Via WhatsApp Call atau Google Meet', 'Bebas bertanya selama sesi', 'Curhat lebih leluasa', 'Bedah masalah sampai ke akarnya'],
-                steps: ['Pilih durasi (30 atau 60 menit), tanggal & jam — Senin–Jumat', 'Isi data dirimu, bayar, lalu kirim bukti via WhatsApp', 'Di jam yang dipilih, kita ngobrol via WhatsApp Call atau Google Meet'],
-                priceLabel: 'Rp 220rb–360rb',
-                offers: [
-                    {
-                        name: '30-Min Call', price: 'Rp 220K',
-                        book: [{ platform: 'Lynk.id', href: 'https://lynk.id/mayanovtarot/9ANjbJE', onClick: handleCall30Lynk }, { platform: 'Picktime', href: 'https://www.picktime.com/mayanovtarot', onClick: handleCall30Picktime }],
-                    },
-                    {
-                        name: '60-Min Call', price: 'Rp 360K',
-                        book: [{ platform: 'Lynk.id', href: 'https://lynk.id/mayanovtarot/gw0kzbA', onClick: handleCall60Lynk }, { platform: 'Picktime', href: 'https://www.picktime.com/mayanovtarot', onClick: handleCall60Picktime }],
-                    },
-                ],
+                steps: ['Pilih durasi, tanggal & jam (Senin–Jumat)', 'Isi data dirimu, bayar, lalu kirim bukti via WhatsApp', 'Di jam yang dipilih, kita ngobrol via WhatsApp Call atau Google Meet'],
+                offers: packages('call'),
             },
             {
-                id: 'service-meetup', theme: 3, numeral: 'IV', type: 'Sesi Tatap Muka', tags: ['Jaksel', '1 Jam'],
+                service: 'meetup', theme: 3,
                 blurb: 'Sesi tatap muka di Jakarta Selatan.',
                 points: ['Energi lebih terasa', 'Analisa lebih personal', 'Minimal 1 jam', 'Bisa diperpanjang per jam'],
-                steps: ['Pilih durasi, tanggal & jam — hanya Jumat & Minggu', 'Isi data dirimu, bayar, lalu kirim bukti via WhatsApp', 'Kita ketemu langsung di Jakarta Selatan (lihat Rekomendasi Tempat)'],
-                mapUrl: 'https://maps.app.goo.gl/LE2YwZiM2exhqunh8',
-                priceLabel: 'Rp 450K',
-                offers: [
-                    {
-                        name: 'Jam Pertama', price: 'Rp 450K',
-                        book: [{ href: 'https://www.picktime.com/mayanovtarot', onClick: handleMeetup }],
-                    },
-                    {
-                        name: 'Jam Berikutnya', sub: 'per jam', price: 'Rp 360K',
-                        book: [],
-                    },
-                ],
+                steps: ['Pilih durasi, tanggal & jam (hanya Jumat & Minggu)', 'Isi data dirimu, bayar, lalu kirim bukti via WhatsApp', 'Kita ketemu langsung di Jakarta Selatan (lihat Rekomendasi Tempat)'],
+                mapUrl: MEETUP_MAP,
+                offers: [...line('Jam Pertama', prices.meet1.idr), ...line('Jam Berikutnya', prices.meetNext.idr, 'per jam')],
             },
         ]
         : [
             {
-                // Grand Opening Special — the "0" card (The Fool: a fresh start), in gold; button opens WhatsApp
-                id: '', theme: 4, numeral: '0', promo: true, type: 'Grand Opening Special',
-                blurb: 'Mayanov is now open for readings worldwide! To celebrate, pay what you like for your first question.',
-                priceLabel: 'Pay as you like',
-                points: ['1 question, any topic', 'Answered by voice note', 'Straight on WhatsApp'],
-                steps: ['Tap “Claim Opening Promo” — WhatsApp opens with a ready-to-send message', 'Send your one question and pay what you like', 'Your answer arrives as a voice note on WhatsApp'],
-                offers: [{ name: '1 Question', price: 'Pay as you like' }],
-                cta: {
-                    label: 'Claim Opening Promo',
-                    href: `https://wa.me/6287786280310?text=${encodeURIComponent("Hi! I'd like the Grand Opening promo, pay as you like for 1 question.")}`,
-                    onClick: handleOpeningPromo,
-                },
+                service: 'newyear', theme: 0,
+                blurb: 'Your year ahead, delivered as a PDF.',
+                points: ['An overview of your 2027', 'Career, money and love', 'Practical advice you can act on'],
+                steps: ['Tap “Book a Reading” and leave your details', 'Pay for your booking', 'Your reading arrives as a PDF on WhatsApp within 2 working days'],
+                offers: line('Full reading', prices.newyear.usd),
             },
             {
-                id: '', theme: 0, numeral: 'I', type: '3-Card Spread', tags: ['Quick', '24h'],
-                blurb: 'A quick check-in on one question.',
-                points: ['Three-card spread', 'Photo of your spread', 'Written reading within 24h'],
-                steps: ['Tap “Book a Reading”, leave your name, date of birth, WhatsApp & email, and pay', 'Reply to my confirmation email with your question and a little context', 'Get a photo of your spread and a written reading within 24h'],
-                priceLabel: '$12',
-                offers: [
-                    {
-                        name: '3-Card Spread', price: '$12',
-                        desc: 'A quick check-in on one specific question — direct and to the point.',
-                        features: <>Photo of your spread · within 24h · <span className="text-cream font-medium">1 qty = 1 question</span></>,
-                        book: [{ href: 'https://www.paypal.com/ncp/payment/DSPX84KBN8GC2', onClick: handleBookBasic }],
-                    },
-                ],
+                service: 'chat', theme: 1,
+                blurb: 'Written answers by WhatsApp or email.',
+                points: ['In-depth written analysis', 'Good for specific questions', 'Save unused questions for later'],
+                steps: ['Choose how many questions, and WhatsApp or email for your answers', 'Leave your details and pay', 'Send your questions and get a written answer to each'],
+                offers: packages('chat'),
             },
             {
-                id: '', theme: 1, numeral: 'II', type: '5-Card Deep', tags: ['In-depth', 'Popular'],
-                blurb: 'An in-depth look at one question.',
-                points: ['Bigger picture & hidden influences', "What's coming next", 'High-res photo of your cards', 'Priority delivery within 24h'],
-                steps: ['Tap “Book a Reading”, leave your name, date of birth, WhatsApp & email, and pay', 'Reply to my confirmation email with your question and a little context', 'Get a high-res photo of your cards and an in-depth reading within 24h'],
-                priceLabel: '$20',
-                offers: [
-                    {
-                        name: '5-Card Deep', price: '$20', badge: 'Most Popular', badgeTone: 'bg-moon text-plum',
-                        desc: "The bigger picture — hidden influences and what's coming next, read in depth.",
-                        features: <>5-card spread · high-res photo · priority 24h · <span className="text-cream font-medium">1 qty = 1 question</span></>,
-                        book: [{ href: 'https://www.paypal.com/ncp/payment/V6U4QMAU642KA', onClick: handleBookDeep }],
-                    },
-                ],
+                service: 'call', theme: 2,
+                blurb: 'Talk it through with me, live.',
+                points: ['Ask as many questions as we can fit', 'Real-time connection and feedback', 'Monday to Friday'],
+                steps: ['Choose a length, day and time (shown in your time zone)', 'Leave your details and pay', 'At your time, we meet on Google Meet; the link comes by email'],
+                offers: packages('call'),
             },
             {
-                // the call, as on the live site: 30 minutes on Google Meet, booked for a time
-                id: '', theme: 2, numeral: 'III', type: 'Live Session', tags: ['Google Meet', '30 min'],
-                blurb: 'Talk it out with me, live on a call.',
-                points: ['Ask as many questions as we can fit', 'Real-time connection & feedback', 'No scripts, just natural flow', 'On Google Meet, Monday–Friday'],
-                steps: ['Tap “Book a Reading”, pick a day & time (shown in your time zone)', 'Leave your name, date of birth, WhatsApp & email, then pay', 'At your time, we meet on Google Meet; the link comes by email'],
-                priceLabel: '$45',
-                offers: [
-                    {
-                        name: 'Live Session', sub: '30 min', price: '$45',
-                        desc: "Want to talk it out? Let's hop on a Google Meet call and dive deep into your situation together.",
-                        book: [],
-                    },
-                ],
+                service: 'meetup', theme: 3,
+                blurb: 'Face to face in South Jakarta.',
+                points: ['The most personal reading', 'At least 1 hour', 'Fridays and Sundays only'],
+                steps: ['Choose a length, day and time (Jakarta time)', 'Leave your details and pay', 'We meet in South Jakarta'],
+                mapUrl: MEETUP_MAP,
+                offers: [...line('First hour', prices.meet1.usd), ...line('Each extra hour', prices.meetNext.usd)],
             },
         ];
+    const sold = services
+        .filter((g) => offersFor(prices, g.service, cur).length > 0)
+        .map((g, i) => ({ ...g, numeral: ROMAN[i], type: SERVICE_NAMES[g.service][cur], priceLabel: fromText(prices, g.service, cur) }));
+    const groups: any[] = isIndonesian ? sold : [
+        {
+            // Grand Opening Special — the "0" card (The Fool: a fresh start), in gold; button opens WhatsApp
+            theme: 4, numeral: '0', promo: true, type: 'Grand Opening Special',
+            blurb: 'Mayanov is now open for readings worldwide! To celebrate, pay what you like for your first question.',
+            priceLabel: 'Pay as you like',
+            points: ['1 question, any topic', 'Answered by voice note', 'Straight on WhatsApp'],
+            steps: ['Tap “Claim Opening Promo” — WhatsApp opens with a ready-to-send message', 'Send your one question and pay what you like', 'Your answer arrives as a voice note on WhatsApp'],
+            offers: [{ name: '1 Question', price: 'Pay as you like' }],
+            cta: {
+                label: 'Claim Opening Promo',
+                href: `https://wa.me/6287786280310?text=${encodeURIComponent("Hi! I'd like the Grand Opening promo, pay as you like for 1 question.")}`,
+                onClick: handleOpeningPromo,
+            },
+        },
+        ...sold,
+    ];
 
     return (
         <section id="services" className="bg-paper relative isolate overflow-hidden text-ink">

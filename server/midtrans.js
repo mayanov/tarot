@@ -20,23 +20,6 @@ const API = LIVE ? 'https://api.midtrans.com' : 'https://api.sandbox.midtrans.co
 // (the booking's hour to pay: bookingStore.PAY_WITHIN_MIN)
 const PAY_WINDOW_MIN = 55;
 
-// What each service costs (rupiah) and how long it runs — the only source of the
-// amount charged. Keys match the booking form's packages (the part before ' · ').
-export const SERVICES = {
-    chat: { name: 'Konsultasi via Chat', scheduled: false, packages: { '1 Pertanyaan': [140000, 0], '3 Pertanyaan': [315000, 0] } },
-    call: { name: 'Panggilan Suara & Video', scheduled: true, packages: { '30 Menit': [220000, 30], '60 Menit': [360000, 60] } },
-    meetup: { name: 'Sesi Tatap Muka', scheduled: true, packages: { '1 Jam': [450000, 60], '2 Jam': [810000, 120], '3 Jam': [1170000, 180] } },
-    newyear: { name: 'New Year Reading 2027', scheduled: false, packages: { '': [250000, 0] } },
-};
-
-/** price and length for a service + package, or null if there's no such thing */
-export function quote(serviceId, pkg = '') {
-    const s = SERVICES[serviceId];
-    const p = s?.packages[pkg];
-    if (!p) return null;
-    return { name: pkg ? `${s.name} · ${pkg}` : s.name, amount: p[0], durationMin: p[1], scheduled: s.scheduled };
-}
-
 export const configured = () => Boolean(process.env.MIDTRANS_SERVER_KEY && process.env.MIDTRANS_CLIENT_KEY) && !(TEST_MODE && LIVE); // (test site: sandbox only)
 export const publicConfig = () => ({ clientKey: process.env.MIDTRANS_CLIENT_KEY, snapJs: `${SNAP}/snap/snap.js` });
 

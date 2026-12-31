@@ -10,8 +10,6 @@ type Handlers = {
   onError?: (e: unknown) => void;
 };
 
-const PRICES: Record<string, string> = { '3card': '12.00', '5card': '20.00', live: '45.00' };
-
 const btn = (label: string, bg: string, fg: string) => {
   const b = document.createElement('button');
   b.type = 'button';
@@ -47,7 +45,7 @@ function payWindow(orderId: string, amount: string, done: (r: 'pay' | 'close') =
   close.onclick = () => end('close');
 }
 
-export function simulatedPayPal(serviceIdOf: () => string) {
+export function simulatedPayPal(priceOf: () => number) {
   return {
     Buttons(h: Handlers) {
       let host: HTMLElement | null = null;
@@ -62,7 +60,7 @@ export function simulatedPayPal(serviceIdOf: () => string) {
           const start = async () => {
             let id: string;
             try { id = await h.createOrder(); } catch (e) { h.onError?.(e); return; }
-            payWindow(id, PRICES[serviceIdOf()] || '', async (r) => {
+            payWindow(id, priceOf().toFixed(2), async (r) => {
               if (r === 'close') { h.onCancel?.(); return; }
               await h.onApprove({ orderID: id }, { restart: () => start() });
             });

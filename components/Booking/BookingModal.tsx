@@ -10,13 +10,15 @@ import PencilRule from '../UI/PencilRule';
 import PaintProgress from '../UI/PaintProgress';
 import { paperCut, PaperShadow } from '../UI/PaperEdge';
 import { FaWhatsapp } from 'react-icons/fa';
-import { SLOT_TIMES, CLOSING_TIME, getTakenSlots, createBooking, slotNeed, BookingInput, Booking } from '../../services/booking';
+import { SLOT_TIMES, CLOSING_TIME, getTakenSlots, createBooking, slotNeed, OrderInput, Booking, AnswerBy } from '../../services/booking';
 import { paypalConfig, PayPalConfig } from '../../services/paypal';
 import PayPalButtons from './PayPalButtons';
 import { midtransConfig, MidtransConfig, loadSnap, startMidtrans, midtransStatus, releaseMidtrans } from '../../services/midtrans';
 import { xenditConfig, XenditConfig, startXendit, xenditStatus, releaseXendit, gatewayLabel } from '../../services/xendit';
-import { trackEvent, trackWhatsApp, trackFormStep, trackPaymentIssue, trackBookedVia, FormStep, SERVICE_TRACK_NAME } from '../../services/analytics';
+import { trackEvent, trackWhatsApp, trackFormStep, trackPaymentIssue, trackBookedVia, FormStep, trackNameOf } from '../../services/analytics';
 import { lockPage, unlockPage } from '../UI/scroll';
+import { usePrices, loadPrices, offersFor, type Offer, type PriceCurrency } from '../../services/prices';
+import { SERVICE_NAMES, packageText, priceText } from '../../shared/prices.js';
 import { COUNTRY_CODES, guessCountry, withCountryCode, splitTypedCode } from './countryCodes';
 
 interface BookingModalProps {
@@ -27,10 +29,8 @@ interface ServiceOption {
   id: string;
   name: string;
   meta: string;
-  desc: string; // one-line explanation shown on the service picker
   scheduled: boolean; // needs a date & time slot?
-  packages?: string[]; // if set, the visitor must pick one
-  price?: string; // fixed price when there are no packages
+  offers: Offer[]; // its packages, at the prices set in the admin (Settings › Prices)
 }
 
 // Per-service weekday restrictions for scheduled sessions (0=Sun … 6=Sat).
@@ -40,7 +40,6 @@ interface ServiceOption {
 // Services not listed here allow any upcoming day.
 const DISABLED_DOWS: Record<string, number[]> = {
   call: [0, 6],
-  live: [0, 6], // the global call: the same weekdays
   meetup: [1, 2, 3, 4, 6],
 };
 
@@ -85,33 +84,6 @@ const fmtLongDate = (iso: string, lang: 'id' | 'en' = 'en') => {
   return `${String(d).padStart(2, '0')} ${mon} ${y}`;
 };
 
-// Pull the price token out of a package/service string ('· Rp 315K', '$20').
-const priceFromText = (s?: string | null): string => {
-  if (!s) return '';
-  const m = s.match(/Rp\s?[\d.,]+\s?(?:K|JT|jt|rb)?|\$\s?[\d.,]+/i);
-  return m ? m[0].trim() : '';
-};
-
-// A rupiah price token as a number, for analytics ('Rp 315K' → 315000, 'Rp 1,17JT' → 1170000).
-const rupiah = (token: string): number | undefined => {
-  const m = token.match(/([\d.,]+)\s*(K|JT|rb)?/i);
-  if (!m) return undefined;
-  const n = parseFloat(m[1].replace(',', '.'));
-  const unit = (m[2] || '').toUpperCase();
-  return Math.round(n * (unit === 'JT' ? 1e6 : unit === 'K' || unit === 'RB' ? 1e3 : 1));
-};
-
-// Read a duration in minutes out of a package/meta string ('30 Menit', '1 jam', 'Google Meet · 30 min').
-const durationFromText = (s?: string | null): number | null => {
-  if (!s) return null;
-  const min = s.match(/(\d+)\s*(menit|min)/i);
-  if (min) return parseInt(min[1], 10);
-  const jam = s.match(/(\d+)\s*(jam|hour|hr)/i);
-  if (jam) return parseInt(jam[1], 10) * 60;
-  if (/jam|hour/i.test(s)) return 60;
-  return null;
-};
-
 // Payment details shown on the success step (Indonesian market) — only while the API
 // has no Midtrans keys; with them, the review step takes the payment itself.
 // The QRIS: the code alone (public/payment-qris.png, cropped from the sticker so it
@@ -131,18 +103,9 @@ const PAYMENT = {
 // proof sent on WhatsApp. Set this to false to go back to paying by hand.
 const MIDTRANS_ON = false;
 
-// Everything global is paid with PayPal: its buttons on the review step (services/paypal.ts)
-// when the API has PayPal keys; until then, once saved as pending, on these payment
-// links, which send the visitor back to /?payment_success=<id> (the thank-you page).
-// A service without a link here (the Live Session, until its $45 link is added) falls
-// back to arranging the payment on WhatsApp.
-const PAYPAL: Record<string, string> = {
-  '3card': 'https://www.paypal.com/ncp/payment/DSPX84KBN8GC2',
-  '5card': 'https://www.paypal.com/ncp/payment/V6U4QMAU642KA',
-  // live: 'https://www.paypal.com/ncp/payment/…',  ← the Live Session's $45 link
-};
-// what PayPal's buttons can take payment for (server/paypal.js READINGS)
-const PAYPAL_IN_FORM = new Set(['3card', '5card', 'live']);
+// Everything read in English is paid with PayPal: its buttons on the review step
+// (services/paypal.ts) when the API has PayPal keys; until then the payment is arranged on
+// WhatsApp.
 
 // Each service wears its pricelist card's colour and mark, so the picker ties back to
 // the cards the visitor just saw.
@@ -151,9 +114,6 @@ const SERVICE_LOOK: Record<string, { accent: string; mark: 'constellation' | 'st
   chat: { accent: '#39234E', mark: 'star' },
   call: { accent: '#CB3B5F', mark: 'sparkle' },
   meetup: { accent: '#F76949', mark: 'crescent' },
-  '3card': { accent: '#22396F', mark: 'constellation' },
-  '5card': { accent: '#39234E', mark: 'star' },
-  live: { accent: '#CB3B5F', mark: 'sparkle' },
 };
 
 const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -166,13 +126,19 @@ const TURN_MS = 260;
 const TURN_AWAY = 'perspective(1600px) rotateY(-90deg)';
 
 const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
+  // what they pay in: a reading in Indonesian in rupiah (QRIS / transfer), in English in
+  // dollars (PayPal). Apart from the language of the form itself (isIndonesian)
+  const idr = isIndonesian;
+  const cur: PriceCurrency = idr ? 'idr' : 'usd';
+  const market = idr ? 'ID' : 'Global';
+  const prices = usePrices();
   const [open, setOpen] = useState(false);
   // opened from a pricelist card (which stays open underneath): no backdrop of its own,
   // and the form turns in after the card ('away' → 'in'), or away on Back ('out')
   const [seamless, setSeamless] = useState(false);
   const [turn, setTurn] = useState<'away' | 'in' | 'out' | null>(null);
   const [step, setStep] = useState(0); // 0 service · 1 date/time · 2 details · 3 done
-  const [service, setService] = useState<ServiceOption | null>(null);
+  const [serviceId, setServiceId] = useState<string | null>(null);
   const [date, setDate] = useState<Date | undefined>();
   const [time, setTime] = useState<string | null>(null);
   // the Jakarta date of the chosen slot: on the global form the calendar is the visitor's
@@ -180,14 +146,15 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
   const [slotDay, setSlotDay] = useState('');
   // taken slots, per Jakarta date
   const [taken, setTaken] = useState<Record<string, string[]>>({});
-  const [pkg, setPkg] = useState<string | null>(null);
+  const [pkg, setPkg] = useState<string | null>(null); // the package picked (an offer's id)
+  const [answerBy, setAnswerBy] = useState<AnswerBy>('whatsapp'); // a chat: where the answers go
   const [name, setName] = useState('');
   const [dob, setDob] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   // global form: the WhatsApp number's country, picked first (guessed from the browser)
   const [waCountry, setWaCountry] = useState(() => guessCountry());
   // the number as saved and shown: with its country code on the global form ("+44 7700 900123")
-  const waNumber = isIndonesian ? whatsapp.trim() : withCountryCode(waCountry, whatsapp);
+  const waNumber = idr ? whatsapp.trim() : withCountryCode(waCountry, whatsapp);
   const [email, setEmail] = useState('');
   // what they'd like to ask (optional); can arrive filled in from an example question
   const [question, setQuestion] = useState('');
@@ -225,21 +192,23 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
 
   const t = (id: string, en: string) => (isIndonesian ? id : en);
 
-  const services: ServiceOption[] = isIndonesian
-    ? [
-        { id: 'chat', name: 'Konsultasi via Chat', meta: 'WhatsApp · per pertanyaan', desc: 'Tanya-jawab santai lewat WhatsApp, dijawab dalam bentuk teks. Fleksibel untuk pertanyaan spesifik.', scheduled: false, packages: ['1 Pertanyaan · Rp 140K', '3 Pertanyaan · Rp 315K'] },
-        { id: 'call', name: 'Panggilan Suara & Video', meta: 'Real-time · pilih durasi', desc: 'Ngobrol langsung via suara atau video. Lebih interaktif, tanya sepuasnya selama durasi.', scheduled: true, packages: ['30 Menit · Rp 220K', '60 Menit · Rp 360K'] },
-        { id: 'meetup', name: 'Sesi Tatap Muka', meta: 'Jakarta Selatan', desc: 'Ketemu langsung di Jakarta Selatan — pengalaman paling personal dan mendalam.', scheduled: true, packages: ['1 Jam · Rp 450K', '2 Jam · Rp 810K', '3 Jam · Rp 1,17JT'] },
-        { id: 'newyear', name: 'New Year Reading 2027', meta: 'Bacaan tahun baru (PDF)', desc: 'Siap hadapi tahun depan: gambaran 2027, karier, keuangan & cinta, dikirim rapi dalam bentuk PDF.', scheduled: false, price: 'Rp 250K' },
-      ]
-    : [
-        { id: '3card', name: '3-Card Spread', meta: 'Email · within 24h', desc: 'A focused three-card reading for a clear question, delivered by email within 24 hours.', scheduled: false, price: '$12' },
-        { id: '5card', name: '5-Card Deep', meta: 'Email · in-depth', desc: 'A deeper five-card spread with more detail and nuance, delivered by email.', scheduled: false, price: '$20' },
-        { id: 'live', name: 'Live Session', meta: 'Google Meet · 30 min', desc: 'Talk it through with me, live on Google Meet: ask as many questions as we can fit in 30 minutes.', scheduled: true, price: '$45' },
-      ];
+  // (only what has a price in this language is sold)
+  const ALL: Omit<ServiceOption, 'name' | 'offers'>[] = [
+    { id: 'chat', meta: t('WhatsApp atau email · per pertanyaan', 'WhatsApp or email'), scheduled: false },
+    { id: 'call', meta: t('Real-time · pilih durasi', 'Live on Google Meet'), scheduled: true },
+    { id: 'meetup', meta: t('Jakarta Selatan', 'South Jakarta'), scheduled: true },
+    { id: 'newyear', meta: t('Bacaan tahun baru (PDF)', 'Your year ahead (PDF)'), scheduled: false },
+  ];
+  const services: ServiceOption[] = ALL
+    .map((s) => ({ ...s, name: SERVICE_NAMES[s.id][isIndonesian ? 'idr' : 'usd'], offers: offersFor(prices, s.id, cur) }));
+  const onSale = services.filter((s) => s.offers.length > 0);
+  const service = services.find((s) => s.id === serviceId) || null;
+  // the package picked, at today's price (a service with only one has it picked already)
+  const offer = service ? service.offers.find((o) => o.id === pkg) || (service.offers.length === 1 ? service.offers[0] : null) : null;
+  const pkgName = (o: Offer) => packageText(o, isIndonesian ? 'idr' : 'usd');
 
   const reset = useCallback(() => {
-    setStep(0); setService(null); setDate(undefined); setTime(null); setPkg(null);
+    setStep(0); setServiceId(null); setAnswerBy('whatsapp'); setDate(undefined); setTime(null); setPkg(null);
     setName(''); setDob(''); setDobDay(''); setDobMonth(''); setDobYear(''); setWhatsapp(''); setEmail(''); setQuestion(''); setError(''); setSubmitting(false); setShowPay(false); setPayTab('qris'); setCopied(false);
     mtOrder.current = null; setPayWait(false); setPaidHere(false); setBookedRef('');
   }, []);
@@ -297,15 +266,15 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
   // pricelist card) counts as seeing that service and clicking Pesan for it, so the
   // admin's booking funnel (opened → Pesan → booked) adds up for every booking.
   const pickService = (s: ServiceOption) => {
-    setService(s);
-    const name = SERVICE_TRACK_NAME[s.id];
-    if (!name) return;
-    const market = isIndonesian ? 'ID' : 'Global';
+    setServiceId(s.id);
+    const name = trackNameOf(s.id, market);
     trackEvent('view_item', { item_name: name, market }, 'ViewContent', { content_name: name });
     trackEvent('begin_checkout', { item_name: name, market }, 'InitiateCheckout', { content_name: name });
   };
 
   // Open via a global event (dispatched by the nav / CTA buttons).
+  const onSaleRef = useRef(onSale);
+  onSaleRef.current = onSale;
   useEffect(() => {
     const onOpen = (e: Event) => {
       reset();
@@ -320,13 +289,13 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
         window.setTimeout(() => setTurn('in'), TURN_MS);
         window.setTimeout(() => setTurn((t) => (t === 'in' ? null : t)), TURN_MS * 2 + 80);
       }
-      const preset = detail?.serviceId ? services.find((s) => s.id === detail.serviceId) : undefined;
-      if (preset) { setService(preset); setStep(preset.scheduled ? 1 : 2); }
+      const preset = detail?.serviceId ? onSaleRef.current.find((s) => s.id === detail.serviceId) : undefined;
+      if (preset) { setServiceId(preset.id); setStep(preset.scheduled ? 1 : 2); }
       setOpen(true);
       stepsSeen.current = new Set(['open']);
-      trackFormStep('open', isIndonesian ? 'ID' : 'Global', preset && SERVICE_TRACK_NAME[preset.id]);
+      trackFormStep('open', market, preset && trackNameOf(preset.id, market));
       // opened from a pricelist card's "Pesan" → counted as a click for that service
-      trackEvent('begin_checkout', { item_name: (preset && SERVICE_TRACK_NAME[preset.id]) || 'Booking flow', market: isIndonesian ? 'ID' : 'Global' });
+      trackEvent('begin_checkout', { item_name: preset ? trackNameOf(preset.id, market) : 'Booking flow', market });
     };
     window.addEventListener('open-booking', onOpen);
     return () => window.removeEventListener('open-booking', onOpen);
@@ -339,8 +308,8 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
   const reachStep = (s: FormStep) => {
     if (stepsSeen.current.has(s)) return;
     stepsSeen.current.add(s);
-    trackFormStep(s, isIndonesian ? 'ID' : 'Global', service ? SERVICE_TRACK_NAME[service.id] : undefined);
-    if (s === 'done') trackBookedVia(isIndonesian ? 'ID' : 'Global');
+    trackFormStep(s, market, service ? trackNameOf(service.id, market) : undefined);
+    if (s === 'done') trackBookedVia(market);
   };
   useEffect(() => {
     if (!open) return;
@@ -348,7 +317,6 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
     if (s) reachStep(s);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, step]);
-  const market = isIndonesian ? 'ID' : 'Global';
 
   // Lock scroll while open — stops Lenis too, or it keeps scrolling the page behind.
   useEffect(() => {
@@ -366,43 +334,64 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
   }, [open, close]);
 
   useEffect(() => {
-    if (!isIndonesian) paypalConfig().then(setPpConfig);
+    if (!idr) paypalConfig().then(setPpConfig);
     else if (MIDTRANS_ON) {
       xenditConfig().then(setXdConfig);
       midtransConfig().then(setMtConfig);
     }
-  }, [isIndonesian]);
+  }, [idr]);
+
+  // The visitor's own clock, for a call away from Jakarta; a meetup is in Jakarta, so its
+  // calendar and times are Jakarta's (as everywhere on the Indonesian form).
+  const ownClock = !isIndonesian && serviceId !== 'meetup';
 
   // Load taken slots when a date is picked.
   useEffect(() => {
     if (!date) { setTaken({}); return; }
     let active = true;
-    const days = isIndonesian ? [toISODate(date)] : aroundDay(date);
+    const days = ownClock ? aroundDay(date) : [toISODate(date)];
     Promise.all(days.map((d) => getTakenSlots(d))).then((lists) => {
       if (active) setTaken(Object.fromEntries(days.map((d, i) => [d, lists[i]])));
     });
     return () => { active = false; };
-  }, [date, isIndonesian]);
+  }, [date, ownClock]);
 
-  const bookingInput = (s: ServiceOption): BookingInput => ({
+  const bookingInput = (s: ServiceOption): OrderInput => ({
+    offer: offer?.id || '',
+    shownPrice: offer?.amount || 0,
     serviceId: s.id,
-    serviceName: pkg ? `${s.name} · ${pkg}` : s.name,
+    serviceName: [s.name, offer && pkgName(offer)].filter(Boolean).join(' · '),
     date: s.scheduled && jkIso ? jkIso : '',
     time: s.scheduled ? (time || '') : '',
-    durationMin: s.scheduled ? (durationFromText(pkg) ?? durationFromText(s.meta) ?? 30) : 0,
+    durationMin: offer?.durationMin || 0,
     name: name.trim(),
     dob: dob,
     contact: [waNumber && `WA: ${waNumber}`, email.trim() && `Email: ${email.trim()}`].filter(Boolean).join(' · '),
     question: question.trim(),
-    market: isIndonesian ? 'ID' : 'Global',
+    market,
+    ...(s.id === 'chat' ? { answerBy } : {}),
   });
+
+  // The price or the package changed in the admin while the form was open: nothing was
+  // booked or charged. The new prices are fetched, and the form says so.
+  const priceMoved = (code: string) => {
+    if (code !== 'PRICE_CHANGED' && code !== 'NOT_SOLD') return false;
+    void loadPrices(true);
+    if (code === 'PRICE_CHANGED') setError(t('Harganya baru saja berubah. Cek totalnya lagi, lalu lanjutkan ya.', 'The price has just changed. Please check the new total, then carry on.'));
+    else {
+      setError(t('Maaf, paket itu sudah tidak tersedia. Pilih yang lain ya.', 'Sorry, that one isn’t available any more. Please pick another.'));
+      returnToCard.current = null;
+      setPkg(null); setTime(null); setStep(0);
+    }
+    return true;
+  };
 
   // Paid through PayPal's buttons: the booking is already saved (as paid). Count the
   // sale here, with PayPal's id, and finish in the form, as an Indonesian payment does.
   const paidWithPayPal = (b: Booking) => {
     if (paidHere) return;
-    const trackName = SERVICE_TRACK_NAME[b.serviceId] || b.serviceName;
-    const value = Number(String(service?.price || '').replace(/[^\d.]/g, '')) || undefined;
+    const trackName = trackNameOf(b.serviceId, 'Global');
+    const value = Number(b.amountDue) || offer?.amount;
     trackEvent('purchase', { item_name: trackName, market: 'Global', value, currency: 'USD', transaction_id: (b as Booking & { paypalCaptureId?: string }).paypalCaptureId || b.id }, 'Purchase', { value, currency: 'USD', content_name: trackName });
     setBookedRef(b.ref || '');
     setPaidHere(true); setError('');
@@ -410,8 +399,9 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
   };
 
   const payPalFailed = (code: string) => {
+    if (priceMoved(code)) return;
     if (code === 'SLOT_TAKEN') {
-      // a live session's time was taken meanwhile (nothing was charged): pick another
+      // a session's time was taken meanwhile (nothing was charged): pick another
       trackPaymentIssue('slot_taken', 'PayPal', 'Global');
       setError('Sorry, that time was just taken, and you haven’t been charged. Please pick another time.');
       setTime(null);
@@ -430,8 +420,8 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
   const paidWithMidtrans = (ref?: string) => {
     if (!service || paidHere) return;
     if (ref) setBookedRef(ref);
-    const trackName = SERVICE_TRACK_NAME[service.id] || service.name;
-    const value = rupiah(totalPrice);
+    const trackName = trackNameOf(service.id, market);
+    const value = offer?.amount;
     trackEvent('purchase', { item_name: trackName, market: 'ID', value, currency: 'IDR', transaction_id: mtOrder.current?.orderId || `bk-${Date.now()}` }, 'Purchase', { value, currency: 'IDR', content_name: trackName });
     mtOrder.current = null;
     setPayWait(false); setPaidHere(true); setError('');
@@ -469,7 +459,8 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
     try {
       mtOrder.current = await startXendit({
         serviceId: service.id,
-        pkg: pkg ? pkg.split(' · ')[0] : '',
+        offer: offer?.id || '', shownPrice: offer?.amount || 0,
+        ...(service.id === 'chat' ? { answerBy } : {}),
         date: service.scheduled && jkIso ? jkIso : '',
         time: service.scheduled ? (time || '') : '',
         name: name.trim(), dob,
@@ -477,13 +468,14 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
         question: question.trim(),
         phone: waNumber, email: email.trim(),
       });
-      const trackName = SERVICE_TRACK_NAME[service.id] || service.name;
+      const trackName = trackNameOf(service.id, market);
       trackEvent('add_payment_info', { item_name: trackName, market: 'ID' }, 'AddPaymentInfo', { content_name: trackName });
       if (tab) tab.location.href = mtOrder.current.invoiceUrl!;
       else window.location.assign(mtOrder.current.invoiceUrl!); // no new tab: pay here, back after
       setPayWait(true);
     } catch (e) {
       tab?.close();
+      if (e instanceof Error && priceMoved(e.message)) return;
       const taken = e instanceof Error && e.message === 'SLOT_TAKEN';
       trackPaymentIssue(taken ? 'slot_taken' : 'not_opened', gatewayLabel(), 'ID');
       if (taken) {
@@ -505,7 +497,8 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
       if (!mtOrder.current) {
         mtOrder.current = await startMidtrans({
           serviceId: service.id,
-          pkg: pkg ? pkg.split(' · ')[0] : '',
+          offer: offer?.id || '', shownPrice: offer?.amount || 0,
+          ...(service.id === 'chat' ? { answerBy } : {}),
           date: service.scheduled && jkIso ? jkIso : '',
           time: service.scheduled ? (time || '') : '',
           name: name.trim(), dob,
@@ -513,7 +506,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
           question: question.trim(),
           phone: waNumber, email: email.trim(),
         });
-        const trackName = SERVICE_TRACK_NAME[service.id] || service.name;
+        const trackName = trackNameOf(service.id, market);
         trackEvent('add_payment_info', { item_name: trackName, market: 'ID' }, 'AddPaymentInfo', { content_name: trackName });
       }
       snap.pay(mtOrder.current.token!, {
@@ -523,6 +516,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
         onClose: () => checkMidtrans(true),
       });
     } catch (e) {
+      if (e instanceof Error && priceMoved(e.message)) return;
       const taken = e instanceof Error && e.message === 'SLOT_TAKEN';
       trackPaymentIssue(taken ? 'slot_taken' : 'not_opened', 'Midtrans', 'ID');
       if (taken) {
@@ -546,27 +540,21 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
   const submit = async () => {
     if (!service) return;
     if (service.scheduled && (!date || !time)) return;
+    if (!offer) return;
     setSubmitting(true); setError('');
-    let leaving = false; // on the way to PayPal: the button keeps saying so
     try {
       const saved = await createBooking(bookingInput(service));
       setBookedRef(saved?.ref || '');
-      const trackName = SERVICE_TRACK_NAME[service.id] || service.name;
-      // GA4 only counts a purchase with a transaction id. A global reading is only
-      // bought once PayPal sends them back (the thank-you page counts it there).
-      if (isIndonesian) trackEvent('purchase', { item_name: trackName, market: 'ID', transaction_id: `bk-${Date.now()}` }, 'Schedule', { content_name: trackName });
+      const trackName = trackNameOf(service.id, market);
+      // GA4 only counts a purchase with a transaction id. One read in English isn't bought
+      // until it's paid (arranged on WhatsApp from here).
+      if (idr) trackEvent('purchase', { item_name: trackName, market: 'ID', transaction_id: `bk-${Date.now()}` }, 'Schedule', { content_name: trackName });
       else trackEvent('add_payment_info', { item_name: trackName, market: 'Global' }, 'AddPaymentInfo', { content_name: trackName });
-      // a global reading: saved as pending, then straight on to PayPal; nothing says
-      // "booked" until they've paid (PayPal sends them back to the thank-you page)
-      if (!isIndonesian && PAYPAL[service.id]) {
-        leaving = true;
-        window.location.assign(PAYPAL[service.id]);
-        return;
-      }
       setStep(4);
     } catch (err) {
       // nothing was booked: say so and stay where it can be put right (never a fake "booked")
       const code = err instanceof Error ? err.message : '';
+      if (priceMoved(code)) return;
       trackPaymentIssue(code === 'SLOT_TAKEN' ? 'slot_taken' : 'failed', 'Manual', market);
       if (code === 'SLOT_TAKEN') {
         setError(t('Maaf, slot itu baru saja terisi. Pilih waktu lain ya.', 'Sorry, that slot was just taken. Please pick another time.'));
@@ -580,37 +568,37 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
           : t('Booking belum tersimpan, ada kendala. Coba lagi sebentar, atau hubungi kami via WhatsApp.', 'Nothing was booked yet, something went wrong. Please try again in a moment, or message us on WhatsApp.'));
       }
     } finally {
-      if (!leaving) setSubmitting(false);
+      setSubmitting(false);
     }
   };
 
   if (!open) return null;
 
   const stepLabels = [t('Jenis Layanan', 'Service Type'), t('Jadwal', 'Schedule'), t('Detail', 'Details'), t('Konfirmasi', 'Review')];
-  const needsPackage = !!service?.packages?.length;
+  const needsPackage = (service?.offers.length || 0) > 1;
   // WhatsApp: digits only (with optional +/spaces/hyphens), at least 8 digits; on the
   // global form a country picked and at least 6 digits after its code
   const waDigits = whatsapp.replace(/\D/g, '');
-  const whatsappValid = isIndonesian ? waDigits.length >= 8 : !!waCountry && waDigits.replace(/^0+/, '').length >= 6;
-  // Email is optional, but if given it must look like name@domain.tld
-  // global readings are delivered by email, so there it's required
-  // Calls, live sessions and meetups get a calendar invite, so they need an email
-  const invited = ['call', 'meetup', 'live'].includes(service?.id ?? '');
-  const emailNeeded = !isIndonesian || invited;
+  const whatsappValid = idr ? waDigits.length >= 8 : !!waCountry && waDigits.replace(/^0+/, '').length >= 6;
+  // Email is optional, but if given it must look like name@domain.tld. It's needed for the
+  // confirmation of anything read in English, a session's calendar invite, and a chat
+  // answered by email
+  const chat = service?.id === 'chat';
+  const byEmail = chat && answerBy === 'email';
+  const invited = !!service?.scheduled;
+  const emailNeeded = !idr || invited || byEmail;
   const emailValid = (!emailNeeded && email.trim() === '') || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
   const scheduled = service?.scheduled ?? true;
-  // a global reading is done by email, without a session: it needs the question
-  // (a live session's questions are asked in it)
-  const detailsValid = name.trim().length > 1 && dob.trim() !== '' && whatsappValid && emailValid && (!needsPackage || !!pkg);
+  const detailsValid = name.trim().length > 1 && dob.trim() !== '' && whatsappValid && emailValid && !!offer;
 
   // Time slots: the earliest bookable one is 2 hours out (Jakarta time, wherever the
   // visitor is)
   const cutoff = Date.now() + 120 * 60_000;
   const slotsOn = (d: Date) => {
     const local = toISODate(d);
-    return (isIndonesian ? [local] : aroundDay(d))
+    return (ownClock ? aroundDay(d) : [local])
       .flatMap((iso) => SLOT_TIMES.map((hhmm) => ({ iso, hhmm, at: instantOf(iso, hhmm).getTime() })))
-      .filter(({ iso, at }) => at >= cutoff && (isIndonesian || (toISODate(new Date(at)) === local
+      .filter(({ iso, at }) => at >= cutoff && (!ownClock || (toISODate(new Date(at)) === local
         && !(DISABLED_DOWS[service?.id || ''] || []).includes(jakartaDow(iso)))))
       .sort((a, b) => a.at - b.at);
   };
@@ -618,18 +606,13 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
   // the chosen session's Jakarta date
   const jkIso = time && slotDay ? slotDay : date ? toISODate(date) : '';
   // a global visitor in another time zone: the calendar and times are on their own clock
-  const awayZone = !isIndonesian && awayFromJakarta(toISODate(date || new Date())) ? localZone(toISODate(date || new Date())) : '';
+  const awayZone = ownClock && awayFromJakarta(toISODate(date || new Date())) ? localZone(toISODate(date || new Date())) : '';
   const showLocal = !!awayZone && !!date;
 
   // Duration for the chosen option — drives the "start–end" slot labels and which
   // starts fit before closing. Until a package is picked, assume its shortest one
   // (e.g. a 1-hour meetup), so a slot never looks open for a session that can't fit.
-  const shortestPackageMin = service?.packages
-    ? Math.min(...service.packages.map((p) => durationFromText(p) ?? Infinity))
-    : null;
-  const durationMin = service?.packages
-    ? (durationFromText(pkg) ?? (Number.isFinite(shortestPackageMin) ? shortestPackageMin : null))
-    : durationFromText(service?.meta);
+  const durationMin = scheduled ? offer?.durationMin || Math.min(...(service?.offers.map((o) => o.durationMin) || []), 600) : null;
   const timeRange = (start: string) => (durationMin ? `${start}–${addMinutes(start, durationMin)}` : start);
   // the session on the visitor's clock, with their day ('Mon, 16 Nov · 9:00–9:30 PM GMT-5')
   const localRange = (iso: string, start: string) => {
@@ -654,25 +637,27 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
     return row(t('Jadwal', 'Schedule'), localRange(iso, time) + len);
   };
   // the service, with its package when it has no time (chat: "· 1 Pertanyaan")
-  const serviceLine = () => `${service?.name || ''}${pkg && !scheduled ? ` · ${pkg.split(' · ')[0]}` : ''}`;
+  const serviceLine = () => `${service?.name || ''}${offer && !scheduled && pkgName(offer) ? ` · ${pkgName(offer)}` : ''}`;
 
-  const totalPrice = pkg ? priceFromText(pkg) : (service?.price || '');
-  // global reading + PayPal keys on the server → paid right here on the review step
-  const payInForm = !isIndonesian && !!ppConfig?.enabled && !!service && PAYPAL_IN_FORM.has(service.id);
-  const live = service?.id === 'live';
+  const totalPrice = offer ? priceText(offer.amount, cur) : '';
+  // read in English + PayPal keys on the server → paid right here on the review step
+  const payInForm = !idr && !!ppConfig?.enabled && !!service;
+  const live = service?.id === 'call';
+  const inPerson = service?.id === 'meetup';
+  const many = chat && (offer?.n || 1) > 1;
   // ID + Midtrans switched on (MIDTRANS_ON) and its keys on the server → paid right here
   // on the review step too; otherwise QRIS / bank transfer and the proof on WhatsApp
   // (Mayar or Xendit when the server has its keys, else Midtrans)
-  const midtransHere = MIDTRANS_ON && isIndonesian && (!!xdConfig?.enabled || !!mtConfig?.enabled);
+  const midtransHere = MIDTRANS_ON && idr && (!!xdConfig?.enabled || !!mtConfig?.enabled);
 
   // WhatsApp deep link for the success step — prefilled with the booking so the
   // customer just attaches their payment proof.
-  const waServiceLine = `${service?.name || ''}${pkg ? ` · ${pkg.split(' · ')[0]}` : ''}${scheduled && date ? ` · ${jkIso} ${time ? timeRange(time) : ''}` : ''}`;
+  const waServiceLine = `${service?.name || ''}${offer && pkgName(offer) ? ` · ${pkgName(offer)}` : ''}${scheduled && date ? ` · ${jkIso} ${time ? timeRange(time) : ''}` : ''}`;
   const waMessage = isIndonesian
     ? `Halo Mayanov, saya sudah booking:\n• ${waServiceLine}\n• Nama: ${name}\n• Total: ${totalPrice}\n\nIni bukti pembayaran saya 🙏`
-    : live
-    ? `Hi Mayanov, I've just booked:\n• ${waServiceLine} (Jakarta time)\n• Name: ${name}\n• Total: ${totalPrice}\n\nHow can I pay? 🙏`
-    : `Hi Mayanov, I've just booked:\n• ${waServiceLine}\n• Name: ${name}\n• Total: ${totalPrice}\n\nHere's my payment proof 🙏`;
+    : idr
+    ? `Hi Mayanov, I've just booked:\n• ${waServiceLine}${scheduled ? ' (Jakarta time)' : ''}\n• Name: ${name}\n• Total: ${totalPrice}\n\nHere's my payment proof 🙏`
+    : `Hi Mayanov, I've just booked:\n• ${waServiceLine}${scheduled ? ' (Jakarta time)' : ''}\n• Name: ${name}\n• Total: ${totalPrice}\n\nHow can I pay? 🙏`;
   const waLink = `https://api.whatsapp.com/send?phone=${PAYMENT.waNumber}&text=${encodeURIComponent(waMessage)}`;
   // already paid here: just a way to reach Mayanov, with the booking for reference
   // the done step's "Email me" (global): to Mayanov, with the booking filled in (its code in
@@ -749,7 +734,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
   };
 
   // Payment (Indonesian market): QRIS | Transfer Bank as two tabs
-  const paymentPanel = () => !isIndonesian ? null : (
+  const paymentPanel = () => !idr ? null : (
     <div>
       <div className="letterpress flex gap-6 text-sm font-medium">
         {([['qris', 'QRIS'], ['bank', t('Transfer Bank', 'Bank transfer')]] as const).map(([id, lbl]) => (
@@ -802,11 +787,40 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
   );
 
   // service picker: the starting price for a row ("mulai Rp 140K")
-  const fromPrice = (s: ServiceOption) => (s.packages?.length ? priceFromText(s.packages[0]) : s.price || '');
+  const fromPrice = (s: ServiceOption) => priceText(Math.min(...s.offers.map((o) => o.amount)), cur);
+  // the packages, as boxes to pick from (their name over their price)
+  const offerChips = (after?: () => void) => (
+    <div className="grid gap-3.5" style={{ gridTemplateColumns: `repeat(${service?.offers.length || 1}, minmax(0, 1fr))` }}>
+      {service?.offers.map((o) => {
+        const on = offer?.id === o.id;
+        return (
+          <button key={o.id} type="button" onClick={() => { setPkg(o.id); after?.(); }} className={chip(on)} aria-pressed={on}>
+            {chipInk(on)}
+            <span className="flex flex-col items-center px-2">
+              <span className="letterpress font-serif font-semibold text-[15px] leading-snug">{pkgName(o)}</span>
+              <span className={`letterpress mt-0.5 text-[12px] leading-snug ${on ? 'text-moon/75' : 'text-ink/50'}`}>{priceText(o.amount, cur)}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+  // read in English: what happens once it's paid, in a sentence and as steps
+  const inbox = <>Check your inbox. Your confirmation is on its way to <span className="font-semibold text-ink inline-block max-w-full break-words">{email.trim()}</span></>;
+  const questions = many ? 'questions' : 'question', answers = many ? 'answers' : 'answer';
+  const afterPaid: { line: React.ReactNode; steps: React.ReactNode[] } = live
+    ? { line: <>The Google Meet link comes to {email.trim()}.</>, steps: [inbox, <>The Google Meet link arrives by email before your session.</>, <>Join from that link at your time (below). See you there ✨</>] }
+    : inPerson
+    ? { line: <>I’ll confirm the place in South Jakarta with you on WhatsApp.</>, steps: [inbox, <>I’ll confirm the place in South Jakarta with you on WhatsApp.</>, <>We meet at your time (below). See you there ✨</>] }
+    : byEmail
+    ? { line: <>Then reply to my confirmation email with your {questions}, and your {answers} come{many ? '' : 's'} to {email.trim()}.</>, steps: [inbox, <>Reply to that email with your {questions}.</>, <>Your {answers} arrive{many ? '' : 's'} by email.</>] }
+    : chat
+    ? { line: <>Then send me your {questions} on WhatsApp, and I’ll answer you there.</>, steps: [inbox, <>Send me your {questions} on WhatsApp.</>, <>I’ll answer you there.</>] }
+    : { line: <>Your reading then comes as a PDF on WhatsApp within 2 working days.</>, steps: [inbox, <>I’ll sit down with the cards for your year ahead.</>, <>Your reading arrives as a PDF on WhatsApp within <span className="font-semibold text-ink">2 working days</span>.</>] };
 
   // stepper: "Langkah 2 dari 4 · Jadwal" + a thin progress line
   const seq = scheduled ? [0, 1, 2, 3] : [0, 2, 3];
-  const cur = seq.indexOf(step);
+  const at = seq.indexOf(step);
 
   return (
     // above the pricelist card reveal (z-300) when opened from it — the card stays open
@@ -863,11 +877,11 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
           {step < 4 && (
             <div className="px-5 md:px-6 pb-2">
               <div className="letterpress text-[12px] text-ink/50">
-                {t('Langkah', 'Step')} {cur + 1} {t('dari', 'of')} {seq.length} · <span className="font-elegant italic text-[14px] text-moon">{stepLabels[step]}</span>
+                {t('Langkah', 'Step')} {at + 1} {t('dari', 'of')} {seq.length} · <span className="font-elegant italic text-[14px] text-moon">{stepLabels[step]}</span>
               </div>
               {/* a band painted across the sheet, filled in watercolour as far as you've
                   got: the whole strip laid in pale first, the steps done in the purple */}
-              <PaintProgress value={(cur + 1) / seq.length} className="mt-1.5" />
+              <PaintProgress value={(at + 1) / seq.length} className="mt-1.5" />
             </div>
           )}
         </div>
@@ -875,14 +889,16 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
         <div className="relative px-5 md:px-6 py-5">
           {/* STEP 0 — service: rows with the card's mark + starting price */}
           {step === 0 && (
+            <div>
+            {error && errorNote(error)}
             <div className="-mx-2">
-              {services.map((s, i) => {
+              {onSale.map((s, i) => {
                 const look = SERVICE_LOOK[s.id];
                 return (
                   <React.Fragment key={s.id}>
                   {i > 0 && <PencilRule weight="fine" className="text-ink/30" />}
                   <button
-                    onClick={() => { pickService(s); setPkg(null); setTime(null); setDate(undefined); setStep(s.scheduled ? 1 : 2); }}
+                    onClick={() => { setError(''); pickService(s); setPkg(null); setTime(null); setDate(undefined); setStep(s.scheduled ? 1 : 2); }}
                     className="group w-full flex items-center gap-4 text-left px-2 py-3.5"
                   >
                     {/* a drop of the card's colour, painted on */}
@@ -895,7 +911,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
                       <span className="letterpress block mt-1 text-[13px] text-ink/55 leading-snug">{s.meta}</span>
                     </span>
                     <span className="shrink-0 text-right">
-                      <span className="letterpress block text-[11px] text-ink/45 leading-none">{s.packages?.length ? t('mulai', 'from') : ' '}</span>
+                      <span className="letterpress block text-[11px] text-ink/45 leading-none">{s.offers.length > 1 ? t('mulai', 'from') : '\u00a0'}</span>
                       <span className="letterpress block mt-1 font-serif font-semibold text-ink leading-none">{fromPrice(s)}</span>
                     </span>
                     <PencilArrow weight="semibold" className="w-4 h-4 text-ink group-hover:text-moon group-hover:translate-x-0.5 transition-all" />
@@ -904,6 +920,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
                 );
               })}
             </div>
+            </div>
           )}
 
           {/* STEP 1 — date → duration → time */}
@@ -911,18 +928,18 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
             <div>
               {error && errorNote(error)}
 
-              {(service?.id === 'meetup' || service?.id === 'call') && (
+              {(inPerson || (live && isIndonesian)) && (
                 <p className="letterpress mb-4 flex items-center gap-2 text-[13px] text-ink/60">
                   <CalendarDays className="w-4 h-4 shrink-0 text-moon" />
-                  {service.id === 'meetup'
-                    ? t('Sesi tatap muka hanya tersedia hari Jumat & Minggu.', 'In-person sessions are available on Fridays & Sundays only.')
+                  {inPerson
+                    ? t('Sesi tatap muka hanya tersedia hari Jumat & Minggu.', 'In-person sessions are on Fridays and Sundays, in Jakarta time.')
                     : t('Sesi call tersedia hari Senin–Jumat.', 'Call sessions are available Monday–Friday.')}
                 </p>
               )}
-              {live && (
+              {live && !isIndonesian && (
                 <p className="letterpress mb-4 flex items-start gap-2 text-[13px] text-ink/60 leading-relaxed">
                   <CalendarDays className="w-4 h-4 mt-0.5 shrink-0 text-moon" />
-                  <span>{awayZone ? <>The calendar and times are in your time zone ({awayZone}).</> : <>Live sessions run Monday–Friday, 11:00–20:00 Jakarta time (GMT+7).</>}</span>
+                  <span>{awayZone ? <>The calendar and times are in your time zone ({awayZone}).</> : <>Calls run Monday–Friday, 11:00–20:00 Jakarta time (GMT+7).</>}</span>
                 </p>
               )}
               <div className="md:grid md:grid-cols-2 md:gap-6 md:items-start">
@@ -934,7 +951,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
                       mode="single"
                       selected={date}
                       onSelect={(d) => { setDate(d); setTime(null); }}
-                      disabled={!isIndonesian
+                      disabled={ownClock
                         ? [{ before: new Date() }, (d: Date) => slotsOn(d).length === 0]
                         : service && DISABLED_DOWS[service.id]
                         ? [{ before: new Date() }, { dayOfWeek: DISABLED_DOWS[service.id] }]
@@ -947,23 +964,10 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
 
                 <div className="mt-5 md:mt-0">
                   {/* 2. duration — after the date, before the time */}
-                  {service?.packages && (
+                  {needsPackage && (
                     <div className="mb-5" style={{ opacity: date ? 1 : 0.45, transition: 'opacity 300ms ease' }}>
                       <span className={label}>{t('Durasi', 'Duration')}</span>
-                      <div className="grid gap-3.5" style={{ gridTemplateColumns: `repeat(${service.packages.length}, minmax(0, 1fr))` }}>
-                        {service.packages.map((p) => {
-                          const [pName, ...pRest] = p.split(' · ');
-                          return (
-                            <button key={p} type="button" onClick={() => { setPkg(p); setTime(null); }} className={chip(pkg === p)} aria-pressed={pkg === p}>
-                              {chipInk(pkg === p)}
-                              <span className="flex flex-col items-center px-2">
-                                <span className="letterpress font-serif font-semibold text-[15px] leading-snug">{pName}</span>
-                                <span className={`letterpress mt-0.5 text-[12px] leading-snug ${pkg === p ? 'text-moon/75' : 'text-ink/50'}`}>{pRest.join(' · ')}</span>
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                      {offerChips(() => setTime(null))}
                     </div>
                   )}
 
@@ -971,7 +975,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
                   <span className={`${label} flex items-center gap-1.5`}><Clock className="w-3.5 h-3.5" /> {t('Jam', 'Time')}</span>
                   {!date ? (
                     <p className="letterpress text-sm text-ink/55 py-2">{t('Pilih tanggal dulu untuk melihat jam.', 'Pick a date to see available times.')}</p>
-                  ) : needsPackage && !pkg ? (
+                  ) : !offer ? (
                     <p className="letterpress text-sm text-ink/55 py-2">{t('Pilih durasi dulu untuk melihat jam.', 'Choose a duration to see available times.')}</p>
                   ) : visibleSlots.length === 0 ? (
                     <p className="letterpress text-sm text-ink/55 py-2">{t('Slot hari ini sudah lewat. Silakan pilih tanggal lain ya.', 'No slots left today. Please pick another date.')}</p>
@@ -1016,7 +1020,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
               </div>
 
               {bottomBar(
-                <button onClick={() => setStep(2)} disabled={!date || !time || (needsPackage && !pkg)} className={primaryBtn}>
+                <button onClick={() => setStep(2)} disabled={!date || !time || !offer} className={primaryBtn}>
                   {swatch}
                   <span className="print-text inline-flex items-center gap-[inherit] py-[0.2em] -my-[0.2em]">{t('Lanjut', 'Continue')} <PencilArrow press="inherit" weight="semibold" className="w-4 h-4" /></span>
                 </button>
@@ -1033,27 +1037,27 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
                   <CalendarDays className="w-4 h-4 text-moon" />
                   {showLocal && time
                     ? <>{localRange(jkIso, time)}</>
-                    : <>{fmtLongDate(jkIso, isIndonesian ? 'id' : 'en')} · {time && timeRange(time)}{pkg ? ` · ${pkg.split(' · ')[0]}` : ''}</>}
+                    : <>{fmtLongDate(jkIso, isIndonesian ? 'id' : 'en')} · {time && timeRange(time)}{offer ? ` · ${pkgName(offer)}` : ''}</>}
                 </p>
               )}
 
               <div className="space-y-4">
-                {service?.packages && !scheduled && (
+                {needsPackage && !scheduled && (
                   <div>
                     <span className={label}>{t('Paket', 'Package')}</span>
-                    <div className="grid gap-3.5" style={{ gridTemplateColumns: `repeat(${service.packages.length}, minmax(0, 1fr))` }}>
-                      {service.packages.map((p) => {
-                        const [pName, ...pRest] = p.split(' · ');
-                        return (
-                          <button key={p} type="button" onClick={() => setPkg(p)} className={chip(pkg === p)} aria-pressed={pkg === p}>
-                            {chipInk(pkg === p)}
-                            <span className="flex flex-col items-center px-2">
-                              <span className="letterpress font-serif font-semibold text-[15px] leading-snug">{pName}</span>
-                              <span className={`letterpress mt-0.5 text-[12px] leading-snug ${pkg === p ? 'text-moon/75' : 'text-ink/50'}`}>{pRest.join(' · ')}</span>
-                            </span>
-                          </button>
-                        );
-                      })}
+                    {offerChips()}
+                  </div>
+                )}
+                {chat && (
+                  <div>
+                    <span className={label}>{t('Jawaban dikirim lewat', 'Get your answers by')}</span>
+                    <div className="grid grid-cols-2 gap-3.5">
+                      {([['whatsapp', 'WhatsApp'], ['email', 'Email']] as const).map(([v, n]) => (
+                        <button key={v} type="button" onClick={() => setAnswerBy(v)} className={chip(answerBy === v)} aria-pressed={answerBy === v}>
+                          {chipInk(answerBy === v)}
+                          <span className="letterpress font-serif font-semibold text-[15px] leading-snug">{n}</span>
+                        </button>
+                      ))}
                     </div>
                   </div>
                 )}
@@ -1085,12 +1089,12 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
                     </span>
                   )}
                 </div>
-                {isIndonesian ? (
+                {idr ? (
                   <label className="block">
                     <span className={label}>WhatsApp</span>
-                    <input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value.replace(/[^\d+\s-]/g, ''))} type="tel" inputMode="tel" className={field} placeholder="cth. 0812 3456 7890" />
+                    <input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value.replace(/[^\d+\s-]/g, ''))} type="tel" inputMode="tel" className={field} placeholder={t('cth. 0812 3456 7890', 'e.g. 0812 3456 7890')} />
                     {whatsapp.trim() !== '' && !whatsappValid && (
-                      <span className="letterpress block mt-1.5 text-xs text-ink/70">Masukkan nomor telepon yang valid (min. 8 angka).</span>
+                      <span className="letterpress block mt-1.5 text-xs text-ink/70">{t('Masukkan nomor telepon yang valid (min. 8 angka).', 'Enter a valid phone number (at least 8 digits).')}</span>
                     )}
                   </label>
                 ) : (
@@ -1122,7 +1126,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
                   </div>
                 )}
                 <label className="block">
-                  <span className={label}>Email {!isIndonesian && !live ? <span className="text-ink/40 font-normal">(your confirmation and reading come here)</span> : emailNeeded ? invited && <span className="text-ink/40 font-normal">{t('(untuk undangan kalender)', '(for your calendar invite)')}</span> : <span className="text-ink/40 font-normal">(opsional)</span>}</span>
+                  <span className={label}>Email <span className="text-ink/40 font-normal">{byEmail ? t('(jawaban dikirim ke sini)', '(your answers come here)') : invited ? t('(untuk undangan kalender)', '(for your calendar invite)') : emailNeeded ? '(for your confirmation)' : t('(opsional)', '(optional)')}</span></span>
                   <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" inputMode="email" className={field} placeholder={t('nama@email.com', 'you@email.com')} />
                   {!emailValid && email.trim() !== '' && (
                     <span className="letterpress block mt-1.5 text-xs text-ink/70">{t('Format email tidak valid (cth. nama@email.com).', 'Invalid email format (e.g. name@email.com).')}</span>
@@ -1148,6 +1152,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
               <h3 className="letterpress font-serif font-semibold text-ink text-lg">{t('Ringkasan', 'Summary')}</h3>
               <div className="mt-2">
                 {row(t('Layanan', 'Service'), serviceLine())}
+                {chat && row(t('Jawaban lewat', 'Answers by'), byEmail ? 'Email' : 'WhatsApp')}
                 {scheduleRows()}
                 {row(t('Nama', 'Name'), name)}
                 {row(t('Tanggal lahir', 'Date of birth'), fmtLongDate(dob, isIndonesian ? 'id' : 'en'))}
@@ -1168,7 +1173,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
                 </div>
               )}
 
-              {isIndonesian && !midtransHere && (
+              {idr && !midtransHere && (
                 <div className="mt-6">
                   <h3 className="letterpress font-serif font-semibold text-ink text-lg mb-3">{t('Pembayaran', 'Payment')}</h3>
                   {paymentPanel()}
@@ -1182,20 +1187,14 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
                 <div className="mt-6">
                   <h3 className="letterpress font-serif font-semibold text-ink text-lg mb-1">Payment</h3>
                   <p className="letterpress mb-4 text-[13px] text-ink/60 leading-relaxed">
-                    {live
-                      ? <>Pay {totalPrice} with PayPal or a card. Your time is held while you pay and booked once the payment goes through; the Google Meet link is sent to {email.trim()}.</>
-                      : <>Pay {totalPrice} with PayPal or a card. Your booking is made once the payment goes through. Then reply to my confirmation email with your question, and your reading comes to {email.trim()} within 24 hours.</>}
+                    Pay {totalPrice} with PayPal or a card. {scheduled ? 'Your time is held while you pay and booked once the payment goes through.' : 'Your booking is made once the payment goes through.'} {afterPaid.line}
                   </p>
                   {error && errorNote(error)}
                   <PayPalButtons config={ppConfig!} input={bookingInput(service)} onStart={() => setError('')} onPaid={paidWithPayPal} onError={payPalFailed} onIssue={(r) => trackPaymentIssue(r, 'PayPal', 'Global')} />
                 </div>
-              ) : !isIndonesian && (
+              ) : !idr && (
                 <p className="letterpress mt-6 text-[13px] text-ink/60 leading-relaxed">
-                  {live && service && PAYPAL[service.id]
-                    ? <>Next, you’ll pay {totalPrice} securely on PayPal. Your time is held while you pay, your booking is confirmed once payment is through, and the Google Meet link comes to your email.</>
-                    : live
-                    ? <>This holds your time. I’ll message you on WhatsApp to arrange the payment of {totalPrice}; your booking is confirmed once it’s paid, and the Google Meet link comes to your email.</>
-                    : <>Next, you’ll pay {totalPrice} securely on PayPal. Your booking is confirmed once payment is through; then reply to my confirmation email with your question, and your reading comes by email.</>}
+                  {scheduled ? 'This holds your time. ' : ''}I’ll message you on WhatsApp to arrange the payment of {totalPrice}; your booking is confirmed once it’s paid. {afterPaid.line}
                 </p>
               )}
 
@@ -1205,9 +1204,9 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
                   <span className="print-text inline-flex items-center gap-[inherit] py-[0.2em] -my-[0.2em]">{submitting ? 'Membuka pembayaran…' : payWait ? 'Lanjutkan pembayaran' : `Bayar ${totalPrice}`}</span>
                 </button>
               ) : bottomBar(
-                <button onClick={submit} disabled={submitting} className={primaryBtn}>
+                <button onClick={submit} disabled={submitting || !offer} className={primaryBtn}>
                   {swatch}
-                  <span className="print-text inline-flex items-center gap-[inherit] py-[0.2em] -my-[0.2em]">{submitting ? t('Menyimpan…', service && PAYPAL[service.id] ? 'Opening PayPal…' : 'Booking…') : t('Konfirmasi', service && PAYPAL[service.id] ? `Pay ${totalPrice} with PayPal` : 'Hold my time')}</span>
+                  <span className="print-text inline-flex items-center gap-[inherit] py-[0.2em] -my-[0.2em]">{submitting ? t('Menyimpan…', 'Booking…') : t('Konfirmasi', scheduled ? 'Hold my time' : 'Confirm booking')}</span>
                 </button>
               )}
             </div>
@@ -1218,38 +1217,28 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
             <div className="text-center py-4">
               {/* a global booking reaching here isn't paid yet (a live session paid on
                   WhatsApp): no tick, no "booked", just the step that's left */}
-              {(isIndonesian || paidHere) && (
+              {(idr || paidHere) && (
               <div className="relative isolate mx-auto w-14 h-14 grid place-items-center text-moon mb-4">
                 <PaintSwatch round className="opacity-[0.16]" />
                 <Check className="w-8 h-8" strokeWidth={1.9} />
               </div>
               )}
-              <h3 className="letterpress-lg font-serif font-semibold text-2xl text-ink">{paidHere ? t('Booking terkonfirmasi!', `Thank you, ${name || 'friend'} ✨`) : t('Booking diterima!', 'One last step')}</h3>
+              <h3 className="letterpress-lg font-serif font-semibold text-2xl text-ink">{paidHere ? t('Booking terkonfirmasi!', `Thank you, ${name || 'friend'} ✨`) : t('Booking diterima!', idr ? 'Booking received!' : 'One last step')}</h3>
               <p className="letterpress mt-2 text-ink/65 leading-relaxed max-w-sm mx-auto text-[15px]">
-                {paidHere && !isIndonesian
-                  ? <>Your {live ? 'session' : 'reading'} is booked. Here’s what happens next.</>
+                {paidHere && !idr
+                  ? <>Your {scheduled ? 'session' : 'reading'} is booked. Here’s what happens next.</>
                   : paidHere
                   ? <>Terima kasih, {name || 'kamu'}! Pembayaranmu sudah masuk.<br />{scheduled ? 'Sampai ketemu di sesi nanti ✨' : 'Sampai ngobrol nanti ✨'}</>
                   : isIndonesian
-                  ? <>Terima kasih, {name || 'kamu'}. Aku akan menghubungimu via WhatsApp ({whatsapp}) untuk konfirmasi.{invited && <><br />Undangan kalender{service?.id === 'meetup' ? '' : ' & link Google Meet'} dikirim ke {email.trim()} setelah pembayaranmu masuk.</>}</>
-                  : live
-                  ? <>Thank you, {name || 'friend'}. Your time is held: message me on WhatsApp to pay. Your booking is confirmed once it’s paid, and the Google Meet link comes to {email.trim()}.</>
-                  : <>Thank you, {name || 'friend'}. One last step: pay on PayPal. Once payment comes through, a confirmation email arrives at {email.trim()}: reply to it with your question, and your reading comes within 24 hours.</>}
+                  ? <>Terima kasih, {name || 'kamu'}. Aku akan menghubungimu via WhatsApp ({whatsapp}) untuk konfirmasi.{invited && <><br />Undangan kalender{service?.id === 'meetup' ? '' : ' & link Google Meet'} dikirim ke {email.trim()} setelah pembayaranmu masuk.</>}{byEmail && <><br />Jawabannya dikirim ke {email.trim()}.</>}</>
+                  : <>Thank you, {name || 'friend'}. {scheduled ? 'Your time is held: message' : 'Message'} me on WhatsApp to pay. Your booking is confirmed once it’s paid. {afterPaid.line}</>}
               </p>
 
               {/* paid from abroad: what happens next, one short step at a time */}
-              {paidHere && !isIndonesian && (
+              {paidHere && !idr && (
                 <div className="mt-6 text-left">
                   <ol className="space-y-3.5">
-                    {(live ? [
-                      <>Check your inbox. Your confirmation is on its way to <span className="font-semibold text-ink inline-block max-w-full break-words">{email.trim()}</span></>,
-                      <>The Google Meet link arrives by email before your session.</>,
-                      <>Join from that link at your time (below). See you there ✨</>,
-                    ] : [
-                      <>Check your inbox. Your confirmation is on its way to <span className="font-semibold text-ink inline-block max-w-full break-words">{email.trim()}</span></>,
-                      <>Reply to that email with your question.</>,
-                      <>Your reading arrives by email within <span className="font-semibold text-ink">24 hours</span> of your reply.</>,
-                    ]).map((txt, i) => (
+                    {afterPaid.steps.map((txt, i) => (
                       <li key={i} className="flex items-start gap-3">
                         <span className="relative isolate shrink-0 w-7 h-7 grid place-items-center font-serif font-semibold text-[14px] text-moon">
                           <PaintSwatch round className="opacity-[0.16]" />{i + 1}
@@ -1275,7 +1264,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
 
               {paidHere && (
                 <div className="mt-6 flex flex-col items-center gap-2">
-                  {isIndonesian ? <>
+                  {idr ? <>
                   <a href={waPaidLink} target="_blank" rel="noopener noreferrer" onClick={() => trackWhatsApp('after_paid', 'ID')} className={`${primaryBtn} px-8 py-3`}>
                     {swatch}
                     <span className="print-text inline-flex items-center gap-[inherit] py-[0.2em] -my-[0.2em]"><span className="inline-flex items-center gap-2"><FaWhatsapp size={18} /> Hubungi via WhatsApp</span></span>
@@ -1298,32 +1287,23 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
               )}
 
               {!paidHere && <>
-              {isIndonesian && showPay && <div className="mt-5 text-left">{paymentPanel()}</div>}
+              {idr && showPay && <div className="mt-5 text-left">{paymentPanel()}</div>}
 
               <p className="letterpress mt-5 text-[13px] text-ink/60 max-w-sm mx-auto leading-relaxed">
-                {t('Kirim bukti pembayaran via WhatsApp. Tanpa pembayaran, booking otomatis dibatalkan.', 'Without payment within 1 hour, the booking is cancelled automatically.')}
+                {t('Kirim bukti pembayaran via WhatsApp. Tanpa pembayaran, booking otomatis dibatalkan.', idr ? 'Send your payment proof on WhatsApp. Without payment, the booking is cancelled.' : 'Without payment within 1 hour, the booking is cancelled automatically.')}
               </p>
 
-              {!isIndonesian && service && PAYPAL[service.id] ? (
               <div className="mt-5 flex flex-col items-center gap-3">
-                <a href={PAYPAL[service.id]} className={`${primaryBtn} px-8 py-3`}>
+                <a href={waLink} target="_blank" rel="noopener noreferrer" onClick={() => trackWhatsApp('payment_proof', market)} className={`${primaryBtn} px-8 py-3`}>
                   {swatch}
-                  <span className="print-text inline-flex items-center gap-[inherit] py-[0.2em] -my-[0.2em]">Pay {totalPrice} with PayPal</span>
+                  <span className="print-text inline-flex items-center gap-[inherit] py-[0.2em] -my-[0.2em]"><span className="inline-flex items-center gap-2"><FaWhatsapp size={18} /> {t('Kirim Bukti Pembayaran', idr ? 'Send Payment Proof' : 'Arrange Payment')}</span></span>
                 </a>
-              </div>
-              ) : (
-              <div className="mt-5 flex flex-col items-center gap-3">
-                <a href={waLink} target="_blank" rel="noopener noreferrer" onClick={() => trackWhatsApp('payment_proof', isIndonesian ? 'ID' : 'Global')} className={`${primaryBtn} px-8 py-3`}>
-                  {swatch}
-                  <span className="print-text inline-flex items-center gap-[inherit] py-[0.2em] -my-[0.2em]"><span className="inline-flex items-center gap-2"><FaWhatsapp size={18} /> {t('Kirim Bukti Pembayaran', live ? 'Arrange Payment' : 'Send Payment Proof')}</span></span>
-                </a>
-                {isIndonesian && (
+                {idr && (
                   <button onClick={() => setShowPay((v) => !v)} className="letterpress text-sm font-medium text-ink/70 hover:text-ink underline underline-offset-4 transition-colors">
                     {showPay ? t('Sembunyikan detail pembayaran', 'Hide payment details') : t('Lihat detail pembayaran', 'View payment details')}
                   </button>
                 )}
               </div>
-              )}
               </>}
             </div>
           )}

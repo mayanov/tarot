@@ -32,7 +32,9 @@ export const loadSnap = (c: MidtransConfig): Promise<any> =>
 
 export interface MidtransCheckoutInput {
   serviceId: string;
-  pkg: string; // the package's own label ('30 Menit'), '' when there are none
+  offer: string; // the package picked (shared/prices.js)
+  shownPrice: number;
+  answerBy?: 'whatsapp' | 'email'; // a chat
   date: string;
   time: string;
   name: string;
@@ -50,7 +52,7 @@ export async function startMidtrans(input: MidtransCheckoutInput): Promise<{ tok
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  if (res.status === 409) throw new Error('SLOT_TAKEN');
+  if (res.status === 409) throw new Error((await res.json().catch(() => ({}))).error || 'SLOT_TAKEN');
   if (!res.ok) throw new Error('CHECKOUT_FAILED');
   return res.json();
 }

@@ -17,7 +17,7 @@ export type Source = (typeof SOURCES)[number];
 export type CancelReason = (typeof CANCEL_REASONS)[number];
 
 export interface BookingInput {
-  serviceId: string; // the website form's id ('live' is saved as a call); a saved booking's is a ServiceId
+  serviceId: string; // a ServiceId
   serviceName: string;
   date: string; // 'YYYY-MM-DD'
   time: string; // 'HH:mm'
@@ -27,7 +27,13 @@ export interface BookingInput {
   contact: string;
   question: string;
   market: Market;
+  answerBy?: AnswerBy; // a chat: where the customer wants the answer (none: WhatsApp)
 }
+export type AnswerBy = 'whatsapp' | 'email';
+
+/** what the booking form sends: the package picked (shared/prices.js offers) and the price it
+ *  was shown at; the server works out the service, its name, its length and the amount */
+export interface OrderInput extends BookingInput { offer: string; shownPrice: number }
 
 // The 30-min grid slots a booking occupies, from its start time and duration.
 export const slotSpan = (start: string, durationMin: number): string[] => {
@@ -43,7 +49,7 @@ export const slotSpan = (start: string, durationMin: number): string[] => {
 };
 
 // What a session needs free around it, as the server counts it (server/bookingStore.js):
-// 15 min rest after a call or live session; travel 1 h before and 30 min after a meetup.
+// 15 min rest after a call; travel 1 h before and 30 min after a meetup.
 export const slotNeed = (serviceId: string, start: string, durationMin: number): string[] => {
   const dur = durationMin && durationMin > 0 ? durationMin : 30;
   if (serviceId === 'meetup') {
@@ -51,7 +57,7 @@ export const slotNeed = (serviceId: string, start: string, durationMin: number):
     const from = Math.max(0, h * 60 + m - 60);
     return slotSpan(`${String(Math.floor(from / 60)).padStart(2, '0')}:${String(from % 60).padStart(2, '0')}`, (h * 60 + m - from) + dur + 30);
   }
-  return slotSpan(start, dur + (serviceId === 'call' || serviceId === 'live' ? 15 : 0));
+  return slotSpan(start, dur + (serviceId === 'call' ? 15 : 0));
 };
 
 export interface Booking extends BookingInput {
@@ -87,7 +93,7 @@ export interface Booking extends BookingInput {
   extraFor?: string; // (before Dec 2026) extra time on a session (its ref): a record of its own
   extraMinutes?: number;
   extras?: { minutes: number; amount: number; paid: boolean; at: string; by?: string }[]; // extra time added to this order
-  owed?: number; // an order paid already: its extra time not paid yet (rupiah)
+  owed?: number; // an order paid already: its extra time not paid yet (in the order's currency)
   holdOnly?: boolean; // a slot held while it's paid for online, not a booking yet
   holdUntil?: string | null; // when an unpaid one is let go
   adminNote?: string; // a private note only the dashboard shows
@@ -309,9 +315,9 @@ export async function getTakenSlots(date: string): Promise<string[]> {
   }
 }
 
-/** Saves a booking. Throws SLOT_TAKEN, EMAIL_REQUIRED, SAVE_FAILED (the server said no)
+/** Saves a booking. Throws SLOT_TAKEN, NOT_SOLD, PRICE_CHANGED, EMAIL_REQUIRED, SAVE_FAILED (the server said no)
  *  or NETWORK: a booking the server didn't keep is never shown as booked. */
-export async function createBooking(input: BookingInput): Promise<Booking> {
+export async function createBooking(input: OrderInput): Promise<Booking> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}/api/bookings`, {
@@ -325,7 +331,7 @@ export async function createBooking(input: BookingInput): Promise<Booking> {
     console.warn('[booking] create API unavailable, using local fallback', e);
     return createLocal(input);
   }
-  if (res.status === 409) throw new Error('SLOT_TAKEN');
+  if (res.status === 409) throw new Error((await res.json().catch(() => ({}))).error || 'SLOT_TAKEN');
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error === 'EMAIL_REQUIRED' ? 'EMAIL_REQUIRED' : 'SAVE_FAILED');
@@ -344,8 +350,7 @@ function createLocal(input: BookingInput): Booking {
   }
   const booking: Booking = {
     ...input,
-    // as the server saves it: the Live Session is a call
-    serviceId: (input.serviceId === 'live' ? 'call' : input.serviceId) as ServiceId,
+    serviceId: input.serviceId as ServiceId,
     id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `bk_${Date.now()}`,
     createdAt: new Date().toISOString(),
     status: 'confirmed',

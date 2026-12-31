@@ -1,5 +1,5 @@
 import { TEST_MODE } from './dbGuard.js';
-// PayPal Checkout (Orders v2) for the global readings and live sessions: the booking form shows
+// PayPal Checkout (Orders v2) for everything read in English: the booking form shows
 // PayPal's buttons, the order is created and captured here (never trusting a price
 // from the browser), and only a completed capture becomes a booking — saved as paid.
 //
@@ -12,24 +12,13 @@ const env = (k) => String(process.env[k] || '').trim();
 const LIVE = env('PAYPAL_ENV').toLowerCase() === 'live';
 const API = LIVE ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
 
-// What each reading costs — the only source of the amount charged. A session with a
-// length (the live call) is booked for a time: its slot is held while the buyer pays.
-export const READINGS = {
-    '3card': { name: '3-Card Spread', value: '12.00' },
-    '5card': { name: '5-Card Deep', value: '20.00' },
-    // the global call: sold as the Live Session, saved as a call (market Global), the
-    // same service as the Indonesian call, at its own price and length
-    live: { name: 'Live Session', value: '45.00', durationMin: 30, saveAs: 'call' },
-};
-/** the service a booking of this reading is saved as ('live' → 'call') */
-export const savedId = (serviceId) => READINGS[serviceId]?.saveAs || serviceId;
 const CURRENCY = 'USD';
 
 // PAYPAL_SIMULATE=1 (local development only, never on Vercel): no PayPal at all — the
 // form shows a stand-in PayPal window and these orders are made up, so the whole flow
 // (the slot hold, the booking, the thank-you page) can be tried without keys.
 export const SIMULATE = process.env.PAYPAL_SIMULATE === '1' && !process.env.VERCEL;
-const simOrders = new Map(); // made-up order id → service
+const simOrders = new Map(); // made-up order id → what's bought and its price
 
 // (the test site takes sandbox keys only, never live ones)
 export const configured = () => SIMULATE || (Boolean(env('PAYPAL_CLIENT_ID') && env('PAYPAL_SECRET')) && !(TEST_MODE && LIVE));
@@ -74,20 +63,19 @@ async function call(method, path, body) {
     return data;
 }
 
-export async function createOrder(serviceId) {
-    const r = READINGS[serviceId];
-    if (!r) throw new Error('UNKNOWN_SERVICE');
+/** opens a payment for `value` dollars ("45.00"); `offerId`: what's being bought (shared/prices.js) */
+export async function createOrder(offerId, name, value) {
     if (SIMULATE) {
         const id = `SIM-${Date.now().toString(36).toUpperCase()}`;
-        simOrders.set(id, serviceId);
+        simOrders.set(id, { offerId, value });
         return id;
     }
     const order = await call('POST', '/v2/checkout/orders', {
         intent: 'CAPTURE',
         purchase_units: [{
-            reference_id: serviceId,
-            description: `Mayanov Tarot · ${r.name}`,
-            amount: { currency_code: CURRENCY, value: r.value },
+            reference_id: offerId,
+            description: `Mayanov Tarot · ${name}`.slice(0, 127),
+            amount: { currency_code: CURRENCY, value },
         }],
         application_context: { brand_name: 'Mayanov Tarot', shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW' },
     });
@@ -98,9 +86,9 @@ export async function createOrder(serviceId) {
 // request) and returns what was actually paid, for the caller to check.
 export async function captureOrder(orderId) {
     if (SIMULATE) {
-        const serviceId = simOrders.get(orderId);
-        if (!serviceId) throw new Error('UNKNOWN_ORDER');
-        return { completed: true, serviceId, amount: READINGS[serviceId].value, currency: CURRENCY, captureId: `${orderId}-CAPTURE`, payerEmail: 'simulated-buyer@example.com' };
+        const o = simOrders.get(orderId);
+        if (!o) throw new Error('UNKNOWN_ORDER');
+        return { completed: true, offerId: o.offerId, amount: o.value, currency: CURRENCY, captureId: `${orderId}-CAPTURE`, payerEmail: 'simulated-buyer@example.com' };
     }
     const path = `/v2/checkout/orders/${encodeURIComponent(orderId)}`;
     let order;
@@ -114,7 +102,7 @@ export async function captureOrder(orderId) {
     const capture = unit.payments?.captures?.[0];
     return {
         completed: order.status === 'COMPLETED' && capture?.status === 'COMPLETED',
-        serviceId: unit.reference_id,
+        offerId: unit.reference_id,
         amount: capture?.amount?.value,
         currency: capture?.amount?.currency_code,
         captureId: capture?.id,

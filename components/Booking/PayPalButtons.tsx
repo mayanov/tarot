@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Booking, BookingInput } from '../../services/booking';
+import type { Booking, OrderInput } from '../../services/booking';
 import { PayPalConfig, loadPayPal, createPayPalOrder, capturePayPalOrder } from '../../services/paypal';
 
 interface Props {
   config: PayPalConfig;
-  input: BookingInput;
+  input: OrderInput;
   onStart: () => void;
   onPaid: (booking: Booking) => void;
   onError: (code: string) => void;
@@ -31,7 +31,7 @@ const PayPalButtons: React.FC<Props> = ({ config, input, onStart, onPaid, onErro
     // one failed, if it did (PayPal only reports that it failed)
     let order: string | null = null;
     let orderFail: string | null = null;
-    loadPayPal(config, () => latest.current.input.serviceId)
+    loadPayPal(config, () => latest.current.input.shownPrice)
       .then((paypal) => {
         if (!alive || !box.current) return;
         buttons = paypal.Buttons({

@@ -993,7 +993,7 @@ export async function addExtraToOrder(id, { minutes, amount, label, paid }, { by
   const extra = { minutes, amount, paid: !wasPaid || paid, at: new Date().toISOString(), ...(by ? { by } : {}) };
   const fields = {
     serviceName: `${current.serviceName || ''} + ${label}`.trim().slice(0, 300),
-    price: `Rp ${total}`,
+    price: now?.currency === 'USD' ? `$${Math.round(total * 100) / 100}` : `Rp ${total}`,
     amountDue: null, // (what was charged online is no longer the whole price)
     extras: [...(current.extras || []), extra],
     ...(wasPaid && !paid ? { owed: (current.owed || 0) + amount } : {}),

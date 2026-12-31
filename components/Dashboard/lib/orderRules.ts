@@ -26,7 +26,7 @@ export const RULE_GROUPS: RuleGroup[] = [
     {
         title: 'When readings are due',
         rules: [
-            { head: '3-Card Spread and 5-Card Deep: within 24 hours', body: 'Counted from when it was paid, as the site promises.' },
+            { head: '3-Card Spread and 5-Card Deep: within 24 hours', body: 'Counted from when it was paid. Older orders only: they are no longer sold.' },
             { head: 'New Year Reading: 2 working days', body: 'Counted from when it was paid; Saturdays and Sundays (Jakarta) are skipped.' },
             { head: 'Chat: within 6 hours', body: "Your own target (the site doesn't promise one)." },
             { head: 'You get a warning', body: 'An email and a calendar alert 5 hours before a reading is due (2 hours for a chat), if it isn’t marked sent yet. Orders turns it amber when it gets close.' },

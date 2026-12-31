@@ -28,6 +28,8 @@ import BookingPapers from './BookingPapers';
 import { replyLink } from './lib/reply';
 import { bundleState } from '../../shared/chatBundle.js';
 import { colorFor } from './lib/serviceColor';
+import { usePrices, type Prices } from '../../services/prices';
+import { SERVICE_NAMES, extraLengths, extraPrice } from '../../shared/prices.js';
 import { readingTodo, orderTodo, type Todo } from './lib/notifications';
 import { isSessionTitle, nameFromTitle, entryMinutes, serviceFromTitle, matchCustomers } from './lib/calendarEntry';
 import Dropdown, { FIELD_BOX } from './ui/Dropdown';
@@ -39,8 +41,6 @@ const MANUAL_SERVICES: { id: ServiceId; name: string }[] = [
     { id: 'call', name: 'Panggilan Suara & Video' },
     { id: 'meetup', name: 'Sesi Tatap Muka' },
     { id: 'newyear', name: 'New Year Reading' },
-    { id: '3card', name: '3-Card Spread' },
-    { id: '5card', name: '5-Card Deep' },
     // any amount, typed in by hand (no packages)
     { id: 'payl', name: 'Pay as you like' },
     // an event she reads at (a market, an office, a party): never booked on the site, only here;
@@ -48,35 +48,21 @@ const MANUAL_SERVICES: { id: ServiceId; name: string }[] = [
     { id: 'event', name: 'Event' },
 ];
 
-// Packages per service (from the public pricelist) — picking one prefills the price.
-type SvcOpt = { label: string; amount: number; currency: 'IDR' | 'USD'; durationMin?: number };
-const SERVICE_OPTIONS: Record<string, SvcOpt[]> = {
-    chat: [
-        { label: '1 Pertanyaan', amount: 140000, currency: 'IDR' },
-        { label: '3 Pertanyaan', amount: 315000, currency: 'IDR' },
-    ],
-    call: [
-        { label: '30-Min Call', amount: 220000, currency: 'IDR', durationMin: 30 },
-        { label: '60-Min Call', amount: 360000, currency: 'IDR', durationMin: 60 },
-        // the global call (the Live Session on the English site): 30 min only, in dollars
-        { label: 'Global · 30-Min Call', amount: 45, currency: 'USD', durationMin: 30 },
-        // Admin-only add-on — intentionally NOT on the public pricelist.
-        { label: 'Tambahan 15 Menit', amount: 110000, currency: 'IDR', durationMin: 15 },
-    ],
-    meetup: [
-        { label: 'Jam Pertama', amount: 450000, currency: 'IDR', durationMin: 60 },
-        { label: 'Jam Berikutnya (per jam)', amount: 360000, currency: 'IDR', durationMin: 60 },
-        // admin-only add-ons, like the call's Tambahan 15 Menit
-        { label: 'Tambahan 30 Menit', amount: 180000, currency: 'IDR', durationMin: 30 },
-        { label: 'Tambahan 45 Menit', amount: 225000, currency: 'IDR', durationMin: 45 },
-    ],
-    newyear: [{ label: 'New Year Reading', amount: 250000, currency: 'IDR' }],
-    '3card': [{ label: '3-Card Spread', amount: 12, currency: 'USD' }],
-    '5card': [{ label: '5-Card Deep', amount: 20, currency: 'USD' }],
+// Packages per service, at the prices on Settings › Prices — picking one prefills the price.
+// In rupiah first, then the same in dollars for someone read in English ("Global · …"), saved
+// under its English name; what isn't sold isn't here. (Extra time is added on the booking.)
+type SvcOpt = { label: string; amount: number; currency: 'IDR' | 'USD'; durationMin?: number; name?: string };
+const optionsOf = (p: Prices, id: string): SvcOpt[] => {
+    const opt = (price: string, currency: 'IDR' | 'USD', label: string, durationMin?: number): SvcOpt[] => {
+        const amount = p[price]?.[currency === 'IDR' ? 'idr' : 'usd'];
+        return amount ? [{ label, amount, currency, ...(durationMin ? { durationMin } : {}), ...(currency === 'USD' ? { name: [SERVICE_NAMES[id].usd, id === 'newyear' ? '' : label].filter(Boolean).join(' · ') } : {}) }] : [];
+    };
+    if (id === 'chat') return [...opt('chat1', 'IDR', '1 Pertanyaan'), ...opt('chat3', 'IDR', '3 Pertanyaan'), ...opt('chat1', 'USD', '1 question'), ...opt('chat3', 'USD', '3 questions')];
+    if (id === 'call') return [...opt('call30', 'IDR', '30-Min Call', 30), ...opt('call60', 'IDR', '60-Min Call', 60), ...opt('call30', 'USD', '30 min', 30), ...opt('call60', 'USD', '60 min', 60)];
+    if (id === 'meetup') return [...opt('meet1', 'IDR', 'Jam Pertama', 60), ...opt('meetNext', 'IDR', 'Jam Berikutnya (per jam)', 60), ...opt('meet1', 'USD', 'First hour', 60), ...opt('meetNext', 'USD', 'Each extra hour', 60)];
+    if (id === 'newyear') return [...opt('newyear', 'IDR', 'New Year Reading'), ...opt('newyear', 'USD', 'New Year Reading')];
+    return [];
 };
-
-// Add booking's choices: extra time (Tambahan …) is added later, on the booking itself
-const addOptions = (id: string) => (SERVICE_OPTIONS[id] || []).filter((o) => !/^Tambahan/.test(o.label));
 
 // Pull a display phone / a canonical key out of a free-text contact field
 // (matches how CustomersView groups clients, so the two stay in sync).
@@ -88,9 +74,8 @@ const extractPhone = (contact?: string) => {
 const normPhone = (p: string) => p.replace(/\D/g, '');
 const fmtAmt = (n: number, c: 'IDR' | 'USD') => c === 'USD' ? `$${n}` : `Rp ${n.toLocaleString('id-ID')}`;
 const fmtOptPrice = (o: SvcOpt) => fmtAmt(o.amount, o.currency);
-// an option's name in a word or two for the phone's boxes: "30-Min Call" → "30 min", "Global 30-Min Call" → "Global"
-const optShort = (label: string) => /^global\b/i.test(label) ? 'Global'
-    : packageEn(label).replace(' · ', ' ').replace(/(\d+)-Min\b/i, '$1 min').replace(/\s+(Call|Meetup|Chat|Live Session)$/i, '');
+// an option's name in a word or two for the phone's boxes: "30-Min Call" → "30 min"
+const optShort = (label: string) => packageEn(label).replace(' · ', ' ').replace(/(\d+)-Min\b/i, '$1 min').replace(/\s+(Call|Meetup|Chat|Live Session)$/i, '');
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const toHHMM = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -206,11 +191,12 @@ const EV_PAY: { id: EvPay; label: string }[] = [
 // tucked under "More options".
 export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEvent; onClose: () => void; onCreated: (msg: string) => void }> = ({ bookings, fromEntry, onClose, onCreated }) => {
     const today = toISO(new Date());
+    const prices = usePrices(true);
     const entrySvc = fromEntry ? serviceFromTitle(fromEntry.title) : null;
     const entryMin = fromEntry ? entryMinutes(fromEntry) : 0;
     // the package closest to the entry's length (a 60-min call, not a 30-min one)
     const entryIdx = entrySvc
-        ? Math.max(0, addOptions(entrySvc).reduce((best, o, i, arr) =>
+        ? Math.max(0, optionsOf(prices, entrySvc).reduce((best, o, i, arr) =>
             Math.abs((o.durationMin || 0) - entryMin) < Math.abs((arr[best].durationMin || 0) - entryMin) ? i : best, 0))
         : 0;
     // (nothing but the services until one is picked; a calendar entry already says which)
@@ -298,14 +284,18 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const customerContact = picked ? picked.contact : creating ? contact.trim() : '';
 
     // ── Service and package: the price comes from the package; Pay as you like is typed in.
-    const opts = addOptions(serviceId);
+    const opts = optionsOf(prices, serviceId);
     const isEvent = serviceId === 'event';
     // any amount, typed in: Pay as you like and an event
     const payl = serviceId === 'payl' || isEvent;
     const opt: SvcOpt | undefined = payl
         ? { label: '', amount: Math.max(0, Number(customAmount) || 0), currency: customCur }
         : opts[detailIdx] || opts[0];
-    const baseAmount = opt?.amount || 0;
+    // (the usual price, unless another is typed over it: `typed`, for this package only)
+    const [typed, setTyped] = useState<{ on: string; v: string } | null>(null);
+    const optKey = `${serviceId}:${opt?.currency}:${opt?.label}`;
+    const typedPrice = !payl && typed?.on === optKey ? typed.v : null;
+    const baseAmount = typedPrice === null ? opt?.amount || 0 : Math.max(0, Number(typedPrice) || 0);
     const currency: 'IDR' | 'USD' = opt?.currency || 'IDR';
     const tipNum = Math.max(0, Number(tip) || 0);
     const total = baseAmount + tipNum;
@@ -385,9 +375,8 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
             const token = localStorage.getItem('authToken') || undefined;
             const svc = MANUAL_SERVICES.find((s) => s.id === serviceId) || MANUAL_SERVICES[0];
             const detailLabel = opt?.label || '';
-            // (the global call is saved as the English site names it, the Live Session)
             const serviceName = isEvent ? (eventName.trim() ? `Event · ${eventName.trim().replace(/\s*·\s*/g, ', ')}` : 'Event')
-                : serviceId === 'call' && currency === 'USD' ? 'Live Session'
+                : opt?.name ? opt.name
                 : detailLabel && detailLabel !== svc.name ? `${svc.name} · ${detailLabel}` : svc.name;
             // Tip is folded into the recorded amount so the revenue report reflects
             // what the client actually paid; it's also noted for reference.
@@ -507,33 +496,22 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         <div className={SEC_T}>Service</div>
                         {row('Service', <div className="flex-1 min-w-0" id="add-service">
                             <FilterMenu field active={Boolean(serviceId)} menuClassName="" label={serviceId
-                                ? <><span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(serviceId) }} />{EMAIL_IDS.includes(serviceId) ? 'Email reading' : SERVICE_LONG[serviceId] || SERVICE_NAME[serviceId] || serviceId}</>
+                                ? <><span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(serviceId) }} />{SERVICE_LONG[serviceId] || SERVICE_NAME[serviceId] || serviceId}</>
                                 : 'Choose a service'}>
-                                {MANUAL_SERVICES.filter((s) => s.id !== '5card').map((sv) => {
-                                    const id = sv.id === '3card' ? 'email' : sv.id;
-                                    const on = id === 'email' ? EMAIL_IDS.includes(serviceId) : serviceId === sv.id;
-                                    return (
-                                        <MenuOption key={id} on={on} onPick={() => pickService(id === 'email' ? (EMAIL_IDS.includes(serviceId) ? serviceId : '3card') : sv.id)}>
-                                            <span className="inline-flex items-center gap-2"><span aria-hidden className="w-2 h-2 rounded-full" style={{ background: colorFor(id === 'email' ? '3card' : sv.id) }} />{id === 'email' ? 'Email reading' : SERVICE_LONG[sv.id] || sv.name}</span>
-                                        </MenuOption>
-                                    );
-                                })}
+                                {MANUAL_SERVICES.filter((sv) => sv.id === 'payl' || sv.id === 'event' || optionsOf(prices, sv.id).length > 0).map((sv) => (
+                                    <MenuOption key={sv.id} on={serviceId === sv.id} onPick={() => pickService(sv.id)}>
+                                        <span className="inline-flex items-center gap-2"><span aria-hidden className="w-2 h-2 rounded-full" style={{ background: colorFor(sv.id) }} />{SERVICE_LONG[sv.id] || sv.name}</span>
+                                    </MenuOption>
+                                ))}
                             </FilterMenu>
                         </div>, true)}
                         {isEvent && row('Event', <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={100} autoFocus={eventForm}
                             placeholder="e.g. Halloween at Hotel Ciputra" aria-label="Event name" className={F8} />)}
-                        {EMAIL_IDS.includes(serviceId) && row('Spread', <>
-                            {EMAIL_IDS.map((id) => { const o = SERVICE_OPTIONS[id]?.[0]; return (
-                                <button key={id} type="button" onClick={() => pickService(id)} aria-pressed={serviceId === id} className={CHIP(serviceId === id)}>
-                                    {SERVICE_NAME[id as ServiceId]}{o && <span className="ml-1.5 font-normal opacity-80 tabular-nums">{fmtOptPrice(o)}</span>}
-                                </button>
-                            ); })}
-                        </>)}
                         {!eventForm && !payl && opts.length > 1 && row(optLabel, <>
                             {opts.map((o, i) => (
                                 <button key={i} type="button" onClick={() => setDetailIdx(i)} aria-pressed={detailIdx === i} className={`${CHIP(detailIdx === i)} max-sm:grow max-sm:basis-[calc(33.333%-6px)] max-sm:min-w-0 max-sm:!h-[44px] max-sm:flex-col max-sm:items-start max-sm:justify-center max-sm:gap-px max-sm:px-2.5 max-sm:text-left max-sm:!font-semibold`}>
                                     {/* (on a phone three the same size side by side: a short name over the price in k — "30 min", "Rp 220k") */}
-                                    <span className="max-sm:hidden">{packageEn(o.label).replace(' · ', ' ')}</span><span className="sm:hidden max-w-full truncate text-[14px] leading-[1.15]">{optShort(o.label)}</span><span className="ml-1.5 font-normal opacity-80 tabular-nums max-sm:ml-0 max-sm:text-[13px] max-sm:leading-[1.15] max-sm:font-medium max-sm:opacity-100"><span className="max-sm:hidden">{fmtOptPrice(o)}</span><span className="sm:hidden">{fmtShort(o.amount, o.currency)}</span></span>
+                                    <span className="max-sm:hidden">{o.currency === 'USD' ? 'Global ' : ''}{packageEn(o.label)}</span><span className="sm:hidden max-w-full truncate text-[14px] leading-[1.15]">{optShort(o.label)}</span><span className="ml-1.5 font-normal opacity-80 tabular-nums max-sm:ml-0 max-sm:text-[13px] max-sm:leading-[1.15] max-sm:font-medium max-sm:opacity-100"><span className="max-sm:hidden">{fmtOptPrice(o)}</span><span className="sm:hidden">{fmtShort(o.amount, o.currency)}</span></span>
                                 </button>
                             ))}
                         </>)}
@@ -597,7 +575,12 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                         aria-label="Amount they pay" className={`${F8} !w-32 tabular-nums`} />
                                     {tipField}
                                 </> : <>
-                                    <span className="text-sm font-semibold text-text-light tabular-nums max-sm:flex-1 max-sm:flex max-sm:items-center max-sm:h-[40px] max-sm:px-3 max-sm:rounded-[10px] max-sm:border max-sm:border-adm-line-2 max-sm:text-[16px] max-sm:font-normal">{fmtAmt(baseAmount, currency)}</span>
+                                    <span className="relative max-sm:flex-1">
+                                        <span aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-text-subtle max-sm:text-[16px]">{currency === 'USD' ? '$' : 'Rp'}</span>
+                                        <input inputMode="decimal" aria-label="Price" value={currency === 'USD' ? typedPrice ?? String(opt?.amount || '') : onlyDigits(typedPrice ?? String(opt?.amount || '')).replace(/\B(?=(\d{3})+$)/g, '.')}
+                                            onChange={(e) => setTyped({ on: optKey, v: currency === 'USD' ? e.target.value.replace(',', '.').replace(/[^\d.]/g, '') : onlyDigits(e.target.value) })}
+                                            className={`${F8} !w-36 max-sm:!w-full ${currency === 'USD' ? '!pl-7' : '!pl-9'} tabular-nums`} />
+                                    </span>
                                     {tipField}
                                 </>, true)}
                                 {tipNum > 0 && <div className="-mt-1.5 pb-1.5 pl-[84px] sm:pl-[6.75rem] text-[12.5px] text-text-subtle tabular-nums">total {fmtAmt(total, currency)}</div>}
@@ -894,16 +877,12 @@ const DayTimeline: React.FC<{
     );
 };
 
-// A call or meetup that ran longer: pick how much longer (a meetup by the half hour, a
-// call by 15 minutes), see when it now ends, and the price for that time (which can be
-// changed). It's part of the same order: its price goes up, its name says what was added,
+// A call or meetup that ran longer: pick how much longer (a meetup by 30 or 45 minutes and by
+// the hour, a call by 15 minutes), see when it now ends, and the price for that time (from
+// Settings › Prices, in the order's own currency; it can be changed). It's part of the same order: its price goes up, its name says what was added,
 // and the session gets longer here and on the calendar. An order paid already shows the
 // extra as still to pay until it's marked paid. If the time after it is booked, only the
 // money can be recorded. (Extra time saved as orders of their own before is still listed.)
-const EXTRA: Record<string, { rate: number; per: number; step: number }> = {
-    call: { rate: 110000, per: 15, step: 15 },   // Rp 110.000 per 15 minutes
-    meetup: { rate: 360000, per: 60, step: 30 }, // Rp 360.000 per hour
-};
 // '1 h 30 min', '45 min', '2 h'
 const durLabel = (min: number) => {
     const h = Math.floor(min / 60), m = min % 60;
@@ -917,8 +896,11 @@ const ExtraTime: React.FC<{
     // (extras: the separate extra-time orders made before it became part of the order)
     // (what was added and what's still owed show elsewhere in the popup: the Length and Paid
     // facts, and the step to do; this is the form, opened from the popup's "+ Extra time")
-    const x = EXTRA[b.serviceId];
-    const [minutes, setMinutes] = useState(x?.step === 30 ? 60 : 15);
+    const lengths = extraLengths(b.serviceId);
+    const [minutes, setMinutes] = useState(b.serviceId === 'meetup' ? 60 : 15);
+    const prices = usePrices(true);
+    const currency = amountForBooking(b)?.currency || (b.market === 'Global' ? 'USD' : 'IDR');
+    const cur = currency === 'USD' ? 'usd' : 'idr';
     const [price, setPrice] = useState<string | null>(null); // null: the rate for the time
     // (an order already paid: the extra is owed until it's paid; an unpaid order: it's
     // simply part of what's to pay)
@@ -927,19 +909,22 @@ const ExtraTime: React.FC<{
     const [busy, setBusy] = useState(false);
     const [clash, setClash] = useState(false);
     const [err, setErr] = useState('');
-    if (!x || (!open && !extras.length)) return null;
-    const rated = Math.round((x.rate * minutes) / x.per);
-    const amount = price === null ? rated : Number(price) || 0;
+    if (!lengths.length || (!open && !extras.length)) return null;
+    const rated = extraPrice(prices, b.serviceId, minutes, cur); // null: it has no price there yet
+    const amount = price === null ? rated ?? 0 : Number(price) || 0;
+    const unpriced = rated === null && !Number(price);
+    const per = prices[b.serviceId === 'call' ? 'callX15' : 'meetNext'][cur];
     const start = b.time ? toMin(b.time) : 0;
     const booked = b.durationMin || 60;
-    const change = (d: number) => { setMinutes((m) => Math.max(x.step, Math.min(480, m + d))); setClash(false); };
+    const at = lengths.indexOf(minutes);
+    const change = (d: 1 | -1) => { setMinutes(lengths[at + d] ?? minutes); setPrice(null); setClash(false); };
     const add = async (keepTime: boolean) => {
         setBusy(true); setErr('');
         try {
             const { session } = await addExtraTime(b.id, { minutes, amount, paid, keepTime }, localStorage.getItem('authToken') || undefined);
             const end = session.durationMin ? toHHMM(toMin(session.time) + session.durationMin) : '';
             onDone((keepTime ? `+${durLabel(minutes)} added to the order (the time stays as it was).` : `+${durLabel(minutes)} added. The session now ends at ${end}.`)
-                + (orderPaid && !paid ? ` ${fmtAmt(amount, 'IDR')} still to pay.` : ''));
+                + (orderPaid && !paid ? ` ${fmtAmt(amount, currency)} still to pay.` : ''));
             setClash(false); setOpen(false); setPrice(null);
         } catch (e) {
             if (e instanceof Error && e.message === 'SLOT_TAKEN') setClash(true);
@@ -962,9 +947,9 @@ const ExtraTime: React.FC<{
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <span className="text-sm text-text-light">How much longer?</span>
                         <span className="flex items-center gap-2">
-                            <button type="button" onClick={() => change(-x.step)} disabled={minutes <= x.step} aria-label={`${x.step} minutes less`} className={stepBtn}><span className="text-lg leading-none">−</span></button>
+                            <button type="button" onClick={() => change(-1)} disabled={at <= 0} aria-label="Less time" className={stepBtn}><span className="text-lg leading-none">−</span></button>
                             <span className="min-w-[6.5rem] text-center font-bold tracking-[-0.01em] text-lg text-text-light tabular-nums">+{durLabel(minutes)}</span>
-                            <button type="button" onClick={() => change(x.step)} disabled={minutes >= 480} aria-label={`${x.step} minutes more`} className={stepBtn}><Plus size={16} /></button>
+                            <button type="button" onClick={() => change(1)} disabled={at >= lengths.length - 1} aria-label="More time" className={stepBtn}><Plus size={16} /></button>
                         </span>
                     </div>
                     {b.time && (
@@ -976,15 +961,16 @@ const ExtraTime: React.FC<{
                         <label className="flex items-center gap-2 text-sm text-text-light">
                             Price
                             <span className="relative">
-                                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-text-subtle">Rp</span>
-                                <input type="number" min="0" step="1000" inputMode="numeric" value={price === null ? String(rated) : price}
+                                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-text-subtle">{currency === 'USD' ? '$' : 'Rp'}</span>
+                                <input type="number" min="0" step={currency === 'USD' ? '0.01' : '1000'} inputMode="decimal" value={price === null ? String(rated ?? '') : price}
                                     onChange={(e) => setPrice(e.target.value)}
                                     className="w-36 rounded-lg border border-adm-line-2 bg-bg-dark pl-9 pr-2 py-1.5 text-sm text-text-light tabular-nums focus:border-lilac focus:outline-none" />
                             </span>
                         </label>
-                        {price !== null && Number(price) !== rated
-                            ? <button type="button" onClick={() => setPrice(null)} className="text-[12.5px] text-lilac hover:underline">Use the usual {fmtAmt(rated, 'IDR')}</button>
-                            : <span className="text-[12.5px] text-text-subtle">{fmtAmt(x.rate, 'IDR')} per {x.per === 60 ? 'hour' : `${x.per} min`}</span>}
+                        {rated === null ? <span className="text-[12.5px] text-text-subtle">No price set in Prices. Type one.</span>
+                            : price !== null && Number(price) !== rated
+                            ? <button type="button" onClick={() => setPrice(null)} className="text-[12.5px] text-lilac hover:underline">Use the usual {fmtAmt(rated, currency)}</button>
+                            : per !== null && (b.serviceId === 'call' || minutes >= 60) ? <span className="text-[12.5px] text-text-subtle">{fmtAmt(per, currency)} per {b.serviceId === 'call' ? '15 min' : 'hour'}</span> : null}
                     </div>
                     {orderPaid ? (
                         <label className="flex items-center gap-2 text-sm text-text-light cursor-pointer select-none">
@@ -995,7 +981,7 @@ const ExtraTime: React.FC<{
                         <p className="text-[12.5px] text-text-subtle">Added to the order's price (not paid yet).</p>
                     )}
                     <div className="flex flex-wrap items-center gap-2">
-                        <Button onClick={() => add(false)} disabled={busy}>{busy ? 'Adding…' : `Add +${durLabel(minutes)} · ${fmtAmt(amount, 'IDR')}`}</Button>
+                        <Button onClick={() => add(false)} disabled={busy || unpriced}>{busy ? 'Adding…' : `Add +${durLabel(minutes)}${unpriced ? '' : ` · ${fmtAmt(amount, currency)}`}`}</Button>
                         <button type="button" onClick={() => { setOpen(false); setPrice(null); setClash(false); }} className="px-3 py-2 text-sm text-text-subtle hover:text-text-light">Cancel</button>
                     </div>
                     {clash && (
@@ -1037,18 +1023,19 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
 
     const imported = b.source === 'import';
     // the service and its sub-service, grouped as Sales shows them: a session (Call, Meetup)
-    // or a reading (Chat, New Year Reading, Email reading, Pay as you like). Email reading's
-    // sub-services are the spreads; the others' are their packages (30 min, 1 question…).
+    // or a reading (Chat, New Year Reading, Pay as you like), each with its packages (30 min,
+    // 1 question…). Email reading (its spreads) isn't sold any more: only an old one keeps it.
     // every service on offer (not an event or a bundle): a session can become a reading and
     // back; a session needs a date and time, a reading drops them
     const groups: { key: string; name: string; ids: string[] }[] = [...SESSION_SVCS, ...MESSAGE_SVCS].includes(b.serviceId)
         ? [{ key: 'call', name: SERVICE_NAME.call, ids: ['call'] }, { key: 'meetup', name: SERVICE_NAME.meetup, ids: ['meetup'] },
             { key: 'chat', name: 'Chat', ids: ['chat'] }, { key: 'newyear', name: 'New Year Reading', ids: ['newyear'] },
-            { key: 'email', name: 'Email reading', ids: ['3card', '5card'] }, { key: 'payl', name: 'Pay as you like', ids: ['payl'] }]
+            ...(EMAIL_IDS.includes(b.serviceId) ? [{ key: 'email', name: 'Email reading', ids: ['3card', '5card'] }] : []), { key: 'payl', name: 'Pay as you like', ids: ['payl'] }]
         : [];
     const canService = !imported && !b.bundleRef && groups.length > 0;
     // (not the add-on extra time: that's added from the booking itself)
-    const optsFor = (id: string) => (SERVICE_OPTIONS[id] || []).filter((o) => (b.currency === 'USD') === (o.currency === 'USD') && !/^Tambahan/.test(o.label));
+    const prices = usePrices(true);
+    const optsFor = (id: string) => optionsOf(prices, id).filter((o) => (b.currency === 'USD') === (o.currency === 'USD'));
     type Sub = { key: string; id: string; opt?: SvcOpt; label: string };
     const subsOf = (g?: { ids: string[] }): Sub[] => (g?.ids || []).flatMap((id) => {
         const os = optsFor(id);
@@ -1101,9 +1088,9 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
         if (svcChanged) {
             if (subs.length > 0 && !sub) { setErr('Pick a sub-service.'); return; }
             const id = sub?.id || group!.ids[0];
-            const base = MANUAL_SERVICES.find((x) => x.id === id)!;
+            const base = { name: MANUAL_SERVICES.find((x) => x.id === id)?.name || SERVICE_NAME[id as ServiceId] || id };
             f.serviceId = id as ServiceId;
-            f.serviceName = id === 'call' && b.currency === 'USD' ? 'Live Session' : o && o.label !== base.name ? `${base.name} · ${o.label}` : base.name;
+            f.serviceName = o?.name ? o.name : o && o.label !== base.name ? `${base.name} · ${o.label}` : base.name;
         }
         const amt = Number(amount);
         if (canPrice && amount !== '' && Number.isFinite(amt) && amt >= 0 && amt !== cur?.amount) f.amount = amt;
@@ -2462,7 +2449,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 );
 
                 // the facts: a label on the left, the value on the right, only what this booking has
-                const canExtra = timed && !cancelled && !imported && !b.bundleRef && !!EXTRA[b.serviceId] && b.market !== 'Global' && (!b.currency || b.currency === 'IDR');
+                const canExtra = timed && !cancelled && !imported && !b.bundleRef && extraLengths(b.serviceId).length > 0;
                 const tag = (text: string, kind: 'paid' | 'owed' | 'time') => (
                     <span className={`ml-2 rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap ${kind === 'paid' ? 'bg-sage/15 text-sage' : kind === 'owed' ? 'bg-amber-500/15 due-soon-text' : 'bg-lilac/10 text-lilac'}`}>{text}</span>
                 );
@@ -2473,7 +2460,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 };
                 const priceTag = b.bundleRef ? null
                     : isEv ? (evOwed > 0 ? tag(`${fmtMoney(evOwed, 'IDR')} to pay`, 'owed') : tag('paid', 'paid'))
-                    : owed > 0 ? tag(`${fmtMoney(owed, 'IDR')} to pay`, 'owed')
+                    : owed > 0 ? tag(`${fmtMoney(owed, amountForBooking(b)?.currency || 'IDR')} to pay`, 'owed')
                     : paid ? tag('paid', 'paid') : tag('not paid yet', 'owed');
                 const service = session || isEv || ny ? '' : b.serviceId === 'bundle' ? `${b.bundleSize} calls`
                     : b.serviceId === 'chat' || b.serviceId === 'payl' ? (packageOf(b) || (b.serviceId === 'payl' ? '1 question' : ''))
@@ -2496,6 +2483,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         {canUnpay && <button type="button" disabled={payBusy === b.id} onClick={() => { if (window.confirm(`Mark ${first}'s booking as not paid?`)) togglePaid(b); }} className="text-[13px] font-semibold text-lilac hover:underline disabled:opacity-50">Mark not paid</button>}
                     </span> : undefined });
                 if (service) facts.push({ k: 'Sub-service', v: service });
+                if (b.serviceId === 'chat' && b.answerBy) facts.push({ k: 'Answer by', v: b.answerBy === 'email' ? 'Email' : 'WhatsApp' });
 
                 // the next step: what to do now and its buttons (none when nothing is left)
                 const btn = 'h-[32px] w-full inline-flex items-center justify-center gap-2 rounded-[8px] px-[12px] text-[13px] font-semibold transition-colors disabled:opacity-50 max-sm:h-[40px] max-sm:rounded-[10px] max-sm:text-[15px]';
@@ -2519,15 +2507,15 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     : !paid ? { title: `Get ${first}'s payment`, buttons: [<button key="p" type="button" onClick={() => togglePaid(b)} disabled={payBusy === b.id} className={primary}>Mark paid</button>, <div key="a">{askPay}</div>] }
                     : owed > 0 ? { title: b.serviceId === 'meetup' ? 'Collect the extra hour' : 'Collect the extra time', buttons: [<button key="p" type="button" onClick={payOwed} className={primary}>Mark paid</button>] }
                     : qs && !done ? (qs.open
-                        ? { title: `Answer question ${qs.used + 1} of ${qs.total} on WhatsApp`,
+                        ? { title: `Answer question ${qs.used + 1} of ${qs.total} ${b.answerBy === 'email' ? 'by email' : 'on WhatsApp'}`,
                             buttons: [<button key="d" type="button" disabled={qBusy === b.id} onClick={() => questionsAct(b, 'answered')} className={primary}><Check size={16} />Answered 1</button>,
-                                ...(reply && reply.kind !== 'email' ? [<div key="r"><WaConfirmButton big withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] }
+                                ...(reply?.kind === 'email' ? [<a key="r" href={reply.href} target="_blank" rel="noopener noreferrer" className={secondary}><Mail size={16} />Open email</a>] : reply ? [<div key="r"><WaConfirmButton big withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] }
                         : { title: `Waiting for ${first}'s next question · ${qs.left} left`,
                             buttons: [<button key="a" type="button" disabled={qBusy === b.id} onClick={() => questionsAct(b, 'asked')} className={primary}><MessageSquare size={16} />New question</button>,
-                                ...(reply && reply.kind !== 'email' ? [<div key="r"><WaConfirmButton big withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] })
+                                ...(reply?.kind === 'email' ? [<a key="r" href={reply.href} target="_blank" rel="noopener noreferrer" className={secondary}><Mail size={16} />Open email</a>] : reply ? [<div key="r"><WaConfirmButton big withOpen b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} /></div>] : [])] })
                     : !timed && !done ? (ny
                         ? { title: `Finish the reading${nyDraft ? ` · ${nyDraft.replace(/^Draft · /, 'draft, ')}` : ''}`, buttons: [<button key="n" type="button" onClick={openNy} className={primary}><PenLine size={16} />{nyDraft ? 'Continue' : 'Write reading'}</button>] }
-                        : { title: b.serviceId === '3card' || b.serviceId === '5card' ? 'Send the reading by email' : `Answer ${service && /\d/.test(service) ? service : 'the question'} on WhatsApp`.replace('1 questions', '1 question'),
+                        : { title: b.serviceId === '3card' || b.serviceId === '5card' ? 'Send the reading by email' : `Answer ${service && /\d/.test(service) ? service : 'the question'} ${b.answerBy === 'email' ? 'by email' : 'on WhatsApp'}`.replace('1 questions', '1 question'),
                             buttons: [<button key="d" type="button" onClick={markSent} className={primary}><Check size={16} />{doneWord.replace('✓ ', 'Mark ').replace('Answered', 'answered').replace('Sent', 'sent').replace('Done', 'done')}</button>,
                                 ...(reply ? [reply.kind === 'email'
                                     ? <a key="r" href={reply.href} target="_blank" rel="noopener noreferrer" className={secondary}><Mail size={16} />Open email</a>
@@ -2543,7 +2531,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const dueAt = dueMs ? at(new Date(dueMs).toISOString()) : '';
                 const phoneTag = b.bundleRef ? null
                     : isEv ? (evOwed > 0 ? tag(`${fmtShort(evOwed, 'IDR')} to pay`, 'owed') : tag('paid', 'paid'))
-                    : owed > 0 ? tag(`${fmtShort(owed, 'IDR')} to pay`, 'owed')
+                    : owed > 0 ? tag(`${fmtShort(owed, amountForBooking(b)?.currency || 'IDR')} to pay`, 'owed')
                     : paid ? tag('paid', 'paid') : tag('not paid yet', 'owed');
                 // (the steps already show the session or event time and how long is left, and the Questions
                 // box what was bought: those lines aren't repeated here — the board 'Admin on mobile')

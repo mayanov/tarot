@@ -150,7 +150,7 @@ export const PaperPopup: React.FC<{
             <label className={`${LABEL} ${p.bookingId ? 'sm:col-span-2' : ''}`}>Event<input className={INPUT} value={p.client.event} onChange={(e) => setClient('event', e.target.value)} placeholder="e.g. New Year’s Eve at the hotel" /></label>
             {!p.bookingId && (
                 <label className={LABEL}>Service
-                    <Dropdown label="Service" value={p.service} onChange={(v) => set({ service: v as PaperService })} options={SERVICES.map((x) => ({ value: x.id, label: x.label }))} />
+                    <Dropdown label="Service" value={p.service} onChange={(v) => set({ service: v as PaperService })} options={SERVICES.filter((x) => !['3card', '5card'].includes(x.id) || x.id === p.service).map((x) => ({ value: x.id, label: x.label }))} />
                 </label>
             )}
             <label className={LABEL}>Session date<DateField className={INPUT} value={p.sessionDay} onChange={(e) => set({ sessionDay: e.target.value })} /></label>

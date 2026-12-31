@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Instagram } from 'lucide-react';
 import { FaWhatsapp, FaTiktok } from 'react-icons/fa';
 import { trackEvent, trackWhatsApp, trackBookClick, trackRegionSwitch } from '../../services/analytics';
+import { usePrices, fromText } from '../../services/prices';
+import { SERVICE_NAMES } from '../../shared/prices.js';
 import { smoothScrollTo, smoothScrollToId, lockPage, unlockPage } from '../UI/scroll';
 import { btnPrimaryDark, btnPrimaryLight } from '../UI/buttons';
 import ButtonInk, { MarkerFrame } from '../UI/ButtonInk';
@@ -102,18 +104,14 @@ const LINE_IN_AT = 260;
 const LINE_STEP = 60;
 
 // The services in the menu — the same mark and starting price as their pricelist
-// card (a short name for the phone chips); picking one opens the booking form on it.
-type MenuService = { id: string; name: string; short: string; price: string; mark: 'constellation' | 'star' | 'sparkle' | 'crescent' };
-const MENU_SERVICES_ID: MenuService[] = [
-  { id: 'newyear', name: 'New Year Reading 2027', short: 'New Year Reading', price: 'Rp 250K', mark: 'constellation' },
-  { id: 'chat', name: 'Konsultasi via Chat', short: 'Chat', price: 'Rp 140K', mark: 'star' },
-  { id: 'call', name: 'Panggilan Suara & Video', short: 'Call / Video', price: 'Rp 220K', mark: 'sparkle' },
-  { id: 'meetup', name: 'Sesi Tatap Muka', short: 'Tatap Muka', price: 'Rp 450K', mark: 'crescent' },
-];
-const MENU_SERVICES_EN: MenuService[] = [
-  { id: '3card', name: '3-Card Spread', short: '3-Card', price: '$12', mark: 'constellation' },
-  { id: '5card', name: '5-Card Deep', short: '5-Card', price: '$20', mark: 'star' },
-  { id: 'live', name: 'Live Session', short: 'Live Call', price: '$45', mark: 'sparkle' },
+// card (a short name for the phone chips); picking one opens its card. One without a
+// price in this language isn't sold here, so it isn't listed.
+type MenuService = { id: string; short: { idr: string; usd: string }; mark: 'constellation' | 'star' | 'sparkle' | 'crescent' };
+const MENU_SERVICES: MenuService[] = [
+  { id: 'newyear', short: { idr: 'New Year Reading', usd: 'New Year Reading' }, mark: 'constellation' },
+  { id: 'chat', short: { idr: 'Chat', usd: 'Chat' }, mark: 'star' },
+  { id: 'call', short: { idr: 'Call / Video', usd: 'Call / Video' }, mark: 'sparkle' },
+  { id: 'meetup', short: { idr: 'Tatap Muka', usd: 'In Person' }, mark: 'crescent' },
 ];
 
 const Header: React.FC<HeaderProps> = ({ isIndonesian = false, onSwitchRegion, paper = false, noBooking = false }) => {
@@ -235,7 +233,11 @@ const Header: React.FC<HeaderProps> = ({ isIndonesian = false, onSwitchRegion, p
     closeMenu();
     window.dispatchEvent(new CustomEvent('open-pricelist-card', { detail: { serviceId: id } }));
   };
-  const menuServices = isIndonesian ? MENU_SERVICES_ID : MENU_SERVICES_EN;
+  const prices = usePrices();
+  const cur = isIndonesian ? 'idr' as const : 'usd' as const;
+  const menuServices = MENU_SERVICES
+    .map((sv) => ({ ...sv, name: SERVICE_NAMES[sv.id][cur], short: sv.short[cur], price: fromText(prices, sv.id, cur) }))
+    .filter((sv) => sv.price);
   // tonight's moon, worked out again each time the menu opens
   const moon = useMemo(() => moonNow(), [menuOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   // the rows that fade/rise in (and out) with the links

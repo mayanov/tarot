@@ -11,6 +11,7 @@ import { FaWhatsapp } from 'react-icons/fa';
 import { initGoogleAPI, loginToGoogle, fetchGA4Data, resetAnalytics, undoAnalyticsReset } from '../../services/ga4';
 import BookingsView from './BookingsView';
 import EventsView from './EventsView';
+import PricesView from './PricesView';
 import ServiceFunnel from './ServiceFunnel';
 import RevenueView from './RevenueView';
 import OrderRulesView from './OrderRulesView';
@@ -45,7 +46,7 @@ interface AnalyticsDashboardProps {
 
 // Sidebar nav, grouped by purpose and ordered most-used first (day-to-day
 // operations → money → insights → admin). Data-driven so it stays tidy.
-type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events' | 'rules' | 'backup' | 'newyear' | 'papers' | 'agent';
+type View = 'today' | 'analytics' | 'users' | 'schedule' | 'orders' | 'sales' | 'revenue' | 'customers' | 'events' | 'rules' | 'backup' | 'newyear' | 'papers' | 'agent' | 'prices';
 // Grouped by the job each page is for, each group with its own colour (lib/sections):
 // the day's work first, then clients and their payments, the reports, the settings. A hover hint says what
 // each page is for.
@@ -66,6 +67,7 @@ const NAV_GROUPS: { label: string; tone: Tone; items: { id: View; name: string; 
         { id: 'analytics', name: 'Site visits', hint: 'How people find and use the site', icon: BarChart2 },
     ] },
     { label: 'Settings', tone: 'admin', items: [
+        { id: 'prices', name: 'Prices', hint: 'What every service costs, on the website and here', icon: FileText },
         { id: 'events', name: 'Site events', hint: "What the site's Events section shows", icon: Sparkles },
         { id: 'rules', name: 'Order rules', hint: 'What happens to bookings by itself', icon: BookOpen },
         { id: 'users', name: 'Manage users', hint: 'Who can sign in here', icon: Users },
@@ -532,6 +534,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                         onOpen={(v) => setActiveView(v === 'orders' ? 'orders' : 'schedule')} />
                 ) : activeView === 'events' ? (
                     <EventsView />
+                ) : activeView === 'prices' ? (
+                    <PricesView />
                 ) : activeView === 'sales' ? (
                     <SalesView />
                 ) : activeView === 'revenue' ? (

@@ -97,7 +97,7 @@ export const fmtIDR = (v: number, compact = false) =>
         ? (v >= 1_000_000 ? `Rp ${(v / 1_000_000).toFixed(v % 1_000_000 ? 1 : 0)}jt` : `Rp ${Math.round(v / 1000)}rb`)
         : `Rp ${new Intl.NumberFormat('id-ID').format(Math.round(v))}`;
 export const fmtUSD = (v: number, compact = false) =>
-    compact ? `$${v}` : `$${new Intl.NumberFormat('en-US').format(Math.round(v))}`;
+    compact ? `$${Math.round(v * 100) / 100}` : `$${new Intl.NumberFormat('en-US', Number.isInteger(Math.round(v * 100) / 100) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)}`;
 export const fmtMoney = (v: number, c: Cur, compact = false) => (c === 'IDR' ? fmtIDR(v, compact) : fmtUSD(v, compact));
 
 /** the admin's one way to write a date: "28 Dec 26", "Mon, 28 Dec 26", "28 Dec 26, 20:00"

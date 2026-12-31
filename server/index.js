@@ -14,6 +14,7 @@ import * as paperStore from './paperStore.js';
 import * as userStore from './userStore.js';
 import * as gcal from './googleCalendar.js';
 import * as paypal from './paypal.js';
+import { offerOf, offerName, extraLengths, extraPrice } from '../shared/prices.js';
 import * as midtrans from './midtrans.js';
 import * as xendit from './xendit.js';
 import * as mayar from './mayar.js';
@@ -568,12 +569,57 @@ app.get('/api/availability', async (req, res) => {
     }
 });
 
-// Calls, live sessions and meetups are sent a calendar invite (server/googleCalendar.js),
-// so their booking must carry an email ("Email: …" in the contact line the form builds).
-// ('live' is the website's id for the Live Session, before it's saved as a call)
-const INVITED_SERVICES = new Set(['call', 'live', 'meetup']);
-const missingEmail = (serviceId, contact) =>
-    INVITED_SERVICES.has(String(serviceId)) && !/Email:\s*[^\s@·]+@[^\s@·]+\.[^\s@·]{2,}/.test(String(contact || ''));
+// ---- Prices (Settings › Prices; shared/prices.js, server/settingsStore.js) ----
+// what the website shows and the booking form offers
+app.get('/api/prices', async (req, res) => {
+    try {
+        const { prices } = await settingsStore.getPrices();
+        // (a copy up to 30 s old will do, except for the form asking again: ?fresh)
+        res.set('Cache-Control', req.query.fresh ? 'no-store' : 'public, max-age=0, s-maxage=30').json({ prices });
+    } catch (e) {
+        console.error('prices failed:', e);
+        res.status(500).json({ error: 'Failed to load prices' });
+    }
+});
+app.get('/api/admin/prices', verifyToken, async (req, res) => {
+    try { res.set('Cache-Control', 'no-store').json(await settingsStore.getPrices()); }
+    catch (e) { console.error('prices failed:', e); res.status(500).json({ error: 'Failed to load prices' }); }
+});
+app.put('/api/admin/prices', verifyToken, async (req, res) => {
+    try {
+        const me = adminOf(req);
+        const user = await userStore.getUser(me).catch(() => null); // (the name shown beside "Changed")
+        res.json(await settingsStore.setPrices(req.body?.changes, req.body?.was, user?.name || me.split('@')[0]));
+    } catch (e) {
+        if (e.code === 'BAD_PRICE') return res.status(400).json({ error: 'BAD_PRICE' });
+        if (e.code === 'STALE') return res.status(409).json({ error: 'STALE' });
+        console.error('save prices failed:', e);
+        res.status(500).json({ error: 'Failed to save prices' });
+    }
+});
+
+// What the booking form asks for ({ offer: 'chat3', shownPrice: 315000 }), with today's name,
+// length and price. The amount is always ours: one that isn't sold (any more), or whose price
+// changed since the form showed it, is refused, and the form shows the new prices. Answers
+// the request itself and returns null then.
+async function orderedOffer(req, res, cur) {
+    let prices;
+    try { ({ prices } = await settingsStore.getPrices()); }
+    catch (e) { console.error('prices failed:', e); res.status(500).json({ error: 'Failed to load prices' }); return null; }
+    const offer = offerOf(prices, cur, req.body?.offer);
+    if (!offer) { res.status(409).json({ error: 'NOT_SOLD' }); return null; }
+    if (Number(req.body.shownPrice) !== offer.amount) { res.status(409).json({ error: 'PRICE_CHANGED' }); return null; }
+    return { ...offer, name: offerName(offer, cur), scheduled: offer.durationMin > 0 };
+}
+// how a chat is answered, as the customer chose ('whatsapp' unless it's by email)
+const answerByOf = (offer, body) => (offer.serviceId === 'chat' ? { answerBy: body?.answerBy === 'email' ? 'email' : 'whatsapp' } : {});
+
+// Calls and meetups are sent a calendar invite (server/googleCalendar.js), and a chat may be
+// answered by email, so those bookings must carry an email ("Email: …" in the contact line
+// the form builds). Everything read in English is confirmed by email, so it needs one too.
+const missingEmail = (offer, body, global) =>
+    (global || offer.scheduled || answerByOf(offer, body).answerBy === 'email')
+    && !/Email:\s*[^\s@·]+@[^\s@·]+\.[^\s@·]{2,}/.test(String(body?.contact || ''));
 
 // Bookings are for ages 18 and over (the form checks too; this catches anything else).
 const underAge = (dob) => {
@@ -583,14 +629,12 @@ const underAge = (dob) => {
 
 // Public: create a booking.
 app.post('/api/bookings', async (req, res) => {
-    const { serviceName, date, time, durationMin, name, dob, contact, question } = req.body || {};
-    // a Live Session is the global call: saved as a call, market Global
-    const serviceId = req.body?.serviceId === 'live' ? 'call' : req.body?.serviceId;
-    const market = req.body?.serviceId === 'live' ? 'Global' : req.body?.market;
-    if (!serviceId || !name || !contact) {
-        return res.status(400).json({ error: 'Missing required fields' });
-    }
-    if (missingEmail(serviceId, contact)) return res.status(400).json({ error: 'EMAIL_REQUIRED' });
+    const { date, time, name, dob, contact, question } = req.body || {};
+    const market = req.body?.market === 'ID' ? 'ID' : 'Global';
+    if (!name || !contact) return res.status(400).json({ error: 'Missing required fields' });
+    const offer = await orderedOffer(req, res, market === 'ID' ? 'idr' : 'usd');
+    if (!offer) return;
+    if (missingEmail(offer, req.body, market === 'Global')) return res.status(400).json({ error: 'EMAIL_REQUIRED' });
     if (underAge(req.body?.dob)) return res.status(400).json({ error: 'UNDER_18' });
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         return res.status(400).json({ error: 'Invalid date' });
@@ -598,21 +642,24 @@ app.post('/api/bookings', async (req, res) => {
     if (time && !/^\d{2}:\d{2}$/.test(time)) {
         return res.status(400).json({ error: 'Invalid time' });
     }
+    if (offer.scheduled && !(date && time)) return res.status(400).json({ error: 'Missing date or time' });
     try {
         const booking = await bookingStore.createBooking({
-            serviceId: String(serviceId).slice(0, 60),
-            serviceName: String(serviceName || '').slice(0, 120),
-            date,
-            time,
-            durationMin: Number.isFinite(+durationMin) ? Math.max(0, Math.min(600, Math.round(+durationMin))) : 0,
+            serviceId: offer.serviceId,
+            serviceName: offer.name,
+            price: market === 'ID' ? `Rp ${offer.amount}` : `$${offer.amount}`,
+            ...answerByOf(offer, req.body),
+            date: offer.scheduled ? date : '',
+            time: offer.scheduled ? time : '',
+            durationMin: offer.durationMin,
             name: String(name).slice(0, 120),
             dob: /^\d{4}-\d{2}-\d{2}$/.test(String(dob || '')) ? String(dob) : '',
             contact: String(contact).slice(0, 160),
             question: String(question || '').slice(0, 2000),
-            market: market === 'ID' ? 'ID' : 'Global',
-            // a call / meetup / live session isn't paid yet: it holds its time (pending)
+            market,
+            // a call or meetup isn't paid yet: it holds its time (pending)
             // and the customer's invite waits until it's marked paid (bookingStore.updatePayment)
-            ...(INVITED_SERVICES.has(String(serviceId)) && date && time ? { status: 'pending', inviteOnPay: true } : {}),
+            ...(offer.scheduled ? { status: 'pending', inviteOnPay: true } : {}),
             // a global booking (paid on a PayPal link or as arranged) stays pending + unpaid
             // until it's marked paid, then it's confirmed; unpaid after an hour, it's cancelled
             ...(market !== 'ID' ? { status: 'pending', confirmOnPay: true, holdUntil: bookingStore.payBy() } : {}),
@@ -636,19 +683,20 @@ app.get('/api/paypal/config', (req, res) => {
 
 app.post('/api/paypal/orders', async (req, res) => {
     if (!paypal.configured()) return res.status(503).json({ error: 'PayPal not configured' });
-    const { serviceId, date, time, name, dob, contact, question } = req.body || {};
-    const reading = paypal.READINGS[serviceId];
-    if (!reading) return res.status(400).json({ error: 'Unknown service' });
+    const { date, time, name, dob, contact, question } = req.body || {};
     if (!name || !contact) return res.status(400).json({ error: 'Missing required fields' });
-    // a live session is for a time: check it before anything is charged
-    if (reading.durationMin && (!/^\d{4}-\d{2}-\d{2}$/.test(String(date)) || !/^\d{2}:\d{2}$/.test(String(time)))) {
+    const reading = await orderedOffer(req, res, 'usd');
+    if (!reading) return;
+    const value = reading.amount.toFixed(2); // what PayPal charges ("45.00")
+    // a session is for a time: check it before anything is charged
+    if (reading.scheduled && (!/^\d{4}-\d{2}-\d{2}$/.test(String(date)) || !/^\d{2}:\d{2}$/.test(String(time)))) {
         return res.status(400).json({ error: 'Missing date or time' });
     }
-    if (missingEmail(serviceId, contact)) return res.status(400).json({ error: 'EMAIL_REQUIRED' });
+    if (missingEmail(reading, req.body, true)) return res.status(400).json({ error: 'EMAIL_REQUIRED' });
     if (underAge(req.body?.dob)) return res.status(400).json({ error: 'UNDER_18' });
     let id;
     try {
-        id = await paypal.createOrder(serviceId);
+        id = await paypal.createOrder(reading.id, reading.name, value);
     } catch (e) {
         console.error('PayPal order failed:', e.message);
         return res.status(502).json({ error: 'Could not start the payment' });
@@ -662,14 +710,15 @@ app.post('/api/paypal/orders', async (req, res) => {
         dob: /^\d{4}-\d{2}-\d{2}$/.test(String(dob || '')) ? String(dob) : '',
         contact: String(contact).slice(0, 160),
         question: String(question || '').slice(0, 2000),
+        ...answerByOf(reading, req.body),
     };
     try {
         const prev = req.body?.replaces ? await bookingStore.findByPayPalOrder(String(req.body.replaces).slice(0, 64)) : null;
         const open = prev?.holdOnly && prev.status === 'pending' && prev.paymentStatus !== 'paid'
             && Date.parse(prev.holdUntil || '') >= Date.now();
         if (open) {
-            const same = prev.serviceId === paypal.savedId(serviceId)
-                && (prev.date || '') === (reading.durationMin ? date : '') && (prev.time || '') === (reading.durationMin ? time : '');
+            const same = prev.offer === reading.id && prev.amountDue === value
+                && (prev.date || '') === (reading.scheduled ? date : '') && (prev.time || '') === (reading.scheduled ? time : '');
             if (same) {
                 await bookingStore.updateHold(prev.id, { ...details, paypalOrderId: id });
                 return res.status(201).json({ id });
@@ -682,26 +731,24 @@ app.post('/api/paypal/orders', async (req, res) => {
     {
         try {
             await bookingStore.createBooking({
-                serviceId: paypal.savedId(serviceId),
+                serviceId: reading.serviceId,
                 serviceName: reading.name,
-                date: reading.durationMin ? date : '',
-                time: reading.durationMin ? time : '',
-                durationMin: reading.durationMin || 0,
-                name: String(name).slice(0, 120),
-                dob: /^\d{4}-\d{2}-\d{2}$/.test(String(dob || '')) ? String(dob) : '',
-                contact: String(contact).slice(0, 160),
-                question: String(question || '').slice(0, 2000),
+                offer: reading.id, // what the payment must be for (shared/prices.js)
+                date: reading.scheduled ? date : '',
+                time: reading.scheduled ? time : '',
+                durationMin: reading.durationMin,
+                ...details,
                 market: 'Global',
                 status: 'pending',
                 holdOnly: true,
                 holdUntil: bookingStore.payBy(),
-                amountDue: reading.value,
+                amountDue: value,
                 paypalOrderId: id,
                 skipCalendar: true,
             });
         } catch (e) {
             if (e.code === 'BAD_FIELD') return res.status(400).json({ error: e.message });
-        if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
+            if (e.code === 'SLOT_TAKEN') return res.status(409).json({ error: 'SLOT_TAKEN' });
             console.error('PayPal hold failed:', e);
             return res.status(500).json({ error: 'Failed to start booking' });
         }
@@ -725,11 +772,12 @@ app.post('/api/paypal/orders/:id/release', async (req, res) => {
 // marked Paid in the dashboard. Indonesian bookings get none: they're followed up on
 // WhatsApp. Awaited before answering (a serverless function stops once it has
 // answered); a failed email never undoes anything.
+const paidAmount = (b) => b.amountDue || (b.currency === 'USD' && b.amount ? (Number.isInteger(b.amount) ? String(b.amount) : b.amount.toFixed(2)) : '');
 async function emailPaid(booking) {
     try {
         if (!booking?.id || mailer.isIndonesian(booking) || booking.paidEmailSentAt || !mailer.emailOf(booking.contact)) return;
         if (!(await bookingStore.claimOnce(`paidmail_${booking.ref || booking.id}`))) return;
-        if (await mailer.sendPaid(booking, booking.amountDue || paypal.READINGS[booking.serviceId]?.value || '')) {
+        if (await mailer.sendPaid(booking, paidAmount(booking))) {
             const st = await bookingStore.markPaidEmailSent(booking.id);
             if (st) booking.paidEmailSentAt = st.paidEmailSentAt;
         }
@@ -741,22 +789,20 @@ async function emailPaid(booking) {
 app.post('/api/paypal/orders/:id/capture', async (req, res) => {
     if (!paypal.configured()) return res.status(503).json({ error: 'PayPal not configured' });
     const orderId = String(req.params.id || '').slice(0, 64);
-    const { serviceId, name, dob, contact, question } = req.body || {};
-    const reading = paypal.READINGS[serviceId];
+    const { name, dob, contact, question } = req.body || {};
     // checked before taking the money, so a bad form never ends in a paid order with no booking
     // (an email reading's question comes by replying to the confirmation email)
-    if (!reading || !name || !contact || missingEmail(serviceId, contact)) {
+    if (!name || !contact || missingEmail({ scheduled: true }, req.body, true)) {
         return res.status(400).json({ error: 'Missing required fields' });
     }
-    // the pending booking made with the order; a live session's slot must still be its
-    // own, or the payment isn't taken
+    // the pending booking made with the order: it says what was bought and for how much (a price
+    // changed meanwhile doesn't touch it); a session's slot must still be its own, or the
+    // payment isn't taken
     let hold = null;
     try {
         hold = await bookingStore.findByPayPalOrder(orderId);
         if (hold && !hold.holdOnly) return res.json(hold); // a retried request, already booked
-        if ((reading.durationMin && !hold) || (hold && (![serviceId, paypal.savedId(serviceId)].includes(hold.serviceId) || !(await bookingStore.holdStillFree(hold))))) {
-            return res.status(409).json({ error: 'SLOT_TAKEN' });
-        }
+        if (!hold || !(await bookingStore.holdStillFree(hold))) return res.status(409).json({ error: 'SLOT_TAKEN' });
     } catch (e) {
         console.error('PayPal hold check failed:', orderId, e.message);
         return res.status(500).json({ error: 'CAPTURE_FAILED' });
@@ -769,54 +815,27 @@ app.post('/api/paypal/orders/:id/capture', async (req, res) => {
         // INSTRUMENT_DECLINED: the buyer can pick another card/account and try again
         return res.status(402).json({ error: e.issue === 'INSTRUMENT_DECLINED' ? 'DECLINED' : 'CAPTURE_FAILED' });
     }
-    if (!paid.completed || paid.serviceId !== serviceId || paid.amount !== reading.value) {
+    if (!paid.completed || paid.offerId !== hold.offer || paid.amount !== hold.amountDue) {
         console.error('PayPal capture mismatch:', orderId, paid);
         return res.status(402).json({ error: 'CAPTURE_FAILED' });
     }
     try {
-        if (hold) {
-            // the pending booking becomes confirmed and paid (a live session goes on the calendar)
-            const booking = await bookingStore.confirmPaidHold(hold, {
-                name: String(name).slice(0, 120),
-                dob: /^\d{4}-\d{2}-\d{2}$/.test(String(dob || '')) ? String(dob) : '',
-                contact: String(contact).slice(0, 160),
-                question: String(question || '').slice(0, 2000),
-                paymentMethod: paypal.SIMULATE ? 'PayPal (simulated)' : 'PayPal',
-                paypalCaptureId: paid.captureId,
-                paypalPayer: paid.payerEmail,
-                paidAt: new Date().toISOString(),
-            });
-            await emailPaid(booking);
-            await notices.notifyNewBooking(booking, reading.value);
-            return res.status(201).json(booking);
-        }
-        // (an order made before bookings were saved pending has no hold: it's booked here)
-        // a retried request for an order already turned into a booking gets that booking back
-        const existing = await bookingStore.findByPayPalOrder(orderId);
-        if (existing) return res.json(existing);
-        const booking = await bookingStore.createBooking({
-            serviceId: paypal.savedId(serviceId),
-            serviceName: reading.name,
-            date: '',
-            time: '',
-            durationMin: 0,
+        // the pending booking becomes confirmed and paid (a session goes on the calendar)
+        const booking = await bookingStore.confirmPaidHold(hold, {
             name: String(name).slice(0, 120),
             dob: /^\d{4}-\d{2}-\d{2}$/.test(String(dob || '')) ? String(dob) : '',
             contact: String(contact).slice(0, 160),
             question: String(question || '').slice(0, 2000),
-            market: 'Global',
-            paymentStatus: 'paid',
-            amountDue: reading.value, // (what was charged)
+            ...answerByOf(hold, req.body),
             paymentMethod: paypal.SIMULATE ? 'PayPal (simulated)' : 'PayPal',
-            paypalOrderId: orderId,
             paypalCaptureId: paid.captureId,
             paypalPayer: paid.payerEmail,
+            paidAt: new Date().toISOString(),
         });
-        // an email reading: tell the customer straight away that it's paid and coming.
         // Sent before answering (a serverless function stops once it has answered), once
         // per booking; a failed email never undoes the booking.
         await emailPaid(booking);
-        await notices.notifyNewBooking(booking, reading.value);
+        await notices.notifyNewBooking(booking, hold.amountDue);
         res.status(201).json(booking);
     } catch (e) {
         // paid but not saved: keep every detail in the log so it can be entered by hand
@@ -864,10 +883,11 @@ app.get('/api/midtrans/config', (req, res) => {
 // from the dashboard and calendar until then). Answers the request itself and returns
 // null when it can't; otherwise the quote, the order id and the hold.
 async function holdForPayment(req, res, provider, extra) {
-    const { serviceId, pkg, date, time, name, dob, contact, question } = req.body || {};
-    const q = midtrans.quote(serviceId, String(pkg || ''));
-    if (!q || !name || !contact) { res.status(400).json({ error: 'Missing required fields' }); return null; }
-    if (missingEmail(serviceId, contact)) { res.status(400).json({ error: 'EMAIL_REQUIRED' }); return null; }
+    const { date, time, name, dob, contact, question } = req.body || {};
+    if (!name || !contact) { res.status(400).json({ error: 'Missing required fields' }); return null; }
+    const q = await orderedOffer(req, res, 'idr');
+    if (!q) return null;
+    if (missingEmail(q, req.body, false)) { res.status(400).json({ error: 'EMAIL_REQUIRED' }); return null; }
     if (underAge(req.body?.dob)) { res.status(400).json({ error: 'UNDER_18' }); return null; }
     if (q.scheduled && (!/^\d{4}-\d{2}-\d{2}$/.test(String(date)) || !/^\d{2}:\d{2}$/.test(String(time)))) {
         res.status(400).json({ error: 'Missing date or time' }); return null;
@@ -875,8 +895,9 @@ async function holdForPayment(req, res, provider, extra) {
     const orderId = `MYV-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`.toUpperCase();
     try {
         const hold = await bookingStore.createBooking({
-            serviceId,
+            serviceId: q.serviceId,
             serviceName: q.name,
+            ...answerByOf(q, req.body),
             date: q.scheduled ? date : '',
             time: q.scheduled ? time : '',
             durationMin: q.durationMin,
@@ -906,12 +927,12 @@ app.post('/api/midtrans/checkout', async (req, res) => {
     const held = await holdForPayment(req, res, 'Midtrans', (orderId) => ({ midtransOrderId: orderId }));
     if (!held) return;
     const { q, orderId, hold } = held;
-    const { serviceId, name, phone, email } = req.body;
+    const { name, phone, email } = req.body;
     try {
         const token = await midtrans.createTransaction({
             orderId,
             amount: q.amount,
-            item: { id: serviceId, name: q.name },
+            item: { id: q.id, name: q.name },
             customer: {
                 first_name: String(name).slice(0, 50),
                 ...(phone ? { phone: String(phone).slice(0, 20) } : {}),
@@ -1386,30 +1407,28 @@ app.post('/api/admin/bookings', verifyToken, async (req, res) => {
 // on the calendar (without Google emailing the guest), unless `keepTime` (the time after it
 // is booked: only the money is recorded). Paid already and the extra not paid yet: the
 // order shows it as still owed (owed) until it's marked paid. Any length in its steps (a
-// meetup by the half hour, a call by 15 minutes); the price is the rate for that time
-// unless one is given. In rupiah: a Global (dollar) booking's price is edited instead.
-const EXTRA_TIME = {
-    call: { minutes: 15, amount: 110000, step: 15 },
-    meetup: { minutes: 60, amount: 360000, step: 30 },
-};
-// 'Tambahan 1 Jam 30 Menit'
+// meetup by 30 or 45 minutes and by the hour, a call by 15 minutes; shared/prices.js
+// extraLengths); the price is the one on Settings › Prices unless one is given, in the
+// order's own currency.
+// 'Tambahan 1 Jam 30 Menit' (always in these words, which the admin reads back)
 const extraLabel = (min) => {
     const h = Math.floor(min / 60), m = min % 60;
     return `Tambahan ${[h ? `${h} Jam` : '', m ? `${m} Menit` : ''].filter(Boolean).join(' ')}`;
 };
 app.post('/api/admin/bookings/:id/extra', verifyToken, async (req, res) => {
-    const { units: rawUnits, minutes: rawMinutes, amount: rawAmount, paid, keepTime } = req.body || {};
+    const { minutes: rawMinutes, amount: rawAmount, paid, keepTime } = req.body || {};
     try {
         const b = await bookingStore.getBooking(req.params.id);
         if (!b) return res.status(404).json({ error: 'Not found' });
-        const x = EXTRA_TIME[b.serviceId];
-        if (!x || !b.date || !b.time || b.status === 'cancelled') return res.status(400).json({ error: 'Not a session that can run longer' });
-        if (b.currency && b.currency !== 'IDR') return res.status(400).json({ error: 'GLOBAL' });
-        // how long: in minutes (or, as before, a number of the service's add-ons)
-        const minutes = rawMinutes !== undefined ? Math.round(Number(rawMinutes)) : x.minutes * Math.round(Number(rawUnits) || 1);
-        if (!Number.isFinite(minutes) || minutes < x.step || minutes > 480 || minutes % x.step) return res.status(400).json({ error: 'Invalid amount of time' });
-        const amount = rawAmount !== undefined && rawAmount !== null && rawAmount !== '' ? Math.round(Number(rawAmount)) : Math.round((x.amount * minutes) / x.minutes);
-        if (!Number.isFinite(amount) || amount < 0 || amount > 100_000_000) return res.status(400).json({ error: 'Invalid price' });
+        const lengths = extraLengths(b.serviceId);
+        if (!lengths.length || !b.date || !b.time || b.status === 'cancelled') return res.status(400).json({ error: 'Not a session that can run longer' });
+        const usd = b.currency ? b.currency === 'USD' : b.market !== 'ID';
+        const minutes = Math.round(Number(rawMinutes));
+        if (!lengths.includes(minutes)) return res.status(400).json({ error: 'Invalid amount of time' });
+        const typed = rawAmount !== undefined && rawAmount !== null && rawAmount !== '';
+        const set = typed ? Number(rawAmount) : extraPrice((await settingsStore.getPrices()).prices, b.serviceId, minutes, usd ? 'usd' : 'idr');
+        const amount = set === null ? NaN : usd ? Math.round(set * 100) / 100 : Math.round(set);
+        if (!Number.isFinite(amount) || amount < 0 || amount > (usd ? 100_000 : 100_000_000)) return res.status(400).json({ error: 'Invalid price' });
         let session = b;
         if (!keepTime) {
             session = await bookingStore.rescheduleBooking(b.id, {
@@ -1560,7 +1579,7 @@ app.post('/api/admin/bookings/:id/email-confirm', verifyToken, async (req, res) 
         if (b.paymentStatus !== 'paid') return res.status(409).json({ error: 'NOT_PAID' });
         if (!mailer.emailOf(b.contact)) return res.status(400).json({ error: 'NO_EMAIL' });
         await bookingStore.claimOnce(`paidmail_${b.ref || b.id}`).catch(() => false); // (so the automatic one never follows)
-        if (!(await mailer.sendPaid(b, b.amountDue || paypal.READINGS[b.serviceId]?.value || ''))) return res.status(502).json({ error: 'NOT_SENT' });
+        if (!(await mailer.sendPaid(b, paidAmount(b)))) return res.status(502).json({ error: 'NOT_SENT' });
         const st = await bookingStore.markPaidEmailSent(b.id);
         res.json({ ...b, paidEmailSentAt: st?.paidEmailSentAt || new Date().toISOString() });
     } catch (e) {

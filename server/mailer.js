@@ -8,6 +8,7 @@
 // the form, or marked Paid in the dashboard. Indonesian customers get no email: they're
 // looked after on WhatsApp.
 
+import { questionsOf } from '../shared/chatBundle.js';
 import { OAuth2Client } from 'google-auth-library';
 import { TEST_MODE } from './dbGuard.js';
 
@@ -91,11 +92,10 @@ const WHEN = {
 };
 
 const ID_SERVICES = new Set(['chat', 'call', 'meetup', 'newyear']);
+const WHATSAPP = 'https://wa.me/6287786280310';
 /** Indonesian bookings are followed up on WhatsApp, never by email */
-// (a call is Indonesian unless it's the global one, the Live Session: market Global)
-export const isIndonesian = (b) => b.market === 'ID' || (ID_SERVICES.has(b.serviceId) && !globalCall(b));
-/** the global call (sold as the Live Session): saved as a call with market Global */
-export const globalCall = (b) => b.serviceId === 'call' && b.market === 'Global';
+// (the same services are sold in both languages: the market says which)
+export const isIndonesian = (b) => b.market === 'ID' || (ID_SERVICES.has(b.serviceId) && b.market !== 'Global');
 
 // the session's day and time, in Jakarta time as booked
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -109,9 +109,11 @@ function scheduleOf(b) {
   return `${DAYS[wd]}, ${d} ${MONTHS[mo - 1]} ${y} · ${t} Jakarta time (WIB, UTC+7)${b.durationMin ? ` · ${b.durationMin} minutes` : ''}`;
 }
 
-// what happens next, for the sessions with a time
+// what happens next, for everything but the readings done by email
 const NEXT = {
-  live: 'A calendar invite with the Google Meet link comes in a separate email, showing the time in your own time zone. When it’s time, just join from the link.',
+  call: 'A calendar invite with the Google Meet link comes in a separate email, showing the time in your own time zone. When it’s time, just join from the link.',
+  meetup: 'A calendar invite comes in a separate email. We meet in South Jakarta: I’ll confirm the exact place with you on WhatsApp before the session.',
+  newyear: 'Your reading comes as a PDF on WhatsApp **within 2 working days**. There’s nothing else you need to do.',
 };
 
 /** "payment received" for a paid global booking: { to, subject, text, html } */
@@ -121,12 +123,17 @@ export function paidEmail(booking, amount) {
   const service = booking.serviceName || 'tarot reading';
   const price = amount ? `$${amount}` : '';
   const method = /^paypal/i.test(booking.paymentMethod || '') ? 'PayPal' : '';
-  const reading = WHEN[booking.serviceId]; // an email reading (3-Card / 5-Card)
+  // a chat: one or more questions, answered by email or on WhatsApp, as they chose
+  const chat = booking.serviceId === 'chat';
+  const byEmail = chat && booking.answerBy === 'email';
+  const many = chat && questionsOf(booking) > 1;
+  const reading = WHEN[booking.serviceId] || (byEmail ? 'as soon as I’ve read the cards' : ''); // done by email
+  const answers = byEmail ? (many ? 'answers' : 'answer') : 'reading';
   const question = reading ? String(booking.question || '').trim() : '';
   // an email reading without its question yet: the customer replies to this email with it
   const ask = reading && !question;
   // the booking code first, so every email (and every reply, "Re: …") is easy to find
-  const subject = `Your ${service} is booked${ask ? ': reply with your question' : ''} ✨`;
+  const subject = `Your ${service} is booked${ask ? `: reply with your question${many ? 's' : ''}` : chat ? `: send me your question${many ? 's' : ''}` : ''} ✨`;
 
   const paras = [
     `Hi ${first},`,
@@ -134,18 +141,23 @@ export function paidEmail(booking, amount) {
     ask
       ? null
       : reading
-      ? `I’ll sit down with the cards for your question and send your reading to this email **${reading}**.`
-      : NEXT[globalCall(booking) ? 'live' : booking.serviceId] || 'I’ll be in touch about the next step soon.',
+      ? `I’ll sit down with the cards for your question and send your ${answers} to this email **${reading}**.`
+      : chat
+      ? `Next, send me your question${many ? 's' : ''} on WhatsApp, with a little context, and I’ll answer you there: ${WHATSAPP}`
+      : NEXT[booking.serviceId] || 'I’ll be in touch about the next step soon.',
   ].filter(Boolean);
   // the one thing left to do: reply with the question and some context
   const askTitle = 'One more step: reply to this email';
   const askItems = [
-    ['Your question', 'what you’d like the cards to look at.'],
+    many ? ['Your questions', `what you’d like the cards to look at, up to ${questionsOf(booking)}. You can ask one now and keep the rest for later.`]
+      : ['Your question', 'what you’d like the cards to look at.'],
     ['A little context', 'what’s going on, who’s involved, and what you’re hoping to understand. The more I know, the clearer your reading.'],
   ];
-  const askAfter = `Once your reply is in, I’ll sit down with the cards and send your reading to this email **${reading}**.`;
+  const askAfter = byEmail
+    ? `Once your reply is in, I’ll sit down with the cards and send your ${answers} to this email.`
+    : `Once your reply is in, I’ll sit down with the cards and send your reading to this email **${reading}**.`;
   const rows = [
-    [reading ? 'Reading' : 'Session', service],
+    [scheduleOf(booking) ? 'Session' : 'Reading', service],
     ['When', reading ? '' : scheduleOf(booking)],
     ['Total', price],
     ['Paid with', method],
@@ -155,7 +167,7 @@ export function paidEmail(booking, amount) {
     ? 'Just hit reply to this email.'
     : reading
     ? 'If you’d like to add anything to your question, just reply to this email.'
-    : 'Any questions before then? Just reply to this email.';
+    : scheduleOf(booking) ? 'Any questions before then? Just reply to this email.' : 'Anything you’d like to know? Just reply to this email.';
 
   const text = [
     ...paras.map((p) => p.replace(/\*\*/g, '')).flatMap((p) => [p, '']),

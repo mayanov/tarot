@@ -152,6 +152,15 @@ export const SERVICE_TRACK_NAME: Record<string, string> = {
     '5card': '5-Card Deep',
     live: 'Live Session',
 };
+// Read in English, the same services have their own names, so the admin tells the two apart
+export const GLOBAL_TRACK_NAME: Record<string, string> = {
+    newyear: 'New Year Reading 2027 (Global)',
+    chat: 'Chat Reading',
+    call: 'Voice & Video Call',
+    meetup: 'In-Person Session',
+};
+export const trackNameOf = (serviceId: string, market: 'ID' | 'Global'): string =>
+    (market === 'Global' ? GLOBAL_TRACK_NAME[serviceId] : '') || SERVICE_TRACK_NAME[serviceId] || serviceId;
 // The pay-as-you-like promo is global only now (Grand Opening); the Indonesian site has none.
 // Prefixed 'Promo · ' so it stays apart from the regular services in reports.
 export const promoTrackName = (isIndonesian: boolean) =>

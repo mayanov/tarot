@@ -34,7 +34,7 @@ export async function startXendit(input: unknown): Promise<{ orderId: string; in
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  if (res.status === 409) throw new Error('SLOT_TAKEN');
+  if (res.status === 409) throw new Error((await res.json().catch(() => ({}))).error || 'SLOT_TAKEN');
   if (!res.ok) throw new Error('CHECKOUT_FAILED');
   return res.json();
 }

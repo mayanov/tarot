@@ -111,6 +111,13 @@ const dashboard = { label: 'Open the dashboard', href: ADMIN_URL };
 
 // ---- to Mayanov ----
 
+// answered by email: the readings sold before, and a chat whose customer chose email
+const byMail = (b) => (b.serviceId === 'chat' ? b.answerBy === 'email' : !mailer.isIndonesian(b));
+const answerBy = (b) => (b.answerBy === 'email' ? 'Email' : b.answerBy === 'whatsapp' ? 'WhatsApp' : '');
+const questionComes = (b) => (!byMail(b) ? 'Their question comes on WhatsApp, and that’s where they want the answer.'
+  : mailer.isIndonesian(b) ? 'Their question comes on WhatsApp; they want the answer by email.'
+  : 'Their question comes as a reply to their confirmation email.');
+
 /** a booking just paid on the site: who, what, when */
 export function newBookingEmail(b, amount) {
   const session = b.date && b.time;
@@ -125,13 +132,14 @@ export function newBookingEmail(b, amount) {
       session
         ? `Paid and on your calendar for **${when}**.`
         : `Paid${Number.isFinite(due) ? `. The ${b.serviceId === 'chat' ? 'reply' : 'reading'} is due by **${jakarta(due)}**` : ''}.`,
-      b.serviceId in PROMISE && !String(b.question || '').trim() && !mailer.isIndonesian(b)
-        ? 'Their question comes as a reply to their confirmation email.'
+      b.serviceId in PROMISE && b.serviceId !== 'newyear' && !String(b.question || '').trim() && (b.answerBy || !mailer.isIndonesian(b))
+        ? questionComes(b)
         : null,
     ].filter(Boolean),
     quote: String(b.question || '').trim(),
     rows: [
       ['Service', b.serviceName || b.serviceId],
+      ['Answer by', answerBy(b)],
       ['Paid', [money(b, amount), b.paymentMethod].filter(Boolean).join(' · ')],
       ['Name', b.name],
       ['Contact', b.contact],
@@ -156,12 +164,13 @@ export function dueSoonEmail(b, now = Date.now()) {
     heading: `${b.name || 'A customer'}’s ${b.serviceId === 'chat' ? 'chat reply' : 'reading'} is ${late ? 'overdue' : `due in ${span(left)}`}`,
     paras: [
       `${promisedOnSite(b) ? 'The site promised it' : 'It’s due'} by **${jakarta(due)}**${late ? '' : ', and it isn’t marked done yet'}.`,
-      question ? null : (mailer.isIndonesian(b) ? 'Their story and question are in your WhatsApp.' : 'Their question is in your inbox, as a reply to their confirmation email.'),
+      question ? null : (b.serviceId === 'newyear' ? null : byMail(b) ? (mailer.isIndonesian(b) ? 'Their question is on WhatsApp; the answer goes to their email.' : 'Their question is in your inbox, as a reply to their confirmation email.') : 'Their story and question are in your WhatsApp.'),
       'Once it’s sent, mark it done on the Orders screen.',
     ].filter(Boolean),
     quote: question,
     rows: [
       ['Service', b.serviceName || b.serviceId],
+      ['Answer by', answerBy(b)],
       ['Paid', b.paidAt ? jakarta(Date.parse(b.paidAt)) : ''],
       ['Name', b.name],
       ['Contact', b.contact],
@@ -179,11 +188,12 @@ const emailOf = (b) => mailer.emailOf(b.contact);
 // (an event is hers to run: no reminder emails to whoever booked it)
 const customerSession = (b) => !!(b?.date && b?.time && b?.serviceId !== 'event' && !mailer.isIndonesian(b) && emailOf(b));
 
-/** their Live Session is tomorrow (kind 'day') or in an hour (kind 'hour') */
+/** their session is tomorrow (kind 'day') or in an hour (kind 'hour') */
 export function reminderEmail(b, kind, meet = '') {
   const service = serviceOf(b);
   const when = jakarta(startOf(b));
   const day = kind === 'day';
+  const inPerson = b.serviceId === 'meetup';
   return letter({
     to: emailOf(b),
     subject: `${day ? `Your ${service} is tomorrow` : `Your ${service} starts in an hour`} ✨`,
@@ -193,14 +203,16 @@ export function reminderEmail(b, kind, meet = '') {
       day
         ? `A little reminder: your ${service} is **${when}**. Your calendar invite shows it in your own time zone.`
         : `Your ${service} starts in about an hour, at **${when}**.`,
-      meet ? 'When it’s time, join from the link below (it’s in your calendar invite too).' : 'When it’s time, join from the Google Meet link in your calendar invite.',
-      day
+      inPerson ? 'We meet in South Jakarta, at the place we agreed on WhatsApp. Coming 5 to 10 minutes early helps us start on time.'
+        : meet ? 'When it’s time, join from the link below (it’s in your calendar invite too).' : 'When it’s time, join from the Google Meet link in your calendar invite.',
+      inPerson ? 'Have the questions that matter most to you in mind.'
+        : day
         ? 'To make the most of it, have your questions ready, and a quiet spot where you can talk freely.'
         : 'Find a quiet spot, and have your questions to hand.',
     ],
-    button: meet ? { label: 'Join on Google Meet', href: meet } : null,
+    button: meet && !inPerson ? { label: 'Join on Google Meet', href: meet } : null,
     rows: [['Session', b.serviceName || service], ['When', when], ['Booking code', b.ref]],
-    closing: day ? 'If something’s come up, just reply to this email.' : 'Running late, or a problem with the link? Just reply to this email.',
+    closing: day ? 'If something’s come up, just reply to this email.' : inPerson ? 'Running late? Just message me on WhatsApp.' : 'Running late, or a problem with the link? Just reply to this email.',
   });
 }
 
@@ -214,7 +226,7 @@ export function movedEmail(b, from) {
     paras: [
       `Hi ${firstName(b)},`,
       `Your ${service} has moved to **${jakarta(startOf(b))}**.`,
-      'Your calendar invite has been updated too, showing the new time in your own time zone, with the same Google Meet link.',
+      `Your calendar invite has been updated too, showing the new time in your own time zone${b.serviceId === 'meetup' ? '' : ', with the same Google Meet link'}.`,
     ],
     rows: [['New time', jakarta(startOf(b))], ['Was', Number.isFinite(from) ? jakarta(from) : ''], ['Booking code', b.ref]],
     closing: 'If the new time doesn’t work for you, just reply to this email and we’ll find another.',
@@ -290,7 +302,7 @@ export function dueNotices(b, now = Date.now()) {
   // alone (an old order nobody marked done shouldn't set off a pile of emails)
   const due = dueOf(b);
   if (Number.isFinite(due) && due - now <= warnBeforeMs(b) && due - now > -6 * HOUR && !b.dueWarnSentAt) out.push('dueWarnSentAt');
-  // a global Live Session: tomorrow, and in an hour
+  // a session in English: tomorrow, and in an hour
   if (b.status === 'confirmed' && customerSession(b)) {
     const left = startOf(b) - now;
     const bookedAt = Date.parse(b.paidAt || b.createdAt || '') || 0;

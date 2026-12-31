@@ -127,8 +127,7 @@ export const getMockAnalyticsData = (startStr?: string, endStr?: string) => {
 
     const topServicesGlobal: ServicePerformance[] = [
         { name: 'Operation Happy Birthday (Global)', views: 9, clicks: 2, bookings: 0, revenuePotential: 0 },
-        { name: '3-Card Spread', views: 12, clicks: 4, bookings: 1, revenuePotential: 12 * 4 },
-        { name: '5-Card Deep', views: 15, clicks: 5, bookings: 2, revenuePotential: 20 * 5 },
+        { name: 'Voice & Video Call', views: 12, clicks: 4, bookings: 1, revenuePotential: 45 * 4 },
     ];
 
     const whatsapp: WhatsAppClicks = {

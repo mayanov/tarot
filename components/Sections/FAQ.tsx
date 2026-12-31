@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { trackWhatsApp, trackFaqOpen } from '../../services/analytics';
+import { usePrices, offersFor } from '../../services/prices';
+import { packageText, priceText } from '../../shared/prices.js';
 import { Plus } from 'lucide-react';
 import PencilArrow from '../UI/PencilArrow';
 import FadeIn from '../UI/FadeIn';
@@ -41,6 +43,21 @@ const SketchFrame: React.FC = () => (
 );
 
 const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
+  // the English answers name only what has a $ price, at the prices set in the admin
+  const prices = usePrices();
+  const sells = (id: string) => offersFor(prices, id, 'usd').length > 0;
+  const priced = (id: string) => offersFor(prices, id, 'usd').map((o) => [packageText(o, 'usd'), priceText(o.amount, 'usd')].filter(Boolean).join(' ')).join(', ');
+  const choose = [
+    sells('chat') && `• Chat Reading (${priced('chat')}): written answers to specific questions, by WhatsApp or email, whichever you choose.`,
+    sells('call') && `• Voice & Video Call (${priced('call')}): we talk it through together on Google Meet, and you can ask as many questions as we can fit in the time.`,
+    sells('meetup') && `• In-Person Session (${priced('meetup')}): we meet face to face in South Jakarta, on a Friday or Sunday.`,
+    sells('newyear') && `• New Year Reading 2027 (${priced('newyear')}): your year ahead in love, career and money, as a PDF within 2 working days.`,
+  ].filter(Boolean).join('\n');
+  const cover = [
+    sells('chat') && `A Chat Reading covers the number of questions you book (${offersFor(prices, 'chat', 'usd').map((o) => o.n).join(' or ')}).`,
+    (sells('call') || sells('meetup')) && `In ${sells('call') ? 'a call' : 'an in-person session'}${sells('call') && sells('meetup') ? ' or an in-person session' : ''} you can ask as many questions as we can fit in the time.`,
+  ].filter(Boolean).join(' ');
+
   const faqsEN: FaqItem[] = [
     {
       cat: 'About Tarot',
@@ -65,7 +82,7 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
     {
       cat: 'Readings',
       question: "Which reading should I choose?",
-      answer: "• 3-Card Spread ($12): a quick, focused check-in on one clear question. You get a photo of your spread and a written reading by email within 24 hours.\n• 5-Card Deep ($20): one question read in depth, with the bigger picture, hidden influences and what's coming next. You get a high-res photo of your cards and an in-depth reading, with priority delivery within 24 hours.\n• Live Session ($45, 30 minutes): we talk it through together on Google Meet, and you can ask as many questions as we can fit in the time.\n\nNot sure? Message me on WhatsApp and I'll help you pick."
+      answer: `${choose}\n\nNot sure? Message me on WhatsApp and I'll help you pick.`
     },
     {
       cat: 'Readings',
@@ -80,22 +97,22 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
     {
       cat: 'Readings',
       question: "How many questions does one reading cover?",
-      answer: "The 3-Card Spread and the 5-Card Deep each answer one question (1 qty = 1 question). If you have more than one, simply order one reading per question. In a Live Session you can ask as many questions as we can fit into the 30 minutes."
+      answer: cover
     },
-    {
+    ...(sells('chat') ? [{
       cat: 'Process',
-      question: "How does an email reading work?",
-      answer: "1. Tap \"Book a Reading\", leave your name, date of birth, WhatsApp and email, and pay.\n2. You'll get a confirmation email: reply to it with your question and a little context about your situation.\n3. I focus on your question, pull the cards, and send you a photo of your spread with your written reading within 24 hours."
-    },
-    {
+      question: "How does a Chat Reading work?",
+      answer: "1. Tap \"Book a Reading\", choose how many questions, and WhatsApp or email for your answers.\n2. Leave your name, date of birth, WhatsApp and email, and pay.\n3. Send me your questions with a little context: on WhatsApp, or by replying to your confirmation email.\n4. I pull the cards and send you a written answer to each question."
+    }] : []),
+    ...(sells('call') ? [{
       cat: 'Process',
-      question: "How does a Live Session work?",
-      answer: "1. Tap \"Book a Reading\" and pick a day and time. Times are shown in your own time zone.\n2. Leave your name, date of birth, WhatsApp and email, then pay.\n3. The Google Meet link comes by email. At your time, we meet on the call for 30 minutes.\n\nLive Sessions run Monday to Friday."
-    },
+      question: "How does a call work?",
+      answer: "1. Tap \"Book a Reading\" and pick a day and time. Times are shown in your own time zone.\n2. Leave your name, date of birth, WhatsApp and email, then pay.\n3. The Google Meet link comes by email. At your time, we meet on the call.\n\nCalls run Monday to Friday."
+    }] : []),
     {
       cat: 'Process',
       question: "Do I need to be present for the reading?",
-      answer: "For email readings (3-Card and 5-Card), no: I read for your question remotely, and you simply receive it by email. For a Live Session, yes: we meet on Google Meet at the time you booked."
+      answer: [(sells('chat') || sells('newyear')) && 'For a written reading, no: I read for you remotely, and you simply receive it.', (sells('call') || sells('meetup')) && 'For a call or an in-person session, yes: we meet at the time you booked.'].filter(Boolean).join(' ')
     },
     {
       cat: 'Process',
@@ -110,7 +127,7 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
     {
       cat: 'Booking',
       question: "What is your refund policy?",
-      answer: "All payments are non-refundable, so please make sure before you book.\n\nIf you can't make your Live Session, you can reschedule it: just let me know at least 24 hours in advance and we'll find a new time."
+      answer: "All payments are non-refundable, so please make sure before you book.\n\nIf you can't make your session, you can reschedule it: just let me know at least 24 hours in advance and we'll find a new time."
     },
     {
       cat: 'Booking',
@@ -163,7 +180,7 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
     {
       cat: 'Proses',
       question: "Bagaimana cara kerja tarot reading via chat?",
-      answer: "Setelah kamu memilih paket dan menyelesaikan pembayaran, kamu bisa langsung mengirimkan konteks cerita dan pertanyaan melalui WhatsApp chat. Hasil reading akan dikirim dalam bentuk: Foto kartu tarot yang keluar, dan Penjelasan dalam bentuk voice note, agar lebih jelas dan terasa personal."
+      answer: "Pilih paketnya dan mau dijawab lewat WhatsApp atau email, lalu selesaikan pembayaran. Setelah itu kamu bisa langsung mengirimkan konteks cerita dan pertanyaan melalui WhatsApp chat. Hasil reading akan dikirim dalam bentuk: Foto kartu tarot yang keluar, dan Penjelasan dalam bentuk voice note, agar lebih jelas dan terasa personal."
     },
     {
       cat: 'Proses',

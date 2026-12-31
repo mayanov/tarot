@@ -730,6 +730,9 @@ html[data-print='offset'] .letterpress-lg { filter: url(#offset-lg); }
 .admin-shell .blk-personal { background: #D7D6DE; }
 .admin-shell .blk-personal, .admin-shell .personal-text { color: #4A4753; }
 .admin-shell[data-theme="dark"] .blk-personal { background: #3A3843; border-color: rgb(255 255 255 / 0.08); }
+/* Prices: the new prices, in the popup before saving */
+.admin-shell .price-new { background: #EFE9F8; }
+.admin-shell[data-theme="dark"] .price-new { background: rgb(var(--adm-accent) / 0.16); }
 .admin-shell[data-theme="dark"] .blk-personal, .admin-shell[data-theme="dark"] .personal-text { color: #B9B6C4; }
 .admin-shell .due-soon-text { color: #a16207; }
 .admin-shell .due-late-text { color: #b42318; }
