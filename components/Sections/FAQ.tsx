@@ -43,18 +43,24 @@ const SketchFrame: React.FC = () => (
 );
 
 const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
-  // the English answers name only what has a $ price, at the prices set in the admin
+  // the answers name only what's sold, at the prices set in the admin: for a reading in
+  // English ($) and in Indonesian (Rp)
   const prices = usePrices();
-  const sells = (id: string) => offersFor(prices, id, 'usd').length > 0;
-  const priced = (id: string) => offersFor(prices, id, 'usd').map((o) => [packageText(o, 'usd'), priceText(o.amount, 'usd')].filter(Boolean).join(' ')).join(', ');
+  const packs = (id: string) => {
+    const usd = offersFor(prices, id, 'usd'), idr = offersFor(prices, id, 'idr');
+    return [...usd, ...idr.filter((o) => !usd.some((u) => u.id === o.id))].sort((a, b) => a.n - b.n)
+      .map((o) => ({ o, price: [usd.find((u) => u.id === o.id), idr.find((u) => u.id === o.id)].map((x, i) => x && priceText(x.amount, i ? 'idr' : 'usd')).filter(Boolean).join(' or ') }));
+  };
+  const sells = (id: string) => packs(id).length > 0;
+  const priced = (id: string) => packs(id).map(({ o, price }) => [packageText(o, 'usd'), price].filter(Boolean).join(' ')).join(', ');
   const choose = [
     sells('chat') && `• Chat Reading (${priced('chat')}): written answers to specific questions, by WhatsApp or email, whichever you choose.`,
-    sells('call') && `• Voice & Video Call (${priced('call')}): we talk it through together on Google Meet, and you can ask as many questions as we can fit in the time.`,
+    sells('call') && `• Voice & Video Call (${priced('call')}): we talk it through together, live, and you can ask as many questions as we can fit in the time.`,
     sells('meetup') && `• In-Person Session (${priced('meetup')}): we meet face to face in South Jakarta, on a Friday or Sunday.`,
     sells('newyear') && `• New Year Reading 2027 (${priced('newyear')}): your year ahead in love, career and money, as a PDF within 2 working days.`,
   ].filter(Boolean).join('\n');
   const cover = [
-    sells('chat') && `A Chat Reading covers the number of questions you book (${offersFor(prices, 'chat', 'usd').map((o) => o.n).join(' or ')}).`,
+    sells('chat') && `A Chat Reading covers the number of questions you book (${packs('chat').map(({ o }) => o.n).join(' or ')}).`,
     (sells('call') || sells('meetup')) && `In ${sells('call') ? 'a call' : 'an in-person session'}${sells('call') && sells('meetup') ? ' or an in-person session' : ''} you can ask as many questions as we can fit in the time.`,
   ].filter(Boolean).join(' ');
 
@@ -82,7 +88,7 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
     {
       cat: 'Readings',
       question: "Which reading should I choose?",
-      answer: `${choose}\n\nNot sure? Message me on WhatsApp and I'll help you pick.`
+      answer: `${choose}\n\nEvery reading comes in English or Indonesian, and the price follows the language. Not sure? Message me on WhatsApp and I'll help you pick.`
     },
     {
       cat: 'Readings',
@@ -122,7 +128,7 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
     {
       cat: 'Booking',
       question: "How do I pay?",
-      answer: "Securely through PayPal, right in the booking form. Prices are in US dollars."
+      answer: "It follows the language of your reading:\n• In English: PayPal or a card, in US dollars, right in the booking form.\n• In Indonesian: QRIS or bank transfer, in rupiah. Send me your payment proof on WhatsApp."
     },
     {
       cat: 'Booking',

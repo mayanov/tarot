@@ -9,9 +9,9 @@ import PencilRule from '../UI/PencilRule';
 import CardWash, { DECK_WASH } from '../UI/CardWash';
 import { PaperShadow, paperCut } from '../UI/PaperEdge';
 import { lockPage, unlockPage } from '../UI/scroll';
-import { trackEvent, trackWhatsApp, trackBookClick, trackNameOf, promoTrackName } from '../../services/analytics';
-import { usePrices, offersFor, fromText } from '../../services/prices';
-import { SERVICE_NAMES, packageText, priceText } from '../../shared/prices.js';
+import { trackEvent, trackBookClick, trackNameOf } from '../../services/analytics';
+import { usePrices, fromText } from '../../services/prices';
+import { SERVICE_NAMES, priceText } from '../../shared/prices.js';
 
 const REVEAL_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
@@ -88,9 +88,11 @@ const TarotCard: React.FC<{ g: any; i: number; flipped: boolean; onFlip: () => v
                         </div>
                         <h3 className="letterpress-lg min-h-[2.24em] flex items-center justify-center font-elegant font-medium leading-[1.12] tracking-tight max-w-[12ch]" style={{ fontSize: cq(22.4) }}>{g.type}</h3>
                     </div>
-                    <div className="flex flex-col items-center" style={{ gap: cq(4) }}>
-                        {(!g.promo || g.promoLabel) && <span className="letterpress on-dark text-cream/55 tracking-[0.18em] uppercase leading-[1.5]" style={{ fontSize: cq(10.5) }}>{g.promo ? g.promoLabel : isIndonesian ? 'Mulai dari' : 'From'}</span>}
-                        <span className="letterpress on-dark font-serif font-semibold whitespace-nowrap leading-[1.55]" style={{ fontSize: cq(g.promo ? 16.8 : 18) }}>{g.priceLabel}</span>
+                    {/* what it starts at in English, over what it starts at in Indonesian */}
+                    <div className="flex flex-col items-center">
+                        {g.prices.map((p: string) => (
+                            <span key={p} className="letterpress on-dark font-serif font-semibold whitespace-nowrap leading-[1.4]" style={{ fontSize: cq(18) }}>{p}</span>
+                        ))}
                     </div>
                 </div>
                 <CardStock />
@@ -116,14 +118,20 @@ const TarotCard: React.FC<{ g: any; i: number; flipped: boolean; onFlip: () => v
                         {g.blurb && <p className={`letterpress relative mt-1 text-center text-ink/55 font-light leading-snug ${tight ? 'text-[12px]' : big ? 'text-[14px]' : 'text-[10.5px] line-clamp-2'}`}>{g.blurb}</p>}
 
                         <div className={`letterpress relative flex-1 min-h-0 overflow-y-auto ${tight ? 'mt-3' : big ? 'mt-4' : 'mt-3'}`}>
-                            <ul className={tight ? 'space-y-2' : big ? 'space-y-3' : 'space-y-2.5'}>
-                                {g.offers.map((o: any, oi: number) => (
-                                    <li key={oi} style={{ borderColor: `${accent}26` }} className={`border-t first:border-t-0 ${tight ? 'pt-2' : 'pt-2.5'} first:pt-0 flex items-baseline justify-between gap-3`}>
-                                        <span className={`font-medium leading-tight ${tight ? 'text-[13px]' : big ? 'text-[15px]' : 'text-[12px]'}`}>{o.name}{o.sub && <span className="text-ink/45 font-light"> · {o.sub}</span>}</span>
-                                        <span style={{ color: accent }} className={`font-serif font-semibold whitespace-nowrap ${tight ? 'text-[13.5px]' : big ? 'text-[16px]' : 'text-[12.5px]'}`}>{o.price}</span>
-                                    </li>
+                            {/* the prices: a column for each language */}
+                            <div className={`grid grid-cols-[1fr_auto_auto] items-baseline ${tight ? 'gap-x-4' : 'gap-x-6'}`}>
+                                <span />
+                                {['English', 'Indonesian'].map((l) => <span key={l} className={`text-right font-elegant italic text-ink/60 ${tight ? 'text-[13px]' : 'text-[14.5px]'}`}>{l}</span>)}
+                                {g.offers.map((o: { name: string; usd: string; idr: string }) => (
+                                    <React.Fragment key={o.name}>
+                                        <span aria-hidden className={`col-span-3 border-t mt-1.5 ${tight ? 'mb-1.5' : 'mb-2'}`} style={{ borderColor: `${accent}26` }} />
+                                        <span className={`font-medium leading-tight ${tight ? 'text-[13px]' : 'text-[15px]'}`}>{o.name}</span>
+                                        {[o.usd, o.idr].map((p, x) => (p
+                                            ? <span key={x} style={{ color: accent }} className={`text-right font-serif font-semibold whitespace-nowrap ${tight ? 'text-[14px]' : 'text-[16px]'}`}>{p}</span>
+                                            : <span key={x} className="text-right text-ink/35" aria-label="Not available">–</span>))}
+                                    </React.Fragment>
                                 ))}
-                            </ul>
+                            </div>
 
                             {/* details — two tabs so both fit without scrolling: how this service
                                 works, step by step (shown first), and what it includes */}
@@ -183,33 +191,16 @@ const TarotCard: React.FC<{ g: any; i: number; flipped: boolean; onFlip: () => v
 
                     {/* booking button — OUTSIDE the frame, like a tarot card's title label */}
                     <div className={`flex flex-col gap-2 shrink-0 ${tight ? 'pt-3' : big ? 'pt-4' : 'pt-3'}`}>
-                        {g.cta ? (
-                            // promo: straight to WhatsApp with a prefilled message
-                            <a
-                                href={g.cta.href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(e) => { e.stopPropagation(); g.cta.onClick && g.cta.onClick(); }}
-                                style={{ color: accent }}
-                                className={`group/btn relative isolate w-full inline-flex items-center justify-center font-medium transition-[filter] duration-300 hover:brightness-110 ${tight ? 'py-2.5 text-[13px]' : big ? 'py-3 text-sm' : 'py-2.5 text-[13px]'}`}
-                            >
-                                {/* painted onto the card in its colour, like the site's buttons */}
-                                <PaintSwatch />
-                                <MarkerFrame className="text-plum" />
-                                <span className="print-text text-cream">{g.cta.label}</span>
-                            </a>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); onBook && onBook(); }}
-                                style={{ color: accent }}
-                                className={`group/btn relative isolate w-full inline-flex items-center justify-center font-medium transition-[filter] duration-300 hover:brightness-110 ${tight ? 'py-2.5 text-[13px]' : big ? 'py-3 text-sm' : 'py-2.5 text-[13px]'}`}
-                            >
-                                <PaintSwatch />
-                                <MarkerFrame className="text-plum" />
-                                <span className="print-text text-cream">{isIndonesian ? 'Pesan Sesi' : 'Book a Reading'}</span>
-                            </button>
-                        )}
+                        <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); onBook && onBook(); }}
+                            style={{ color: accent }}
+                            className={`group/btn relative isolate w-full inline-flex items-center justify-center font-medium transition-[filter] duration-300 hover:brightness-110 ${tight ? 'py-2.5 text-[13px]' : big ? 'py-3 text-sm' : 'py-2.5 text-[13px]'}`}
+                        >
+                            <PaintSwatch />
+                            <MarkerFrame className="text-plum" />
+                            <span className="print-text text-cream">{isIndonesian ? 'Pesan Sesi' : 'Book a Reading'}</span>
+                        </button>
                         {g.mapUrl && (
                             <a
                                 href={g.mapUrl}
@@ -311,7 +302,7 @@ const TarotFan: React.FC<{ groups: any[]; isIndonesian: boolean }> = ({ groups, 
     useEffect(() => {
         if (selected === null || !groups[selected]) return;
         const g = groups[selected];
-        const name = g.promo ? promoTrackName(isIndonesian) : trackNameOf(g.service, isIndonesian ? 'ID' : 'Global');
+        const name = trackNameOf(g.service, isIndonesian ? 'ID' : 'Global');
         trackEvent('view_item', { item_name: name, market: isIndonesian ? 'ID' : 'Global' }, 'ViewContent', { content_name: name });
     }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -717,105 +708,56 @@ const HANDOVER_MS = 240;
 const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
     const prices = usePrices(); // set in the admin (Settings › Prices)
 
-    const handleOpeningPromo = () => { trackWhatsApp('promo', 'Global'); trackEvent('begin_checkout', { item_name: promoTrackName(false), market: 'Global' }, 'InitiateCheckout', { content_name: promoTrackName(false), currency: 'USD', content_category: 'Global Service' }); };
-    // The services, a card each. What they cost comes from the admin; one without a price in
-    // this language isn't sold here, so it has no card.
-    const cur = isIndonesian ? 'idr' as const : 'usd' as const;
-    const line = (name: string, amount: number | null, sub?: string) => (amount === null ? [] : [{ name, sub, price: priceText(amount, cur) }]);
-    const packages = (id: string) => offersFor(prices, id, cur).flatMap((o) => line(id === 'call' && isIndonesian ? `${o.n}-Min Call` : id === 'call' ? `${o.n} minutes` : packageText(o, cur), o.amount));
-    const services = isIndonesian
-        ? [
-            {
-                service: 'newyear', theme: 0,
-                blurb: 'Bacaan tahun baru, dikirim sebagai PDF.',
-                points: ['Gambaran umum sesuai momennya', 'Karier & keuangan, hingga percintaan', 'Saran strategis yang bisa dijalankan', 'PDF via WhatsApp, 2 hari kerja'],
-                steps: ['Klik “Pesan Sesi”, isi nama, tanggal lahir & nomor WhatsApp', 'Bayar lewat QRIS atau transfer, lalu kirim buktinya via WhatsApp', 'Bacaanmu dikirim sebagai PDF via WhatsApp, maks. 2 hari kerja'],
-                offers: line('New Year Reading 2027', prices.newyear.idr),
-            },
-            {
-                service: 'chat', theme: 1,
-                blurb: 'Tanya-jawab tertulis via WhatsApp atau email, per pertanyaan.',
-                points: ['Analisa tertulis yang mendalam', 'Cocok untuk pertanyaan spesifik', 'Tanpa harus ngobrol langsung', 'Sisa pertanyaan bisa ditabung'],
-                steps: ['Pilih paket pertanyaan, dan jawaban lewat WhatsApp atau email', 'Isi data dirimu, bayar lewat QRIS atau transfer, lalu kirim buktinya via WhatsApp', 'Kirim pertanyaanmu di WhatsApp', 'Jawaban & analisa tertulis dikirim via WhatsApp atau email'],
-                offers: packages('chat'),
-            },
-            {
-                service: 'call', theme: 2,
-                blurb: 'Ngobrol langsung via call atau video.',
-                points: ['Via WhatsApp Call atau Google Meet', 'Bebas bertanya selama sesi', 'Curhat lebih leluasa', 'Bedah masalah sampai ke akarnya'],
-                steps: ['Pilih durasi, tanggal & jam (Senin–Jumat)', 'Isi data dirimu, bayar, lalu kirim bukti via WhatsApp', 'Di jam yang dipilih, kita ngobrol via WhatsApp Call atau Google Meet'],
-                offers: packages('call'),
-            },
-            {
-                service: 'meetup', theme: 3,
-                blurb: 'Sesi tatap muka di Jakarta Selatan.',
-                points: ['Energi lebih terasa', 'Analisa lebih personal', 'Minimal 1 jam', 'Bisa diperpanjang per jam'],
-                steps: ['Pilih durasi, tanggal & jam (hanya Jumat & Minggu)', 'Isi data dirimu, bayar, lalu kirim bukti via WhatsApp', 'Kita ketemu langsung di Jakarta Selatan (lihat Rekomendasi Tempat)'],
-                mapUrl: MEETUP_MAP,
-                offers: [...line('Jam Pertama', prices.meet1.idr), ...line('Jam Berikutnya', prices.meetNext.idr, 'per jam')],
-            },
-        ]
-        : [
-            {
-                service: 'newyear', theme: 0,
-                blurb: 'Your year ahead, delivered as a PDF.',
-                points: ['An overview of your 2027', 'Career, money and love', 'Practical advice you can act on'],
-                steps: ['Tap “Book a Reading” and leave your details', 'Pay for your booking', 'Your reading arrives as a PDF on WhatsApp within 2 working days'],
-                offers: line('Full reading', prices.newyear.usd),
-            },
-            {
-                service: 'chat', theme: 1,
-                blurb: 'Written answers by WhatsApp or email.',
-                points: ['In-depth written analysis', 'Good for specific questions', 'Save unused questions for later'],
-                steps: ['Choose how many questions, and WhatsApp or email for your answers', 'Leave your details and pay', 'Send your questions and get a written answer to each'],
-                offers: packages('chat'),
-            },
-            {
-                service: 'call', theme: 2,
-                blurb: 'Talk it through with me, live.',
-                points: ['Ask as many questions as we can fit', 'Real-time connection and feedback', 'Monday to Friday'],
-                steps: ['Choose a length, day and time (shown in your time zone)', 'Leave your details and pay', 'At your time, we meet on Google Meet; the link comes by email'],
-                offers: packages('call'),
-            },
-            {
-                service: 'meetup', theme: 3,
-                blurb: 'Face to face in South Jakarta.',
-                points: ['The most personal reading', 'At least 1 hour', 'Fridays and Sundays only'],
-                steps: ['Choose a length, day and time (Jakarta time)', 'Leave your details and pay', 'We meet in South Jakarta'],
-                mapUrl: MEETUP_MAP,
-                offers: [...line('First hour', prices.meet1.usd), ...line('Each extra hour', prices.meetNext.usd)],
-            },
-        ];
-    const sold = services
-        .filter((g) => offersFor(prices, g.service, cur).length > 0)
-        .map((g, i) => ({ ...g, numeral: ROMAN[i], type: SERVICE_NAMES[g.service][cur], priceLabel: fromText(prices, g.service, cur) }));
-    const groups: any[] = isIndonesian ? sold : [
+    // The services, a card each. What they cost comes from the admin, for a reading in English
+    // ($) and in Indonesian (Rp); one without either price isn't sold, so it has no card.
+    const line = (name: string, usd: number | null, idr: number | null) =>
+        (usd === null && idr === null ? [] : [{ name, usd: usd === null ? '' : priceText(usd, 'usd'), idr: idr === null ? '' : priceText(idr, 'idr') }]);
+    const services = [
         {
-            // Grand Opening Special — the "0" card (The Fool: a fresh start), in gold; button opens WhatsApp
-            theme: 4, numeral: '0', promo: true, type: 'Grand Opening Special',
-            blurb: 'Mayanov is now open for readings worldwide! To celebrate, pay what you like for your first question.',
-            priceLabel: 'Pay as you like',
-            points: ['1 question, any topic', 'Answered by voice note', 'Straight on WhatsApp'],
-            steps: ['Tap “Claim Opening Promo” — WhatsApp opens with a ready-to-send message', 'Send your one question and pay what you like', 'Your answer arrives as a voice note on WhatsApp'],
-            offers: [{ name: '1 Question', price: 'Pay as you like' }],
-            cta: {
-                label: 'Claim Opening Promo',
-                href: `https://wa.me/6287786280310?text=${encodeURIComponent("Hi! I'd like the Grand Opening promo, pay as you like for 1 question.")}`,
-                onClick: handleOpeningPromo,
-            },
+            service: 'newyear', theme: 0,
+            blurb: 'Your year ahead, delivered as a PDF.',
+            offers: line('Full reading', prices.newyear.usd, prices.newyear.idr),
+            steps: ['Choose English or Indonesian, then leave your details', 'Pay for your booking', 'Your reading arrives as a PDF within 2 working days'],
+            points: ['An overview of your 2027', 'Career, money and love', 'Practical advice you can act on'],
         },
-        ...sold,
+        {
+            service: 'chat', theme: 1,
+            blurb: 'Written answers by WhatsApp or email.',
+            offers: [...line('1 question', prices.chat1.usd, prices.chat1.idr), ...line('3 questions', prices.chat3.usd, prices.chat3.idr)],
+            steps: ['Choose English or Indonesian, and 1 or 3 questions', 'Choose WhatsApp or email for your answers', 'Leave your details and pay', 'Send your questions and get a written answer to each'],
+            points: ['In-depth written analysis', 'Good for specific questions', 'Save unused questions for later'],
+        },
+        {
+            service: 'call', theme: 2,
+            blurb: 'Talk it through with me, live.',
+            offers: [...line('30 minutes', prices.call30.usd, prices.call30.idr), ...line('60 minutes', prices.call60.usd, prices.call60.idr)],
+            steps: ['Choose English or Indonesian, then a length, day and time', 'Leave your details and pay', 'At your time, we meet on Google Meet or WhatsApp'],
+            points: ['Ask as many questions as we can fit', 'Real-time connection and feedback', 'Monday to Friday'],
+        },
+        {
+            service: 'meetup', theme: 3,
+            blurb: 'Face to face in South Jakarta.',
+            offers: [...line('First hour', prices.meet1.usd, prices.meet1.idr), ...line('Each extra hour', prices.meetNext.usd, prices.meetNext.idr)],
+            steps: ['Choose English or Indonesian, then a length, day and time', 'Leave your details and pay', 'We meet in South Jakarta'],
+            points: ['The most personal reading', 'At least 1 hour', 'Fridays and Sundays only'],
+            mapUrl: MEETUP_MAP,
+        },
     ];
+    const groups: any[] = services
+        .map((g) => ({ ...g, type: SERVICE_NAMES[g.service].usd, prices: [fromText(prices, g.service, 'usd'), fromText(prices, g.service, 'idr')].filter(Boolean) }))
+        .filter((g) => g.prices.length > 0)
+        .map((g, i) => ({ ...g, numeral: ROMAN[i] }));
 
     return (
         <section id="services" className="bg-paper relative isolate overflow-hidden text-ink">
             {/* HEADER — transparent over the sky */}
             <div className="mx-auto px-8 pt-14 md:pt-20 pb-6 md:pb-10">
                 <FadeIn>
-                    {/* centred over the spread, no subtitle — the cards say the rest */}
+                    {/* centred over the spread */}
                     <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] text-center font-elegant font-semibold text-ink text-[2.4rem] sm:text-[3.2rem] lg:text-[4rem] leading-[1.02] tracking-[-0.025em]">
                         {isIndonesian ? 'Pilih layanan tarotmu' : 'Ways we can work together'}
                     </h2>
+                    <p className="letterpress mt-4 text-center text-ink/65 text-[1.05rem] md:text-[1.15rem] leading-relaxed">Every reading comes in English or Indonesian. The price follows the language.</p>
                 </FadeIn>
             </div>
 

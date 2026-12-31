@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Instagram } from 'lucide-react';
 import { FaWhatsapp, FaTiktok } from 'react-icons/fa';
-import { trackEvent, trackWhatsApp, trackBookClick, trackRegionSwitch } from '../../services/analytics';
+import { trackEvent, trackWhatsApp, trackBookClick } from '../../services/analytics';
 import { usePrices, fromText } from '../../services/prices';
 import { SERVICE_NAMES } from '../../shared/prices.js';
 import { smoothScrollTo, smoothScrollToId, lockPage, unlockPage } from '../UI/scroll';
@@ -14,74 +14,11 @@ import { MoonWatermark, moonNow } from './MenuMoon';
 
 interface HeaderProps {
   isIndonesian?: boolean;
-  onSwitchRegion?: (toID: boolean) => void;
   /** a page with no sky under the bar (e.g. the 404): the bar sits on its paper from the start */
   paper?: boolean;
   /** a page without the booking form (e.g. the 404): no Pesan buttons or service rows */
   noBooking?: boolean;
 }
-
-// Region switcher. The two versions aren't just two languages: each has its own
-// readings, prices and way to pay, so each is named by its market and currency
-// symbol, as its prices are written (compact in the bar: "ID · Rp", in the menu:
-// "Indonesia · Rp", with a note that prices follow). The one you're on is circled in
-// pencil, drawn round when you switch, and the other stays legible ink (dimmed text
-// reads as disabled). `light` is for light grounds.
-const RegionSwitcher: React.FC<{ isIndonesian: boolean; onSwitch: (toID: boolean) => void; light?: boolean; full?: boolean }> = ({ isIndonesian, onSwitch, light = false, full = false }) => {
-  const items = [
-    { key: 'global', toID: false, code: 'EN', cur: '$', name: 'Global', curName: 'USD' },
-    { key: 'id', toID: true, code: 'ID', cur: 'Rp', name: 'Indonesia', curName: 'Rupiah' },
-  ] as const;
-  const ink = light ? 'text-ink' : 'text-cream';
-  const soft = light ? 'text-ink/60 hover:text-ink' : 'text-cream/70 hover:text-cream';
-  return (
-    <div className={full ? 'flex flex-col gap-1.5' : 'inline-flex'}>
-      <div
-        role="group"
-        aria-label={isIndonesian ? 'Versi situs' : 'Site version'}
-        className={`inline-flex items-center ${full ? 'gap-6 text-[15px]' : 'gap-4 text-[13px]'} font-medium tracking-[0.04em] ${!light ? '[text-shadow:0_1px_8px_rgba(0,0,0,0.5)]' : ''}`}
-      >
-        {items.map((it) => {
-          const active = it.toID === isIndonesian;
-          return (
-            <button
-              key={it.key}
-              onClick={() => { if (active) return; trackRegionSwitch(it.toID, full ? 'menu' : 'bar'); onSwitch(it.toID); }}
-              aria-pressed={active}
-              title={active ? undefined : isIndonesian ? `Pindah ke versi ${it.name} (${it.curName})` : `Switch to the ${it.name} version (${it.curName})`}
-              className={`relative whitespace-nowrap transition-colors duration-500 ${active ? `${ink} cursor-default` : soft}`}
-            >
-              {full ? it.name : it.code}
-              <span className={`${active ? 'opacity-60' : 'opacity-75'} font-normal`}> · {it.cur}</span>
-              {/* the pencil loop round the one you're on, drawn when it's chosen */}
-              {active && (
-                <svg
-                  key={String(isIndonesian)} aria-hidden viewBox="0 0 100 40" preserveAspectRatio="none"
-                  className={`pointer-events-none absolute overflow-visible [filter:url(#pencil-icon)] ${light ? 'text-ink/55' : 'text-cream/70'}`}
-                  style={full
-                    ? { left: '-0.75rem', top: '-0.5rem', width: 'calc(100% + 1.5rem)', height: 'calc(100% + 1rem)' }
-                    : { left: '-0.6rem', top: '-0.4rem', width: 'calc(100% + 1.2rem)', height: 'calc(100% + 0.8rem)' }}
-                >
-                  <path
-                    d="M 10 24 C 7 10, 38 4, 62 5 C 87 6, 99 13, 96 24 C 93 35, 52 39, 26 36 C 7 34, 1 25, 12 15"
-                    fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" vectorEffect="non-scaling-stroke"
-                    pathLength={1} strokeDasharray="1" strokeDashoffset="1"
-                    className="motion-safe:animate-[ldDraw_0.7s_cubic-bezier(0.4,0,0.2,1)_0.1s_forwards] motion-reduce:[stroke-dashoffset:0]"
-                  />
-                </svg>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      {full && (
-        <p className={`letterpress font-elegant italic text-[13px] ${light ? 'text-ink/45' : 'text-cream/55'}`}>
-          {isIndonesian ? 'Layanan & harga mengikuti versinya' : 'Readings and prices follow the version'}
-        </p>
-      )}
-    </div>
-  );
-};
 
 interface NavItem {
   name: string;
@@ -104,8 +41,8 @@ const LINE_IN_AT = 260;
 const LINE_STEP = 60;
 
 // The services in the menu — the same mark and starting price as their pricelist
-// card (a short name for the phone chips); picking one opens its card. One without a
-// price in this language isn't sold here, so it isn't listed.
+// card, for a reading in English and in Indonesian (a short name for the phone chips);
+// picking one opens its card. One without any price isn't sold, so it isn't listed.
 type MenuService = { id: string; short: { idr: string; usd: string }; mark: 'constellation' | 'star' | 'sparkle' | 'crescent' };
 const MENU_SERVICES: MenuService[] = [
   { id: 'newyear', short: { idr: 'New Year Reading', usd: 'New Year Reading' }, mark: 'constellation' },
@@ -114,7 +51,7 @@ const MENU_SERVICES: MenuService[] = [
   { id: 'meetup', short: { idr: 'Tatap Muka', usd: 'In Person' }, mark: 'crescent' },
 ];
 
-const Header: React.FC<HeaderProps> = ({ isIndonesian = false, onSwitchRegion, paper = false, noBooking = false }) => {
+const Header: React.FC<HeaderProps> = ({ isIndonesian = false, paper = false, noBooking = false }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const onPaper = (isScrolled || paper) && !menuOpen; // the bar is on its paper strip
@@ -236,7 +173,7 @@ const Header: React.FC<HeaderProps> = ({ isIndonesian = false, onSwitchRegion, p
   const prices = usePrices();
   const cur = isIndonesian ? 'idr' as const : 'usd' as const;
   const menuServices = MENU_SERVICES
-    .map((sv) => ({ ...sv, name: SERVICE_NAMES[sv.id][cur], short: sv.short[cur], price: fromText(prices, sv.id, cur) }))
+    .map((sv) => ({ ...sv, name: SERVICE_NAMES[sv.id][cur], short: sv.short[cur], price: [fromText(prices, sv.id, 'usd'), fromText(prices, sv.id, 'idr')].filter(Boolean).join(' · ') }))
     .filter((sv) => sv.price);
   // tonight's moon, worked out again each time the menu opens
   const moon = useMemo(() => moonNow(), [menuOpen]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -303,16 +240,8 @@ const Header: React.FC<HeaderProps> = ({ isIndonesian = false, onSwitchRegion, p
             <Wordmark onDark={!onPaper} />
           </div>
 
-          {/* RIGHT — language toggle + the Pesan/Menu pair (joined) */}
+          {/* RIGHT — the Pesan/Menu pair (joined) */}
           <div className={`flex items-stretch gap-2.5 transition-opacity duration-300 ${menuOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
-            {onSwitchRegion && (
-              // its own breathing room before the button (the pencil loop round the
-              // chosen one reaches past the label)
-              <div className="hidden md:flex items-center mr-5 lg:mr-7">
-                <RegionSwitcher isIndonesian={isIndonesian} onSwitch={onSwitchRegion} light={onPaper} />
-              </div>
-            )}
-
             {/* one 'Pesan' pill + a bare menu icon (no second pill) */}
             <div className="flex items-center gap-4">
               {!noBooking && <button
@@ -468,22 +397,10 @@ const Header: React.FC<HeaderProps> = ({ isIndonesian = false, onSwitchRegion, p
           </aside>}
           </div>
 
-          {/* phones: the site version gets its own line above the bottom row (the top
-              row has no room for it named in full, and the bottom row stays one line) */}
-          {onSwitchRegion && (
-            <div className={`sm:hidden shrink-0 pt-4 pb-4 ${rowAnim(LINE_IN_AT + navLinks.length * LINE_STEP + 40).className}`} style={rowAnim(LINE_IN_AT + navLinks.length * LINE_STEP + 40).style}>
-              <RegionSwitcher isIndonesian={isIndonesian} onSwitch={onSwitchRegion} light full />
-            </div>
-          )}
-
-          {/* Bottom — language toggle + socials + book */}
+          {/* Bottom — socials + book */}
           <div className={`relative shrink-0 pt-4 pb-5 md:py-6 flex flex-row items-center justify-between gap-5 ${closing ? 'animate-[navOut_0.25s_cubic-bezier(0.5,0,0.75,0)_both]' : menuOpen ? 'animate-[navSlide_0.6s_cubic-bezier(0.22,1,0.36,1)_both]' : 'opacity-0'}`} style={{ animationDelay: closing ? '0ms' : `${LINE_IN_AT + navLinks.length * LINE_STEP + 80}ms` }}>
             <PencilRule className="absolute inset-x-0 top-0 text-ink/30" />
-            {onSwitchRegion ? (
-              <div className="hidden sm:block">
-                <RegionSwitcher isIndonesian={isIndonesian} onSwitch={onSwitchRegion} light full />
-              </div>
-            ) : <span className="hidden sm:block" />}
+            <span className="hidden sm:block" />
 
             <div className="flex flex-1 sm:flex-none items-center justify-between sm:justify-end gap-6 sm:gap-7">
               {/* socials — plain ink icons, no containers */}

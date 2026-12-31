@@ -9,17 +9,13 @@ import WatercolorSky from './components/Layout/WatercolorSky';
 import Loader from './components/Layout/Loader';
 import { paintsMayStart } from './components/UI/introGate';
 import SectionTracker from './components/UI/SectionTracker';
-import { trackEvent, setUserProperties, trackPageView, trackWhatsApp } from './services/analytics';
+import { trackEvent, trackPageView, trackWhatsApp } from './services/analytics';
 import { clearBookingsCopy, BOOKINGS_CHANGED } from './services/booking';
 import { installSessionGuard, sessionResumed, endedEmail, SESSION_ENDED } from './services/adminSession';
 import { initLenis, destroyLenis, initParallax, destroyParallax, smoothScrollTo, smoothScrollToId, touchScreen, cssScrollTimeline } from './components/UI/scroll';
 import MoonPhaseDivider from './components/UI/MoonPhaseDivider';
 import { tornBottom, paperCut, TornPaper } from './components/UI/PaperEdge';
-import ButtonInk, { PaintSwatch } from './components/UI/ButtonInk';
-import CelestialMark from './components/UI/CelestialMark';
-import PencilRule from './components/UI/PencilRule';
-import { btnPrimaryLight } from './components/UI/buttons';
-import { RefreshCw } from 'lucide-react';
+import { PaintSwatch } from './components/UI/ButtonInk';
 import PencilArrow from './components/UI/PencilArrow';
 import { FaWhatsapp } from 'react-icons/fa';
 
@@ -99,27 +95,12 @@ const Resend: React.FC<{ pending: React.MutableRefObject<CustomEvent | null> }> 
 };
 
 
-// Helper to fetch with timeout
-const fetchWithTimeout = async (url: string, timeout = 2500) => {
-  const controller = new AbortController();
-  const id = setTimeout(() => controller.abort(), timeout);
-  try {
-    const response = await fetch(url, { signal: controller.signal });
-    clearTimeout(id);
-    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-    return await response.json();
-  } catch (error) {
-    clearTimeout(id);
-    throw error;
-  }
-};
-
 function App() {
-  const [isIndonesian, setIsIndonesian] = useState<boolean>(false);
+  // One website for everyone, in English. A reading is in English ($) or Indonesian (Rp):
+  // the visitor chooses in the booking form (components/Booking/BookingModal.tsx).
+  const isIndonesian = false;
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isGeoError, setIsGeoError] = useState<boolean>(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
-  const [isDevOverride, setIsDevOverride] = useState<boolean>(false);
   const lower = useLower();
 
   // Footer "scroll-reveal": the footer is pinned behind the page; the content gets a
@@ -171,146 +152,14 @@ function App() {
     return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); cancelAnimationFrame(raf); };
   }, [footerMotion, footerH]);
 
-  // Define location check as a reusable function so we can retry from UI
-  const performLocationCheck = async () => {
-    setIsLoading(true);
-    setIsGeoError(false);
-
-    try {
-      const params = new URLSearchParams(window.location.search);
-
-      // 0. MANUAL REGION OVERRIDE (user picked a version via the switcher)
-      // Highest priority so their choice sticks across reloads, in dev and prod.
-      // An explicit ?geo= param still wins for testing.
-      const regionOverride = localStorage.getItem('region_override');
-      if (regionOverride && !params.has('geo')) {
-        const isID = regionOverride === 'id';
-        console.log(`[GEO] Using manual region override: ${isID ? 'Indonesia' : 'Global'}`);
-        setIsIndonesian(isID);
-        setIsLoading(false);
-        setUserProperties({
-          country: isID ? 'Indonesia (Manual)' : 'Global (Manual)',
-          source: 'manual_override'
-        });
-        trackPageView({
-          page_path: isID ? '/id' : '/en',
-          page_title: isID ? 'Mayanov Tarot (Indonesia)' : 'Mayanov Tarot (Global)'
-        });
-        return;
-      }
-
-      // 1. CHECK CACHE FIRST
-      const cachedCountry = localStorage.getItem('user_country');
-      if (cachedCountry && !params.has('geo') && !import.meta.env.DEV) {
-        console.log(`[GEO] Using cached location: ${cachedCountry}`);
-        const isID = cachedCountry === 'ID';
-        setIsIndonesian(isID);
-        setIsLoading(false);
-        setUserProperties({
-          country: isID ? 'Indonesia (Cached)' : (cachedCountry || 'Global (Cached)'),
-          source: 'cache'
-        });
-        trackPageView({
-          page_path: isID ? '/id' : '/en',
-          page_title: isID ? 'Mayanov Tarot (Indonesia)' : 'Mayanov Tarot (Global)'
-        });
-        return;
-      }
-
-      // 2. SIMULATION MODES
-      if (params.get('simulate_geo_error') === 'true') {
-        throw new Error("Simulated Geo Error");
-      }
-
-      if (import.meta.env.DEV || params.has('geo')) {
-        const geoParam = params.get('geo');
-        if (geoParam === 'id' || geoParam === 'global') {
-          const isID = geoParam === 'id';
-          console.log(`[DEV MODE] 🔒 Overriding location to: ${isID ? 'Indonesia' : 'Global'}`);
-          setIsIndonesian(isID);
-          setIsDevOverride(true);
-          setUserProperties({ country: isID ? 'Indonesia (Dev)' : 'Global (Dev)', status: 'DEV_OVERRIDE' });
-          trackPageView({
-            page_path: isID ? '/id' : '/en',
-            page_title: isID ? 'Mayanov Tarot (Indonesia)' : 'Mayanov Tarot (Global)'
-          });
-          setIsLoading(false);
-          return;
-        }
-      }
-
-      // 3. REAL LOCATION CHECK (Waterfall)
-      let countryCode = '';
-      let city = '';
-      let source = '';
-
-      // Attempt 1: get.geojs.io
-      try {
-        console.log('Attempting GeoJS...');
-        const data = await fetchWithTimeout('https://get.geojs.io/v1/ip/geo.json', 2500);
-        countryCode = data.country_code;
-        city = data.city;
-        source = 'geojs';
-      } catch (e) {
-        console.warn('GeoJS failed, trying ipapi.co...');
-        // Attempt 2: ipapi.co
-        try {
-          const data = await fetchWithTimeout('https://ipapi.co/json/', 2500);
-          countryCode = data.country_code; // ipapi uses country_code
-          city = data.city;
-          source = 'ipapi';
-        } catch (e2) {
-          console.warn('ipapi.co failed, trying ip-api.com...');
-          // Attempt 3: ipwho.is (Backup 2 - HTTPS enabled)
-          try {
-            // ipwho.is returns 'country_code'
-            const data = await fetchWithTimeout('https://ipwho.is/', 2500);
-            if (!data.success) throw new Error("ipwho.is failed");
-            countryCode = data.country_code;
-            city = data.city;
-            source = 'ipwhois';
-          } catch (e3) {
-            console.error('All Geo providers failed.');
-            throw new Error("All Geo Providers Failed");
-          }
-        }
-      }
-
-      // Process Success
-      const isID = countryCode === 'ID';
-      setIsIndonesian(isID);
-
-      // Cache the result
-      localStorage.setItem('user_country', countryCode || 'Global');
-
-      console.log(`[GEO] Detected: ${countryCode} via ${source}`);
-      setUserProperties({
-        country: isID ? 'Indonesia' : (countryCode || 'Global'),
-        city: city || 'Unknown',
-        source: source
-      });
-      // Send Virtual Page View to distinguish traffic in Dashboard
-      trackPageView({
-        page_path: isID ? '/id' : '/en',
-        page_title: isID ? 'Mayanov Tarot (Indonesia)' : 'Mayanov Tarot (Global)'
-      });
-
-    } catch (error) {
-      console.error("Critical Location Failure:", error);
-      setIsGeoError(true);
-      trackEvent('error', { type: 'geo_failure' });
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   useEffect(() => {
     const handleScroll = () => {
       const v = window.scrollY > 500;
       setShowBackToTop((prev) => (prev === v ? prev : v));
     };
 
-    performLocationCheck();
+    trackPageView({ page_path: '/en', page_title: 'Mayanov Tarot' });
+    setIsLoading(false);
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
@@ -341,30 +190,8 @@ function App() {
     smoothScrollTo(0);
   };
 
-  // Let the visitor switch between the Global and Indonesian versions.
-  // Persists the choice so it sticks on reload; updates live without a full reload.
-  const handleSwitchRegion = (toID: boolean) => {
-    if (toID === isIndonesian) return;
-    try {
-      localStorage.setItem('region_override', toID ? 'id' : 'global');
-      localStorage.setItem('user_country', toID ? 'ID' : 'Global');
-    } catch { /* ignore storage errors */ }
-    setIsIndonesian(toID);
-    trackEvent(
-      'select_content',
-      { content_type: 'region_switch', item_id: toID ? 'ID' : 'Global' },
-      'ViewContent',
-      { content_name: 'Region Switch', content_category: toID ? 'ID' : 'Global' }
-    );
-    trackPageView({
-      page_path: toID ? '/id' : '/en',
-      page_title: toID ? 'Mayanov Tarot (Indonesia)' : 'Mayanov Tarot (Global)'
-    });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   // ------------------------------------------------------------
-  // 1. ADMIN / DASHBOARD ROUTING (Bypasses Geo Check)
+  // 1. ADMIN / DASHBOARD ROUTING 
   // ------------------------------------------------------------
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => {
     try {
@@ -441,30 +268,7 @@ function App() {
   }
 
   // ------------------------------------------------------------
-  // 2. MAIN APP LOGIC (Geo Checks only happen here)
-  // ------------------------------------------------------------
-  if (isGeoError) {
-    return (
-      // the site's paper, a printed crescent, the message set like a heading, and a
-      // painted button to try again
-      <div className="min-h-screen flex flex-col items-center justify-center bg-paper text-ink px-6 text-center">
-        <CelestialMark name="crescent" className="print-ink w-12 text-moon/80" />
-        <h2 className="letterpress-lg mt-5 font-elegant font-semibold text-ink text-[2rem] leading-tight tracking-[-0.01em]">Something went wrong</h2>
-        <PencilRule collapse={false} className="mt-3 w-14 text-moon/50" />
-        <p className="letterpress mt-3 max-w-sm text-ink/65 leading-relaxed">
-          We couldn't load the page. Please check your connection and try again.
-        </p>
-        <button onClick={performLocationCheck} className={`${btnPrimaryLight} inline-flex mt-7 px-7 py-3 text-[1.05rem]`}>
-          <ButtonInk kind="primary" tone="light">
-            <RefreshCw className="w-4 h-4" /> Try Again
-          </ButtonInk>
-        </button>
-      </div>
-    );
-  }
-
-  // ------------------------------------------------------------
-  // 3. 404 NOT FOUND CHECK
+  // 2. 404 NOT FOUND CHECK
   // ------------------------------------------------------------
   // We only allow root /, /index.html, and /admin (handled above).
   // Everything else is a 404.
@@ -494,14 +298,7 @@ function App() {
     <div className="min-h-screen relative font-sans text-cream selection:bg-ink/20">
       <Loader ready={!isLoading} isIndonesian={isIndonesian} />
 
-      <Header isIndonesian={isIndonesian} onSwitchRegion={handleSwitchRegion} />
-
-      {/* DEV MODE INDICATOR */}
-      {isDevOverride && (
-        <div className="fixed bottom-4 left-4 z-[9999] bg-red-600 text-white px-4 py-2 rounded-md shadow-lg text-xs font-bold font-mono pointer-events-none opacity-80">
-          DEV MODE: {isIndonesian ? 'INDONESIA' : 'GLOBAL'} VIEW
-        </div>
-      )}
+      <Header isIndonesian={isIndonesian} />
 
       <main className="relative z-10" style={{ marginBottom: footerH }}>
         {/* the page's paper, its bottom edge torn where it lifts off the footer's sky,
