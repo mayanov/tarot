@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, X } from 'lucide-react';
+import Dropdown, { FIELD_BOX } from './Dropdown';
+import DateField from './DateField';
 
 // The admin's one way of narrowing a list, as Payments first had it: a line with the
 // views as underlined tabs on the left, and the filters on the right, each a word and
@@ -112,7 +114,7 @@ export const FilterMenu: React.FC<{
         <div ref={ref} className={field ? 'relative w-full' : 'relative'}>
             <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
                 className={field
-                    ? `w-full flex items-center justify-between gap-2 h-8 px-3 rounded-lg border bg-surface-1 text-sm text-left max-sm:h-[40px] max-sm:rounded-[10px] max-sm:text-[16px] transition-colors ${open ? 'border-lilac' : 'border-adm-line-2 hover:bg-adm-hover'} ${active ? 'text-text-light' : 'text-text-subtle'}`
+                    ? `w-full flex items-center justify-between gap-2 h-8 px-3 rounded-lg border bg-surface-1 text-sm text-left max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[16px] transition-colors ${open ? 'border-lilac' : 'border-adm-line-2 hover:bg-adm-hover'} ${active ? 'text-text-light' : 'text-text-subtle'}`
                     : `inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[15px] ${active ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>
                 <span className="min-w-0 truncate inline-flex items-center gap-1.5">{icon}{label}</span><ChevronDown size={14} className={`shrink-0 transition-transform ${field ? 'text-text-subtle' : ''} ${open ? 'rotate-180' : ''}`} />
             </button>
@@ -146,7 +148,7 @@ export const MenuOption: React.FC<{ on: boolean; onPick: () => void; keepOpen?: 
     const close = useContext(CloseMenu);
     return (
         <button type="button" role="menuitemradio" aria-checked={on} onClick={() => { onPick(); if (!keepOpen) close(); }}
-            className={`w-full flex items-center justify-between gap-2 py-1.5 rounded-md text-left hover:bg-adm-hover ${sub ? 'pl-6 pr-2.5 text-[14px] text-text-subtle hover:text-text-light' : 'px-2.5 text-[14px] text-text-light'} ${dim && !on ? 'opacity-45' : ''} ${on ? 'font-semibold !text-text-light' : ''}`}>
+            className={`w-full flex items-center justify-between gap-2 py-1 min-h-[34px] max-sm:min-h-[44px] rounded-md text-left hover:bg-adm-hover ${sub ? 'pl-6 pr-2.5 text-[14px] text-text-subtle hover:text-text-light' : 'px-2.5 text-[14px] text-text-light'} ${dim && !on ? 'opacity-45' : ''} ${on ? 'font-semibold bg-adm-hover !text-text-light' : ''}`}>
             {children}{on && <Check size={14} className="text-lilac shrink-0" />}
         </button>
     );
@@ -159,8 +161,7 @@ export const useCloseMenu = () => useContext(CloseMenu);
 export const MenuDate: React.FC<{ label: string } & React.InputHTMLAttributes<HTMLInputElement>> = ({ label, ...rest }) => (
     <label className="block">
         <span className="block text-[12.5px] text-text-subtle mb-1">{label}</span>
-        <input type="date" {...rest}
-            className="w-full px-2.5 py-2 rounded-lg border border-adm-line-2 bg-bg-dark text-sm text-text-light focus:border-lilac focus:outline-none cursor-pointer" />
+        <DateField {...rest} className={FIELD_BOX} />
     </label>
 );
 
@@ -270,15 +271,9 @@ export const PhoneFilter: React.FC<{
     );
 };
 
-/** a list's pick-one field inside the sheet (e.g. the service): the phone's own menu */
-export const PhoneSelect: React.FC<{ value: string; onChange: (v: string) => void; options: [string, string][] }> = ({ value, onChange, options }) => (
-    <div className="relative w-full">
-        <select value={value} onChange={(e) => onChange(e.target.value)}
-            className="w-full h-[44px] appearance-none pl-3 pr-9 rounded-[10px] border border-adm-line-2 bg-surface-1 text-[16px] text-text-light">
-            {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-subtle" />
-    </div>
+/** a list's pick-one field inside the sheet (e.g. the service) */
+export const PhoneSelect: React.FC<{ value: string; onChange: (v: string) => void; options: [string, string][]; label?: string }> = ({ value, onChange, options, label = 'Service' }) => (
+    <Dropdown label={label} value={value} onChange={onChange} options={options.map(([v, l]) => ({ value: v, label: l.trim() ? l : v }))} />
 );
 
 /** a phone list's one row of controls (the board 'Admin on mobile', compact): the tabs (or what

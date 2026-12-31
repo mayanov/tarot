@@ -3,7 +3,7 @@ import EmptyState from './ui/EmptyState';
 import { RefreshCcw, Check, Plus } from 'lucide-react';
 import { getAllBookings, updatePaymentStatus, Booking, BOOKINGS_CHANGED } from '../../services/booking';
 import { InlineLoader } from './ui/InlineLoader';
-import { amountForBooking as amountOf, paymentParts, matchesSearch, fmtMoney, fmtShort, serviceLabel, serviceTitle, nameOf, serviceGroup, subServiceOf, ALL_SERVICES } from './lib/format';
+import { amountForBooking as amountOf, paymentParts, matchesSearch, fmtMoney, fmtShort, serviceLabel, serviceTitle, nameOf, serviceGroup, subServiceOf, ALL_SERVICES, sayDate } from './lib/format';
 import BookingsView, { AskToPay, AddBookingModal } from './BookingsView';
 import WaConfirmButton from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
@@ -11,7 +11,7 @@ import { PayBadge, StatusBadge } from './lib/status';
 import { SortHead, useSort, compare } from './ui/SortHead';
 import Button, { IconButton, SOFT_BTN, PHONE_BTN } from './ui/Button';
 import { colorFor } from './lib/serviceColor';
-import { SearchInput, Select } from './ui/Field';
+import { SearchInput } from './ui/Field';
 import { FilterBar, FilterMenu, MenuHead, MenuDivider, MenuOption, ClearFilters, MenuDate, PhoneFilter, PhoneFilterGroup, PhoneChip, PhoneSelect, PhoneToolbar } from './ui/Filters';
 import { PhoneBar, PHONE_BAND, PHONE_ROW } from './ui/PhoneBar';
 import DateRangeMenu, { monthStartISO as monthStart, dateRangeLabel, quickRangeOf, QUICK_RANGES } from './ui/DateRangeMenu';
@@ -31,7 +31,7 @@ const newestFirst = (a: Booking, b: Booking) => jktDay(b.createdAt).localeCompar
 const marketOf = (b: Booking): Market => (b.market === 'ID' ? 'ID' : 'Global');
 
 const PAY = { all: 'All payments', paid: 'Paid', unpaid: 'Not paid' } as const;
-const WHERE = { all: 'Anywhere', ID: 'Indonesia', Global: 'Abroad' } as const;
+const WHERE = { all: 'Anywhere', ID: 'Indonesia', Global: 'Global' } as const;
 const SOURCE = { all: 'Any way', booking: 'Booked on the site', manual: 'Added by hand' } as const;
 const SalesView: React.FC = () => {
     const [bookings, setBookings] = useState<Booking[]>([]);
@@ -177,7 +177,7 @@ const SalesView: React.FC = () => {
         const day = jktDay(iso); // (in Jakarta time)
         if (!day) return '—';
         const [y, m, d] = day.split('-').map(Number);
-        return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        return sayDate(new Date(y, m - 1, d), { day: 'numeric', month: 'short', year: '2-digit' });
     };
 
     // the not-paid ones first (they're what needs doing), then the rest by month
@@ -191,7 +191,7 @@ const SalesView: React.FC = () => {
     // their columns so they read straight down; a zero stays grey.
     const summary = [
         { id: 'paid', label: 'Paid', money: totals.paid, count: totals.paidCount },
-        { id: 'unpaid', label: 'Unpaid', money: totals.unpaid, count: totals.unpaidCount },
+        { id: 'unpaid', label: 'Not paid', money: totals.unpaid, count: totals.unpaidCount },
         { id: 'all', label: 'Total', money: { IDR: totals.paid.IDR + totals.unpaid.IDR, USD: totals.paid.USD + totals.unpaid.USD } as Record<Cur, number>, count: scoped.length },
     ];
     // what the summary covers, in words: "All time", or "01 Nov – 30 Nov · Email · 3-Card Spread"
@@ -347,7 +347,7 @@ const SalesView: React.FC = () => {
                     how many orders and the money: rupiah and dollars the same size, one under the
                     other, each only when there is some (a zero isn't worth a line). A tile shows just its orders below;
                     picked again, all of them. */}
-                <h2 className="text-[13px] font-semibold uppercase tracking-[0.12em] text-white/60 truncate" title={scopeWords}>{scopeWords}</h2>
+                <h2 className="text-[17px] font-bold text-white truncate" title={scopeWords}>{scopeWords}</h2>
                 <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
                     {summary.map((r) => {
                         const due = r.id === 'unpaid' && r.count > 0;
@@ -494,7 +494,7 @@ const SalesView: React.FC = () => {
                 {loading && filtered.length === 0 && <InlineLoader />}
                 {!loading && filtered.length === 0 && <div className="lg:flex-1 lg:grid lg:place-items-center"><EmptyState art="search" title={q.trim() ? `No orders match “${q.trim()}”` : 'No orders in these dates'} note="Try other dates or filters, or Any date to see everything." /></div>}
                 {grouped ? <>
-                    {unpaidRows.length > 0 && <>{phoneHead('Not paid yet', unpaidRows.length)}{groupHead('Not paid yet', unpaidRows.length)}{unpaidRows.map(row)}</>}
+                    {unpaidRows.length > 0 && <>{phoneHead('Not paid', unpaidRows.length)}{groupHead('Not paid', unpaidRows.length)}{unpaidRows.map(row)}</>}
                     {paidRows.map((b, i) => (
                         <React.Fragment key={b.id}>
                             {(i === 0 || monthOf(paidRows[i - 1]) !== monthOf(b)) && <>{phoneHead(monthName(monthOf(b)), paidRows.filter((x) => monthOf(x) === monthOf(b)).length)}{groupHead(monthName(monthOf(b)))}</>}

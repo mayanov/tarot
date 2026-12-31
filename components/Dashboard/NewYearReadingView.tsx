@@ -4,7 +4,7 @@ import { Sparkles, Loader2, RotateCcw, Check, Undo2, Mail, X, PenLine, Image as 
 import { WA_BTN, WaLogo } from './ui/WhatsApp';
 import RowMenu from './ui/RowMenu';
 import { waNumberOf } from './WaConfirmButton';
-import { emailOf } from './lib/format';
+import { emailOf, sayDate } from './lib/format';
 import { parseMessage, writeOut, drawPages, downloadPdf, compressPhoto, photoFrom, paraBoxes, PARA_X, YEAR } from './lib/newYearReading';
 import { saveNewYearReading, setBookingStatus, saveNewYearPhoto, getNewYearPhoto, deleteNewYearPhoto, type Booking } from '../../services/booking';
 
@@ -69,7 +69,7 @@ const forgetKept = () => { try { localStorage.removeItem(KEEP); localStorage.rem
 const filled = (a: string[]) => a.filter((x) => x.trim()).length;
 const sameDraft = (x: Kept) => JSON.stringify([x.name, x.points, x.texts]);
 const token = () => localStorage.getItem('authToken') || undefined;
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+const when = (iso: string) => sayDate(new Date(iso), { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
 const words = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 // +62 812 0000 1148
@@ -349,7 +349,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
 
     const head = (
         <header className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 max-sm:px-4 max-sm:pt-2.5 max-sm:pb-1.5 border-b border-adm-line">
-            <h2 className="max-sm:hidden min-w-0 truncate font-serif text-[24px] font-bold text-text-light">New Year reading · {(name || booking.name || '').trim() || 'No name yet'}</h2>
+            <h2 className="max-sm:hidden min-w-0 truncate font-serif text-[24px] font-bold text-text-light">New Year Reading · {(name || booking.name || '').trim() || 'No name yet'}</h2>
             {/* on a phone a short title: "Ayu's 2027 reading" */}
             {/* (on the pages, a back arrow to the card notes: the one line on top, the board 'Admin on mobile') */}
             <span className="sm:hidden min-w-0 flex items-center">
@@ -539,7 +539,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     return createPortal(
         <div className="admin-shell fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-3 text-text-light font-sans" data-theme={theme} role="presentation">
             <div className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
-            <div role="dialog" aria-modal="true" aria-label={`New Year reading for ${(name || booking.name || '').trim()}`}
+            <div role="dialog" aria-modal="true" aria-label={`New Year Reading for ${(name || booking.name || '').trim()}`}
                 className="relative w-full sm:max-w-[70rem] h-[calc(100%-34px)] sm:h-[min(50rem,96vh)] flex flex-col bg-surface-1 border border-adm-line-2 rounded-t-[20px] sm:rounded-[14px] shadow-2xl overflow-hidden">
                 {head}
                 {steps}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { sayDate } from './lib/format';
 import { InlineLoader } from './ui/InlineLoader';
 import { adminNames } from '../../services/adminUsers';
 import { backupStatus, download, daysSince, daysWord, BACKUP_DONE, type BackupStatus } from '../../services/backup';
@@ -9,7 +10,7 @@ import { PhoneBar } from './ui/PhoneBar';
 // the bookings alone for Google Sheets; then what a backup holds, counted. Nothing here
 // changes or deletes anything; putting a backup back is done separately, on request.
 
-const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
+const fmtDay = (iso: string) => sayDate(new Date(iso), { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Jakarta' });
 const n = (x: number) => x.toLocaleString('en-US');
 
 const BackupView: React.FC<{ showToast: (message: string, type: 'success' | 'error') => void }> = ({ showToast }) => {

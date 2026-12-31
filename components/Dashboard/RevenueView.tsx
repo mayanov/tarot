@@ -11,27 +11,22 @@ import { getAllBookings, Booking, BOOKINGS_CHANGED } from '../../services/bookin
 import { LoaderCard } from './ui/InlineLoader';
 import StatStrip from './ui/StatStrip';
 import { ShareBar, ShareDonut } from './ui/ShareChart';
-import { Cur as Currency, paymentParts, fmtMoney, fmtShort, SERVICE_NAME } from './lib/format';
+import { Cur as Currency, paymentParts, fmtMoney, fmtShort, SERVICE_NAME, fmtDate, fmtRange } from './lib/format';
 import { groupBookings } from './lib/customers';
 import { openCustomerOf } from './lib/nav';
 
 type Gran = 'day' | 'week';
 // each service under its own name (the same as everywhere in the admin)
-const SERVICE_LABEL: Record<string, string> = SERVICE_NAME;
+// (3-Card and 5-Card count as one, Email reading, as in the lists)
+const SERVICE_LABEL: Record<string, string> = { ...SERVICE_NAME, '3card': 'Email reading', '5card': 'Email reading' };
+const groupId = (id: string) => (id === '5card' ? '3card' : id);
 
 const toISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const parseISO = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const startOfWeek = (d: Date) => { const x = new Date(d); const dow = (x.getDay() + 6) % 7; x.setDate(x.getDate() - dow); x.setHours(0, 0, 0, 0); return x; };
-const dayLabel = (iso: string) => { const d = parseISO(iso); return `${String(d.getDate()).padStart(2, '0')} ${d.toLocaleDateString('en-US', { month: 'short' })}`; };
+const dayLabel = (iso: string) => { const d = parseISO(iso); return `${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })}`; };
 const daysBetween = (a: string, b: string) => Math.round((parseISO(b).getTime() - parseISO(a).getTime()) / 86_400_000);
-// '12 Oct – 10 Nov', with the year when it isn't this one
-const rangeLabel = (a: string, b: string) => {
-    const y = new Date().getFullYear();
-    const one = (iso: string, withYear: boolean) => { const d = parseISO(iso); return `${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })}${withYear ? ` ${d.getFullYear()}` : ''}`; };
-    const showYear = true; void y; // dates always carry the year
-    return a === b ? one(a, showYear) : `${one(a, showYear)} – ${one(b, showYear)}`;
-};
 // an axis label: '360rb', '1.2jt', '$45' (the currency is in the chart's title)
 const axisMoney = (v: number, c: Currency) => (v === 0 ? '0' : fmtMoney(v, c, true).replace('Rp ', ''));
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -155,7 +150,7 @@ const RevenueView: React.FC = () => {
     // collected, and new against returning customers
     const report = (currency: Currency) => {
         const allRows: Row[] = paidRows.filter((r) => r.amt!.currency === currency)
-            .map((r) => ({ b: r.b, day: r.day, serviceId: r.b.serviceId, amount: r.amt!.amount }));
+            .map((r) => ({ b: r.b, day: r.day, serviceId: groupId(r.b.serviceId), amount: r.amt!.amount }));
         // services present, ordered by total revenue (stack order + legend)
         const tot = new Map<string, number>();
         allRows.forEach((r) => tot.set(r.serviceId, (tot.get(r.serviceId) || 0) + r.amount));
@@ -273,7 +268,7 @@ const RevenueView: React.FC = () => {
             .sort((a, b) => a.ago - b.ago);
 
         // (the best day or week said with its year, unlike the chart's short axis labels)
-        const withYear = (x: { key?: unknown; label: string }) => typeof x.key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.key) ? `${x.label.replace(/^0/, '')} ${x.key.slice(0, 4)}` : x.label;
+        const withYear = (x: { key?: unknown; label: string }) => typeof x.key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.key) ? fmtDate(x.key) : x.label;
         const best = series.reduce((m, x) => ((x.total as number) > m.value ? { label: withYear(x as { key?: unknown; label: string }), value: x.total as number } : m), { label: '—', value: 0 });
         return {
             currency, services, count, total, avg, series, monthlySeries, monthSvc, thisMonth, yearTotal, best,
@@ -333,7 +328,7 @@ const RevenueView: React.FC = () => {
         <div className="rounded-2xl bg-surface-1 p-4 sm:p-5 min-w-0 flex flex-col max-sm:rounded-none max-sm:px-4 max-sm:pt-2.5 max-sm:pb-3 max-sm:border-t-[6px] max-sm:border-adm-hover">
             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-3 max-sm:flex-nowrap max-sm:items-center max-sm:mb-1.5 max-sm:min-h-[32px]">
                 <div className="min-w-0">
-                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-subtle max-sm:text-[15px] max-sm:font-bold max-sm:normal-case max-sm:tracking-normal max-sm:text-text-light">{title}{currency && <span className="font-normal normal-case tracking-normal"> · {curName(currency)}</span>}</h2>
+                    <h2 className="text-[17px] font-bold text-text-light max-sm:text-[15px]">{title}{currency && <span className="font-normal"> · {curName(currency)}</span>}</h2>
                     {figure !== undefined && (
                         <div className="mt-1 flex flex-wrap items-baseline gap-x-2 max-sm:hidden">
                             <span className="text-[22px] sm:text-[26px] font-bold tracking-[-0.02em] text-text-light tabular-nums">{figure}</span>
@@ -396,7 +391,7 @@ const RevenueView: React.FC = () => {
             <div className="max-sm:hidden sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 bg-bg-deep/85 backdrop-blur-md">
                 <FilterBar tabs={<ViewTabs label="Which market" value={mkt} onChange={setMkt}
                     options={[{ id: 'IDR', label: 'Indonesia' }, { id: 'USD', label: 'Global' }]} />}>
-                    <span className="text-[12.5px] text-text-subtle">{rangeLabel(startISO, endISO)}</span>
+                    <span className="text-[12.5px] text-text-subtle">{fmtRange(startISO, endISO)}</span>
                     <DateRangeMenu from={from} to={to} active={quickRangeOf(from, to) !== 'Last 30 days'} icon={<CalendarDays size={15} className="mr-0.5" />}
                         onChange={(f, t) => { setFrom(f); setTo(t); setGranPick(null); }} />
                 </FilterBar>
@@ -406,7 +401,7 @@ const RevenueView: React.FC = () => {
                 const r = reports.find((x) => x.currency === mkt)!;
                 const m = booked[reports.indexOf(r)];
                 const c = r.customers;
-                const where = mkt === 'IDR' ? 'in Indonesia' : 'from abroad';
+                const where = mkt === 'IDR' ? 'in Indonesia' : 'from Global';
                 // a change against the same number of days before: '+9%' or '+14', green up, red down
                 const before = r.prev ? `vs the ${r.prev.days} ${r.prev.days === 1 ? 'day' : 'days'} before` : '';
                 const vs = (now: number, was: number | undefined, pct?: boolean) => {
@@ -417,7 +412,6 @@ const RevenueView: React.FC = () => {
                     return <span><span className={d > 0 ? 'text-emerald-600' : d < 0 ? 'text-coral-deep' : ''}>{txt}</span><span className="max-sm:hidden"> {before}</span></span>;
                 };
                 const ago = (days: number) => `${Math.max(1, Math.round(days / 30.4))} mo`;
-                const shortDay = (iso: string) => { const d = parseISO(iso); return `${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })} ${d.getFullYear()}`; };
                 return (<>
             <StatStrip layout="four" stats={[
                 { label: 'Total revenue', lines: [{ key: r.currency, value: money(r.total, r.currency), note: vs(r.total, r.prev?.total, true) }] },
@@ -493,14 +487,16 @@ const RevenueView: React.FC = () => {
                 </Card>
                 <Card title="Top customers">
                     {!r.count ? <Empty text="Nothing paid in this range." /> : (
-                        <ol className="divide-y divide-adm-line">
-                            {r.top.map((t, i) => (
-                                <li key={i} className="flex items-baseline justify-between gap-3 py-2 text-[14px]">
-                                    <span className="flex items-baseline gap-2.5 min-w-0"><span className="text-text-subtle tabular-nums w-3">{i + 1}</span><span className="truncate text-text-light font-medium">{t.name}</span></span>
-                                    <span className="tabular-nums font-semibold text-text-light whitespace-nowrap">{fmtMoney(t.amount, r.currency)}</span>
-                                </li>
-                            ))}
-                        </ol>
+                        <div>
+                            <div className="flex justify-between gap-3 pb-2 border-b border-adm-line text-[12.5px] font-semibold text-text-subtle"><span>Customer</span><span>Paid</span></div>
+                            <ol className="divide-y divide-adm-line">
+                                {r.top.map((t, i) => (
+                                    <li key={i} className="flex items-baseline justify-between gap-3 py-2.5 text-[14px] text-text-light">
+                                        <span className="truncate">{t.name}</span><span className="tabular-nums whitespace-nowrap">{fmtMoney(t.amount, r.currency)}</span>
+                                    </li>
+                                ))}
+                            </ol>
+                        </div>
                     )}
                 </Card>
             </div>
@@ -529,7 +525,7 @@ const RevenueView: React.FC = () => {
                 <Card title="Regulars">
                     {!r.regulars.length ? <Empty text="No one has come back yet." /> : (
                         <div>
-                            <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-4 text-[12px] text-text-subtle pb-1.5">
+                            <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-4 text-[12.5px] font-semibold text-text-subtle pb-2">
                                 <span>All time</span><span>Visits</span><span>Last</span><span className="text-right">Paid</span>
                             </div>
                             <ol className="divide-y divide-adm-line border-t border-adm-line">
@@ -537,11 +533,11 @@ const RevenueView: React.FC = () => {
                                     <li key={t.last.b.id}>
                                         <button type="button" onClick={() => openCustomerOf(t.last.b.id)}
                                             className="w-full grid grid-cols-[1fr_auto_auto_auto] gap-x-4 items-baseline py-2 text-[14px] text-left hover:bg-adm-hover rounded-md">
-                                            <span className="truncate text-text-light font-medium">{t.name}</span>
+                                            <span className="truncate text-text-light">{t.name}</span>
                                             <span className="tabular-nums text-text-light text-right">{t.visits}</span>
-                                            <span className={`tabular-nums whitespace-nowrap ${daysBetween(t.last.day, toISO(new Date())) > 90 ? 'text-coral-deep' : 'text-text-subtle'}`}
-                                                title={daysBetween(t.last.day, toISO(new Date())) > 90 ? 'Not seen for over 3 months' : undefined}>{shortDay(t.last.day)}</span>
-                                            <span className="tabular-nums font-semibold text-text-light whitespace-nowrap text-right">{fmtMoney(t.paid, r.currency, true)}</span>
+                                            <span className="tabular-nums whitespace-nowrap text-text-light"
+                                                title={daysBetween(t.last.day, toISO(new Date())) > 90 ? 'Not seen for over 3 months' : undefined}>{fmtDate(t.last.day)}</span>
+                                            <span className="tabular-nums text-text-light whitespace-nowrap text-right">{fmtMoney(t.paid, r.currency, true)}</span>
                                         </button>
                                     </li>
                                 ))}
@@ -557,9 +553,9 @@ const RevenueView: React.FC = () => {
                                 <li key={x.v.b.id}>
                                     <button type="button" onClick={() => openCustomerOf(x.v.b.id)}
                                         className="w-full grid grid-cols-[1fr_auto_auto] gap-x-4 items-baseline py-2 text-[14px] text-left hover:bg-adm-hover rounded-md">
-                                        <span className="truncate text-text-light font-medium">{x.name}</span>
-                                        <span className="truncate text-text-subtle">{SERVICE_LABEL[x.v.b.serviceId] || x.v.b.serviceId} · {shortDay(x.v.day)}</span>
-                                        <span className="tabular-nums text-text-subtle whitespace-nowrap text-right">{ago(x.ago)}</span>
+                                        <span className="truncate text-text-light">{x.name}</span>
+                                        <span className="truncate text-text-light">{SERVICE_LABEL[x.v.b.serviceId] || x.v.b.serviceId} · {fmtDate(x.v.day)}</span>
+                                        <span className="tabular-nums text-text-light whitespace-nowrap text-right">{ago(x.ago)}</span>
                                     </button>
                                 </li>
                             ))}

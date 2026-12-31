@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './ui/EmptyState';
-import { ChevronLeft, ChevronRight, ChevronDown, Plus, ArrowRight, Pencil, Mail, Check, RefreshCcw, CalendarDays, Send, Wallet, PenLine, Phone, Users, MessageSquare, Copy, X, Info } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, ArrowRight, Pencil, Mail, Check, RefreshCcw, CalendarDays, Send, Wallet, PenLine, Phone, Users, MessageSquare, Copy, X, Info } from 'lucide-react';
 import { WA_BTN, WA_PHONE_BTN, WA_WIDE_BTN, WaLogo } from './ui/WhatsApp';
 import Dialog, { DialogIconButton, Section } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
@@ -19,7 +19,7 @@ import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, sendWaConfirmation, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
 import BookingHistory from './BookingHistory';
-import { ALL_SERVICES, amountForBooking, amountShort, fmtShort, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, nameOf, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService } from './lib/format';
+import { ALL_SERVICES, amountForBooking, amountShort, fmtShort, paidOwed, paymentParts, refInWords, packageEn, SERVICE_NAME, fmtDate, fmtMoney, nameOf, shortLabel, detailOf, serviceTitle, serviceGroup, subServiceOf, packageOf, serviceLabel, amountLabel, paymentMethodOf, phoneOf, emailOf, orderClock, spanLabel, fmtPhone, soonMs, isSessionService, sayDate, fmtRange } from './lib/format';
 import { PayBadge, StatusSelect, StatusButton, PaymentPill, TimePill } from './lib/status';
 import { sameCustomer, groupBookings, normPhone as waNumber, moneyLabel, eventNames, type Money } from './lib/customers';
 import { openCustomerOf, openNewYearReading, newYearDraftNote } from './lib/nav';
@@ -30,6 +30,8 @@ import { bundleState } from '../../shared/chatBundle.js';
 import { colorFor } from './lib/serviceColor';
 import { readingTodo, orderTodo, type Todo } from './lib/notifications';
 import { isSessionTitle, nameFromTitle, entryMinutes, serviceFromTitle, matchCustomers } from './lib/calendarEntry';
+import Dropdown, { FIELD_BOX } from './ui/Dropdown';
+import DateField from './ui/DateField';
 
 // Services offered — id drives revenue colour/stacking; name is the display label.
 const MANUAL_SERVICES: { id: ServiceId; name: string }[] = [
@@ -129,7 +131,7 @@ const openAt = (box: HTMLElement | null, showsToday: boolean, now: number) => {
 };
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-const FLD = "w-full rounded-lg border border-adm-line-2 bg-bg-dark px-3 py-2 text-sm text-text-light focus:border-lilac focus:outline-none";
+const FLD = FIELD_BOX;
 const LBL = "block text-[12.5px] font-medium text-text-subtle mb-1.5";
 /** an event's length from its start and end time ('19:00', '23:00'), past midnight too; 0 when either is missing */
 const spanMin = (start: string, end: string) => {
@@ -147,23 +149,18 @@ const endOf = (start?: string, dur?: number) => {
 
 // Sessions with a time of their own (they go on the calendar); readings and chats don't.
 const TIMED = new Set(['call', 'meetup']);
-const CHIP_NAME: Record<string, string> = {
-    chat: 'Chat', call: 'Call', meetup: 'Meetup', newyear: 'New Year', '3card': '3-Card', '5card': '5-Card', payl: 'Pay as you like', event: 'Event',
-};
 // the Service dropdown's names
 const SERVICE_LONG: Record<string, string> = {
     chat: 'Chat', call: 'Call', meetup: 'Meetup', newyear: 'New Year Reading', '3card': '3-Card Spread', '5card': '5-Card Deep', payl: 'Pay as you like', event: 'Event',
 };
-const chipCls = (on: boolean) =>
-    `rounded-full border px-3 py-1.5 text-sm transition-colors ${on ? 'border-lilac bg-lilac text-white' : 'border-adm-line-2 text-text-light hover:border-lilac/60'}`;
 type Client = { key: string; name: string; contact: string; phone: string; email: string; count: number; events: string[] };
 // a phone written any way (0812…, 62812…, +62 812…) → the same digits
 const phoneTail = (p: string) => normPhone(p).replace(/^(62|0)/, '');
-const dayShort = (iso: string) => parseISO(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const dayShort = (iso: string) => sayDate(parseISO(iso), { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
 // '12 Oct' (a payment's day)
 const fmtDayMon = (iso: string) => {
     const t = Date.parse(iso);
-    return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }) : '';
+    return Number.isFinite(t) ? sayDate(new Date(t), { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Jakarta' }) : '';
 };
 const bookingsWord = (n: number) => `${n} booking${n === 1 ? '' : 's'}`;
 
@@ -196,11 +193,11 @@ const onlyDigits = (v: string) => v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').
 const SEC = 'px-5 sm:px-6 pt-4 pb-1 max-sm:px-4 max-sm:pt-0 max-sm:first:pt-2.5';
 // (on a phone no section titles: the labels on the left say it all — the board 'Admin on mobile', compact)
 const SEC_T = 'text-[17px] font-bold text-text-light max-sm:hidden';
-const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none max-sm:h-[40px] max-sm:rounded-[10px] max-sm:text-[16px]';
+const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[16px]';
 const CHIP = (on: boolean) => `inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[36px] max-sm:rounded-[10px] max-sm:px-3.5 max-sm:text-[15px] max-sm:font-medium ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`;
 type EvPay = 'unpaid' | 'dp' | 'paid';
 const EV_PAY: { id: EvPay; label: string }[] = [
-    { id: 'unpaid', label: 'Not paid yet' }, { id: 'dp', label: 'DP paid' }, { id: 'paid', label: 'Paid in full' },
+    { id: 'unpaid', label: 'Not paid' }, { id: 'dp', label: 'DP paid' }, { id: 'paid', label: 'Paid in full' },
 ];
 // Modal to record a booking taken manually (e.g. over WhatsApp). With `fromEntry`, it turns
 // a session Mayanov put in her Google Calendar herself into a booking: its time comes from
@@ -551,13 +548,13 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                         <section className={SEC}>
                             <div className={SEC_T}>When</div>
                             {eventForm ? row('Date', <>
-                                <input type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} aria-label="Date" className={`${F8} !w-48 max-sm:!w-auto max-sm:flex-1 max-sm:min-w-0`} />
+                                <DateField value={evDate} onChange={(e) => setEvDate(e.target.value)} aria-label="Date" className={`${F8} !w-48 max-sm:!w-auto max-sm:flex-1 max-sm:min-w-0`} />
                                 <input type="time" step={900} value={evStart} onChange={(e) => setEvStart(e.target.value)} aria-label="Start time" className={`${F8} !w-32 max-sm:!w-[110px]`} />
                                 <span className="text-text-subtle">–</span>
                                 <input type="time" step={900} value={evEnd} onChange={(e) => setEvEnd(e.target.value)} aria-label="End time" className={`${F8} !w-32 max-sm:!w-[110px]`} />
                             </>, true) : (<>
                                 {schedule && row('Date', <>
-                                    <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className={`${F8} !w-48 max-sm:!w-auto max-sm:flex-1 max-sm:min-w-0`} />
+                                    <DateField value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className={`${F8} !w-48 max-sm:!w-auto max-sm:flex-1 max-sm:min-w-0`} />
                                     <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={`${F8} !w-32 max-sm:!w-[122px]`} />
                                     <span className="relative max-sm:hidden">
                                         <input type="number" min="15" step="15" value={durationMin} onChange={(e) => setDurationMin(e.target.value)} aria-label="Minutes" className={`${F8} !w-24 pr-10`} />
@@ -605,7 +602,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                 </>, true)}
                                 {tipNum > 0 && <div className="-mt-1.5 pb-1.5 pl-[84px] sm:pl-[6.75rem] text-[12.5px] text-text-subtle tabular-nums">total {fmtAmt(total, currency)}</div>}
                                 {row('Payment', <>{(['paid', 'unpaid'] as const).map((p) => (
-                                    <button key={p} type="button" onClick={() => setPayment(p)} aria-pressed={payment === p} className={CHIP(payment === p)}>{p === 'paid' ? 'Paid' : 'Not paid yet'}</button>
+                                    <button key={p} type="button" onClick={() => setPayment(p)} aria-pressed={payment === p} className={CHIP(payment === p)}>{p === 'paid' ? 'Paid' : 'Not paid'}</button>
                                 ))}</>)}
                                 {row('Booking', <>{(['confirmed', 'pending', 'done'] as const).map((st) => (
                                     <button key={st} type="button" onClick={() => setStatusSet(st)} aria-pressed={status === st} className={CHIP(status === st)}>{STATUS_LABEL[st]}</button>
@@ -616,7 +613,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                                     {!showDate && <button type="button" onClick={() => setShowDate(true)} className="h-[44px] text-[14px] font-semibold text-lilac">+ Booked on another day</button>}
                                 </div>}
                                 {showDate && row('Booked on', <>
-                                    <input type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} aria-label="Booking date" className={`${F8} !w-48 max-sm:!w-full`} />
+                                    <DateField value={orderDate} onChange={(e) => setOrderDate(e.target.value)} aria-label="Booking date" className={`${F8} !w-48 max-sm:!w-full`} />
                                     <span className="text-[13px] text-text-subtle">revenue counts on this day</span>
                                 </>)}
                                 {showNote && row('Note', <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} autoFocus placeholder="Anything to remember about this booking" aria-label="Note"
@@ -711,11 +708,9 @@ const RestoreAt: React.FC<{ b: Booking; bookings: Booking[]; onDone: (msg: strin
         <div className="space-y-2 pt-3 mt-1 border-t border-adm-line">
             <div className="text-sm text-text-light">Bring it back at another time</div>
             <div className="grid grid-cols-2 gap-2">
-                <input type="date" value={date} min={toISO(new Date())} onChange={(e) => { setDate(e.target.value); setTime(''); }} className={FLD} aria-label="New date" />
-                <select value={time} onChange={(e) => setTime(e.target.value)} className={FLD} aria-label="New time">
-                    <option value="">Time…</option>
-                    {SLOT_TIMES.map((t) => <option key={t} value={t} disabled={!free(t)}>{t}{free(t) ? '' : ' · booked'}</option>)}
-                </select>
+                <DateField value={date} min={toISO(new Date())} onChange={(e) => { setDate(e.target.value); setTime(''); }} className={FLD} aria-label="New date" />
+                <Dropdown label="New time" placeholder="Time" value={time} onChange={setTime}
+                    options={SLOT_TIMES.map((t) => ({ value: t, label: free(t) ? t : `${t}, booked`, disabled: !free(t) }))} />
             </div>
             {err && <p className="text-[12.5px] text-coral">{err}</p>}
             <Button onClick={restore} disabled={!date || !time || busy}>{busy ? 'Restoring…' : 'Move & restore'}</Button>
@@ -734,14 +729,14 @@ const ownEntries = (events: CalEvent[], bookings: Booking[]) => {
 const dayLabel = (iso: string, todayISO: string) => {
     const d = parseISO(iso);
     const rel = iso === todayISO ? 'Today' : iso === toISO(addDays(parseISO(todayISO), 1)) ? 'Tomorrow' : '';
-    const date = d.toLocaleDateString('en-GB', { weekday: rel ? 'short' : 'long', day: 'numeric', month: 'short', year: 'numeric' });
+    const date = sayDate(d, { weekday: rel ? 'short' : 'long', day: 'numeric', month: 'short', year: '2-digit' });
     return rel ? `${rel} · ${date}` : date;
 };
 // The Schedule's colours (index.css): the colour is the service, the style is the status
 // (solid confirmed, striped pending, faded done, dashed: on her calendar, not booked yet).
 // a Live Session is the global call: a call, in the call's colour
-type SvcKey = 'call' | 'meetup' | 'other';
-const svcKey = (serviceId?: string): SvcKey => (serviceId === 'call' ? 'call' : serviceId === 'meetup' ? 'meetup' : 'other');
+const svcKey = (serviceId?: string) => (serviceId === 'bundle' ? 'call' : serviceId === '3card' || serviceId === '5card' ? 'email'
+    : ['call', 'meetup', 'event', 'newyear', 'payl'].includes(serviceId || '') ? serviceId : 'other');
 const blockClass = (b: Booking) => `svc-${svcKey(b.serviceId)} blk blk-${b.status === 'pending' ? 'pending' : b.status === 'done' ? 'done' : 'confirmed'}`;
 const STATUS_WORD: Partial<Record<Booking['status'], string>> = { pending: 'Pending', done: 'Done ✓' };
 
@@ -859,7 +854,7 @@ const DayTimeline: React.FC<{
                                         <span className="text-[12.5px] font-semibold truncate">{b.status === 'done' ? '✓ ' : ''}{b.name || '—'}</span>
                                         {/* a short session: everything on one line */}
                                         {tight && <span className="text-[0.7rem] text-text-subtle truncate tabular-nums">{span} · {serviceTitle(b)}</span>}
-                                        {b.paymentStatus !== 'paid' && <span className="shrink-0 ml-auto text-[0.65rem] font-semibold text-coral-deep">Unpaid</span>}
+                                        {b.paymentStatus !== 'paid' && <span className="shrink-0 ml-auto text-[0.65rem] font-semibold due-soon-text">Not paid</span>}
                                     </div>
                                     {!tight && <div className="text-[0.7rem] text-text-subtle truncate tabular-nums">{span}{roomy ? '' : ` · ${serviceTitle(b)}`}</div>}
                                     {roomy && <div className="text-[0.7rem] text-text-subtle truncate">{serviceLabel(b)}{STATUS_WORD[b.status] ? ` · ${STATUS_WORD[b.status]}` : ''}</div>}
@@ -1195,12 +1190,12 @@ const BookingEdit: React.FC<{ b: Booking; clients: ClientOpt[]; onSaved: (b: Boo
             </div>}
 
             {isEvt && <div className="grid grid-cols-3 gap-3">
-                <div><label className={LBL}>Date</label><input type="date" value={evDay} onChange={(e) => setEvDay(e.target.value)} className={FLD} /></div>
+                <div><label className={LBL}>Date</label><DateField value={evDay} onChange={(e) => setEvDay(e.target.value)} className={FLD} /></div>
                 <div><label className={LBL}>Start</label><input type="time" step={900} value={evStart} onChange={(e) => setEvStart(e.target.value)} className={FLD} /></div>
                 <div><label className={LBL}>End</label><input type="time" step={900} value={evEnd} onChange={(e) => setEvEnd(e.target.value)} className={FLD} /></div>
             </div>}
             {timed && <div className="grid grid-cols-2 gap-3">
-                <div><label className={LBL}>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={FLD} /></div>
+                <div><label className={LBL}>Date</label><DateField value={date} onChange={(e) => setDate(e.target.value)} className={FLD} /></div>
                 <div><label className={LBL}>Time</label><input type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} className={FLD} /></div>
             </div>}
             {canPrice && <div>
@@ -1332,7 +1327,7 @@ const PrivateNote: React.FC<{ b: Booking; onSaved: (b: Booking) => void; open: b
 // button (everything here is confirmed already, so a status menu would only repeat it).
 const dueText = (b: Booking, now: number): { text: string; cls: string } => {
     const c = orderClock(b);
-    if (c.kind === 'unpaid') return { text: 'Not paid yet', cls: 'text-text-subtle' };
+    if (c.kind === 'unpaid') return { text: 'Not paid', cls: 'text-text-subtle' };
     // a chat has no promised time: it turns amber after a day, since nothing else warns
     if (c.kind === 'left') return { text: `${c.left} question${c.left === 1 ? '' : 's'} left`, cls: 'text-text-subtle' };
     if (c.kind === 'waiting') return { text: `Waiting ${leftLabel(now - c.since)}`, cls: now - c.since > 24 * 3_600_000 ? 'due-soon-text' : 'text-text-subtle' };
@@ -1350,7 +1345,7 @@ const detailDue = (b: Booking, now: number): { text: string; cls: string } | nul
     if ((b.date && b.time) || b.extraFor || b.status === 'done' || b.status === 'cancelled') return null;
     const c = orderClock(b);
     if (c.kind === 'unpaid' || c.kind === 'left') return null;
-    const fmt = (t: number) => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace(/,(?= \d{2}:)/, ',');
+    const fmt = (t: number) => sayDate(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
     if (c.kind === 'waiting') {
         const late = now - c.since > 24 * 3_600_000;
         return { text: `Waiting ${leftLabel(now - c.since)} · paid ${fmt(c.since)}`, cls: late ? 'due-soon-text' : 'text-text-subtle' };
@@ -1701,7 +1696,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
     const selectedBooking = useMemo(() => bookings.find((b) => b.id === selectedId) || null, [bookings, selectedId]);
     const todayISO = toISO(new Date());
-    const weekLabel = `${weekDays[0].toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} – ${weekDays[6].toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    const weekLabel = fmtRange(toISO(weekDays[0]), toISO(weekDays[6]));
 
     // the status as one pill; pick another from its menu
     const StatusControl: React.FC<{ b: Booking }> = ({ b }) => (
@@ -1802,7 +1797,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             </div>
                             <h2 className="max-xl:hidden text-text-light font-semibold text-sm">{weekLabel}</h2>
                             <span className="xl:hidden flex items-center gap-1">
-                                <h2 className="text-text-light font-semibold text-[15px] tabular-nums">{parseISO(dayShown).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(/^(\w+) /, '$1, ')}</h2>
+                                <h2 className="text-text-light font-semibold text-[15px] tabular-nums">{sayDate(parseISO(dayShown), { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' })}</h2>
                                 <span className="sm:hidden -mr-1.5 inline-flex"><InfoPanel align="end" label="What the colours mean">{scheduleNote}</InfoPanel></span>
                             </span>
                         </div>
@@ -1904,7 +1899,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                             title={`${span} (your Google Calendar). Click to turn it into a booking.`}
                                                             className={`group absolute left-1 right-1 rounded-md px-1.5 py-0.5 overflow-hidden text-left z-0 transition hover:ring-2 hover:ring-lilac/60 ${session ? `svc-${serviceFromTitle(e.title)} blk-entry bg-surface-1` : 'blk-personal border border-black/10 opacity-55 hover:opacity-100'}`}
                                                             style={{ top, height }}>
-                                                            <div className="text-[8px] font-bold uppercase tracking-wider leading-none" style={session ? { color: 'rgb(var(--svc))' } : undefined}>
+                                                            <div className="text-[9px] font-semibold leading-none" style={session ? { color: 'rgb(var(--svc))' } : undefined}>
                                                                 {session ? <>Not booked yet<span className="hidden group-hover:inline"> · add</span></> : 'Busy'}
                                                             </div>
                                                             {height > 22 && <div className={`text-[10px] font-medium truncate leading-tight mt-0.5 ${session ? 'text-text-light' : 'personal-text'}`}>{e.title}</div>}
@@ -1923,7 +1918,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                         <div
                                                             key={b.id}
                                                             onPointerDown={(e) => beginDrag(e, b, di)}
-                                                            title={`${b.time}–${endStr} · ${serviceLabel(b)} · ${b.name}${b.paymentStatus === 'paid' ? '' : ' · unpaid'} — click for details, drag to reschedule`}
+                                                            title={`${b.time}–${endStr} · ${serviceLabel(b)} · ${b.name}${b.paymentStatus === 'paid' ? '' : ' · not paid'} — click for details, drag to reschedule`}
                                                             className={`absolute left-1 right-1 rounded-md border px-1.5 py-1 text-left overflow-hidden transition-shadow cursor-grab active:cursor-grabbing touch-none ${blockClass(b)} text-text-light ${selectedId === b.id ? 'ring-2 ring-black/60' : ''} ${drag?.id === b.id ? 'opacity-30' : ''}`}
                                                             style={{ top, height }}
                                                         >
@@ -1987,12 +1982,12 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     dropPending(id);
                 };
                 // a day and time in full: "28 Dec 2026, 14:10"
-                const fullAt = (t: number) => `${new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })}, ${clock(t)}`;
+                const fullAt = (t: number) => `${sayDate(new Date(t), { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Jakarta' })}, ${clock(t)}`;
 
                 // 1. TO DO (the board 'Today, a clearer to-do list', A): every row says the service first
                 // and what was bought, then who; at the right how close it is and its one button, the next
-                // step. In the same groups as Orders: Late, Due today, Later, Not paid yet.
-                const GROUPS = ['Late', 'Due today', 'Later', 'Not paid yet'] as const;
+                // step. In the same groups as Orders: Late, Due today, Later, Not paid.
+                const GROUPS = ['Late', 'Due today', 'Later', 'Not paid'] as const;
                 type Job = {
                     key: string; b: Booking; group: (typeof GROUPS)[number]; kind: string; done: 'sent' | 'paid';
                     sub: string; phoneSub: string;                    // after the service: "1 question", "3-Card Spread", "3 of 8 written"
@@ -2031,7 +2026,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         const cur = amountForBooking(b)?.currency || 'IDR';
                         const money = (text: string) => <span className="text-[14px] font-semibold text-text-light tabular-nums whitespace-nowrap">{text}</span>;
                         return {
-                            key: `pay-${b.id}`, b, group: 'Not paid yet', kind: 'Not paid', done: 'paid',
+                            key: `pay-${b.id}`, b, group: 'Not paid', kind: 'Not paid', done: 'paid',
                             sub: subServiceOf(b), phoneSub: subServiceOf(b),
                             pill: money(owed > 0 ? fmtMoney(owed, cur) : amountLabel(b)),
                             phonePill: money(owed > 0 ? fmtShort(owed, cur) : amountShort(b)),
@@ -2042,7 +2037,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     }),
                 ];
                 // (3-Card and 5-Card are both an Email reading here: one name, one dot)
-                const dotOf = (b: Booking) => colorFor(b.serviceId === '5card' ? '3card' : b.serviceId);
+                const dotOf = (b: Booking) => colorFor(b.serviceId);
                 const inGroups = (list: Job[]) => GROUPS.map((label) => ({ label, items: list.filter((j) => j.group === label) })).filter((g) => g.items.length);
                 // the buttons that show one kind at a time (a kind with nothing left goes back to All)
                 const kinds = [...new Set(['Chat', 'Email reading', 'New Year Reading', ...ALL_SERVICES.map((x) => x.name), 'Not paid'])].filter((k) => jobs.some((j) => j.kind === k));
@@ -2068,10 +2063,10 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     })
                     .sort((x, y) => y.t - x.t);
                 const doneToday = doneJobs.length;
-                // un-done: a reading goes back to its group, an order back to Not paid yet
+                // un-done: a reading goes back to its group, an order back to Not paid
                 const reopen = async (b: Booking, sent: boolean) => {
                     if (sent) { if (await changeStatus(b.id, 'confirmed')) flash(`${b.name || 'It'}'s back in To do.`, 'ok'); }
-                    else { await togglePaid(b); flash(`${b.name || 'It'}'s back in Not paid yet.`, 'ok'); }
+                    else { await togglePaid(b); flash(`${b.name || 'It'}'s back in Not paid.`, 'ok'); }
                 };
                 // 2. COMING UP: sessions today and tomorrow (and ones only in her calendar), just
                 // the time and who. Asking to pay lives in To do, so these rows have no buttons.
@@ -2092,7 +2087,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                             <section aria-label="Your day" className="max-sm:hidden order-2 lg:order-1 min-w-0">
                                 {/* the heading sits above the panel, like To do's */}
                                 <h2 className="flex items-baseline gap-2 text-[18px] font-semibold text-text-light">Sessions
-                                    <span className="font-normal text-text-subtle">{parseISO(todayISO).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></h2>
+                                    <span className="font-normal text-text-subtle">{sayDate(parseISO(todayISO), { weekday: 'long', day: 'numeric', month: 'short', year: '2-digit' })}</span></h2>
                                 {/* the same calendar as the Schedule's day (the board 'Today calendar, same as Schedule') */}
                                 <div className="mt-3 rounded-2xl border border-adm-line-2 bg-surface-1 overflow-hidden">
                                 {todaySlots.length === 0 ? (() => {
@@ -2256,7 +2251,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                     </span>
                                                     <span className="shrink-0 text-[12.5px] text-text-subtle tabular-nums">{d.when}</span>
                                                     <button type="button" onClick={(ev) => { ev.stopPropagation(); reopen(d.b, d.sent); }} disabled={payBusy === d.b.id}
-                                                        aria-label={`Not done yet: ${d.b.name || 'this booking'}`} title={d.sent ? 'Not sent yet: put it back' : 'Not paid yet: put it back'}
+                                                        aria-label={`Not done yet: ${d.b.name || 'this booking'}`} title={d.sent ? 'Not sent yet: put it back' : 'Not paid: put it back'}
                                                         className={`${SOFT_BTN} w-[100px]`}>Undo</button>
                                                 </li>
                                             ))}
@@ -2304,44 +2299,41 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const bundleCalls = b.bundleSize ? bookings.filter((x) => x.bundleRef === b.id && x.status !== 'cancelled')
                     .sort((x, y) => `${y.date}${y.time}`.localeCompare(`${x.date}${x.time}`)) : [];
 
-                // dates: "16 Dec 2026, 10:10" (Jakarta), a day alone when there's no time
+                // dates: "16 Dec 26, 10:10" (Jakarta), a day alone when there's no time
                 const at = (iso?: string | null) => {
                     if (!iso) return '';
                     const t = Date.parse(iso);
                     if (!Number.isFinite(t)) return '';
-                    return iso.length <= 10 ? parseISO(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-                        : new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+                    return iso.length <= 10 ? sayDate(parseISO(iso), { day: 'numeric', month: 'short', year: '2-digit' })
+                        : sayDate(new Date(t), { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
                 };
-                const sessionAt = timed ? `${parseISO(b.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, ${b.time}` : '';
-                const wday = (d: string) => parseISO(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(',', '');
+                const sessionAt = timed ? `${sayDate(parseISO(b.date), { day: 'numeric', month: 'short', year: '2-digit' })}, ${b.time}` : '';
+                const wday = (d: string) => sayDate(parseISO(d), { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
                 const whenLong = b.date ? `${wday(b.date)}${b.time ? `, ${b.time}${endStr ? ` – ${endStr}` : ''}` : ''}` : '';
 
-                // what it is: the service as the first label, in its colour (calls and meetups
-                // blue and brown, chats and readings by message green, email readings violet)
+                // what it is: the service as the first label, in its colour (lib/serviceColor,
+                // the same as its dot in the lists)
                 const kindLabel = isEv ? 'Event' : b.serviceId === 'bundle' ? 'Call bundle' : b.serviceId === 'call' ? 'Call'
                     : b.serviceId === 'meetup' ? 'Meetup' : b.serviceId === 'chat' ? 'Chat' : ny ? 'New Year Reading'
                     : b.serviceId === 'payl' ? 'Pay as you like' : b.serviceId === '3card' || b.serviceId === '5card' ? 'Email reading'
                     : b.serviceId === 'other' ? 'Other' : serviceTitle(b);
-                const tone = isEv ? '#8A6A1F' : b.serviceId === 'meetup' ? '#9A4A26'
-                    : b.serviceId === 'call' || b.serviceId === 'bundle' ? '#2C6493'
-                    : b.serviceId === '3card' || b.serviceId === '5card' ? '#6B3FA0'
-                    : b.serviceId === 'other' ? '#6B6478' : '#2C7A6E';
+                const tone = colorFor(b.serviceId);
                 const sourceWord = imported ? 'Old tracker' : b.gcalLinked ? 'Google Calendar' : b.source === 'manual' ? 'Added by you' : 'Website';
                 const pill = 'inline-block rounded-full border border-adm-line-2 px-2.5 py-px text-[12px] text-text-subtle';
                 const glass = { background: 'color-mix(in srgb, var(--adm-surface-1) 65%, transparent)' };
                 const copy = (text: string, what: string) => navigator.clipboard?.writeText(text).then(() => flash(`${what} copied.`, 'ok'), () => {});
                 const contactShown = phone ? fmtPhone(phone) : email;
-                const label = 'rounded-[9px] px-[11px] py-[3px] sm:rounded-xl sm:px-3.5 sm:py-0.5 text-white';
+                const svcDot = <span aria-hidden className="w-[10px] h-[10px] shrink-0 rounded-full" style={{ background: tone }} />;
                 const head = (
                     <div>
                         {/* on a phone (the board 'Admin on mobile', compact): the chips and close on one line, then the status, where it's from and Edit */}
                         <div className="sm:hidden">
                             <div className="flex items-start gap-2">
-                                <div className="flex-1 min-w-0 pt-[7px] flex flex-wrap items-center gap-1.5 font-serif text-[19px] font-bold leading-tight">
-                                    <span className={label} style={{ background: tone }}>{kindLabel}</span>
-                                    {isEv ? <span className={label} style={{ background: tone }}>{evName || 'Event'}</span>
-                                        : real ? <button type="button" onClick={toCustomer} title={`Open ${nameOf(b)} on Customers`} className={label} style={{ background: tone }}>{nameOf(b, 'No name')}</button>
-                                        : <span className={label} style={{ background: tone }}>{nameOf(b, 'No name')}</span>}
+                                <div className="flex-1 min-w-0 pt-[7px]">
+                                    <span className="flex items-center gap-2 text-[14px] font-semibold text-text-light">{svcDot}{kindLabel}</span>
+                                    <span className="mt-0.5 block font-serif text-[22px] font-bold leading-tight text-text-light">{isEv ? <span>{evName || 'Event'}</span>
+                                        : real ? <button type="button" onClick={toCustomer} title={`Open ${nameOf(b)} on Customers`} className="text-left hover:underline decoration-1 underline-offset-4">{nameOf(b, 'No name')}</button>
+                                        : <span>{nameOf(b, 'No name')}</span>}</span>
                                 </div>
                                 <span className="-mr-2.5 shrink-0"><DialogIconButton label="Close" onClick={() => setSelectedId(null)}><X size={20} /></DialogIconButton></span>
                             </div>
@@ -2364,11 +2356,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 <DialogIconButton label="Close" onClick={() => setSelectedId(null)}><X size={18} /></DialogIconButton>
                             </span>
                         </div>
-                        <div className="max-sm:hidden mt-1.5 sm:mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2.5 font-serif text-[22px] sm:text-[28px] font-bold leading-tight">
-                            <span className={label} style={{ background: tone }}>{kindLabel}</span>
-                            {isEv ? <span className={label} style={{ background: tone }}>{evName || 'Event'}</span>
-                                : real ? <button type="button" onClick={toCustomer} title={`Open ${nameOf(b)} on Customers`} className={`${label} hover:opacity-90`} style={{ background: tone }}>{nameOf(b, 'No name')}</button>
-                                : <span className={label} style={{ background: tone }}>{nameOf(b, 'No name')}</span>}
+                        <div className="max-sm:hidden mt-2 text-text-light">
+                            <span className="flex items-center gap-2 text-[14px] font-semibold">{svcDot}{kindLabel}</span>
+                            <span className="mt-0.5 block font-serif text-[28px] font-bold leading-tight">{isEv ? <span>{evName || 'Event'}</span>
+                                : real ? <button type="button" onClick={toCustomer} title={`Open ${nameOf(b)} on Customers`} className="text-left hover:underline decoration-1 underline-offset-4">{nameOf(b, 'No name')}</button>
+                                : <span>{nameOf(b, 'No name')}</span>}</span>
                         </div>
                         {(contactShown || isEv) && (
                             <div className={`max-sm:hidden mt-2.5 inline-flex max-w-full items-center gap-3 text-[14px] text-text-light tabular-nums ${phone ? '' : 'rounded-full border border-adm-line-2 py-1 pl-3 pr-1.5'}`} style={phone ? undefined : glass}>
@@ -2489,7 +2481,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const facts: { k: string; v: React.ReactNode; aside?: React.ReactNode }[] = [];
                 if (timed || (isEv && b.eventDate)) facts.push({ k: 'When', v: isEv ? `${wday(b.eventDate!)}${b.time ? `, ${b.time}${endStr ? ` – ${endStr}` : ''}` : ''}` : whenLong });
                 else if (imported && b.date && b.serviceId !== 'bundle') facts.push({ k: 'When', v: whenLong });
-                if (dueMs && !cancelled) facts.push({ k: 'Due', v: <>{at(new Date(dueMs).toISOString()).replace(/^/, new Date(dueMs).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'Asia/Jakarta' }) + ' ')}{!done && <TimePill className="ml-2" tone={left < 0 ? 'late' : left < soonMs(b.serviceId) ? 'soon' : 'ok'}>{left >= 0 ? `${leftWords(left)} left` : `${leftWords(-left)} late`}</TimePill>}</> });
+                if (dueMs && !cancelled) facts.push({ k: 'Due', v: <>{at(new Date(dueMs).toISOString()).replace(/^/, new Date(dueMs).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'Asia/Jakarta' }) + ', ')}{!done && <TimePill className="ml-2" tone={left < 0 ? 'late' : left < soonMs(b.serviceId) ? 'soon' : 'ok'}>{left >= 0 ? `${leftWords(left)} left` : `${leftWords(-left)} late`}</TimePill>}</> });
                 if (b.durationMin && (session || isEv)) facts.push({ k: 'Duration', v: durLabel(b.durationMin).replace(/^1 h$/, '1 hour').replace(/^(\d+) h$/, '$1 hours'),
                     aside: canExtra && !extraOpen ? <button type="button" onClick={() => setExtraOpen(true)} className="text-[13px] font-semibold text-lilac hover:underline">Add extra time</button> : undefined });
                 // a paid booking can be set back to not paid (a mistake, a payment that bounced)
@@ -2520,7 +2512,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const confirmSent = b.market === 'ID' ? !!b.waConfirmSentAt : !!b.paidEmailSentAt;
                 const askPay = <AskToPay big b={b} onSent={(f, t) => markWa(b.id, f, t)} onNote={flash} />;
                 const nextStep: { title: string; buttons: React.ReactNode[] } | null = cancelled || b.extraFor || b.bundleRef ? null
-                    : isEv ? (evOwed > 0 ? { title: b.deposit ? `Get the final payment${b.eventDate ? ` by ${parseISO(b.eventDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}` : `Get ${first}'s payment`,
+                    : isEv ? (evOwed > 0 ? { title: b.deposit ? `Get the final payment${b.eventDate ? ` by ${sayDate(parseISO(b.eventDate), { day: 'numeric', month: 'short', year: '2-digit' })}` : ''}` : `Get ${first}'s payment`,
                         buttons: [<RecordPayment key={`rp-${b.id}-${evOwed}`} b={b} owed={evOwed} currency={amountForBooking(b)?.currency || 'IDR'} busy={payBusy === b.id}
                             onFull={() => togglePaid(b)} onSaved={(u, msg) => { replaceBooking(u); flash(msg, 'ok'); }} />] } : null)
                     : b.serviceId === 'bundle' ? (!paid ? { title: `Get ${first}'s payment`, buttons: [<button key="p" type="button" onClick={() => togglePaid(b)} disabled={payBusy === b.id} className={primary}>Mark paid</button>, <div key="a">{askPay}</div>] } : null)
@@ -2660,7 +2652,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                     <div key={i} className="grow basis-[calc(33.333%-4px)] min-w-0 rounded-[9px] border border-adm-line-2 px-2.5 py-[7px]">
                                                         <div className="text-[14px] font-semibold text-text-light truncate">Question {i + 1}</div>
                                                         <div className="text-[12.5px] text-text-subtle tabular-nums truncate">
-                                                            {d ? `answered ${new Date(d.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : waiting ? (dueMs ? `due ${new Date(dueMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}` : 'asked') : 'not asked yet'}
+                                                            {d ? `answered ${sayDate(new Date(d.at), { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Jakarta' })}` : waiting ? (dueMs ? `due ${new Date(dueMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}` : 'asked') : 'not asked yet'}
                                                         </div>
                                                     </div>
                                                 );
@@ -2681,13 +2673,13 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                             {Array.from({ length: qs.total }, (_, i) => {
                                                 const d = qs.done[i];
                                                 const waiting = !d && qs.open && i === qs.used;
-                                                const t = (iso?: string | null) => iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '';
+                                                const t = (iso?: string | null) => iso ? sayDate(new Date(iso), { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '';
                                                 return (
                                                     <li key={i} className="flex items-center justify-between gap-3 py-2 text-[13.5px] max-sm:min-h-[40px] max-sm:py-0">
                                                         <span className={`max-sm:text-[15px] ${d || waiting ? 'text-text-light' : 'text-text-subtle max-sm:text-text-light'}`}>Question {i + 1}</span>
                                                         {/* (on a phone just its time: "due 05:50", "answered 24 Dec") */}
                                                         <span className="sm:hidden tabular-nums text-[14px] text-text-subtle text-right">
-                                                            {d ? `answered ${new Date(d.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : waiting ? (dueMs ? `due ${new Date(dueMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}` : 'asked') : 'not asked yet'}
+                                                            {d ? `answered ${sayDate(new Date(d.at), { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Jakarta' })}` : waiting ? (dueMs ? `due ${new Date(dueMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}` : 'asked') : 'not asked yet'}
                                                         </span>
                                                         <span className="max-sm:hidden tabular-nums text-text-subtle text-right">
                                                             {d ? `answered ${t(d.at)}` : waiting ? `asked ${t(qs.askedAt)}${dueMs ? ` · due ${new Date(dueMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })}` : ''}` : 'not asked yet'}
@@ -2746,7 +2738,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
             {/* ---------------- ORDERS (no fixed time): one table ---------------- */}
             {!initialLoading && tab === 'orders' && (() => {
                 // One table, as on Sales. Tabs for To do / Done / Cancelled. To do is grouped by how
-                // close each order is (Late, Due today, Later), then Not paid yet and a chat
+                // close each order is (Late, Due today, Later), then Not paid and a chat
                 // bundle's Questions left. Each row has one button, the next step; the rest is in ⋯.
                 const LANE_MAX = 25;
                 const todayJkt = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
@@ -2755,11 +2747,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     done: doneOrders,
                     cancelled: cancelledBookings.filter((b) => !(b.date && b.time) && !b.extraFor && !isSessionService(b)),
                 };
-                const GROUPS = ['Late', 'Due today', 'Later', 'Not paid yet', 'Questions left'] as const;
+                const GROUPS = ['Late', 'Due today', 'Later', 'Not paid', 'Questions left'] as const;
                 type Group = (typeof GROUPS)[number];
                 const groupOf = (b: Booking): Group => {
                     const c = orderClock(b);
-                    if (c.kind === 'unpaid') return 'Not paid yet';
+                    if (c.kind === 'unpaid') return 'Not paid';
                     if (c.kind === 'left') return 'Questions left';
                     if (c.kind !== 'due') return 'Later';
                     if (c.due <= now) return 'Late';
@@ -2801,7 +2793,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                         else flash('Could not send the email. Try again.', 'err');
                     } catch { flash('Could not send the email. Try again.', 'err'); }
                 };
-                const sentDay = (iso?: string | null) => iso ? `Sent ${new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })}` : undefined;
+                const sentDay = (iso?: string | null) => iso ? `Sent ${sayDate(new Date(iso), { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Jakarta' })}` : undefined;
                 const COLS = 'sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(9rem,0.8fr)_minmax(0,0.9fr)_11.5rem_5.5rem_11.5rem]';
                 // a group's title: a slim tinted band across the table (like Linear's grouped lists),
                 // the count plain and grey beside it (as on Today)

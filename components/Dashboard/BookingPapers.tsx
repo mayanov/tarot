@@ -1,4 +1,4 @@
-import { fmtShort } from './lib/format';
+import { fmtShort, fmtDate } from './lib/format';
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
 import { RowMenu, type RowMenuItem } from './ui/RowMenu';
@@ -6,12 +6,12 @@ import PaperPopup from './PaperPopup';
 import type { Booking } from '../../services/booking';
 import {
     type Paper, type Bank, type PaperType, TYPE_WORD, loadPapersShared, papersOfBooking, paperState, paperForBooking,
-    amountOf, askOf, money, longDay, paperPdf, fileName,
+    amountOf, askOf, money, paperPdf, fileName,
 } from './lib/papers';
 
 // A booking's papers, in its details popup: the quotation, invoice and receipts made for it
 // (from the booking, and the ones made from those), each to open or download, and the next
-// one to make from "+ Make" in the heading (quotation, invoice or receipt), which opens the paper
+// one to make from "+ Add" in the heading (quotation, invoice or receipt), which opens the paper
 // popup over this one, filled in (the board 'Quotes, invoices and receipts, cleaner'). Uses the admin's one copy of the papers, so it adds no reads of its own.
 // Nothing here changes the booking.
 
@@ -38,7 +38,7 @@ const BookingPapers: React.FC<{ b: Booking; onLeave?: () => void }> = ({ b }) =>
     const mine = all ? papersOfBooking(b.id, all).sort((x, y) => (x.createdAt || '').localeCompare(y.createdAt || '')) : [];
     const quote = [...mine].reverse().find((x) => x.type === 'quotation');
 
-    // as the board "Booking detail, documents": a box titled Documents with "+ Make ▾" (the
+    // as the board "Booking detail, documents": a box titled Documents with "+ Add ▾" (the
     // same 3 choices every time, each filled in from the paper before it when there is one,
     // else from the booking), then only the documents that exist, one row each: what it is,
     // its date, the amount and Download. Click a row to open it.
@@ -63,7 +63,7 @@ const BookingPapers: React.FC<{ b: Booking; onLeave?: () => void }> = ({ b }) =>
             <div className="rounded-[14px] border border-adm-line-2 px-[18px] pt-2.5 pb-1.5 max-sm:border-0 max-sm:rounded-none max-sm:p-0">
                 <div className="flex items-center justify-between h-6 max-sm:h-[28px]">
                     <span className="text-[12px] font-semibold text-text-subtle max-sm:text-[15px] max-sm:font-bold max-sm:text-text-light">Documents</span>
-                    {all && <RowMenu label="Make a document" trigger={<>+ Make <ChevronDown size={13} /></>} items={makeItems} />}
+                    {all && <RowMenu label="Add a document" trigger={<>+ Add <ChevronDown size={13} /></>} items={makeItems} />}
                 </div>
                 {failed ? <p className="py-2 text-[13.5px] text-text-subtle">Couldn’t load the documents just now.</p>
                     : !all ? <p className="py-2 text-[13.5px] text-text-subtle">Loading…</p>
@@ -74,7 +74,7 @@ const BookingPapers: React.FC<{ b: Booking; onLeave?: () => void }> = ({ b }) =>
                             className="sm:hidden flex items-center gap-3 min-h-[50px] py-1 tabular-nums cursor-pointer">
                             <span className="min-w-0 flex-1">
                                 <span className="block truncate text-[15px] font-semibold text-text-light">{name(x)}</span>
-                                <span className="block text-[13.5px] text-text-subtle">{longDay(x.issued)}</span>
+                                <span className="block text-[13.5px] text-text-subtle">{fmtDate(x.issued)}</span>
                             </span>
                             <span className="shrink-0 text-[15px] text-text-light">{fmtShort(amountOf(x), x.currency)}</span>
                             <button type="button" onClick={(e) => { e.stopPropagation(); download(x); }} aria-label={`Download ${TYPE_WORD[x.type].toLowerCase()} ${x.no}`}
@@ -83,7 +83,7 @@ const BookingPapers: React.FC<{ b: Booking; onLeave?: () => void }> = ({ b }) =>
                         <div role="button" tabIndex={0} onClick={() => go(x)} onKeyDown={(e) => { if (e.key === 'Enter') go(x); }} title="Open it"
                             className="max-sm:hidden grid grid-cols-[minmax(0,1fr)_120px_140px_96px] items-center h-[46px] text-[14px] text-text-light tabular-nums cursor-pointer hover:text-lilac">
                             <span className="truncate">{name(x)}</span>
-                            <span className="whitespace-nowrap">{longDay(x.issued)}</span>
+                            <span className="whitespace-nowrap">{fmtDate(x.issued)}</span>
                             <span className="whitespace-nowrap text-right pr-5">{money(amountOf(x), x.currency)}</span>
                             <button type="button" onClick={(e) => { e.stopPropagation(); download(x); }} aria-label={`Download ${TYPE_WORD[x.type].toLowerCase()} ${x.no}`}
                                 className="w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] font-semibold text-text-light hover:bg-adm-hover">Download</button>

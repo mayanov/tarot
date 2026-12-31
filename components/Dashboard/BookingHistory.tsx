@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { sayDate } from './lib/format';
 import { getBookingHistory, Booking, HistoryEntry } from '../../services/booking';
 import { adminNames } from '../../services/adminUsers';
 
@@ -40,7 +41,7 @@ const whenLabel = (iso: string, now = new Date()) => {
     const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
     if (dayKey(d) === dayKey(now)) return `today ${time}`;
     if (dayKey(d) === dayKey(new Date(now.getTime() - 86_400_000))) return `yesterday ${time}`;
-    return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ })} ${time}`;
+    return `${sayDate(d, { day: 'numeric', month: 'short', year: '2-digit', timeZone: TZ })} ${time}`;
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -52,7 +53,7 @@ const money = (amount: unknown, currency: unknown, price: unknown): string => {
 const dayTime = (date: unknown, time: unknown) => {
     if (!date) return 'no time';
     const d = new Date(`${date}T12:00:00`);
-    const day = Number.isFinite(d.getTime()) ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : String(date);
+    const day = Number.isFinite(d.getTime()) ? sayDate(d, { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' }) : String(date);
     return time ? `${day} ${time}` : day;
 };
 const minutes = (v: unknown) => (typeof v === 'number' && v > 0 ? `${v} min` : '—');
@@ -197,7 +198,7 @@ export const BookingHistory: React.FC<{ b: Booking; aside?: React.ReactNode; pho
     // always shown under it; open, every change, newest first, with what changed)
     const full = (iso: string) => {
         const t = Date.parse(iso);
-        return Number.isFinite(t) ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '';
+        return Number.isFinite(t) ? sayDate(new Date(t), { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '';
     };
     const shown = open ? (all ? rows : rows.slice(0, 8)) : rows.slice(0, 1);
     void whenLabel; void SHOWN;

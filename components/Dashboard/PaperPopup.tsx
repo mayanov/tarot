@@ -3,14 +3,16 @@ import { ChevronDown, Plus, X } from 'lucide-react';
 import Dialog from './ui/Dialog';
 import Button, { SOFT_BTN } from './ui/Button';
 import Segmented from './ui/Segmented';
-import { CONTROL, SearchInput, Select } from './ui/Field';
+import { SearchInput } from './ui/Field';
 import { getAllBookings, type Booking } from '../../services/booking';
-import { matchesSearch, nameOf, serviceLabel } from './lib/format';
+import { matchesSearch, nameOf, serviceLabel, fmtDate } from './lib/format';
 import {
     type Paper, type Bank, type PaperType, type PaperService, type InvoiceAsk, SERVICES, TYPE_WORD, numberFor, totalOf, owedOf,
-    receiptKind, dueOf, askOf, familyOf, money, longDay, todayJkt, savePaper, paperPdf, fileName, drawPaper,
-    paperForBooking, sessionText, blankPaper,
+    receiptKind, dueOf, askOf, familyOf, money, todayJkt, savePaper, paperPdf, fileName, drawPaper,
+    paperForBooking, blankPaper,
 } from './lib/papers';
+import Dropdown, { FIELD_BOX } from './ui/Dropdown';
+import DateField from './ui/DateField';
 
 // Making a quotation, invoice or receipt (the board 'Quotes, invoices and receipts, cleaner'):
 // one popup over the list or the booking, the same places every time. Booking at the top: the
@@ -20,7 +22,7 @@ import {
 // asks for, a receipt what came in), then the totals, then Download PDF; the real page on the
 // right. Once it's downloaded it has its number, so its booking stays.
 
-const INPUT = `w-full px-3 py-2 ${CONTROL}`;
+const INPUT = FIELD_BOX;
 const LABEL = 'flex flex-col gap-1.5 text-[12.5px] font-medium text-text-subtle';
 const H2 = 'font-serif text-[19px] font-bold text-lilac';
 const digits = (s: string) => Number(s.replace(/[^\d]/g, '')) || 0;
@@ -148,14 +150,12 @@ export const PaperPopup: React.FC<{
             <label className={`${LABEL} ${p.bookingId ? 'sm:col-span-2' : ''}`}>Event<input className={INPUT} value={p.client.event} onChange={(e) => setClient('event', e.target.value)} placeholder="e.g. New Year’s Eve at the hotel" /></label>
             {!p.bookingId && (
                 <label className={LABEL}>Service
-                    <Select className="w-full" value={p.service} onChange={(e) => set({ service: e.target.value as PaperService })}>
-                        {SERVICES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                    </Select>
+                    <Dropdown label="Service" value={p.service} onChange={(v) => set({ service: v as PaperService })} options={SERVICES.map((x) => ({ value: x.id, label: x.label }))} />
                 </label>
             )}
-            <label className={LABEL}>Session date<input type="date" className={INPUT} value={p.sessionDay} onChange={(e) => set({ sessionDay: e.target.value })} /></label>
+            <label className={LABEL}>Session date<DateField className={INPUT} value={p.sessionDay} onChange={(e) => set({ sessionDay: e.target.value })} /></label>
             <label className={LABEL}>Session time<input className={INPUT} value={p.sessionTime} onChange={(e) => set({ sessionTime: e.target.value })} placeholder="18:00 - 20:00" /></label>
-            {!manual && <label className={LABEL}>Date on the {word.toLowerCase()}<input type="date" className={INPUT} value={p.issued} onChange={(e) => set({ issued: e.target.value })} /></label>}
+            {!manual && <label className={LABEL}>Date on the {word.toLowerCase()}<DateField className={INPUT} value={p.issued} onChange={(e) => set({ issued: e.target.value })} /></label>}
         </div>
     );
 
@@ -188,7 +188,7 @@ export const PaperPopup: React.FC<{
             ) : (
                 <div className="flex items-start justify-between gap-4 px-0.5 text-[14px] leading-snug text-text-subtle">
                     <div className="min-w-0 break-words">
-                        {[sessionText(p).replace(' - ', ' – ') || 'No session date', p.client.contact].filter(Boolean).join(' · ')}
+                        {[[p.sessionDay && fmtDate(p.sessionDay), p.sessionTime.trim().replace(' - ', ' – ')].filter(Boolean).join(', ') || 'No session date', p.client.contact].filter(Boolean).join(' · ')}
                         {/* no time on it: say so, so it's added before the PDF goes out */}
                         {!p.sessionTime.trim() && <> · <button type="button" onClick={() => setEditFor(true)} className="font-semibold text-lilac hover:underline">No time yet, add it</button></>}
                     </div>
@@ -211,7 +211,7 @@ export const PaperPopup: React.FC<{
                     {p.type === 'invoice' && <InvoiceTotals p={p} papers={papers} set={set} />}
                     {p.type === 'receipt' && <Rows rows={[
                         ['Order total', money(total, p.currency)],
-                        ['Paid before', <input key="b" aria-label="Paid before" inputMode="decimal" className={`w-36 px-3 py-1.5 text-right ${CONTROL}`} value={shownAmount(p.paidBefore || 0, p.currency)}
+                        ['Paid before', <input key="b" aria-label="Paid before" inputMode="decimal" className={`${FIELD_BOX} !w-36 text-right`} value={shownAmount(p.paidBefore || 0, p.currency)}
                             onChange={(e) => set({ paidBefore: amountIn(e.target.value, p.currency) })} placeholder="0" />],
                         [`Still to pay after this`, money(owedOf(p), p.currency), true],
                     ]} />}
@@ -240,12 +240,11 @@ const InvoicePart: React.FC<{ p: Paper; set: (patch: Partial<Paper>) => void }> 
         <section className="space-y-3">
             <h3 className={H2}>This invoice asks for</h3>
             <Segmented value={ask} onChange={pick} options={[{ id: 'dp', label: 'Down payment' }, { id: 'final', label: 'Final payment' }, { id: 'full', label: 'Full amount' }]} />
-            <div className={`grid gap-3.5 ${ask === 'dp' ? 'sm:grid-cols-[120px_1fr_1fr]' : 'sm:grid-cols-2'}`}>
+            <div className={`grid gap-3.5 ${ask === 'dp' ? 'sm:grid-cols-[136px_1fr_1fr]' : 'sm:grid-cols-2'}`}>
                 {ask === 'dp' && (
                     <label className={LABEL}>Down payment
-                        <Select className="w-full" value={String(pct)} onChange={(e) => { const v = Number(e.target.value); set({ dpPct: v, due: v ? 0 : due }); }}>
-                            <option value="50">50%</option><option value="30">30%</option><option value="0">Other amount</option>
-                        </Select>
+                        <Dropdown label="Down payment" value={String(pct)} onChange={(x) => { const v = Number(x); set({ dpPct: v, due: v ? 0 : due }); }}
+                            options={[{ value: '30', label: '30%' }, { value: '50', label: '50%' }, { value: '0', label: 'Other amount' }]} />
                     </label>
                 )}
                 {ask === 'dp' && pct === 0 ? (
@@ -255,10 +254,10 @@ const InvoicePart: React.FC<{ p: Paper; set: (patch: Partial<Paper>) => void }> 
                     </label>
                 ) : (
                     <div className={LABEL}>{ask === 'final' ? 'Final payment to pay' : 'Amount to pay now'}
-                        <span className={`${INPUT} tabular-nums font-semibold text-text-light bg-adm-hover`}>{money(due, p.currency)}</span>
+                        <span className={`${INPUT} flex items-center tabular-nums font-semibold !bg-adm-hover`}>{money(due, p.currency)}</span>
                     </div>
                 )}
-                <label className={LABEL}>Pay by<input type="date" className={INPUT} value={p.payBy} onChange={(e) => set({ payBy: e.target.value })} /></label>
+                <label className={LABEL}>Pay by<DateField className={INPUT} value={p.payBy} onChange={(e) => set({ payBy: e.target.value })} /></label>
             </div>
         </section>
     );
@@ -271,7 +270,7 @@ const InvoiceTotals: React.FC<{ p: Paper; papers: Paper[]; set: (patch: Partial<
     return <Rows rows={[
         ['Order total', money(total, p.currency)],
         ['Paid so far', fromReceipts ? money(paid, p.currency) : (
-            <input key="p" aria-label="Paid so far" inputMode="decimal" className={`w-36 px-3 py-1.5 text-right ${CONTROL}`} value={shownAmount(paid, p.currency)}
+            <input key="p" aria-label="Paid so far" inputMode="decimal" className={`${FIELD_BOX} !w-36 text-right`} value={shownAmount(paid, p.currency)}
                 onChange={(e) => set({ paid: amountIn(e.target.value, p.currency) })} placeholder="0" />
         )],
         ['Left after this payment', money(after, p.currency), true],
@@ -292,13 +291,13 @@ const ReceiptPart: React.FC<{ p: Paper; set: (patch: Partial<Paper>) => void }> 
                     <input inputMode="decimal" className={`${INPUT} tabular-nums font-semibold`} value={shownAmount(p.paid, p.currency)}
                         onChange={(e) => set({ paid: amountIn(e.target.value, p.currency) })} placeholder="0" />
                 </label>
-                <label className={LABEL}>Paid on<input type="date" className={INPUT} value={p.paidOn || ''} onChange={(e) => set({ paidOn: e.target.value })} /></label>
+                <label className={LABEL}>Paid on<DateField className={INPUT} value={p.paidOn || ''} onChange={(e) => set({ paidOn: e.target.value })} /></label>
             </div>
             <div className={LABEL}>Paid by
                 <div className="flex flex-wrap items-center gap-2">
                     {METHODS.map((m) => <button key={m} type="button" className={chip(!typing && method === m)} onClick={() => { setTyping(false); set({ method: m }); }}>{m}</button>)}
                     <button type="button" className={chip(typing)} onClick={() => { setTyping(true); if (!other) set({ method: '' }); }}>Other</button>
-                    {typing && <input autoFocus aria-label="How it was paid" className={`w-44 px-3 py-1.5 ${CONTROL}`} value={p.method || ''} onChange={(e) => set({ method: e.target.value })} placeholder="e.g. PayPal" />}
+                    {typing && <input autoFocus aria-label="How it was paid" className={`${FIELD_BOX} !w-44`} value={p.method || ''} onChange={(e) => set({ method: e.target.value })} placeholder="e.g. PayPal" />}
                 </div>
             </div>
         </section>
@@ -362,7 +361,7 @@ const BookingField: React.FC<{ value: string; current?: string; onPick: (b: Book
                                         className={`w-full grid grid-cols-[130px_minmax(0,1fr)_auto] items-center gap-x-3 h-[38px] px-3 rounded-lg text-left text-[14px] max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:h-auto max-sm:py-2.5 ${i === at ? 'bg-adm-hover-2' : ''}`}>
                                         <span className="truncate font-semibold text-text-light max-sm:text-[15.5px]">{nameOf(b)}</span>
                                         <span className="truncate text-text-subtle max-sm:row-start-2 max-sm:col-span-2 max-sm:mt-0.5">{serviceLabel(b).replace(/ · /g, ', ')}</span>
-                                        <span className="tabular-nums whitespace-nowrap text-text-light max-sm:text-text-subtle">{longDay(dayOf(b))}</span>
+                                        <span className="tabular-nums whitespace-nowrap text-text-light max-sm:text-text-subtle">{fmtDate(dayOf(b))}</span>
                                     </button>
                                 ))}
                         </div>

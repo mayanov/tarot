@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
+import Dropdown from '../ui/Dropdown';
 import { Booking } from '../../../services/booking';
 
 // Booking status and payment across the admin: a small coloured dot and a plain word,
@@ -30,20 +31,13 @@ export const StatusPill: React.FC<{ status: Booking['status']; className?: strin
     </span>
 );
 
-/** the status as a dot and a word; click it to pick another (a native menu, so it works everywhere) */
+const OPTIONS = () => STATUSES.map((v) => ({ value: v, label: NAME[v], dot: SOLID[v] }));
+
+/** the status as a dot and a word; click it to pick another */
 export const StatusSelect: React.FC<{ status: Booking['status']; onChange: (s: Booking['status']) => void; className?: string }> = ({ status, onChange, className = '' }) => (
-    <span className={`relative inline-flex items-center ${className}`} onClick={(e) => e.stopPropagation()}>
-        <Dot cls={`absolute left-2 pointer-events-none ${STATUS_DOT[status]}`} />
-        <select
-            value={status}
-            onChange={(e) => onChange(e.target.value as Booking['status'])}
-            aria-label="Status"
-            className="appearance-none cursor-pointer bg-transparent pl-5 pr-6 py-1 rounded-md text-[14px] text-text-light hover:bg-adm-hover-2 focus:outline-none focus:ring-2 focus:ring-lilac/40"
-        >
-            {STATUSES.map((s) => <option key={s} value={s}>{NAME[s]}</option>)}
-        </select>
-        <ChevronDown size={12} className="pointer-events-none absolute right-1.5 text-text-subtle" />
-    </span>
+    <Dropdown label="Status" value={status} options={OPTIONS()} onChange={(v) => onChange(v as Booking['status'])} minWidth={180}
+        triggerClassName={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[14px] text-text-light hover:bg-adm-hover-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-lilac/40 ${className}`}
+        trigger={<><Dot cls={STATUS_DOT[status]} />{NAME[status]}<ChevronDown size={12} className="text-text-subtle" /></>} />
 );
 
 /** Paid / Unpaid; a button that flips it when `onToggle` is given. Unpaid is the one in colour. */
@@ -52,7 +46,7 @@ export const PaymentPill: React.FC<{ paid: boolean; onToggle?: () => void; busy?
     const cls = `inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[14px] font-medium whitespace-nowrap transition-colors disabled:opacity-50 ${paid ? 'text-sage' : 'due-soon-text'}`;
     const inner = <><Dot cls={paid ? 'bg-sage' : 'bg-amber-500'} />{paid ? 'Paid' : dp ? 'DP paid' : 'Not paid'}</>;
     return onToggle
-        ? <button type="button" onClick={(e) => { e.stopPropagation(); onToggle(); }} disabled={busy} title={paid ? 'Mark unpaid' : 'Mark paid'} className={`${cls} hover:bg-adm-hover-2`}>{inner}</button>
+        ? <button type="button" onClick={(e) => { e.stopPropagation(); onToggle(); }} disabled={busy} title={paid ? 'Mark not paid' : 'Mark paid'} className={`${cls} hover:bg-adm-hover-2`}>{inner}</button>
         : <span className={cls}>{inner}</span>;
 };
 
@@ -61,18 +55,9 @@ export const SOLID: Record<Booking['status'], string> = { pending: '#B26B12', co
 
 /** the status as a solid coloured button (white word on the status colour); click it to pick another */
 export const StatusButton: React.FC<{ status: Booking['status']; onChange: (s: Booking['status']) => void }> = ({ status, onChange }) => (
-    <span className="relative inline-flex items-center rounded-full text-white" style={{ background: SOLID[status] }} onClick={(e) => e.stopPropagation()} title="Change status">
-        <span className="absolute left-2.5 w-1.5 h-1.5 rounded-full bg-white/90 pointer-events-none" />
-        <select
-            value={status}
-            onChange={(e) => onChange(e.target.value as Booking['status'])}
-            aria-label="Status"
-            className="appearance-none cursor-pointer bg-transparent pl-5 pr-6 py-0.5 rounded-full text-[12.5px] font-semibold text-white focus:outline-none focus:ring-2 focus:ring-white/60"
-        >
-            {STATUSES.map((s) => <option key={s} value={s} style={{ color: '#222' }}>{NAME[s]}</option>)}
-        </select>
-        <ChevronDown size={12} className="pointer-events-none absolute right-2 text-white" />
-    </span>
+    <Dropdown label="Status" value={status} options={OPTIONS()} onChange={(v) => onChange(v as Booking['status'])} minWidth={180} triggerStyle={{ background: SOLID[status] }}
+        triggerClassName="inline-flex items-center gap-1.5 h-[28px] pl-3 pr-2.5 rounded-full text-[13px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-lilac/60"
+        trigger={<>{NAME[status]}<ChevronDown size={14} /></>} />
 );
 
 /** how long is left, or how late: a small pill, lilac while there's time, amber when it's

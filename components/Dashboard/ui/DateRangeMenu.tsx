@@ -1,4 +1,5 @@
 import React from 'react';
+import { fmtDate, fmtRange } from '../lib/format';
 import { FilterMenu, MenuDate, useCloseMenu } from './Filters';
 
 // The admin's one date filter (first on Sales): a word and an arrow ("This month") that
@@ -29,11 +30,9 @@ export const QUICK_RANGES: { label: string; range: () => [string, string] }[] = 
 export const quickRangeOf = (from: string, to: string) =>
     QUICK_RANGES.find((q) => { const [f, t] = q.range(); return f === from && t === to; })?.label;
 
-const shortDate = (s: string) => new Date(s + 'T00:00:00').toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
-
-/** the dates in words, as the menu's word shows them: "This month", "01 Nov – 30 Nov", "Any date" */
+/** the dates in words, as the menu's word shows them: "This month", "1 – 30 Nov 26", "Any date" */
 export const dateRangeLabel = (from: string, to: string) => quickRangeOf(from, to)
-    || (from && to ? `${shortDate(from)} – ${shortDate(to)}` : from ? `From ${shortDate(from)}` : to ? `Until ${shortDate(to)}` : 'Any date');
+    || (from && to ? fmtRange(from, to) : from ? `From ${fmtDate(from)}` : to ? `Until ${fmtDate(to)}` : 'Any date');
 
 /** a quick pick under the dates ("This month", "Any date") */
 const DateQuick: React.FC<{ on: boolean; onPick: () => void; children: React.ReactNode }> = ({ on, onPick, children }) => {

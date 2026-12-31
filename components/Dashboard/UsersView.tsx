@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { sayDate } from './lib/format';
 import { Plus, ChevronRight, X } from 'lucide-react';
 import Dialog, { DialogIconButton } from './ui/Dialog';
 import Button, { BTN } from './ui/Button';
@@ -7,11 +8,12 @@ import { SortHead, useSort, compare } from './ui/SortHead';
 import { LoaderCard } from './ui/InlineLoader';
 import { listAdmins, addAdmin, updateAdmin, removeAdmin, forgetAdminNames, AdminUserError, type AdminUser } from '../../services/adminUsers';
 import { PhoneBar } from './ui/PhoneBar';
+import FormRow, { TITLE, PHONE_FOOT } from './ui/FormRow';
 
 // Manage users: who can sign in here, with their name, since when, and when they last used
 // the dashboard. Tapping a row opens the person (the board "Admin detail, view and edit"):
 // just the facts, laid out like a customer's popup, with one Edit. Edit is one form (name,
-// email, new password, one Save), the same rows as Add booking and as Add an admin. Remove
+// email, new password, one Save), the same rows as Add booking and as Add admin. Remove
 // access sits in Edit, asks once in place of the form, and isn't there on yourself.
 
 const TZ = 'Asia/Jakarta';
@@ -26,9 +28,9 @@ const myEmail = (): string => {
 const day = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: TZ });
 const sinceLabel = (iso: string | null) => {
     const d = iso ? new Date(iso) : null;
-    return d && Number.isFinite(d.getTime()) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ }) : '—';
+    return d && Number.isFinite(d.getTime()) ? sayDate(d, { day: 'numeric', month: 'short', year: '2-digit', timeZone: TZ }) : '—';
 };
-/** "Now", "Today 14:20", "Yesterday 09:05", "9 days ago", "12 Oct 2026", or '—' */
+/** "Now", "Today 14:20", "Yesterday 09:05", "9 days ago", "12 Oct 26", or '—' */
 const activeLabel = (iso: string | null, now = Date.now()): { text: string; now: boolean } => {
     const d = iso ? new Date(iso) : null;
     if (!d || !Number.isFinite(d.getTime())) return { text: '—', now: false };
@@ -41,7 +43,7 @@ const activeLabel = (iso: string | null, now = Date.now()): { text: string; now:
     if (days < 30) return { text: `${days} days ago`, now: false };
     return { text: sinceLabel(iso), now: false };
 };
-/** in the popup, the whole date: "Now", "19 Dec 2026, 14:20" or 'Not yet' */
+/** in the popup, the whole date: "Now", "19 Dec 26, 14:20" or 'Not yet' */
 const activeFull = (iso: string | null): { text: string; now: boolean } => {
     const a = activeLabel(iso);
     if (a.now || a.text === '—') return a.now ? a : { text: 'Not yet', now: false };
@@ -52,25 +54,8 @@ const callName = (u: AdminUser) => u.name || u.email;
 
 type Step = { kind: 'add' } | { kind: 'view' | 'edit' | 'remove'; user: AdminUser };
 
-const TITLE = 'font-serif';
-// the fields of Add booking: 32px tall, and on a phone 44px with the label above
-const F = 'w-full h-8 rounded-lg border bg-surface-1 px-3 text-sm text-text-light placeholder:text-text-subtle focus:outline-none focus:ring-[3px] max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[16px]';
-const F_OK = 'border-adm-line-2 focus:border-lilac focus:ring-lilac/15';
-const F_BAD = 'border-[#C2412D] ring-[3px] ring-[#C2412D]/15 focus:ring-[#C2412D]/15';
-const PHONE_FOOT = '!h-[44px] !rounded-[10px] !text-[15px]';
 const REMOVE = 'font-semibold due-late-text hover:underline';
 const RED = '!bg-[#C2412D] hover:!bg-[#a93624]';
-
-/** one row of the form: its label (left; above on a phone), the field, and a line under it */
-const Row: React.FC<React.InputHTMLAttributes<HTMLInputElement> & { id: string; label: string; note?: string; bad?: string }> = ({ id, label, note, bad, ...input }) => (
-    <div className="grid sm:grid-cols-[6rem_minmax(0,1fr)] gap-x-3 py-1.5 max-sm:py-[7px]">
-        <label htmlFor={id} className="whitespace-nowrap text-[13px] leading-8 text-text-subtle max-sm:text-[14px] max-sm:leading-normal max-sm:mb-1.5">{label}</label>
-        <div className="min-w-0">
-            <input id={id} className={`${F} ${bad ? F_BAD : F_OK}`} aria-invalid={bad ? true : undefined} aria-describedby={bad || note ? `${id}-note` : undefined} {...input} />
-            {(bad || note) && <p id={`${id}-note`} role={bad ? 'alert' : undefined} className={`mt-1.5 text-[13px] leading-[1.45] ${bad ? 'due-late-text' : 'text-text-subtle'}`}>{bad || note}</p>}
-        </div>
-    </div>
-);
 
 const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'error') => void }> = ({ showToast }) => {
     const [users, setUsers] = useState<AdminUser[] | null>(null);
@@ -129,7 +114,7 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
     return (
         <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 max-sm:pt-[60px] max-sm:space-y-4">
             <PhoneBar title="Manage users">
-                <button type="button" onClick={() => open({ kind: 'add' })} aria-label="Add an admin"><Plus size={22} /></button>
+                <button type="button" onClick={() => open({ kind: 'add' })} aria-label="Add admin"><Plus size={22} /></button>
             </PhoneBar>
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 max-sm:[&>button]:hidden">
                 <div>
@@ -138,7 +123,7 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                 </div>
                 <button type="button" onClick={() => open({ kind: 'add' })}
                     className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90">
-                    <Plus size={17} /><span>Add an admin</span>
+                    <Plus size={17} /><span>Add admin</span>
                 </button>
             </div>
 
@@ -157,12 +142,12 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                                     <button type="button" onClick={() => open({ kind: 'view', user: u })} aria-label={`Open ${callName(u)}`}
                                         className="w-full text-left grid grid-cols-[1fr_32px] md:grid-cols-[1.3fr_1.5fr_1fr_1fr_32px] gap-x-4 gap-y-0.5 items-center px-5 py-3 hover:bg-adm-hover transition-colors">
                                         <div className="flex items-center gap-3 min-w-0">
-                                            <span aria-hidden className="w-9 h-9 shrink-0 rounded-full bg-lilac/10 grid place-items-center text-sm font-bold text-lilac">{callName(u).charAt(0).toUpperCase()}</span>
+                                            <span aria-hidden className="md:hidden w-9 h-9 shrink-0 rounded-full bg-lilac/10 grid place-items-center text-sm font-bold text-lilac">{callName(u).charAt(0).toUpperCase()}</span>
                                             <div className="min-w-0">
                                                 {u.name
                                                     ? <span className="text-[14px] max-md:font-semibold text-text-light">{u.name}</span>
-                                                    : <span className="text-[14px] font-semibold text-lilac">Add a name</span>}
-                                                {mine && <span className="ml-2.5 rounded-full bg-adm-hover px-2 py-0.5 text-[12px] font-semibold text-text-subtle">You</span>}
+                                                    : <span className="text-[14px] max-md:font-semibold text-text-light">No name yet</span>}
+                                                {mine && <span className="ml-2 text-[14px] text-text-subtle">You</span>}
                                                 {/* on a phone the other facts sit under the name */}
                                                 <div className="md:hidden text-[12.5px] text-text-subtle truncate">{u.email}</div>
                                                 <div className="md:hidden text-[12.5px] text-text-subtle">Since {sinceLabel(u.since)} · Last active <span className={a.now ? 'text-sage font-medium' : ''}>{a.text}</span></div>
@@ -170,7 +155,7 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                                         </div>
                                         <span className="hidden md:block text-[14px] text-text-light truncate">{u.email}</span>
                                         <span className="hidden md:block text-[14px] text-text-light tabular-nums">{sinceLabel(u.since)}</span>
-                                        <span className={`hidden md:flex items-center gap-2 text-[14px] tabular-nums ${a.now ? 'text-sage font-medium' : 'text-text-light'}`}>
+                                        <span className={`hidden md:flex items-center gap-2 text-[14px] tabular-nums text-text-light`}>
                                             {a.text}
                                         </span>
                                         <ChevronRight aria-hidden size={18} className="justify-self-end text-text-subtle" />
@@ -187,12 +172,12 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                 const main = (cls = '') => <Button type="submit" form="admin-form" size="sm" className={cls} disabled={busy}>{busy ? 'Adding…' : 'Add admin'}</Button>;
                 const cancel = (cls = '') => <Button type="button" variant="secondary" size="sm" className={cls} onClick={close}>Cancel</Button>;
                 return (
-                    <Dialog size="person" phoneFit onClose={close} label="Add an admin" title={<span className={TITLE}>Add an admin</span>}
+                    <Dialog size="person" phoneFit onClose={close} label="Add admin" title={<span className={TITLE}>Add admin</span>}
                         phoneFooter={<>{cancel(PHONE_FOOT)}{main(PHONE_FOOT)}</>} footer={<>{cancel()}{main()}</>}>
                         <form id="admin-form" onSubmit={add} className="px-5 sm:px-6 pt-3.5 pb-4 max-sm:px-4 max-sm:pt-0 max-sm:pb-2.5">
-                            <Row id="adm-name" label="Name" required autoFocus maxLength={60} value={name} onChange={typed(setName)} />
-                            <Row id="adm-email" label="Email" type="email" required value={email} onChange={typed(setEmail)} bad={bad('email')} />
-                            <Row id="adm-pw" label="Password" type="text" autoComplete="new-password" required minLength={6} placeholder="At least 6 characters" value={password} onChange={typed(setPassword)} bad={bad('password')} />
+                            <FormRow id="adm-name" label="Name" required autoFocus maxLength={60} value={name} onChange={typed(setName)} />
+                            <FormRow id="adm-email" label="Email" type="email" required value={email} onChange={typed(setEmail)} bad={bad('email')} />
+                            <FormRow id="adm-pw" label="Password" type="text" autoComplete="new-password" required minLength={6} placeholder="At least 6 characters" value={password} onChange={typed(setPassword)} bad={bad('password')} />
                             {err && !err.field && <p role="alert" className="pt-1.5 text-[13px] due-late-text">{err.text}</p>}
                         </form>
                     </Dialog>
@@ -253,10 +238,10 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                         phoneFooter={<>{cancel(PHONE_FOOT)}{main(PHONE_FOOT)}</>}
                         footer={<>{remove('mr-auto py-1.5 text-[13px]')}{cancel()}{main()}</>}>
                         <form id="admin-form" onSubmit={save} className="px-5 sm:px-6 pt-3.5 pb-4 max-sm:px-4 max-sm:pt-0 max-sm:pb-2.5">
-                            <Row id="adm-name" label="Name" autoFocus maxLength={60} value={name} onChange={typed(setName)} />
-                            <Row id="adm-email" label="Email" type="email" required value={email} onChange={typed(setEmail)} bad={bad('email')}
+                            <FormRow id="adm-name" label="Name" autoFocus maxLength={60} value={name} onChange={typed(setName)} />
+                            <FormRow id="adm-email" label="Email" type="email" required value={email} onChange={typed(setEmail)} bad={bad('email')}
                                 note={moved ? `${mine ? 'You sign' : `${u.name || 'They'} ${u.name ? 'signs' : 'sign'}`} in with this from now on.${password ? '' : ' Same password.'}` : undefined} />
-                            <Row id="adm-pw" label="New password" type="text" autoComplete="new-password" minLength={6} placeholder="Leave empty to keep the current one" value={password} onChange={typed(setPassword)} bad={bad('password')} />
+                            <FormRow id="adm-pw" label="New password" type="text" autoComplete="new-password" minLength={6} placeholder="Leave empty to keep the current one" value={password} onChange={typed(setPassword)} bad={bad('password')} />
                             {err && !err.field && <p role="alert" className="pt-1.5 text-[13px] due-late-text">{err.text}</p>}
                             {remove('sm:hidden py-[13px] text-[15px]')}
                         </form>

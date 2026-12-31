@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { sayDate } from './lib/format';
 import { drawPages, YEAR } from './lib/newYearReading';
 import type { Booking } from '../../services/booking';
 
@@ -29,7 +30,7 @@ const NewYearPdfCard: React.FC<{
         return () => { off = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [booking.id, name]);
-    const sentNote = r?.sentAt ? `Sent ${new Date(r.sentAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })}` : sent ? 'Done' : 'Not sent yet';
+    const sentNote = r?.sentAt ? `Sent ${sayDate(new Date(r.sentAt), { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Jakarta' })}` : sent ? 'Done' : 'Not sent yet';
     const btn = 'shrink-0 inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors';
 
     return (

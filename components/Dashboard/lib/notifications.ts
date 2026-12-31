@@ -2,7 +2,7 @@
 // stored): what came in, what's due, who's coming. Each has the moment it happened, so
 // the list reads newest first and "unread" is simply anything after the last look.
 import type { Booking } from '../../../services/booking';
-import { orderClock, serviceLabel, serviceTitle, packageOf, amountLabel, paymentMethodOf, spanLabel, soonMs, nameOf, sessionTitle, isSessionService } from './format';
+import { orderClock, serviceLabel, serviceTitle, packageOf, amountLabel, paymentMethodOf, spanLabel, soonMs, nameOf, sessionTitle, isSessionService, sayDate } from './format';
 
 export type NoteKind = 'new' | 'awaiting' | 'dueSoon' | 'overdue' | 'session' | 'cancelled' | 'done';
 /** one stage of a booking: Booked, Paid, then Due / Session / Sent; `at` once it's happened */
@@ -17,7 +17,7 @@ export interface Note {
     service: string;     // what they booked
     amount: string;      // '$12', 'Rp 450.000'
     title: string;       // who, and what they booked
-    status: string;      // 'Waiting for payment', 'Paid', 'Due in 3 h', '2 d late', …
+    status: string;      // 'Not paid', 'Paid', 'Due in 3 h', '2 d late', …
     detail: string;      // a few words more: how it was paid, when it's due
     steps: NoteStep[];
     bookingId: string;
@@ -65,7 +65,7 @@ export function notesFrom(bookings: Booking[], now: number): Note[] {
         // where it is now: the latest thing that happened to it
         let kind: NoteKind = paid ? 'new' : 'awaiting';
         let at = paid ? paidAt : created;
-        let status = paid ? 'Paid' : 'Waiting for payment';
+        let status = paid ? 'Paid' : 'Not paid';
         let tone: Note['tone'] = paid ? 'accent' : 'quiet';
         let detail = paid ? paymentMethodOf(b) || '' : '';
         let reminder = false;
@@ -167,10 +167,10 @@ export function orderTodo(b: Booking, now: number): Todo {
     const r = readingTodo(b, now);
     const c = orderClock(b);
     const when = c.kind === 'due' ? `due ${whenLabel(c.due, now)}`
-        : `ordered ${new Date(Date.parse(b.createdAt || '') || now).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })}`;
+        : `ordered ${sayDate(new Date(Date.parse(b.createdAt || '') || now), { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Jakarta' })}`;
     const fallback = c.kind === 'left'
         ? { b, kind: 'reading' as const, at: Infinity, pill: `${c.left} left`, tone: 'calm' as const }
-        : { b, kind: 'reading' as const, at: Infinity, pill: 'Not paid yet', tone: 'calm' as const };
+        : { b, kind: 'reading' as const, at: Infinity, pill: 'Not paid', tone: 'calm' as const };
     return {
         ...(r || fallback),
         title: serviceLabel(b),
@@ -215,5 +215,5 @@ export const dayHeading = (t: number, now: number) => {
     const d = dayKey(t);
     if (d === dayKey(now)) return 'Today';
     if (d === dayKey(now - DAY)) return 'Yesterday';
-    return new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
+    return sayDate(new Date(t), { weekday: 'long', day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Jakarta' });
 };

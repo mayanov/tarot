@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { sayDate } from './lib/format';
 import { createPortal } from 'react-dom';
 import { ImagePlus, Loader2, X } from 'lucide-react';
 import { drawPages, downloadPdf, compressPhoto, photoFrom } from './lib/newYearReading';
@@ -11,7 +12,7 @@ import { getNewYearPhoto, saveNewYearPhoto, type Booking } from '../../services/
 // last page is without it, and Add photo saves one.
 
 const token = () => localStorage.getItem('authToken') || undefined;
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+const when = (iso: string) => sayDate(new Date(iso), { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
 
 interface Props {
     booking: Booking;
@@ -120,7 +121,7 @@ const NewYearFinishedView: React.FC<Props> = ({ booking, showToast, onBack, onEd
     // like opening a PDF: the pages one under another on a dark backdrop, scrolled through;
     // a slim bar on top with who it's for, the page you're on, Edit, Download and Close
     return createPortal(
-        <div className="admin-shell fixed inset-0 z-[90] flex flex-col font-sans text-white" data-theme={theme} role="dialog" aria-modal="true" aria-label={`New Year reading for ${name}`}>
+        <div className="admin-shell fixed inset-0 z-[90] flex flex-col font-sans text-white" data-theme={theme} role="dialog" aria-modal="true" aria-label={`New Year Reading for ${name}`}>
             <div className="absolute inset-0 bg-[#3A3446]" onClick={onBack} aria-hidden />
             <header className="relative shrink-0 flex items-center justify-between gap-3 px-[18px] py-3 bg-[#2B2636]">
                 <div className="min-w-0">

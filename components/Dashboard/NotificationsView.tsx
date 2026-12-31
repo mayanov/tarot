@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { sayDate } from './lib/format';
 import EmptyState from './ui/EmptyState';
 import { CheckCheck, Sparkles, Wallet, XCircle, RefreshCcw, X, Clock, AlertCircle, CalendarClock, CheckCircle2, DatabaseBackup } from 'lucide-react';
 import BookingsView from './BookingsView';
@@ -89,7 +90,7 @@ const NotificationsView: React.FC<{
         </li>
     );
 
-    const stepTime = (t: number) => (dayHeading(t, now) === 'Today' ? clock(t) : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }));
+    const stepTime = (t: number) => (dayHeading(t, now) === 'Today' ? clock(t) : sayDate(new Date(t), { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Jakarta' }));
     // one booking: who and what, its status with the amount, and a three-step track
     const feedItem = (n: Note) => {
         const Icon = ICON[n.kind];
@@ -179,8 +180,8 @@ const NotificationsView: React.FC<{
                 {loading ? <p className="px-4 py-10 text-center text-sm text-text-subtle">Loading…</p> : <>
                     <section className="px-3 pt-4 pb-4">
                         <div className="px-1 pb-2.5 flex items-baseline justify-between">
-                            <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-subtle">To do</h3>
-                            {left > 0 && <span className="text-[11px] text-text-subtle">{left} left</span>}
+                            <h3 className="text-[17px] font-bold text-text-light">To do</h3>
+                            {left > 0 && <span className="text-[12.5px] text-text-subtle">{left} left</span>}
                         </div>
                         {err && <p className="mb-2 px-1 text-[12.5px] due-late-text">{err}</p>}
                         {todos.length ? <ul className="divide-y divide-adm-line">{todos.map(card)}</ul> : (
@@ -189,7 +190,7 @@ const NotificationsView: React.FC<{
                     </section>
 
                     <section className="bg-surface-1 border-t border-adm-line pb-3 min-h-[40%]">
-                        <h3 className="px-4 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-text-subtle">Latest</h3>
+                        <h3 className="px-4 pt-4 pb-1 text-[17px] font-bold text-text-light">Latest</h3>
                         {days.length === 0 ? (
                             <EmptyState art="bell" size="sm" title="Nothing new" note="No bookings in the last two weeks." />
                         ) : days.map((d) => (

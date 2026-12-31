@@ -40,7 +40,7 @@ const TodoCard: React.FC<{
                 </button>
             ) : (
                 <span className="shrink-0 w-[42px] text-right leading-tight">
-                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-text-subtle">{dayWord(t.at, now)}</span>
+                    <span className="block text-[12px] font-semibold text-text-subtle">{dayWord(t.at, now)}</span>
                     <span className="block text-[14px] font-bold tabular-nums text-text-light">{clock(t.at)}</span>
                 </span>
             )}

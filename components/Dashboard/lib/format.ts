@@ -85,7 +85,7 @@ export const matchesSearch = (needle: string, ...texts: (string | undefined | nu
 
 // A booking code in words, for the dashboard: "C-42" → "Call · booking no. 42"
 // (server/bookingStore.js nextRef). Older random codes → ''.
-const REF_SERVICE: Record<string, string> = { C: 'Call', M: 'Meetup', H: 'Chat', N: 'New Year Reading', S: 'New Year Reading', T: '3-Card', F: '5-Card', L: 'Call', P: 'Pay as you like', E: 'Event', G: 'Tip', Z: 'Monthly zodiac', B: 'Call bundle', O: 'Other' };
+const REF_SERVICE: Record<string, string> = { C: 'Call', M: 'Meetup', H: 'Chat', N: 'New Year Reading', S: 'New Year Reading', T: '3-Card Spread', F: '5-Card Deep', L: 'Call', P: 'Pay as you like', E: 'Event', G: 'Tip', Z: 'Monthly zodiac', B: 'Call bundle', O: 'Other' };
 export const refInWords = (ref?: string) => {
     const m = (ref || '').match(/^([A-Z])-(\d+)$/);
     return m ? `${REF_SERVICE[m[1]] || 'Booking'} · booking no. ${m[2]}` : '';
@@ -100,7 +100,18 @@ export const fmtUSD = (v: number, compact = false) =>
     compact ? `$${v}` : `$${new Intl.NumberFormat('en-US').format(Math.round(v))}`;
 export const fmtMoney = (v: number, c: Cur, compact = false) => (c === 'IDR' ? fmtIDR(v, compact) : fmtUSD(v, compact));
 
-// Date formatting: "7 Oct", or "7 Oct 2025" when it isn't this year. Takes a date-only ISO
+/** the admin's one way to write a date: "28 Dec 26", "Mon, 28 Dec 26", "28 Dec 26, 20:00"
+ *  (the year in two digits, Sasa 2026-12-31; papers and messages to clients keep 2026) */
+export const sayDate = (d: Date, how: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: '2-digit' }) =>
+    d.toLocaleString('en-GB', how).replace('Sept', 'Sep');
+/** from one day to another: "8 – 14 Nov 26", "30 Nov – 6 Dec 26", "28 Dec 26 – 3 Jan 27" */
+export const fmtRange = (from: string, to: string) => {
+    if (from === to) return fmtDate(from);
+    const [d, mon, y] = fmtDate(from).split(' '), [, mon2, y2] = fmtDate(to).split(' ');
+    return `${y !== y2 ? `${d} ${mon} ${y}` : mon !== mon2 ? `${d} ${mon}` : d} – ${fmtDate(to)}`;
+};
+
+// Date formatting: "7 Oct 26". Takes a date-only ISO
 // or a full timestamp (slices to the date), and builds from the parts so it never drifts a
 // day across time zones.
 export const fmtDate = (iso?: string, withYear = false): string => {
@@ -110,10 +121,10 @@ export const fmtDate = (iso?: string, withYear = false): string => {
     const [y, m, d] = day.split('-').map(Number);
     if (!y || !m || !d) return '—';
     const mon = new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short' });
-    return `${d} ${mon} ${y}`; // always with the year (withYear kept for callers)
+    return `${d} ${mon} ${String(y).slice(2)}`; // always with the year (withYear kept for callers)
 };
 
-/** a day said the short way: "today", "tomorrow", "yesterday", "Fri 13 Nov" (Jakarta days) */
+/** a day said the short way: "today", "tomorrow", "yesterday", "Fri, 13 Nov 26" (Jakarta days) */
 export const dayWord = (iso?: string): string => {
     if (!iso) return '';
     const jkt = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
@@ -124,7 +135,7 @@ export const dayWord = (iso?: string): string => {
     if (day === jkt(Date.now() - 86_400_000)) return 'yesterday';
     const [y, m, d] = day.split('-').map(Number);
     const wd = new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short' });
-    return `${wd} ${fmtDate(day)}`;
+    return `${wd}, ${fmtDate(day)}`;
 };
 
 /** a name written the way people expect: "sasa chat" → "Sasa Chat" (one typed in capitals
@@ -318,7 +329,7 @@ export const birthOf = (dob?: string | null) => {
     const [y, m, d] = d0.split('-').map(Number);
     const now = new Date();
     const age = now.getFullYear() - y - (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d) ? 1 : 0);
-    return { text: new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), age };
+    return { text: sayDate(new Date(y, m - 1, d), { day: 'numeric', month: 'short', year: '2-digit' }), age };
 };
 
 /** Booked as a session (a call, meetup or event, or a call bundle), not something to write

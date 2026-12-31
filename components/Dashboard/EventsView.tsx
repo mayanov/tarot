@@ -1,19 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import EmptyState from './ui/EmptyState';
-import { Plus, Pencil, Trash2, Check, X, ChevronUp, ChevronDown } from 'lucide-react';
+import { Plus, Pencil, Trash2, ChevronUp, ChevronDown } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import Card from './ui/Card';
-import Button from './ui/Button';
-import { CONTROL } from './ui/Field';
+import Button, { BTN } from './ui/Button';
+import Dialog from './ui/Dialog';
+import FormRow, { TITLE, PHONE_FOOT } from './ui/FormRow';
 import InlineLoader from './ui/InlineLoader';
 import RowMenu from './ui/RowMenu';
 import { fetchEvents, createEvent, updateEvent, deleteEvent, moveEvent, EventItem } from '../../services/events';
 
 // Admin — manage the "Events & Collaborations" list shown on the public site.
-// Add an event (year, title, location), edit one in place, move it up/down within
-// its year, or delete it.
-const FLD = `w-full px-3 py-2 max-sm:h-[44px] max-sm:rounded-[10px] ${CONTROL}`;
-const LBL = 'block text-[12.5px] font-medium text-text-subtle mb-1.5';
+// Adding and editing one (year, event, venue) is a popup, as everywhere in the admin; the
+// rest (move it up/down within its year, delete it) is in its row's ⋯.
+type Form = { id?: string; year: string; title: string; loc: string };
 const thisYear = String(new Date().getFullYear());
 // newest year first; within a year, the most recently added first (matches the server)
 const sortNewestFirst = (list: EventItem[]) =>
@@ -22,17 +22,13 @@ const sortNewestFirst = (list: EventItem[]) =>
 const EventsView: React.FC = () => {
     const [events, setEvents] = useState<EventItem[]>([]);
     const [loading, setLoading] = useState(true);
-    const [phoneAdd, setPhoneAdd] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
 
-    // add form
-    const [draft, setDraft] = useState({ year: thisYear, title: '', loc: '' });
-    const [adding, setAdding] = useState(false);
-
-    // inline edit
-    const [editId, setEditId] = useState<string | null>(null);
-    const [edit, setEdit] = useState({ year: '', title: '', loc: '' });
+    // the popup: a new event, or one being edited (id)
+    const [form, setForm] = useState<Form | null>(null);
+    const [formError, setFormError] = useState('');
+    const [saving, setSaving] = useState(false);
     const [busyId, setBusyId] = useState<string | null>(null);
 
     const load = async () => {
@@ -46,36 +42,27 @@ const EventsView: React.FC = () => {
 
     const flash = (msg: string) => { setNotice(msg); window.setTimeout(() => setNotice(''), 2600); };
 
-    const add = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setAdding(true);
-        setError('');
-        try {
-            const created = await createEvent(draft);
-            setEvents((list) => sortNewestFirst([created, ...list]));
-            setDraft({ year: draft.year, title: '', loc: '' });
-            setPhoneAdd(false);
-            load();
-            flash('Event added — it’s live on the site.');
-        } catch (err) {
-            setError(err instanceof Error ? err.message : 'Could not add the event.');
-        } finally { setAdding(false); }
+    const openForm = (ev?: EventItem) => { setFormError(''); setForm(ev ? { id: ev.id, year: ev.year, title: ev.title, loc: ev.loc } : { year: thisYear, title: '', loc: '' }); };
+    const typed = (k: 'year' | 'title' | 'loc') => (e: React.ChangeEvent<HTMLInputElement>) => {
+        const v = k === 'year' ? e.target.value.replace(/\D/g, '') : e.target.value;
+        setForm((f) => f && { ...f, [k]: v }); setFormError('');
     };
-
-    const startEdit = (ev: EventItem) => { setEditId(ev.id!); setEdit({ year: ev.year, title: ev.title, loc: ev.loc }); };
-    const saveEdit = async () => {
-        if (!editId) return;
-        setBusyId(editId);
-        setError('');
+    const closeForm = () => { if (!saving) setForm(null); };
+    const save = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!form || saving) return;
+        const { id, ...fields } = form;
+        if (fields.year.length !== 4 || !fields.title.trim()) { setFormError(fields.title.trim() ? 'The year needs four numbers.' : 'Type the event’s name.'); return; }
+        setSaving(true); setFormError(''); setError('');
         try {
-            const updated = await updateEvent(editId, edit);
-            setEvents((list) => sortNewestFirst(list.map((e) => (e.id === updated.id ? updated : e))));
-            setEditId(null);
+            const saved = id ? await updateEvent(id, fields) : await createEvent(fields);
+            setEvents((list) => sortNewestFirst(id ? list.map((x) => (x.id === saved.id ? saved : x)) : [saved, ...list]));
+            setForm(null);
             load();
-            flash('Event updated.');
+            flash(id ? 'Event updated.' : 'Event added. It’s live on the site.');
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Could not save the event.');
-        } finally { setBusyId(null); }
+            setFormError(err instanceof Error ? err.message : 'Could not save the event.');
+        } finally { setSaving(false); }
     };
 
     const remove = async (ev: EventItem) => {
@@ -135,34 +122,8 @@ const EventsView: React.FC = () => {
                 onRefresh={load}
                 refreshing={loading}
             >
-                {/* on a phone the list comes first; + opens the form (the board 'Admin on mobile') */}
-                <div className="sm:hidden"><Button onClick={() => setPhoneAdd((o) => !o)} aria-label="Add an event" aria-expanded={phoneAdd}>{phoneAdd ? <X size={18} /> : <Plus size={18} />}</Button></div>
+                <Button onClick={() => openForm()} aria-label="Add event"><Plus size={16} /><span className="max-sm:hidden">Add event</span></Button>
             </PageHeader>
-
-            {/* ADD */}
-            <Card className={`p-5 max-sm:p-4 ${phoneAdd ? '' : 'max-sm:hidden'}`}>
-                <h2 className="text-sm font-semibold text-text-light mb-4">Add an event</h2>
-                <form onSubmit={add} className="grid gap-4 sm:grid-cols-[7rem_1fr_1fr_auto] sm:items-end">
-                    <div>
-                        <label className={LBL} htmlFor="ev-year">Year</label>
-                        <input id="ev-year" className={FLD} inputMode="numeric" maxLength={4} value={draft.year}
-                            onChange={(e) => setDraft({ ...draft, year: e.target.value.replace(/\D/g, '') })} required />
-                    </div>
-                    <div>
-                        <label className={LBL} htmlFor="ev-title">Event / collaboration</label>
-                        <input id="ev-title" className={FLD} placeholder="e.g. Halloween Night at …" maxLength={140} value={draft.title}
-                            onChange={(e) => setDraft({ ...draft, title: e.target.value })} required />
-                    </div>
-                    <div>
-                        <label className={LBL} htmlFor="ev-loc">Venue / partner</label>
-                        <input id="ev-loc" className={FLD} placeholder="e.g. Hotel Ciputra Jakarta" maxLength={140} value={draft.loc}
-                            onChange={(e) => setDraft({ ...draft, loc: e.target.value })} />
-                    </div>
-                    <Button type="submit" disabled={adding || !draft.title.trim() || draft.year.length !== 4}>
-                        <Plus size={16} /> {adding ? 'Adding…' : 'Add event'}
-                    </Button>
-                </form>
-            </Card>
 
             {(error || notice) && (
                 <p className={`text-sm rounded-lg px-4 py-2.5 ${error ? 'bg-coral/10 text-coral-deep border border-coral/30' : 'bg-lilac/10 text-lilac border border-lilac/25'}`}>
@@ -175,75 +136,42 @@ const EventsView: React.FC = () => {
                 {loading && !events.length ? (
                     <InlineLoader />
                 ) : !events.length ? (
-                    <EmptyState art="box" title="No events yet" note="Add the first one above." />
+                    <EmptyState art="box" title="No events yet" note="Add the first one with Add event." />
                 ) : (
                     <>
                     {/* Event and Venue side by side, a band per year (on a phone the venue sits under the name) */}
-                    <div className="hidden sm:grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_9rem] gap-x-5 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line"><span>Event</span><span>Venue</span></div>
+                    <div className="hidden sm:grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_120px] gap-x-5 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line"><span>Event</span><span>Venue</span></div>
                     {byYear.map((g) => (
                         <div key={g.year} className="border-b border-adm-line last:border-0">
                             <div className="flex items-center h-9 px-5 bg-adm-hover border-b border-adm-line text-[13px] font-semibold text-text-light">{g.year}</div>
                             <ul>
                                 {g.items.map((ev, idx) => {
-                                    const editing = editId === ev.id;
                                     const busy = busyId === ev.id;
+                                    const more = [
+                                        ...(g.items.length > 1 ? [
+                                            { label: 'Move up', icon: <ChevronUp size={14} />, onSelect: () => move(ev, 'up'), disabled: busy || idx === 0 },
+                                            { label: 'Move down', icon: <ChevronDown size={14} />, onSelect: () => move(ev, 'down'), disabled: busy || idx === g.items.length - 1 },
+                                        ] : []),
+                                        { label: 'Delete', icon: <Trash2 size={14} />, onSelect: () => remove(ev), disabled: busy },
+                                    ];
                                     return (
                                         <li key={ev.id} className="px-5 py-2 max-sm:px-3.5 max-sm:py-2 border-t border-adm-line first:border-t-0">
-                                            {editing ? (
-                                                <div className="grid gap-3 sm:grid-cols-[6rem_1fr_1fr_auto] sm:items-center">
-                                                    <input className={FLD} aria-label="Year" inputMode="numeric" maxLength={4} value={edit.year}
-                                                        onChange={(e) => setEdit({ ...edit, year: e.target.value.replace(/\D/g, '') })} />
-                                                    <input className={FLD} aria-label="Event" maxLength={140} value={edit.title}
-                                                        onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
-                                                    <input className={FLD} aria-label="Venue / partner" maxLength={140} value={edit.loc}
-                                                        onChange={(e) => setEdit({ ...edit, loc: e.target.value })} />
-                                                    <div className="flex gap-2">
-                                                        <Button size="sm" onClick={saveEdit} disabled={busy || !edit.title.trim() || edit.year.length !== 4}><Check size={14} /> Save</Button>
-                                                        <Button size="sm" variant="secondary" onClick={() => setEditId(null)}><X size={14} /> Cancel</Button>
-                                                    </div>
-                                                </div>
-                                            ) : (
-                                                <div className="flex items-center gap-4 sm:grid sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_9rem] sm:gap-x-5">
+                                                <div className="flex items-center gap-4 sm:grid sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_120px] sm:gap-x-5">
                                                     <div className="min-w-0 flex-1 sm:contents">
                                                         <p className="text-[14px] max-sm:text-[15px] max-sm:font-medium text-text-light truncate">{ev.title}</p>
                                                         <p className={`text-[14px] text-text-light max-sm:text-text-subtle truncate max-sm:mt-0.5 ${ev.loc ? '' : 'max-sm:hidden'}`}>{ev.loc || <span className="text-text-subtle">—</span>}</p>
                                                     </div>
                                                     {/* on a phone: Edit, and the rest in ⋯ (44px each) */}
                                                     <div className="sm:hidden flex items-center gap-1 shrink-0">
-                                                        <button onClick={() => startEdit(ev)} disabled={busy} aria-label={`Edit ${ev.title}`}
+                                                        <button onClick={() => openForm(ev)} disabled={busy} aria-label={`Edit ${ev.title}`}
                                                             className="grid place-items-center w-[44px] h-[44px] rounded-[10px] text-text-subtle disabled:opacity-40"><Pencil size={18} /></button>
-                                                        <RowMenu label={`More for ${ev.title}`} phoneBare items={[
-                                                            ...(g.items.length > 1 ? [
-                                                                { label: 'Move up', icon: <ChevronUp size={14} />, onSelect: () => move(ev, 'up'), disabled: busy || idx === 0 },
-                                                                { label: 'Move down', icon: <ChevronDown size={14} />, onSelect: () => move(ev, 'down'), disabled: busy || idx === g.items.length - 1 },
-                                                            ] : []),
-                                                            { label: 'Delete', icon: <Trash2 size={14} />, onSelect: () => remove(ev), disabled: busy },
-                                                        ]} />
+                                                        <RowMenu label={`More for ${ev.title}`} phoneBare items={more} />
                                                     </div>
-                                                    <div className="max-sm:hidden flex items-center justify-end gap-1 shrink-0">
-                                                        {g.items.length > 1 && (
-                                                            <div className="flex items-center mr-1 pr-1 border-r border-adm-line">
-                                                                <button onClick={() => move(ev, 'up')} disabled={busy || idx === 0} title="Move up" aria-label={`Move ${ev.title} up`}
-                                                                    className="p-2 rounded-lg text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors disabled:opacity-25 disabled:hover:bg-transparent">
-                                                                    <ChevronUp size={15} />
-                                                                </button>
-                                                                <button onClick={() => move(ev, 'down')} disabled={busy || idx === g.items.length - 1} title="Move down" aria-label={`Move ${ev.title} down`}
-                                                                    className="p-2 rounded-lg text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors disabled:opacity-25 disabled:hover:bg-transparent">
-                                                                    <ChevronDown size={15} />
-                                                                </button>
-                                                            </div>
-                                                        )}
-                                                        <button onClick={() => startEdit(ev)} disabled={busy} title="Edit" aria-label={`Edit ${ev.title}`}
-                                                            className="p-2 rounded-lg text-text-subtle hover:text-text-light hover:bg-adm-hover transition-colors disabled:opacity-40">
-                                                            <Pencil size={15} />
-                                                        </button>
-                                                        <button onClick={() => remove(ev)} disabled={busy} title="Delete" aria-label={`Delete ${ev.title}`}
-                                                            className="p-2 rounded-lg text-text-subtle hover:text-coral-deep hover:bg-coral/10 transition-colors disabled:opacity-40">
-                                                            <Trash2 size={15} />
-                                                        </button>
+                                                    <div className="max-sm:hidden flex items-center justify-end gap-1.5">
+                                                        <button type="button" onClick={() => openForm(ev)} disabled={busy} aria-label={`Edit ${ev.title}`} className={BTN}>Edit</button>
+                                                        <RowMenu label={`More for ${ev.title}`} items={more} />
                                                     </div>
                                                 </div>
-                                            )}
                                         </li>
                                     );
                                 })}
@@ -253,6 +181,23 @@ const EventsView: React.FC = () => {
                     </>
                 )}
             </Card>
+
+            {form && (() => {
+                const word = form.id ? 'Edit event' : 'Add event';
+                const main = (cls = '') => <Button type="submit" form="event-form" size="sm" className={cls} disabled={saving}>{saving ? 'Saving…' : form.id ? 'Save' : 'Add event'}</Button>;
+                const cancel = (cls = '') => <Button type="button" variant="secondary" size="sm" className={cls} onClick={closeForm}>Cancel</Button>;
+                return (
+                    <Dialog size="person" phoneFit onClose={closeForm} label={word} title={<span className={TITLE}>{word}</span>}
+                        phoneFooter={<>{cancel(PHONE_FOOT)}{main(PHONE_FOOT)}</>} footer={<>{cancel()}{main()}</>}>
+                        <form id="event-form" noValidate onSubmit={save} className="px-5 sm:px-6 pt-3.5 pb-4 max-sm:px-4 max-sm:pt-0 max-sm:pb-2.5">
+                            <FormRow id="ev-year" label="Year" inputMode="numeric" maxLength={4} value={form.year} onChange={typed('year')} />
+                            <FormRow id="ev-title" label="Event" autoFocus maxLength={140} placeholder="Halloween Night at…" value={form.title} onChange={typed('title')} />
+                            <FormRow id="ev-loc" label="Venue" maxLength={140} placeholder="Hotel Ciputra Jakarta" value={form.loc} onChange={typed('loc')} />
+                            {formError && <p role="alert" className="pt-1.5 text-[13px] due-late-text">{formError}</p>}
+                        </form>
+                    </Dialog>
+                );
+            })()}
         </div>
     );
 };

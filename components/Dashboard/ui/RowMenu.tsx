@@ -16,7 +16,7 @@ export interface RowMenuItem {
     disabled?: boolean;
 }
 
-// trigger: a small text link to open it in place of the ⋯ button (e.g. "+ Make")
+// trigger: a small text link to open it in place of the ⋯ button (e.g. "+ Add")
 export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; trigger?: React.ReactNode; phoneBare?: boolean }> = ({ items, label = 'More actions', trigger, phoneBare = false }) => {
     const [pos, setPos] = useState<{ top: number; right: number; up: boolean } | null>(null);
     const btn = useRef<HTMLButtonElement>(null);

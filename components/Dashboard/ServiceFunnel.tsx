@@ -100,7 +100,7 @@ const ServiceFunnel: React.FC<Props> = ({ services }) => {
                                         <span className={`text-[12.5px] sm:text-sm font-semibold tabular-nums ${dropPct(i) ? 'text-text-light' : 'text-text-subtle'}`}>
                                             {dropPct(i) === null ? '—' : `−${dropPct(i)}%`}
                                         </span>
-                                        <span className="text-[11px] uppercase tracking-wider text-text-subtle">dropped</span>
+                                        <span className="text-[12.5px] text-text-subtle">dropped</span>
                                     </div>
                                 )}
                                 <div

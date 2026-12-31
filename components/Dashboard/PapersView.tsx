@@ -11,10 +11,10 @@ import { SortHead, useSort, compare } from './ui/SortHead';
 import { PayBadge } from './lib/status';
 import { takePendingPaper } from './lib/nav';
 import PaperPopup from './PaperPopup';
-import { matchesSearch, fmtShort } from './lib/format';
+import { matchesSearch, fmtShort, sayDate, fmtDate } from './lib/format';
 import {
     type Paper, type Bank, type PaperType, TYPE_WORD, TYPE_COLOR, blankPaper, owedOf,
-    receiptsOf, leftOf, amountOf, money, longDay, loadPapersShared, nextFrom, paperState, removePaper, paperPdf, fileName,
+    receiptsOf, leftOf, amountOf, money, loadPapersShared, nextFrom, paperState, removePaper, paperPdf, fileName,
 } from './lib/papers';
 
 // Quotes & invoices (Money): the page opens on the list of papers made (quotations, invoices,
@@ -24,7 +24,7 @@ import {
 // A new one being typed stays in this browser until it's saved.
 
 const KEEP = 'mt:paper-draft:v1';
-const shortDay = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const shortDay = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? sayDate(new Date(`${iso}T00:00:00`), { day: 'numeric', month: 'short', year: '2-digit' }) : '');
 
 const kept = (): Paper => {
     try { const p = JSON.parse(localStorage.getItem(KEEP) || 'null'); if (p?.items) return { ...blankPaper(), ...p }; } catch { /* none */ }
@@ -107,16 +107,16 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     };
     return (
         <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0">
-            <PageHeader title="Quotes & invoices" note="Every quotation, invoice and receipt (bukti bayar) made here. New makes one; click a row to open it again. From a quotation, Make invoice; from an invoice, Make receipt, once for each payment.">
+            <PageHeader title="Quotes & invoices" note="Every quotation, invoice and receipt (bukti bayar) made here. Add document makes one; click a row to open it again. From a quotation, Make invoice; from an invoice, Make receipt, once for each payment.">
                 <div className="relative">
-                    <Button onClick={() => setNewOpen((o) => !o)} aria-expanded={newOpen} aria-label="New"><Plus size={16} /><span className="max-sm:hidden inline-flex items-center gap-1.5">New<ChevronDown size={15} /></span></Button>
+                    <Button onClick={() => setNewOpen((o) => !o)} aria-expanded={newOpen} aria-label="Add document"><Plus size={16} /><span className="max-sm:hidden inline-flex items-center gap-1.5">Add document<ChevronDown size={15} /></span></Button>
                     {newOpen && (
                         <>
                             <button type="button" aria-label="Close" className="fixed inset-0 z-20 cursor-default" onClick={() => setNewOpen(false)} />
                             <div role="menu" className="absolute right-0 z-30 top-full mt-1 w-52 rounded-xl border border-adm-line-2 bg-surface-1 shadow-lg p-1.5">
                                 {(['quotation', 'invoice', 'receipt'] as PaperType[]).map((t) => (
                                     <button key={t} type="button" role="menuitem" onClick={() => startNew(t)} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[14px] text-text-light hover:bg-adm-hover-2">
-                                        <span aria-hidden className="w-2.5 h-2.5 rounded-full" style={{ background: TYPE_COLOR[t] }} />New {TYPE_WORD[t].toLowerCase()}
+                                        <span aria-hidden className="w-2.5 h-2.5 rounded-full" style={{ background: TYPE_COLOR[t] }} />{TYPE_WORD[t]}
                                     </button>
                                 ))}
                             </div>
@@ -154,7 +154,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                 {loaded && shown.length === 0 && (
                     <div className="lg:flex-1 lg:grid lg:place-items-center">
                         {papers.length === 0
-                            ? <EmptyState art="box" title="No papers yet" note="Use New to make the first quotation, invoice or receipt." />
+                            ? <EmptyState art="box" title="No papers yet" note="Use Add document to make the first quotation, invoice or receipt." />
                             : <EmptyState art="search" title={q.trim() ? `Nothing matches “${q.trim()}”` : `No ${TYPE_WORD[filter as PaperType]?.toLowerCase() ?? 'paper'}s yet`} note="Try All, or another search." />}
                     </div>
                 )}
@@ -169,7 +169,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                         <div onClick={() => open(x)} className={`sm:hidden ${PHONE_ROW} border-b border-adm-line last:border-0 cursor-pointer text-[15.5px] tabular-nums`}>
                             <div className="flex-1 min-w-0">
                                 <div className="flex justify-between gap-3 font-semibold text-text-light"><span className="truncate">{x.client.name || 'No name'}</span><span className="shrink-0">{fmtShort(amountOf(x), x.currency)}</span></div>
-                                <div className="mt-[2px] truncate text-[14px] text-text-subtle">{TYPE_WORD[x.type]} · {longDay(x.issued)}</div>
+                                <div className="mt-[2px] truncate text-[14px] text-text-subtle">{TYPE_WORD[x.type]} · {fmtDate(x.issued)}</div>
                             </div>
                             <button type="button" aria-label={`Download ${paper}`} onClick={(e) => { e.stopPropagation(); downloadOnly(x); }}
                                 className={`${PHONE_BTN} !min-w-0 w-[40px] !px-0`}><Download size={17} /></button>

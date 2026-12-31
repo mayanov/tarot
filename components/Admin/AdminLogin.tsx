@@ -65,7 +65,7 @@ const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin, notice, email: knownEm
 
                 <form onSubmit={handleLogin} className="space-y-6">
                     <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-text-subtle mb-2">Email</label>
+                        <label className="block text-[12.5px] font-medium text-text-subtle mb-2">Email</label>
                         <input
                             type="email"
                             required
@@ -76,7 +76,7 @@ const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin, notice, email: knownEm
                         />
                     </div>
                     <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-text-subtle mb-2">Password</label>
+                        <label className="block text-[12.5px] font-medium text-text-subtle mb-2">Password</label>
                         <input
                             type="password"
                             required

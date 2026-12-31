@@ -5,7 +5,7 @@ import { SearchInput } from './ui/Field';
 import { FilterBar, FilterMenu, MenuHead, MenuOption, ClearFilters, PhoneTabs, PhoneFilter, PhoneFilterGroup, PhoneChip, PhoneToolbar } from './ui/Filters';
 import { SortHead, useSort, compare } from './ui/SortHead';
 
-const WHERE = { all: 'Anywhere', ID: 'Indonesia', Global: 'Abroad' } as const;
+const WHERE = { all: 'Anywhere', ID: 'Indonesia', Global: 'Global' } as const;
 const SORT = { name: 'A–Z', spent: 'Top spenders', bookings: 'Most bookings', recent: 'Most recent' } as const;
 import Dialog, { DialogIconButton } from './ui/Dialog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -20,6 +20,8 @@ import { firstNameKey } from './lib/calendarEntry';
 import { OPEN_CUSTOMER, takePendingCustomer } from './lib/nav';
 import BookingsView from './BookingsView';
 import { WA_BTN, WA_WIDE_BTN, WaLogo } from './ui/WhatsApp';
+import { FIELD_BOX } from './ui/Dropdown';
+import DateField from './ui/DateField';
 
 // Stable, opaque client id derived from the identity key (phone/email) — same client
 // always gets the same id, and it never exposes the raw phone number.
@@ -69,7 +71,7 @@ const EditCustomer: React.FC<{ c: Customer; dob: string; onSaved: (firstId: stri
     const [email, setEmail] = useState(c.email);
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
-    const FLD = 'w-full rounded-lg border border-adm-line-2 bg-bg-dark px-3 py-2 text-sm text-text-light focus:border-lilac focus:outline-none';
+    const FLD = FIELD_BOX;
     const LBL = 'block text-[12.5px] font-medium text-text-subtle mb-1.5';
     const save = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -106,7 +108,7 @@ const EditCustomer: React.FC<{ c: Customer; dob: string; onSaved: (firstId: stri
         <form onSubmit={save} className="shrink-0 px-5 sm:px-6 py-5 space-y-3">
             <h3 className="text-[12px] font-semibold text-text-subtle">Edit details</h3>
             <div><label className={LBL}>Name</label><input value={name} onChange={(e) => setName(e.target.value)} className={FLD} autoFocus /></div>
-            <div><label className={LBL}>Date of birth</label><input type="date" value={dob} onChange={(e) => setDob(e.target.value)} className={FLD} /></div>
+            <div><label className={LBL}>Date of birth</label><DateField value={dob} onChange={(e) => setDob(e.target.value)} className={FLD} /></div>
             <div><label className={LBL}>WhatsApp</label><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0812…" className={FLD} /></div>
             <div><label className={LBL}>Email</label><input value={email} onChange={(e) => setEmail(e.target.value)} type="email" className={FLD} /></div>
             <p className="text-[12.5px] text-text-subtle">{c.bookings.length === 1 ? 'Changes their booking too.' : `Changes all ${c.bookings.length} of their bookings too.`}</p>
@@ -289,7 +291,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                     </PhoneFilterGroup>
                 </PhoneFilter>}>
                 <PhoneTabs bare label="Where they live" value={market} onChange={setMarket} options={[
-                    { id: 'all', label: 'All' }, { id: 'ID', label: 'Indonesia' }, { id: 'Global', label: 'Abroad' },
+                    { id: 'all', label: 'All' }, { id: 'ID', label: 'Indonesia' }, { id: 'Global', label: 'Global' },
                 ]} />
             </PhoneToolbar>
             <FilterBar className="max-sm:hidden" tabs={<div className="w-full sm:w-72 pb-1.5"><SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, email or note" /></div>}>
@@ -344,7 +346,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                 </div>
                                 <div className="shrink-0 text-right">
                                     <div className="text-[15.5px] font-semibold text-text-light whitespace-nowrap">{moneyShort(c.paid) || '—'}</div>
-                                    {owedLabel(c) && <div className="text-[14px] due-soon-text whitespace-nowrap">{moneyShort(c.owed)} unpaid</div>}
+                                    {owedLabel(c) && <div className="text-[14px] due-soon-text whitespace-nowrap">{moneyShort(c.owed)} not paid</div>}
                                 </div>
                             </div>
                             <div className="lg:hidden max-sm:hidden">
@@ -355,7 +357,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                 {eventNames(c.bookings).length > 0 && <div className="text-[12.5px] text-text-subtle truncate">Event · {eventNames(c.bookings).join(', ')}</div>}
                                 <div className="mt-0.5 flex items-baseline justify-between gap-3 text-[12.5px] text-text-subtle">
                                     <span className="truncate tabular-nums">{[c.clientId, c.phone ? fmtPhone(c.phone) : c.email, `${count} booking${count === 1 ? '' : 's'}`, `since ${fmtDate(c.since, true)}`].filter(Boolean).join(' · ')}</span>
-                                    {owedLabel(c) && <span className="whitespace-nowrap">{owedLabel(c)} unpaid</span>}
+                                    {owedLabel(c) && <span className="whitespace-nowrap">{owedLabel(c)} not paid</span>}
                                 </div>
                             </div>
                             <div className="hidden xl:block text-[14px] text-text-light tabular-nums truncate">{c.clientId}</div>
@@ -413,7 +415,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                 // rupiah and dollars on a line each ("Rp 1.065.000 + $44" doesn't fit a third of the column)
                 const svcOf = new Map<string, string>();
                 const tastes = [...selected.bookings.filter((b) => b.status !== 'cancelled' && !b.extraFor)
-                    .reduce((m, b) => { const t = serviceTitle(b); svcOf.set(t, b.serviceId); return m.set(t, (m.get(t) || 0) + 1); }, new Map<string, number>())]
+                    .reduce((m, b) => { const t = serviceGroup(b); svcOf.set(t, b.serviceId); return m.set(t, (m.get(t) || 0) + 1); }, new Map<string, number>())]
                     .sort((a, b) => b[1] - a[1]);
                 const lines = (label: string) => label.split(' + ').map((x, i) => <span key={i} className="block truncate">{x}</span>);
                 return (
@@ -549,7 +551,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                                 {tastes.map(([name, n]) => (
                                                     <span key={name} className="inline-flex items-center gap-1.5 whitespace-nowrap">
                                                         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: colorFor(svcOf.get(name) || '') }} />
-                                                        {name.replace(/ Reading$/, '').replace(/^Pay as you like$/, 'Pay any')} <span className="tabular-nums">{n}</span>
+                                                        {name} <span className="tabular-nums">{n}</span>
                                                     </span>
                                                 ))}
                                             </div>

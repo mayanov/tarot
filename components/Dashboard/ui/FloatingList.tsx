@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 // doesn't make its popup taller and isn't cut off at the popup's edge. Placed on the
 // popup's own layer (the closest .admin-shell, which carries the theme), at the field's
 // position, and above the field when there's no room below.
-export const FloatingList: React.FC<{ anchor: React.RefObject<HTMLElement | null>; maxHeight?: number; id?: string; className?: string; children: React.ReactNode }> = ({ anchor, maxHeight = 288, id, className = '', children }) => {
+export const FloatingList: React.FC<{ anchor: React.RefObject<HTMLElement | null>; maxHeight?: number; /** at least this wide (px), for a small button */ minWidth?: number; id?: string; className?: string; children: React.ReactNode }> = ({ anchor, maxHeight = 288, minWidth = 0, id, className = '', children }) => {
     const [pos, setPos] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null);
     useLayoutEffect(() => {
         const place = () => {
@@ -13,13 +13,13 @@ export const FloatingList: React.FC<{ anchor: React.RefObject<HTMLElement | null
             if (!el) return;
             const r = el.getBoundingClientRect();
             const up = window.innerHeight - r.bottom < Math.min(maxHeight, 200) + 12 && r.top > window.innerHeight - r.bottom;
-            setPos({ top: up ? r.top - 4 : r.bottom + 4, left: r.left, width: r.width, up });
+            setPos({ top: up ? r.top - 4 : r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - Math.max(r.width, minWidth) - 8)), width: Math.max(r.width, minWidth), up });
         };
         place();
         window.addEventListener('resize', place);
         window.addEventListener('scroll', place, true);
         return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
-    }, [anchor, maxHeight]);
+    }, [anchor, maxHeight, minWidth]);
     const host = (anchor.current?.closest('.admin-shell') as HTMLElement | null) || document.body;
     if (!pos) return null;
     return createPortal(

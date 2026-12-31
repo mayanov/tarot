@@ -2,16 +2,16 @@ import React, { useState } from 'react';
 import { Mail, Check } from 'lucide-react';
 import { SOFT_BTN } from './ui/Button';
 import type { Booking } from '../../services/booking';
-import { emailOf } from './lib/format';
+import { emailOf, sayDate } from './lib/format';
 
 // Global customers are confirmed by email, not WhatsApp: the "your … is booked" email a
 // PayPal payment sends by itself (paidEmailSentAt). This shows whether it went out, and
 // sends it for a paid booking that never got it (POST /api/admin/bookings/:id/email-confirm).
 
 const dayLabel = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
+  sayDate(new Date(iso), { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Jakarta' });
 const fullLabel = (iso: string) =>
-  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+  sayDate(new Date(iso), { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
 
 const ERRORS: Record<string, string> = {
   NOT_PAID: 'It goes out once the order is paid.',

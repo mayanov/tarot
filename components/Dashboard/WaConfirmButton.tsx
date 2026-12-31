@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, CircleCheck, Wallet } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import type { Booking } from '../../services/booking';
-import { amountForBooking, fmtMoney, paidOwed } from './lib/format';
+import { amountForBooking, fmtMoney, paidOwed, sayDate } from './lib/format';
 import { BTN } from './ui/Button';
 import { WA_BTN, WA_ICON_BTN, WA_PHONE_BTN, WA_WIDE_BTN, WaLogo } from './ui/WhatsApp';
 
@@ -110,7 +110,7 @@ export const paymentRequestText = (b: Booking) => {
 };
 
 const sentLabel = (iso: string) =>
-  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+  sayDate(new Date(iso), { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
 
 // The QRIS sticker (public/payment-qris-full.jpg) as a PNG, the one picture type every
 // browser can put on the clipboard. Made once, ahead of the click, so copying it is instant.
@@ -296,7 +296,7 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
         <div role="menu" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
           className="fixed z-[120] w-72 rounded-xl bg-surface-1 border border-adm-line-3 shadow-[0_12px_40px_-8px_rgba(0,0,0,0.28)] overflow-hidden"
           style={{ top: menu.top, left: menu.left, transform: menu.up ? 'translateY(-100%)' : undefined }}>
-          <div className="flex items-center gap-2 px-4 pt-3 pb-2 border-b border-adm-line text-[11px] font-semibold uppercase tracking-[0.1em] text-text-subtle">
+          <div className="flex items-center gap-2 px-4 pt-3 pb-2 border-b border-adm-line text-[12.5px] font-semibold text-text-subtle">
             <span className="text-[#1fae55]"><FaWhatsapp size={13} /></span>
             <span className="truncate">Message {(b.name || '').trim().split(/\s+/)[0] || 'them'}</span>
           </div>
