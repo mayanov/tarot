@@ -30,9 +30,14 @@ interface LoaderProps {
 // is left and nothing is swapped.
 
 // The hand-off's timing (ms). The hero and About time their entrances against these.
-const CLEAR_MS = 1300;                // the drawing fades from the sky
-const CARRY_DELAY_MS = 200;           // the moon lifts off as the drawing starts to fade
-const CARRY_MS = 1150;                // the moon reaches the hero's crescent
+// Someone who has seen the intro before gets a shorter one: the drawing, the
+// sunset-to-night timelapse and the moon's flight run quicker (remembered in this browser
+// only). Scrolling is free after about 2 s the first time and 1 s after that.
+const SEEN_KEY = 'mt:intro-seen';
+const SEEN = (() => { try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return false; } })();
+const CLEAR_MS = SEEN ? 600 : 900;    // the drawing fades from the sky
+const CARRY_DELAY_MS = SEEN ? 50 : 100; // the moon lifts off as the drawing starts to fade
+const CARRY_MS = SEEN ? 500 : 800;    // the moon reaches the hero's crescent
 // when the moon has landed (from mt:reveal): the hero's crescent takes over then
 export const REVEAL_FLIGHT_MS = CARRY_DELAY_MS + CARRY_MS;
 // Scrolling is let go as the moon lands on the hero's crescent (any earlier and a scroll
@@ -40,10 +45,6 @@ export const REVEAL_FLIGHT_MS = CARRY_DELAY_MS + CARRY_MS;
 // visitor is free to move, and the About sheet rises at once if they scroll.
 // (it used to wait for the whole entrance, ~2.75 s, which felt like the page was stuck)
 const SCROLL_UNLOCK_MS = REVEAL_FLIGHT_MS - 300;
-// Someone who has seen the intro before gets a shorter one: the drawing and the
-// sunset-to-night timelapse run quicker (remembered in this browser only)
-const SEEN_KEY = 'mt:intro-seen';
-const SEEN = (() => { try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return false; } })();
 
 // Loading is REAL: progress comes from the work the page actually waits on, counted
 // piece by piece (each of the hero's things, then each wash and photo further down), and
@@ -56,19 +57,19 @@ const TASKS = ['fonts', 'paper', 'sky', 'app', 'page', 'sections', 'rest'] as co
 const LAZY_SECTIONS = ['services', 'interlude', 'events', 'faq'];
 const SECTIONS_TIMEOUT_MS = 8000; // (should one be renamed, don't hold the page long)
 const FIRST = TASKS.filter((t) => t !== 'rest');
-const MIN_CLIMB_MS = SEEN ? 600 : 1000; // even on a fast connection the drawing takes this long (no flash)
-const SETTLE_MS = 450;        // the finished drawing (at 100%) holds a beat before the hand-off
+const MIN_CLIMB_MS = SEEN ? 300 : 700; // even on a fast connection the drawing takes this long (no flash)
+const SETTLE_MS = SEEN ? 50 : 150;        // the finished drawing (at 100%) holds a beat before the hand-off
 // only so a broken request can't keep the page closed for good: well past anything a
 // slow phone on a slow connection really takes
 const TASK_TIMEOUT_MS = 30000;
 // the washes and photos further down are given this long after the hero's own things
 // are in; whatever isn't finished by then carries on behind the open page (it used to
 // hold the page closed for up to 30 s on a slow phone)
-const REST_TIMEOUT_MS = 1500;
+const REST_TIMEOUT_MS = SEEN ? 0 : 400;
 const PAPER_IMG = `${import.meta.env.BASE_URL}paper.webp`;
 // The timelapse: once the skies are in, sunset turns to dusk and dusk to the hero's
 // twilight over this long (the hand-off waits for it, so it's always seen through)
-const DUSK_MS = SEEN ? 900 : 2600;
+const DUSK_MS = SEEN ? 300 : 1000;
 // the sunset and the dusk (WatercolorSky's SUNRISE and DUSK, painted as clear skies so
 // their clouds are the hero's own, in the same places: only the light changes), painted
 // ahead of time so they're there from the first frame (index.html preloads them and
@@ -284,7 +285,7 @@ const Loader: React.FC<LoaderProps> = ({ ready = false, isIndonesian = false }) 
       const target = Math.min(timeCap, allDone ? 100 : Math.min(99, ((finished + creep) / all) * 100));
       // (nobody's watching a hidden tab: go straight to where it's got; and it never
       // goes back when more pieces register)
-      p = Math.max(p, p + (target - p) * (reduce || document.hidden ? 1 : 0.14));
+      p = Math.max(p, p + (target - p) * (reduce || document.hidden ? 1 : SEEN ? 0.4 : 0.25));
       if (allDone && timeCap >= 100 && p > 99.4) p = 100;
       setPct(touch ? Math.floor(p) : p);
       if (p >= 100) { stop(); setComplete(true); return; }
