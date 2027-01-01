@@ -91,7 +91,7 @@ const occupiedSlots = (time, durationMin) => {
 // become unavailable for the next booking too, so sessions aren't back-to-back.
 const SESSION_BUFFER_MIN = { call: 15, live: 15 };
 const bufferFor = (b) => SESSION_BUFFER_MIN[b?.serviceId] || 0;
-// A meetup also needs the travel there and back (the same 1 h before / 30 min after as its
+// A meetup (and an event, eventSlots) also needs the travel there and back (the same 1 h before / 30 min after as its
 // travel blocks on the calendar, server/googleCalendar.js), so that time has to be free
 // when it's booked, and stays blocked for others once it is.
 const TRAVEL_BEFORE_MIN = 60;
@@ -268,17 +268,19 @@ function writeAll(list) {
 }
 
 // An event with a time (eventDate + time, no session date: not on Google Calendar) holds its
-// time too. Looked up by its own day and the day before, for one that goes on past midnight.
+// time too, with the same travel round it as a meetup. Looked up by its own day and the day
+// before, for one that goes on past midnight.
 const dayBefore = (date) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 const eventDays = (date) => [dayBefore(date), date];
-/** what an event holds on that day: every quarter hour of it */
+/** what an event holds on that day: every quarter hour of it and its travel */
 const eventSlots = (b, date) => {
   if (b.serviceId !== 'event' || b.date || !b.eventDate || !/^\d{2}:\d{2}$/.test(b.time || '')) return [];
   if (!eventDays(date).includes(b.eventDate) || fromTracker(b) || !blocksSlot(b)) return [];
   const start = toMin(b.time) - (b.eventDate === date ? 0 : 1440);
-  const end = start + (b.durationMin > 0 ? b.durationMin : 60);
+  const end = start + (b.durationMin > 0 ? b.durationMin : 60) + TRAVEL_AFTER_MIN;
+  const from = start - TRAVEL_BEFORE_MIN;
   const out = [];
-  for (let t = Math.max(0, Math.floor(start / 15) * 15); t < Math.min(end, 1440); t += 15) out.push(toHHMM(t));
+  for (let t = Math.max(0, Math.floor(from / 15) * 15); t < Math.min(end, 1440); t += 15) out.push(toHHMM(t));
   return out;
 };
 
