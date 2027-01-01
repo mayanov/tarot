@@ -2,26 +2,12 @@ import React, { useState, useEffect, useRef } from 'react';
 import { PhoneBar } from './ui/PhoneBar';
 import RowMenu from './ui/RowMenu';
 import EmptyState from './ui/EmptyState';
-import {
-    AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
-} from 'recharts';
 import { Users, Globe, Smartphone, Clock, Calendar, RefreshCcw, ChevronDown, BarChart2, Zap, Lock, LogIn, LogOut, Trash2, Plus, X, Menu, CheckCircle, AlertCircle, Wallet, Sun, Moon, Contact, Receipt, KeyRound, Sparkles, MousePointerClick, ArrowDownToLine, HelpCircle, Repeat, Inbox, Home, Bell, BookOpen, DatabaseBackup, FileText, WandSparkles } from 'lucide-react';
 import { getMockAnalyticsData, DailyVisit, UserLocation, UserDevice, AnalyticsSummary, ServicePerformance, WhatsAppClicks, FormFunnels, Journey } from '../../services/mockAnalytics';
 import { FaWhatsapp } from 'react-icons/fa';
 import { initGoogleAPI, loginToGoogle, fetchGA4Data, resetAnalytics, undoAnalyticsReset } from '../../services/ga4';
 import BookingsView from './BookingsView';
-import EventsView from './EventsView';
-import PricesView from './PricesView';
 import ServiceFunnel from './ServiceFunnel';
-import RevenueView from './RevenueView';
-import OrderRulesView from './OrderRulesView';
-import CustomersView from './CustomersView';
-import UsersView from './UsersView';
-import BackupView from './BackupView';
-import NewYearReadingView from './NewYearReadingView';
-import NewYearFinishedView from './NewYearFinishedView';
-import PapersView from './PapersView';
-import AgentView from './AgentView';
 import { AGENT_CHANGED, loadAgent, type AgentList } from '../../services/agent';
 import { backupStatus, backupDue, daysSince, download, BACKUP_DONE, type LastBackup } from '../../services/backup';
 import { OPEN_CUSTOMER, OPEN_PAPER, OPEN_NEW_YEAR, takePendingNewYear, takePendingNewYearOpts, newYearIsFinished } from './lib/nav';
@@ -29,12 +15,28 @@ import NotificationsView from './NotificationsView';
 import Dialog, { FIELD, FIELD_LABEL } from './ui/Dialog';
 import { notesFrom, lastSeen, markSeen, readingTodo } from './lib/notifications';
 import { getAllBookings, BOOKINGS_CHANGED, READS_CHANGED, dbReads, type Booking } from '../../services/booking';
-import SalesView from './SalesView';
 import { FilterBar, ViewTabs, FilterMenu, MenuHead, MenuOption } from './ui/Filters';
 import DateRangeMenu, { daysAgoISO, todayISO, quickRangeOf } from './ui/DateRangeMenu';
 import { LoaderCard } from './ui/InlineLoader';
 import { TONE, type Tone } from './lib/sections';
 import { fmtRange, fmtDate } from './lib/format';
+import { lazyPage, fetchPagesQuietly } from './lib/lazyPage';
+
+// Each page's code arrives on its own, so the admin opens without waiting for all of them
+// (lib/lazyPage); the rest is fetched quietly once the first screen is up.
+const EventsView = lazyPage(() => import('./EventsView'));
+const PricesView = lazyPage(() => import('./PricesView'));
+const RevenueView = lazyPage(() => import('./RevenueView'));
+const OrderRulesView = lazyPage(() => import('./OrderRulesView'));
+const CustomersView = lazyPage(() => import('./CustomersView'));
+const UsersView = lazyPage(() => import('./UsersView'));
+const BackupView = lazyPage(() => import('./BackupView'));
+const NewYearReadingView = lazyPage(() => import('./NewYearReadingView'));
+const NewYearFinishedView = lazyPage(() => import('./NewYearFinishedView'));
+const PapersView = lazyPage(() => import('./PapersView'));
+const AgentView = lazyPage(() => import('./AgentView'));
+const SalesView = lazyPage(() => import('./SalesView'));
+const VisitsChart = lazyPage(() => import('./VisitsChart'));
 
 // Same base as services/booking.ts — empty in prod (relative /api) so calls hit the
 // deployed serverless API instead of a hardcoded localhost that only works in dev.
@@ -127,6 +129,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
             return v && Date.now() - v.at < 7 * 24 * 3600_000 ? (v.view === 'newyear' ? 'orders' : v.view) : 'today';
         } catch { return 'today'; }
     });
+    useEffect(() => fetchPagesQuietly(), []);
     useEffect(() => {
         try { localStorage.setItem('mt:admin:view', JSON.stringify({ view: activeView, at: Date.now() })); } catch { /* ignore */ }
     }, [activeView]);
@@ -514,6 +517,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
             <main className="flex-1 overflow-y-auto relative bg-bg-deep" data-lenis-prevent>
                 {/* Mobile Header (Hamburger would go here if we were doing mobile fully, keeping simple for now) */}
                 {/* MAIN CONTENT SWITCHER */}
+                <React.Suspense fallback={null}>
                 {/* a customer opened from a booking, over the screen it was opened on */}
                 {customerPop > 0 && activeView !== 'customers' && <CustomersView key={customerPop} popup onClosed={() => setCustomerPop(0)} />}
                 {newYearFor && !newYearPop && (
@@ -529,6 +533,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                         }}
                         onClose={() => { setNewYearPop(null); window.setTimeout(() => window.dispatchEvent(new Event(BOOKINGS_CHANGED)), 300); }} />
                 )}
+                </React.Suspense>
+                <React.Suspense fallback={<div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8"><LoaderCard /></div>}>
                 {activeView === 'today' || activeView === 'schedule' || activeView === 'orders' ? (
                     <BookingsView view={activeView === 'orders' ? 'orders' : activeView === 'today' ? 'today' : 'calendar'}
                         onOpen={(v) => setActiveView(v === 'orders' ? 'orders' : 'schedule')} />
@@ -717,59 +723,9 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                             </div>
                                         ) : (
                                             <div className="h-[250px] w-full">
-                                                <ResponsiveContainer width="100%" height="100%">
-                                                    <AreaChart data={data?.dailyVisits} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                                                        <defs>
-                                                            <linearGradient id="colorID" x1="0" y1="0" x2="0" y2="1">
-                                                                <stop offset="5%" stopColor={chartColors.id} stopOpacity={0.28} />
-                                                                <stop offset="95%" stopColor={chartColors.id} stopOpacity={0} />
-                                                            </linearGradient>
-                                                            <linearGradient id="colorGlobal" x1="0" y1="0" x2="0" y2="1">
-                                                                <stop offset="5%" stopColor={chartColors.global} stopOpacity={0.18} />
-                                                                <stop offset="95%" stopColor={chartColors.global} stopOpacity={0} />
-                                                            </linearGradient>
-                                                        </defs>
-                                                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.18)" vertical={false} />
-                                                        <XAxis
-                                                            dataKey="date"
-                                                            tickFormatter={chartDay}
-                                                            stroke="#8A879360"
-                                                            tick={{ fill: 'var(--adm-axis)', fontSize: 10 }}
-                                                            tickLine={false}
-                                                            axisLine={false}
-                                                            interval="preserveStartEnd"
-                                                            dy={10}
-                                                        />
-                                                        <YAxis
-                                                            stroke="#8A879360"
-                                                            tick={{ fill: 'var(--adm-axis)', fontSize: 10 }}
-                                                            tickLine={false}
-                                                            axisLine={false}
-                                                        />
-                                                        <Tooltip content={<CustomTooltip />} />
-                                                        <Area
-                                                            type="monotone"
-                                                            dataKey="visitsID"
-                                                            name="Indonesia"
-                                                            stroke={chartColors.id}
-                                                            strokeWidth={2}
-                                                            fillOpacity={1}
-                                                            fill="url(#colorID)"
-                                                            animationDuration={1500}
-                                                        />
-                                                        <Area
-                                                            type="monotone"
-                                                            dataKey="visitsGlobal"
-                                                            name="Other countries"
-                                                            stroke={chartColors.global}
-                                                            strokeWidth={2}
-                                                            strokeDasharray="5 4"
-                                                            fillOpacity={1}
-                                                            fill="url(#colorGlobal)"
-                                                            animationDuration={1500}
-                                                        />
-                                                    </AreaChart>
-                                                </ResponsiveContainer>
+                                                <React.Suspense fallback={null}>
+                                                    <VisitsChart days={data?.dailyVisits} colors={chartColors} />
+                                                </React.Suspense>
                                             </div>
                                         )}
                                         {endDate === todayJakarta && (
@@ -1069,6 +1025,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                 )}
                 {/* room for the phone's bottom bar */}
                 <div aria-hidden className="h-20 max-sm:h-[calc(53px+env(safe-area-inset-bottom))] lg:hidden" />
+                </React.Suspense>
             </main>
 
             {/* PHONE BOTTOM BAR — the day's pages one tap away; the rest are under Menu */}
@@ -1145,41 +1102,5 @@ const SummaryCard = ({ icon, label, value, trend, isNegative, loading }: any) =>
         )}
     </div>
 );
-
-/** a day on the visits chart, however it arrives ("Dec 25", "20261225", "2026-12-25"): "25 Dec" */
-const chartDay = (v: string) => {
-    const t = String(v), iso = /^\d{8}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6)}` : t;
-    if (/^\d{4}-\d{2}-\d{2}/.test(iso)) return fmtDate(iso).split(' ').slice(0, 2).join(' ');
-    return t.replace(/^([A-Z][a-z]{2}) 0?(\d{1,2})$/, '$2 $1');
-};
-
-const CustomTooltip = ({ active, payload, label }: any) => {
-    if (active && payload && payload.length) {
-        // Calculate Total
-        const total = payload.reduce((sum: number, entry: any) => sum + (entry.value || 0), 0);
-
-        return (
-            <div className="bg-surface-1 border border-adm-line-2 p-4 rounded-xl shadow-xl">
-                <p className="text-text-subtle text-[12.5px] font-semibold mb-3">{chartDay(label)}</p>
-                <div className="space-y-2">
-                    {payload.slice(0).reverse().map((entry: any, index: number) => (
-                        <div key={index} className="flex items-center justify-between gap-6 text-sm">
-                            <div className="flex items-center gap-2">
-                                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
-                                <span className="text-text-subtle">{entry.name}</span>
-                            </div>
-                            <span className="font-bold text-text-light tabular-nums">{entry.value}</span>
-                        </div>
-                    ))}
-                    <div className="pt-2 border-t border-adm-line-2 flex justify-between items-center gap-6 mt-2">
-                        <span className="text-lilac font-semibold text-[12.5px]">Total visits</span>
-                        <span className="text-lilac font-bold text-[18px] tabular-nums">{total}</span>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-    return null;
-};
 
 export default AnalyticsDashboard;
