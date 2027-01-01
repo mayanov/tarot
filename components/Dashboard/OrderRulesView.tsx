@@ -58,7 +58,7 @@ const Note: React.FC<{ title: React.ReactNode; children: React.ReactNode; classN
 const KEY: [Kind, string][] = [['auto', 'By itself'], ['you', 'You do it'], ['paid', 'Paid'], ['cancel', 'Cancelled']];
 
 const FACTS: [string, string][] = [
-    ['Breaks', '15 minutes free after each Call, and 1 hour before and 30 minutes after a Meetup for travel.'],
+    ['Breaks', '15 minutes free after each Call, and 1 hour before and 30 minutes after a Meetup or an Event for travel.'],
     ['Open hours', 'People can book from 11:00 to 19:30 (Jakarta), and every session ends by 20:00.'],
     ['Your Google Calendar', 'If you are busy there, that time can’t be booked.'],
     ['Not paid', 'Indonesian bookings and ones you add never cancel or finish by themselves: you decide. Global ones cancel after 1 hour.'],

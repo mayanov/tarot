@@ -32,6 +32,7 @@ const HALF = 30;
 const DAY = 24 * 60;
 const clock = (min: number) => toHHMM(((min % DAY) + DAY) % DAY);
 const down = (m: number) => Math.floor(m / HALF) * HALF, up = (m: number) => Math.ceil(m / HALF) * HALF;
+const down15 = (m: number) => Math.floor(m / 15) * 15, up15 = (m: number) => Math.ceil(m / 15) * 15;
 
 // ---- choosing the time -----------------------------------------------------------------
 /** the pointer on a day's column ([data-slots], inside the box that scrolls, [data-hours]):
@@ -117,7 +118,7 @@ export function useSlotDrag(slot: SlotDraft | null, setSlot: React.Dispatch<Reac
 }
 
 const SOLID: Record<Svc | 'none', string> = { none: '#4A3482', call: '#2C6493', meetup: '#2F7A4D', event: '#A5502A' };
-/** the time being picked, drawn on its day; a meetup with its travel round it */
+/** the time being picked, drawn on its day; a meetup or event with its travel round it */
 export const DraftBlocks: React.FC<{ slot: SlotDraft; onHandle?: (e: React.PointerEvent<HTMLElement>) => void }> = ({ slot, onHandle }) => {
     const { start, dur, svc, open } = slot;
     const stop = Math.min(DAY, start + dur);
@@ -127,8 +128,8 @@ export const DraftBlocks: React.FC<{ slot: SlotDraft; onHandle?: (e: React.Point
             style={{ top: a * PX, height: (b - a) * PX - 3 }}>{words}</div>
     );
     return (<>
-        {svc === 'meetup' && travel(Math.max(0, start - 60), start, 'Travel there')}
-        {svc === 'meetup' && travel(stop, Math.min(DAY, stop + 30), 'Travel back')}
+        {(svc === 'meetup' || svc === 'event') && travel(Math.max(0, start - 60), start, 'Travel there')}
+        {(svc === 'meetup' || svc === 'event') && travel(stop, Math.min(DAY, stop + 30), 'Travel back')}
         <div data-draft className={`absolute left-1 right-1 z-[22] rounded-md px-2 text-white text-[12.5px] leading-[1.35] pointer-events-none shadow-[0_6px_16px_rgba(31,26,43,.28)] ${h < 30 ? 'py-[2px]' : 'py-[5px]'}`}
             style={{ top: start * PX, height: h, background: SOLID[svc || 'none'] }}>
             <div className="overflow-hidden h-full">
@@ -146,9 +147,9 @@ export const DraftBlocks: React.FC<{ slot: SlotDraft; onHandle?: (e: React.Point
 
 // ---- what's in the way -----------------------------------------------------------------
 type Busy = { from: number; to: number; text: string; cal: boolean };
-/** the time a session needs, with the rest after a call and the travel round a meetup (as the server counts it) */
+/** the time a session needs, with the rest after a call and the travel round a meetup or event (as the server counts it) */
 const need = (svc: string, start: number, dur: number): [number, number] =>
-    svc === 'meetup' ? [Math.max(0, start - 60), start + dur + 30] : [start, start + dur + (svc === 'call' ? 15 : 0)];
+    svc === 'meetup' || svc === 'event' ? [Math.max(0, start - 60), start + dur + 30] : [start, start + dur + (svc === 'call' ? 15 : 0)];
 const dayAfter = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 /** everything on that day, a booking or one of her own calendar entries */
@@ -158,17 +159,17 @@ const busyOn = (day: string, bookings: Booking[], entries: CalEvent[]): Busy[] =
         const who = b.name || 'Another booking', text = `${who} is at ${b.time}.`;
         if (b.date) { if (b.date !== day) return []; const [from, to] = need(b.serviceId, toMin(b.time), b.durationMin || 30); return [{ from, to, text, cal: false }]; }
         if (b.serviceId !== 'event' || !b.eventDate) return [];
-        const from = toMin(b.time), to = from + (b.durationMin || 60);
+        const [from, to] = need('event', toMin(b.time), b.durationMin || 60);
         if (b.eventDate === day) return [{ from, to, text, cal: false }];
         // (one that went on past midnight)
-        return dayAfter(b.eventDate) === day && to > DAY ? [{ from: 0, to: to - DAY, text: `${who} is until ${clock(to)}.`, cal: false }] : [];
+        return dayAfter(b.eventDate) === day && to > DAY ? [{ from: 0, to: to - DAY, text: `${who} is until ${clock(to - 30)}.`, cal: false }] : [];
     }),
     ...entries.flatMap((e): Busy[] => {
         const last = e.endDate || e.date;
         if (!e.time || e.date > day || last < day) return [];
         const from = e.date === day ? toMin(e.time) : 0;
         const to = last !== day ? DAY : e.endTime ? toMin(e.endTime) : from + 60;
-        return to > from ? [{ from: down(from), to: up(to), text: e.date === day ? `${e.title} is at ${e.time}.` : `${e.title} is until ${e.endTime}.`, cal: true }] : [];
+        return to > from ? [{ from: down15(from), to: up15(to), text: e.date === day ? `${e.title} is at ${e.time}.` : `${e.title} is until ${e.endTime}.`, cal: true }] : [];
     }),
 ].sort((a, b) => a.from - b.from);
 
@@ -176,8 +177,8 @@ const busyOn = (day: string, bookings: Booking[], entries: CalEvent[]): Busy[] =
 const clash = (busy: Busy[], svc: string, start: number, dur: number) => {
     if (svc !== 'event' && start + dur > DAY) return 'It would end after midnight.';
     const [from, to] = need(svc, start, dur);
-    // (her own calendar is counted by the half hour, as the server does)
-    return busy.find((b) => (b.cal ? down(from) < b.to && up(to) > b.from : from < b.to && to > b.from))?.text || '';
+    // (her own calendar is counted by the quarter hour, as the server does)
+    return busy.find((b) => (b.cal ? down15(from) < b.to && up15(to) > b.from : from < b.to && to > b.from))?.text || '';
 };
 
 // ---- the popup --------------------------------------------------------------------------
@@ -290,7 +291,7 @@ const QuickAdd: React.FC<{
     const noFit = (s: Svc) => s !== 'event' && of(s).length > 0 && of(s).every((o) => why(o));
     const note = (() => {
         if (!okTime) return '';
-        if (isEvent) { const c = evDur ? clash(busy, 'event', start, evDur) : ''; return c && `At the same time: ${c}`; }
+        if (isEvent) { const c = evDur ? clash(busy, 'event', start, evDur) : ''; return c && `In the way: ${c}`; }
         const all = of(svc), bad = all.filter((o) => why(o));
         if (!bad.length) { const o = svc === 'call' ? 'meetup' : 'call'; return noFit(o) ? `A ${o} doesn’t fit: ${why(of(o)[0])}` : ''; }
         const mins = (l: Len[]) => [...new Set(l.map((o) => o.durationMin))].sort((a, b) => a - b);

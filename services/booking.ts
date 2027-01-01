@@ -50,10 +50,10 @@ export const slotSpan = (start: string, durationMin: number): string[] => {
 };
 
 // What a session needs free around it, as the server counts it (server/bookingStore.js):
-// 15 min rest after a call; travel 1 h before and 30 min after a meetup.
+// 15 min rest after a call; travel 1 h before and 30 min after a meetup or an event.
 export const slotNeed = (serviceId: string, start: string, durationMin: number): string[] => {
   const dur = durationMin && durationMin > 0 ? durationMin : 30;
-  if (serviceId === 'meetup') {
+  if (serviceId === 'meetup' || serviceId === 'event') {
     const [h, m] = start.split(':').map(Number);
     const from = Math.max(0, h * 60 + m - 60);
     return slotSpan(`${String(Math.floor(from / 60)).padStart(2, '0')}:${String(from % 60).padStart(2, '0')}`, (h * 60 + m - from) + dur + 30);
