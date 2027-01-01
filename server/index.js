@@ -1372,7 +1372,7 @@ app.post('/api/admin/bookings', verifyToken, async (req, res) => {
             serviceName: String(serviceName || '').slice(0, 120),
             date: date || undefined,
             time: time || undefined,
-            durationMin: Number.isFinite(+durationMin) ? Math.max(0, Math.min(600, Math.round(+durationMin))) : (scheduled ? 60 : 0),
+            durationMin: Number.isFinite(+durationMin) ? Math.max(0, Math.min(isEvent ? 1440 : 600, Math.round(+durationMin))) : (scheduled ? 60 : 0),
             name: String(name).slice(0, 120),
             dob: '',
             contact: String(contact || '').slice(0, 160),

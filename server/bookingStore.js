@@ -266,18 +266,38 @@ function writeAll(list) {
   fs.writeFileSync(FILE, JSON.stringify(list, null, 2));
 }
 
+// An event with a time (eventDate + time, no session date: not on Google Calendar) holds its
+// time too. Looked up by its own day and the day before, for one that goes on past midnight.
+const dayBefore = (date) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+const eventDays = (date) => [dayBefore(date), date];
+/** what an event holds on that day: every quarter hour of it, and the half hour it starts in */
+const eventSlots = (b, date) => {
+  if (b.serviceId !== 'event' || b.date || !b.eventDate || !/^\d{2}:\d{2}$/.test(b.time || '')) return [];
+  if (!eventDays(date).includes(b.eventDate) || fromTracker(b) || !blocksSlot(b)) return [];
+  const start = toMin(b.time) - (b.eventDate === date ? 0 : 1440);
+  const end = start + (b.durationMin > 0 ? b.durationMin : 60);
+  const out = [];
+  for (let t = Math.max(0, Math.floor(start / 30) * 30); t < Math.min(end, 1440); t += 15) out.push(toHHMM(t));
+  return out;
+};
+
 // Slots occupied by bookings in our own store (no Google Calendar).
 export async function dbTakenSlots(date) {
-  let rows;
+  let rows, events;
   if (db) {
-    const snap = await db.collection(COLLECTION).where('date', '==', date).get();
-    rows = snap.docs.map((d) => d.data());
+    const all = db.collection(COLLECTION);
+    const [day, ev] = await Promise.all([all.where('date', '==', date).get(), all.where('eventDate', 'in', eventDays(date)).get()]);
+    rows = day.docs.map((d) => d.data());
+    events = ev.docs.map((d) => d.data());
   } else {
-    rows = readAll().filter((b) => b.date === date);
+    const all = readAll();
+    rows = all.filter((b) => b.date === date);
+    events = all.filter((b) => b.eventDate);
   }
   const set = new Set();
   rows.filter((b) => !fromTracker(b) && blocksSlot(b))
     .forEach((b) => footprintSlots(b).forEach((s) => set.add(s)));
+  events.forEach((b) => eventSlots(b, date).forEach((s) => set.add(s)));
   return set;
 }
 
@@ -302,14 +322,16 @@ async function calendarBusy(date) {
 async function onFreeTime({ date, wanted, ignoreId = null, targetId = null }, write) {
   return db.runTransaction(async (t) => {
     const lockRef = db.collection('dayLocks').doc(date);
-    const [, day, target] = await Promise.all([
+    const [, day, events, target] = await Promise.all([
       t.get(lockRef),
       t.get(db.collection(COLLECTION).where('date', '==', date)),
+      t.get(db.collection(COLLECTION).where('eventDate', 'in', eventDays(date))),
       targetId ? t.get(docRef(targetId)) : Promise.resolve(null),
     ]);
     const taken = new Set(day.docs.map((d) => d.data())
       .filter((b) => b.id !== ignoreId && !fromTracker(b) && blocksSlot(b))
       .flatMap((b) => footprintSlots(b)));
+    events.docs.forEach((d) => eventSlots(d.data(), date).forEach((s) => taken.add(s)));
     if (wanted.some((x) => taken.has(x))) throw slotTaken();
     if (target?.exists && target.id !== ignoreId) {
       const old = target.data();
@@ -495,10 +517,7 @@ async function _createBooking(input) {
     const err = new Error('LINKED'); err.code = 'LINKED'; throw err;
   }
   if (hasSlot) {
-    const taken = new Set(
-      all.filter((b) => b.date === data.date && blocksSlot(b))
-        .flatMap((b) => footprintSlots(b)),
-    );
+    const taken = await dbTakenSlots(data.date);
     if (wanted.some((s) => taken.has(s))) {
       const err = new Error('SLOT_TAKEN'); err.code = 'SLOT_TAKEN'; throw err;
     }
