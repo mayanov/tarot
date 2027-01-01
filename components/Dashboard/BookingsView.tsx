@@ -13,7 +13,7 @@ import { SortHead, useSort, compare } from './ui/SortHead';
 import { SearchInput } from './ui/Field';
 import RowMenu, { type RowMenuItem } from './ui/RowMenu';
 import FloatingList from './ui/FloatingList';
-import { getAllBookings, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, recordPayment, addExtraTime, payExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, SLOT_TIMES, CLOSING_TIME, slotNeed, type ServiceId } from '../../services/booking';
+import { getAllBookings, daysAgoISO, rescheduleBooking, getCalendarEvents, createManualBooking, updatePaymentStatus, recordPayment, addExtraTime, payExtraTime, updateBookingDetails, BOOKINGS_CHANGED, Booking, CalEvent, offeredTimes, slotNeed, type ServiceId } from '../../services/booking';
 import { LoaderCard } from './ui/InlineLoader';
 import WaConfirmButton, { waNumberOf, paymentRequestText, sendWaConfirmation, type WaField } from './WaConfirmButton';
 import EmailConfirmButton from './EmailConfirmButton';
@@ -534,7 +534,6 @@ const RestoreAt: React.FC<{ b: Booking; bookings: Booking[]; onDone: (msg: strin
     const held = useMemo(() => new Set(bookings
         .filter((x) => x.id !== b.id && (x.date || (x.serviceId === 'event' && x.eventDate)) === date && x.time && x.status !== 'cancelled')
         .flatMap((x) => slotNeed(x.serviceId, x.time, x.durationMin || 30))), [bookings, date, b.id]);
-    const free = (t: string) => toMin(t) + dur <= toMin(CLOSING_TIME) && !slotNeed(b.serviceId, t, dur).some((s) => held.has(s));
     const restore = async () => {
         if (!date || !time) return;
         setBusy(true); setErr('');
@@ -560,7 +559,7 @@ const RestoreAt: React.FC<{ b: Booking; bookings: Booking[]; onDone: (msg: strin
             <div className="grid grid-cols-2 gap-2">
                 <DateField value={date} min={toISO(new Date())} onChange={(e) => { setDate(e.target.value); setTime(''); }} className={FLD} aria-label="New date" />
                 <Dropdown label="New time" placeholder="Time" value={time} onChange={setTime}
-                    options={SLOT_TIMES.map((t) => ({ value: t, label: free(t) ? t : `${t}, booked`, disabled: !free(t) }))} />
+                    options={offeredTimes(b.serviceId, dur, held).map(({ time: t, free }) => ({ value: t, label: free ? t : `${t}, booked`, disabled: !free }))} />
             </div>
             {err && <p className="text-[12.5px] text-coral">{err}</p>}
             <Button onClick={restore} disabled={!date || !time || busy}>{busy ? 'Restoring…' : 'Move & restore'}</Button>

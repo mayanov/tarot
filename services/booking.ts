@@ -35,14 +35,15 @@ export type AnswerBy = 'whatsapp' | 'email';
  *  was shown at; the server works out the service, its name, its length and the amount */
 export interface OrderInput extends BookingInput { offer: string; shownPrice: number }
 
-// The 30-min grid slots a booking occupies, from its start time and duration.
+// The 15-min grid slots a booking occupies, from its start time and duration (one that
+// starts between two holds the quarter hour it starts in), as server/bookingStore.js counts.
 export const slotSpan = (start: string, durationMin: number): string[] => {
   if (!start) return [];
   const [h, m] = start.split(':').map(Number);
   const base = h * 60 + m;
   const dur = durationMin && durationMin > 0 ? durationMin : 30;
   const out: string[] = [];
-  for (let t = base; t < base + dur; t += 30) {
+  for (let t = Math.floor(base / 15) * 15; t < base + dur; t += 15) {
     out.push(`${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
   }
   return out;
@@ -281,13 +282,31 @@ export async function recordPayment(id: string, amount: number, token?: string):
   return await res.json();
 }
 
-export const SLOT_TIMES = [
-  '11:00', '11:30', '12:00', '12:30', '13:00', '13:30', '14:00', '14:30',
-  '15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00', '18:30', '19:00', '19:30',
-];
+// Every quarter hour a session can start, 11:00 to 19:30. Not all are offered: offeredTimes.
+export const SLOT_TIMES = Array.from({ length: 35 }, (_, i) => {
+  const m = 11 * 60 + i * 15;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+});
 
 // Sessions may run past the last start time, but must end by closing time.
 export const CLOSING_TIME = '20:00';
+
+/** The start times to show on a day, given its taken quarter hours: every half hour (free or
+ *  not), plus the quarter right after a booking and its rest (11:00–11:30 booked: 11:45 too),
+ *  so the next call can follow a 15 min break. A meetup keeps to the half hours. */
+export const offeredTimes = (serviceId: string, durationMin: number, taken: Iterable<string>): { time: string; free: boolean }[] => {
+  const held = new Set(taken);
+  const close = Number(CLOSING_TIME.slice(0, 2)) * 60 + Number(CLOSING_TIME.slice(3));
+  return SLOT_TIMES.map((time, i) => {
+    const start = Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+    return {
+      time,
+      free: start + durationMin <= close && !slotNeed(serviceId, time, durationMin).some((x) => held.has(x)),
+      halfHour: start % 30 === 0,
+      followsOn: serviceId !== 'meetup' && i > 0 && held.has(SLOT_TIMES[i - 1]),
+    };
+  }).filter((x) => x.halfHour || (x.followsOn && x.free)).map(({ time, free }) => ({ time, free }));
+};
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || '';
 

@@ -22,10 +22,10 @@ const TZ = process.env.BOOKING_TIMEZONE || 'Asia/Jakarta';
 const OFFSET = process.env.BOOKING_TZ_OFFSET || '+07:00';
 const SCOPES = ['https://www.googleapis.com/auth/calendar'];
 
-// 30-min grid we care about (mirrors SLOT_TIMES on the client, one extra half-hour
-// so the last slot's end is representable).
+// 15-min grid we care about (mirrors SLOT_TIMES on the client, up to closing time and the
+// half hour after it, which a meetup's way back needs).
 const GRID = [];
-for (let m = 11 * 60; m <= 20 * 60; m += 30) GRID.push(m);
+for (let m = 11 * 60; m < 20 * 60 + 30; m += 15) GRID.push(m);
 
 const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 const toHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -682,7 +682,7 @@ export async function listEvents(startISO, endISO) {
   }
 }
 
-// The 30-min booking-grid slots that are busy on `date` according to Google Calendar.
+// The 15-min booking-grid slots that are busy on `date` according to Google Calendar.
 export async function getBusySlots(date) {
   const c = getClient();
   if (!c) return [];
@@ -705,7 +705,7 @@ export async function getBusySlots(date) {
     const out = [];
     for (const startMin of GRID) {
       const slotStart = Date.parse(rfc3339(date, toHHMM(startMin)));
-      const slotEnd = slotStart + 30 * 60 * 1000;
+      const slotEnd = slotStart + 15 * 60 * 1000;
       if (intervals.some(([bs, be]) => slotStart < be && slotEnd > bs)) {
         out.push(toHHMM(startMin));
       }
