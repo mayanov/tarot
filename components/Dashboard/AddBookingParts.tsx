@@ -135,17 +135,17 @@ export const CustomerFields: React.FC<{
     who: ReturnType<typeof useCustomerPick>;
     row: (label: string, field: React.ReactNode, first?: boolean) => React.ReactNode;
     usd: boolean; autoFocus?: boolean; placeholder?: string;
-    /** the small popup's 32px fields */
+    /** the small popup's 40px fields */
     small?: boolean;
 }> = ({ who, row, usd, autoFocus = false, placeholder = 'Search name or number, or add a new one', small }) => {
     const { picked, creating, query, guessed, open, hi, results, typedName: name, typedContact: contact, setQuery, setGuessed, setOpen, setHi, setName, setContact, choose, change, onSearchKey } = who;
     // the field the customer suggestions float under
     const ref = useRef<HTMLInputElement>(null);
-    const field = small ? `${F8} !h-[32px] max-sm:!h-[40px]` : F8;
+    const field = small ? `${F8} !h-[40px] sm:!text-[15px]` : F8;
     return (<>
         {picked ? row('Name', (
-            <div className={`flex-1 min-w-0 flex items-center justify-between gap-3 ${small ? 'h-[32px]' : 'h-8'} px-3 rounded-lg border border-adm-line-2 bg-surface-1 max-sm:h-[40px] max-sm:rounded-[10px]`}>
-                <span className="min-w-0 truncate text-sm max-sm:text-[16px] text-text-light">{picked.name}{(picked.phone || picked.email) && <span className="max-sm:hidden text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
+            <div className={`flex-1 min-w-0 flex items-center justify-between gap-3 ${small ? 'h-[40px]' : 'h-8'} px-3 rounded-lg border border-adm-line-2 bg-surface-1 max-sm:h-[40px] max-sm:rounded-[10px]`}>
+                <span className={`min-w-0 truncate ${small ? 'text-[15px]' : 'text-sm'} max-sm:text-[16px] text-text-light`}>{picked.name}{(picked.phone || picked.email) && <span className="max-sm:hidden text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
                 <button type="button" onClick={change} className="shrink-0 text-[13px] max-sm:text-[14px] font-semibold text-lilac hover:underline">Change</button>
             </div>
         ), true) : creating ? (<>
