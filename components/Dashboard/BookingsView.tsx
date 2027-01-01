@@ -6,7 +6,6 @@ import Dialog, { DialogIconButton, Section } from './ui/Dialog';
 import PageHeader from './ui/PageHeader';
 import { PhoneBar, PHONE_BAND, PHONE_ROW } from './ui/PhoneBar';
 import { useFitRoom } from './lib/useFitHour';
-import QuietDay from './ui/QuietDay';
 import Button, { IconButton, SOFT_BTN, PHONE_BTN } from './ui/Button';
 import Card from './ui/Card';
 import { FilterBar, ViewTabs, FilterMenu, MenuOption, PhoneTabs, PhoneFilter, PhoneFilterGroup, PhoneSelect, PhoneToolbar } from './ui/Filters';
@@ -29,11 +28,13 @@ import { replyLink } from './lib/reply';
 import { bundleState } from '../../shared/chatBundle.js';
 import { colorFor } from './lib/serviceColor';
 import { usePrices, type Prices } from '../../services/prices';
-import { SERVICE_NAMES, extraLengths, extraPrice } from '../../shared/prices.js';
+import { SERVICE_NAMES, extraLengths, extraPrice, offersOf, offerName } from '../../shared/prices.js';
 import { readingTodo, orderTodo, type Todo } from './lib/notifications';
 import { isSessionTitle, nameFromTitle, entryMinutes, serviceFromTitle, matchCustomers } from './lib/calendarEntry';
 import Dropdown, { FIELD_BOX } from './ui/Dropdown';
 import DateField from './ui/DateField';
+import QuickAdd, { DraftBlocks, useSlotDrag, isOver, type BookingDraft, type SlotDraft } from './QuickAdd';
+import { CHIP, CustomerFields, EV_PAY, F8, endOf, fmtAmt, onlyDigits, rupiah, spanMin, toHHMM, toMin, useClients, useCustomerPick, type EvPay } from './AddBookingParts';
 
 // Services offered — id drives revenue colour/stacking; name is the display label.
 const MANUAL_SERVICES: { id: ServiceId; name: string }[] = [
@@ -59,26 +60,22 @@ const optionsOf = (p: Prices, id: string): SvcOpt[] => {
     };
     if (id === 'chat') return [...opt('chat1', 'IDR', '1 Pertanyaan'), ...opt('chat3', 'IDR', '3 Pertanyaan'), ...opt('chat1', 'USD', '1 question'), ...opt('chat3', 'USD', '3 questions')];
     if (id === 'call') return [...opt('call30', 'IDR', '30-Min Call', 30), ...opt('call60', 'IDR', '60-Min Call', 60), ...opt('call30', 'USD', '30 min', 30), ...opt('call60', 'USD', '60 min', 60)];
-    if (id === 'meetup') return [...opt('meet1', 'IDR', 'Jam Pertama', 60), ...opt('meetNext', 'IDR', 'Jam Berikutnya (per jam)', 60), ...opt('meet1', 'USD', 'First hour', 60), ...opt('meetNext', 'USD', 'Each extra hour', 60)];
+    if (id === 'meetup') {
+        // 2 and 3 hours at once: the first hour and the ones after it, as on the website
+        const hours = (cur: 'idr' | 'usd'): SvcOpt[] => offersOf(p, cur).filter((o) => o.serviceId === 'meetup' && o.n > 1).map((o) => cur === 'idr'
+            ? { label: `${o.n} Jam`, amount: o.amount, currency: 'IDR', durationMin: o.durationMin }
+            : { label: `${o.n} hours`, amount: o.amount, currency: 'USD', durationMin: o.durationMin, name: offerName(o, 'usd') });
+        return [...opt('meet1', 'IDR', 'Jam Pertama', 60), ...hours('idr'), ...opt('meetNext', 'IDR', 'Jam Berikutnya (per jam)', 60), ...opt('meet1', 'USD', 'First hour', 60), ...hours('usd'), ...opt('meetNext', 'USD', 'Each extra hour', 60)];
+    }
     if (id === 'newyear') return [...opt('newyear', 'IDR', 'New Year Reading'), ...opt('newyear', 'USD', 'New Year Reading')];
     return [];
 };
 
-// Pull a display phone / a canonical key out of a free-text contact field
-// (matches how CustomersView groups clients, so the two stay in sync).
-const extractPhone = (contact?: string) => {
-    if (!contact) return '';
-    const m = contact.match(/WA:\s*([+\d][\d\s-]*)/i);
-    return (m ? m[1] : (contact.match(/[+]?\d[\d\s-]{6,}/)?.[0] || '')).trim();
-};
-const normPhone = (p: string) => p.replace(/\D/g, '');
-const fmtAmt = (n: number, c: 'IDR' | 'USD') => c === 'USD' ? `$${n}` : `Rp ${n.toLocaleString('id-ID')}`;
 const fmtOptPrice = (o: SvcOpt) => fmtAmt(o.amount, o.currency);
 // an option's name in a word or two for the phone's boxes: "30-Min Call" → "30 min"
 const optShort = (label: string) => packageEn(label).replace(' · ', ' ').replace(/(\d+)-Min\b/i, '$1 min').replace(/\s+(Call|Meetup|Chat|Live Session)$/i, '');
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-const toHHMM = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 
 const toISO = (d: Date) =>
@@ -95,7 +92,6 @@ const startOfWeek = (d: Date) => {
     return x;
 };
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const toMin = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 const fmtHour = (h: number) => `${String(h).padStart(2, '0')}:00`;
 // 'YYYY-MM-DD' → 'dd Mon YYYY' (e.g. 08 Sep 2026)
 
@@ -118,19 +114,6 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const FLD = FIELD_BOX;
 const LBL = "block text-[12.5px] font-medium text-text-subtle mb-1.5";
-/** an event's length from its start and end time ('19:00', '23:00'), past midnight too; 0 when either is missing */
-const spanMin = (start: string, end: string) => {
-    if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) return 0;
-    const m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-    const d = m(end) - m(start);
-    return d > 0 ? d : d + 1440;
-};
-/** an event's end time from its start and length */
-const endOf = (start?: string, dur?: number) => {
-    if (!start || !/^\d{2}:\d{2}$/.test(start) || !dur) return '';
-    const t = (Number(start.slice(0, 2)) * 60 + Number(start.slice(3)) + dur) % 1440;
-    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
-};
 
 // Sessions with a time of their own (they go on the calendar); readings and chats don't.
 const TIMED = new Set(['call', 'meetup']);
@@ -138,9 +121,6 @@ const TIMED = new Set(['call', 'meetup']);
 const SERVICE_LONG: Record<string, string> = {
     chat: 'Chat', call: 'Call', meetup: 'Meetup', newyear: 'New Year Reading', '3card': '3-Card Spread', '5card': '5-Card Deep', payl: 'Pay as you like', event: 'Event',
 };
-type Client = { key: string; name: string; contact: string; phone: string; email: string; count: number; events: string[] };
-// a phone written any way (0812…, 62812…, +62 812…) → the same digits
-const phoneTail = (p: string) => normPhone(p).replace(/^(62|0)/, '');
 const dayShort = (iso: string) => sayDate(parseISO(iso), { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
 // '12 Oct' (a payment's day)
 const fmtDayMon = (iso: string) => {
@@ -149,47 +129,20 @@ const fmtDayMon = (iso: string) => {
 };
 const bookingsWord = (n: number) => `${n} booking${n === 1 ? '' : 's'}`;
 
-// Who it may be: name words that start with what's typed first, then a name containing it,
-// a phone with those digits, an email; then the calendar-style guess ("ika" → "Ika Putri").
-const searchClients = (q: string, clients: Client[], max = 6): Client[] => {
-    const t = q.trim().toLowerCase();
-    if (!t) return clients.slice(0, 5); // the most recent
-    const digits = phoneTail(t);
-    const scored = clients.map((c) => {
-        const n = c.name.toLowerCase();
-        let s = 0;
-        if (n.split(/\s+/).some((w) => w.startsWith(t)) || n.startsWith(t)) s = 3;
-        else if (n.includes(t)) s = 2;
-        else if (digits.length >= 3 && phoneTail(c.phone).includes(digits)) s = 2;
-        else if (c.email.toLowerCase().includes(t) || c.contact.toLowerCase().includes(t) || c.events.some((e) => e.toLowerCase().includes(t))) s = 1;
-        return { c, s };
-    }).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || b.c.count - a.c.count).map((x) => x.c);
-    matchCustomers(q, clients.filter((c) => c.name)).forEach((c) => { if (!scored.includes(c)) scored.push(c); });
-    return scored.slice(0, max);
-};
-
 // Add booking › Event: an event she reads at (never booked on the site). Laid out as the
 // "Add an event" board: the event, who (name and phone, saved as a customer), its day, the
 // price, and how much is paid: nothing yet, a DP (the rest due later), or all of it.
 // No time, no calendar entry, no emails.
-const rupiah = (digits: string) => (digits ? `Rp ${Number(digits).toLocaleString('id-ID')}` : '');
-const onlyDigits = (v: string) => v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
 // (the add-booking board: sections with a 17px title, fields 32px tall like the filters, choices as filter buttons)
 const SEC = 'px-5 sm:px-6 pt-4 pb-1 max-sm:px-4 max-sm:pt-0 max-sm:first:pt-2.5';
 // (on a phone no section titles: the labels on the left say it all — the board 'Admin on mobile', compact)
 const SEC_T = 'text-[17px] font-bold text-text-light max-sm:hidden';
-const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[16px]';
-const CHIP = (on: boolean) => `inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[36px] max-sm:rounded-[10px] max-sm:px-3.5 max-sm:text-[15px] max-sm:font-medium ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`;
-type EvPay = 'unpaid' | 'dp' | 'paid';
-const EV_PAY: { id: EvPay; label: string }[] = [
-    { id: 'unpaid', label: 'Not paid' }, { id: 'dp', label: 'DP paid' }, { id: 'paid', label: 'Paid in full' },
-];
 // Modal to record a booking taken manually (e.g. over WhatsApp). With `fromEntry`, it turns
 // a session Mayanov put in her Google Calendar herself into a booking: its time comes from
 // the entry, and the entry itself becomes the booking's (nothing new on her calendar).
 // Laid out in the order she thinks of it: who, what, when, paid, then anything unusual
 // tucked under "More options".
-export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEvent; onClose: () => void; onCreated: (msg: string) => void }> = ({ bookings, fromEntry, onClose, onCreated }) => {
+export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEvent; /** already picked in the small popup on the calendar (its More options) */ init?: BookingDraft; onClose: () => void; onCreated: (msg: string) => void }> = ({ bookings, fromEntry, init, onClose, onCreated }) => {
     const today = toISO(new Date());
     const prices = usePrices(true);
     const entrySvc = fromEntry ? serviceFromTitle(fromEntry.title) : null;
@@ -200,88 +153,41 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
             Math.abs((o.durationMin || 0) - entryMin) < Math.abs((arr[best].durationMin || 0) - entryMin) ? i : best, 0))
         : 0;
     // (nothing but the services until one is picked; a calendar entry already says which)
-    const [serviceId, setServiceId] = useState<string>(entrySvc || '');
-    const [detailIdx, setDetailIdx] = useState(entryIdx);
-    const [customAmount, setCustomAmount] = useState('');
+    const [serviceId, setServiceId] = useState<string>(init?.serviceId || entrySvc || '');
+    const [detailIdx, setDetailIdx] = useState(() => init?.durationMin && init.serviceId !== 'event'
+        ? Math.max(0, optionsOf(prices, init.serviceId).findIndex((o) => o.currency === init.currency && o.durationMin === init.durationMin)) : entryIdx);
+    const [customAmount, setCustomAmount] = useState(init?.price || '');
     const [customCur, setCustomCur] = useState<'IDR' | 'USD'>('IDR');
     const [tip, setTip] = useState('');
     const [orderDate, setOrderDate] = useState(fromEntry?.date || today);
     const [statusSet, setStatusSet] = useState<'confirmed' | 'done' | 'pending' | null>(null);
-    const [payment, setPayment] = useState<'paid' | 'unpaid'>('paid');
+    const [payment, setPayment] = useState<'paid' | 'unpaid'>(init?.payment || 'paid');
     const [question, setQuestion] = useState('');
-    const [eventName, setEventName] = useState('');
-    const [evDate, setEvDate] = useState(today);
+    const [eventName, setEventName] = useState(init?.eventName || '');
+    const [evDate, setEvDate] = useState(init?.date || today);
     // an event's start and end time (no calendar entry, no emails: an event has no session date)
-    const [evStart, setEvStart] = useState('');
-    const [evEnd, setEvEnd] = useState('');
-    const [evPay, setEvPay] = useState<EvPay>('unpaid');
-    const [evDp, setEvDp] = useState('');
+    const [evStart, setEvStart] = useState(init?.serviceId === 'event' ? init.time : '');
+    const [evEnd, setEvEnd] = useState(init?.serviceId === 'event' ? endOf(init.time, init.durationMin) : '');
+    const [evPay, setEvPay] = useState<EvPay>(init?.evPay || 'unpaid');
+    const [evDp, setEvDp] = useState(init?.evDp || '');
     const [showNote, setShowNote] = useState(false);
     const [phoneTip, setPhoneTip] = useState(false);
     const [showDate, setShowDate] = useState(false);
     const [schedule, setSchedule] = useState(Boolean(fromEntry) || TIMED.has(serviceId));
-    const [date, setDate] = useState(fromEntry?.date || today);
-    const [time, setTime] = useState(fromEntry?.time || '11:00');
-    const [durationMin, setDurationMin] = useState(fromEntry ? String(entryMin) : '60');
+    const [date, setDate] = useState(fromEntry?.date || init?.date || today);
+    const [time, setTime] = useState(fromEntry?.time || init?.time || '11:00');
+    const [durationMin, setDurationMin] = useState(fromEntry ? String(entryMin) : String(init?.durationMin || 60));
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
 
-    // Everyone who ever booked, one per phone (or contact), newest first. The page opening this
-    // may hold only recent bookings (Orders: 90 days, Sales: this month), so all of them are read here.
-    const [everyone, setEveryone] = useState<Booking[]>(bookings);
-    useEffect(() => {
-        let live = true;
-        getAllBookings(localStorage.getItem('authToken') || undefined, { maxAgeMs: 60_000 })
-            .then((all) => { if (live && all.length) setEveryone(all); }).catch(() => { /* the page's own list will do */ });
-        return () => { live = false; };
-    }, []);
-    const clients = useMemo(() => {
-        const map = new Map<string, Client>();
-        [...everyone].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).forEach((b) => {
-            if (b.extraFor) return; // extra time is part of a session, not another booking
-            const phone = extractPhone(b.contact);
-            const key = normPhone(phone) || (b.contact || '').trim().toLowerCase();
-            if (!key) return;
-            const c = map.get(key) || { key, name: b.name || '', contact: b.contact || '', phone, email: emailOf(b.contact), count: 0, events: [] };
-            c.count++;
-            // the events they booked, so typing "FOMO" finds who booked the FOMO Market
-            eventNames([b]).forEach((e) => { if (!c.events.includes(e)) c.events.push(e); });
-            map.set(key, c);
-        });
-        return [...map.values()].filter((c) => c.name);
-    }, [everyone]);
+    const clients = useClients(bookings);
 
     // ── Customer: one search box. Pick someone, or "+ New customer" to type their details.
     // (a name only from an entry that looks like a session: "Finalize Website" isn't anyone)
     const guess = fromEntry && isSessionTitle(fromEntry.title) ? nameFromTitle(fromEntry.title) : '';
     const guessExact = guess ? clients.find((c) => c.name.trim().toLowerCase() === guess.toLowerCase()) : undefined;
-    const [picked, setPicked] = useState<Client | null>(guessExact || null);
-    const [creating, setCreating] = useState(false);
-    // the field the customer suggestions float under
-    const searchRef = useRef<HTMLInputElement>(null);
-    const [query, setQuery] = useState(guessExact ? '' : guess);
-    const [guessed, setGuessed] = useState(Boolean(guess) && !guessExact);
-    const [open, setOpen] = useState(false);
-    const [hi, setHi] = useState(0);
-    const [name, setName] = useState('');
-    const [contact, setContact] = useState('');
-    const results = useMemo(() => searchClients(query, clients), [query, clients]);
-    const choose = (c: Client | null) => {
-        setOpen(false);
-        setGuessed(false);
-        if (c) { setPicked(c); setCreating(false); return; }
-        setCreating(true); setName(query.trim()); setContact('');
-    };
-    const change = () => { setPicked(null); setCreating(false); setQuery(''); setOpen(true); setHi(0); };
-    const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        const n = results.length + 1; // + New customer
-        if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi((hi + 1) % n); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); setOpen(true); setHi((hi - 1 + n) % n); }
-        else if (e.key === 'Enter') { e.preventDefault(); choose(hi < results.length ? results[hi] : null); }
-        else if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); }
-    };
-    const customerName = picked ? picked.name : creating ? name.trim() : '';
-    const customerContact = picked ? picked.contact : creating ? contact.trim() : '';
+    const who = useCustomerPick(clients, { picked: guessExact || null, query: guessExact ? '' : guess, guess }, init?.who);
+    const { creating, name: customerName, contact: customerContact } = who;
 
     // ── Service and package: the price comes from the package; Pay as you like is typed in.
     const opts = optionsOf(prices, serviceId);
@@ -325,7 +231,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
     const sessionDate = fromEntry ? fromEntry.date : schedule && showWhen ? date : '';
     // a session already over is Done unless she says otherwise
     // (an event without a time is just its money, so it's done)
-    const status = statusSet || ((sessionDate && sessionDate < today) || (isEvent && !sessionDate) ? 'done' : 'confirmed');
+    const status = statusSet || ((sessionDate && (fromEntry ? sessionDate < today : isOver(sessionDate, time, Number(durationMin) || 60))) || (isEvent && !sessionDate) ? 'done' : 'confirmed');
     const STATUS_LABEL = { confirmed: 'Confirmed', done: 'Done', pending: 'Pending' } as const;
 
     const ready = Boolean(customerName) && baseAmount > 0;
@@ -450,46 +356,7 @@ export const AddBookingModal: React.FC<{ bookings: Booking[]; fromEntry?: CalEve
                     {/* Customer: first, before the service */}
                         <section className={SEC}>
                             <div className={SEC_T}>Customer</div>
-                            {picked ? row('Name', (
-                                <div className="flex-1 min-w-0 flex items-center justify-between gap-3 h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 max-sm:h-[40px] max-sm:rounded-[10px]">
-                                    <span className="min-w-0 truncate text-sm max-sm:text-[16px] text-text-light">{picked.name}{(picked.phone || picked.email) && <span className="max-sm:hidden text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
-                                    <button type="button" onClick={change} className="shrink-0 text-[13px] max-sm:text-[14px] font-semibold text-lilac hover:underline">Change</button>
-                                </div>
-                            ), true) : creating ? (<>
-                                {row('Name', <div className="flex-1 min-w-0 flex items-center gap-3">
-                                    <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" aria-label="Name" autoFocus={!name} className={F8} />
-                                    <button type="button" onClick={change} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Find existing</button>
-                                </div>, true)}
-                                {row(currency === 'USD' ? 'Email' : 'WhatsApp', <input value={contact} onChange={(e) => setContact(e.target.value)} autoFocus={Boolean(name)}
-                                    placeholder={currency === 'USD' ? 'name@email.com' : '0812…'} aria-label={currency === 'USD' ? 'Email' : 'WhatsApp'} className={F8} />)}
-                            </>) : row('Name', (
-                                <div className="relative flex-1 min-w-0">
-                                    {guessed && <div className="mb-1.5 text-[12.5px] text-text-subtle">From your calendar: <span className="text-text-light">“{guess}”</span>. Pick who it is, or add them.</div>}
-                                    <input ref={searchRef} value={query} autoFocus autoComplete="off" placeholder="Search name or number, or add a new one" aria-label="Search or add customer"
-                                        onChange={(e) => { setQuery(e.target.value); setGuessed(false); setOpen(true); setHi(0); }}
-                                        onFocus={(e) => { setOpen(true); if (guessed) e.currentTarget.select(); }}
-                                        onBlur={() => setOpen(false)} onKeyDown={onSearchKey}
-                                        role="combobox" aria-expanded={open} aria-controls="mt-customer-list" className={F8} />
-                                    {open && (
-                                        <FloatingList anchor={searchRef} id="mt-customer-list">
-                                            {!query.trim() && results.length > 0 && <li className="px-3 pt-1 pb-0.5 text-[12px] text-text-subtle">Recent</li>}
-                                            {results.map((c, i) => (
-                                                <li key={c.key} role="option" aria-selected={hi === i}
-                                                    onMouseDown={(e) => { e.preventDefault(); choose(c); }} onMouseEnter={() => setHi(i)}
-                                                    className={`px-3 py-2 cursor-pointer flex items-baseline justify-between gap-3 ${hi === i ? 'bg-adm-hover' : ''}`}>
-                                                    <span className="min-w-0 truncate text-sm text-text-light">{c.name}</span>
-                                                    <span className="text-[13px] text-text-subtle whitespace-nowrap tabular-nums">{c.phone ? fmtPhone(c.phone) : c.email}</span>
-                                                </li>
-                                            ))}
-                                            <li role="option" aria-selected={hi === results.length}
-                                                onMouseDown={(e) => { e.preventDefault(); choose(null); }} onMouseEnter={() => setHi(results.length)}
-                                                className={`px-3 py-2 cursor-pointer text-sm text-lilac flex items-center gap-1.5 ${results.length ? 'border-t border-adm-line' : ''} ${hi === results.length ? 'bg-adm-hover' : ''}`}>
-                                                <Plus size={14} className="shrink-0" /><span className="truncate">New customer{query.trim() ? <> “<span className="font-medium">{query.trim()}</span>”</> : ''}</span>
-                                            </li>
-                                        </FloatingList>
-                                    )}
-                                </div>
-                            ), true)}
+                            <CustomerFields who={who} row={row} usd={currency === 'USD'} autoFocus />
                         </section>
                     {/* Service */}
                     <section className={SEC}>
@@ -665,7 +532,7 @@ const RestoreAt: React.FC<{ b: Booking; bookings: Booking[]; onDone: (msg: strin
     const dur = b.durationMin || 30;
     // times on that day other bookings already hold (with their rest / travel time)
     const held = useMemo(() => new Set(bookings
-        .filter((x) => x.id !== b.id && x.date === date && x.time && x.status !== 'cancelled')
+        .filter((x) => x.id !== b.id && (x.date || (x.serviceId === 'event' && x.eventDate)) === date && x.time && x.status !== 'cancelled')
         .flatMap((x) => slotNeed(x.serviceId, x.time, x.durationMin || 30))), [bookings, date, b.id]);
     const free = (t: string) => toMin(t) + dur <= toMin(CLOSING_TIME) && !slotNeed(b.serviceId, t, dur).some((s) => held.has(s));
     const restore = async () => {
@@ -726,7 +593,7 @@ const STATUS_WORD: Partial<Record<Booking['status'], string>> = { pending: 'Pend
 // What the colours and styles mean, under the grid.
 const ScheduleKey: React.FC = () => (
     <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[12.5px] text-text-subtle">
-        {([['call', 'Call'], ['meetup', 'Meetup'], ['other', 'Readings & other']] as const).map(([k, label]) => (
+        {([['call', 'Call'], ['meetup', 'Meetup'], ['event', 'Event'], ['other', 'Readings & other']] as const).map(([k, label]) => (
             <span key={k} className={`svc-${k} inline-flex items-center gap-1.5`}><span className="svc-dot w-2.5 h-2.5 rounded-sm" />{label}</span>
         ))}
         <span className="key-sep text-text-subtle/40">|</span>
@@ -774,13 +641,15 @@ const DayTimeline: React.FC<{
     onBooking: (id: string) => void; onEntry: (e: CalEvent) => void;
     /** on a screen narrower than this it sits under other things: a set height instead of down to the bottom */
     fitFrom?: number;
-}> = ({ iso, bookings, entries, now, onBooking, onEntry, fitFrom = 0 }) => {
+    /** the time being picked for a new booking, and the drag that picks it */
+    slot: SlotDraft | null; drag: ReturnType<typeof useSlotDrag>;
+}> = ({ iso, bookings, entries, now, onBooking, onEntry, fitFrom = 0, slot, drag }) => {
     type Item = { id: string; start: number; end: number; k: 'b'; b: Booking } | { id: string; start: number; end: number; k: 'e'; e: CalEvent };
     const items: Item[] = [
         ...bookings.filter((b) => b.date === iso && b.time && b.status !== 'cancelled')
-            .map((b): Item => ({ id: b.id, start: toMin(b.time), end: toMin(b.time) + (b.durationMin > 0 ? b.durationMin : 60), k: 'b', b })),
+            .map((b): Item => ({ id: b.id, start: toMin(b.time), end: Math.min(DAY_END, toMin(b.time) + (b.durationMin > 0 ? b.durationMin : 60)), k: 'b', b })),
         ...entries.filter((e) => e.date === iso && e.time)
-            .map((e): Item => ({ id: e.id, start: toMin(e.time!), end: e.endTime && (!e.endDate || e.endDate === e.date) ? Math.max(toMin(e.endTime), toMin(e.time!) + 15) : toMin(e.time!) + 60, k: 'e', e })),
+            .map((e): Item => ({ id: e.id, start: toMin(e.time!), end: e.endTime && (!e.endDate || e.endDate === e.date) ? Math.max(toMin(e.endTime), toMin(e.time!) + 15) : e.endTime ? DAY_END : Math.min(DAY_END, toMin(e.time!) + 60), k: 'e', e })),
     ].sort((a, b) => a.start - b.start || b.end - a.end);
     // side by side where they overlap: each item a lane, each group of overlapping items
     // shares the width
@@ -813,7 +682,7 @@ const DayTimeline: React.FC<{
         openAt(boxRef.current, showNow, now); setOpened(iso);
     }, [iso, room]); // eslint-disable-line react-hooks/exhaustive-deps
     return (
-        <div ref={(el) => { fitRef(el); boxRef.current = el; }} className="overflow-y-auto overscroll-contain px-3" style={{ height: Math.max(280, room ?? 560) }} data-lenis-prevent>
+        <div ref={(el) => { fitRef(el); boxRef.current = el; }} data-hours className="overflow-y-auto overscroll-contain px-3" style={{ height: Math.max(280, room ?? 560) }} data-lenis-prevent>
             <div className="relative" style={{ height: y(to) + 12, marginTop: 10 }}>
                 {hours.filter((h) => h > 0 && h < to).map((h) => (
                     <div key={h} className="absolute left-0 right-0 flex items-start" style={{ top: y(h) }}>
@@ -821,12 +690,12 @@ const DayTimeline: React.FC<{
                         <span className="flex-1 border-t border-adm-line" />
                     </div>
                 ))}
-                <div className="absolute top-0 bottom-0 left-12 right-1">
+                <div data-slots onPointerDown={drag.onDay(iso)} className="absolute top-0 left-12 right-1 select-none [-webkit-touch-callout:none]" style={{ height: y(to) }}>
                     {items.map((it) => {
                         const top = y(it.start), height = Math.max(26, y(it.end) - y(it.start) - 2);
                         const n = lanesOf.get(it.id) || 1, l = lane.get(it.id) || 0;
                         const pos = { top: top + 1, height, left: `calc(${(l / n) * 100}% + 2px)`, width: `calc(${100 / n}% - 4px)` };
-                        const span = `${toHHMM(it.start)}–${toHHMM(it.end)}`;
+                        const span = `${toHHMM(it.start)}–${it.k === 'b' ? endOf(it.b.time, it.b.durationMin || 60) : it.e.endTime || toHHMM(it.end)}`;
                         const roomy = height >= 44, tight = height < 40;
                         if (it.k === 'b') {
                             const b = it.b;
@@ -864,6 +733,7 @@ const DayTimeline: React.FC<{
                             </button>
                         );
                     })}
+                    {slot?.iso === iso && <DraftBlocks slot={slot} onHandle={drag.onHandle} />}
                     {showNow && (
                         <div className="absolute left-0 right-0 z-10 pointer-events-none" style={{ top: y(nowMin) }}>
                             <div className="relative border-t-2" style={{ borderColor: '#e5484d' }}>
@@ -1383,7 +1253,6 @@ const TodayLine: React.FC<{ b: Booking; onOpen: () => void; children?: React.Rea
 // open the same details as Orders and Schedule; onClosed when it's closed.
 const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail'; onOpen?: (v: 'calendar' | 'orders') => void; openId?: string; onClosed?: () => void; onCustomer?: () => void }> = ({ view: tab, onOpen, openId, onClosed, onCustomer }) => {
     // the hours of Today's calendar and the Schedule's week fill the screen down to its bottom
-    const [todayFitRef, todayRoom] = useFitRoom();
     const [weekFitRef, weekRoom] = useFitRoom(1280);
     const HOUR_H = HOUR_PX; // px per hour on the week (48, as in Google Calendar)
     const weekBox = useRef<HTMLDivElement | null>(null);
@@ -1438,6 +1307,11 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     const [notice, setNotice] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
     const [calEvents, setCalEvents] = useState<CalEvent[]>([]);
     const [showAdd, setShowAdd] = useState(false);
+    // a time picked on a calendar for a new booking (its small popup), and More options from there
+    const [slot, setSlot] = useState<SlotDraft | null>(null);
+    const slotDrag = useSlotDrag(slot, setSlot);
+    const [addInit, setAddInit] = useState<BookingDraft | null>(null);
+    useEffect(() => { setSlot(null); }, [tab]);
     // a session from her own calendar being turned into a booking
     const [fromEntry, setFromEntry] = useState<CalEvent | null>(null);
     // her calendar for Today (today and the six days after it)
@@ -1583,7 +1457,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
             const { x, y, colW } = dragStart.current;
             const dMin = Math.round(((e.clientY - y) / HOUR_H) * 60 / 30) * 30;
             const dCol = Math.round((e.clientX - x) / colW);
-            const curStart = clamp(drag.originStart + dMin, DAY_START, DAY_END - drag.dur);
+            const curStart = clamp(drag.originStart + dMin, DAY_START, Math.max(DAY_END - drag.dur, drag.originStart));
             const curDay = clamp(drag.originDay + dCol, 0, 6);
             const moved = curStart !== drag.originStart || curDay !== drag.originDay;
             if (curStart !== drag.curStart || curDay !== drag.curDay || moved !== drag.moved) {
@@ -1597,11 +1471,14 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
             if (!d.moved) { setSelectedId(d.id); setDrag(null); return; }
             const newDate = toISO(addDays(weekStart, d.curDay));
             const newTime = toHHMM(d.curStart);
-            setBookings((prev) => prev.map((b) => (b.id === d.id ? { ...b, date: newDate, time: newTime } : b)));
+            // (an event has its own day, not a session's: kept on the booking, nothing on Google Calendar)
+            const event = bookings.find((b) => b.id === d.id && b.serviceId === 'event' && !b.date);
+            setBookings((prev) => prev.map((b) => (b.id === d.id ? { ...b, ...(event ? { eventDate: newDate } : { date: newDate }), time: newTime } : b)));
             setDrag(null);
             (async () => {
                 try {
                     const token = localStorage.getItem('authToken') || undefined;
+                    if (event) { await updateBookingDetails(d.id, { eventDate: newDate, time: newTime }, token); flash('Event moved.', 'ok'); return; }
                     const moved = await rescheduleBooking(d.id, newDate, newTime, undefined, token);
                     flash(moved.gcalStale
                         ? `Moved to ${newTime}. Google Calendar didn't take the change yet, so it may still show the old time. It will try again.`
@@ -1619,6 +1496,15 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
     const scheduled = useMemo(() => bookings.filter((b) => b.date && b.time), [bookings]);
     // Cancelled sessions are dropped from the calendar entirely.
     const calendarSessions = useMemo(() => scheduled.filter((b) => b.status !== 'cancelled'), [scheduled]);
+    // and what the calendars draw: those, and events with a time (on their own day; saved as done,
+    // since an event is its money, so they only look done once they're over)
+    const onCalendar = useMemo(() => [
+        ...calendarSessions,
+        ...bookings.filter((b) => b.serviceId === 'event' && !b.date && b.eventDate && b.time && b.status !== 'cancelled').map((b): Booking => {
+            const durationMin = b.durationMin || 60;
+            return { ...b, date: b.eventDate!, durationMin, status: b.status === 'done' && !isOver(b.eventDate!, b.time, durationMin) ? 'confirmed' : b.status };
+        }),
+    ], [calendarSessions, bookings]);
     const orders = useMemo(
         () => bookings.filter((b) => !(b.date && b.time) && !b.extraFor && !isSessionService(b)).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
         [bookings],
@@ -1657,9 +1543,9 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
         : weekDays.some((d) => toISO(d) === toISO(new Date())) ? toISO(new Date()) : toISO(weekDays[0]);
     const byDay = useMemo(() => {
         const map: Record<string, Booking[]> = {};
-        calendarSessions.forEach((b) => { (map[b.date] ||= []).push(b); });
+        onCalendar.forEach((b) => { (map[b.date] ||= []).push(b); });
         return map;
-    }, [calendarSessions]);
+    }, [onCalendar]);
 
     // External Google Calendar events (timed, busy) — excluding our own booking events,
     // which are already drawn as session blocks. Grouped by day for the grid.
@@ -1693,7 +1579,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
 
     const scheduleNote = (
         <span className="block space-y-2.5">
-            <span className="block">Click a session for its details, drag it to move it. Grey is your own calendar: click a session there to make it a booking.</span>
+            <span className="block">Drag over an empty time to add a booking. Click a session for its details, drag it to move it. Grey is your own calendar: click a session there to make it a booking.</span>
             <span className="block"><ScheduleKey /></span>
             <span className="block">Cancelled sessions leave the calendar and free their time. They're kept under Orders → Cancelled.</span>
         </span>
@@ -1753,9 +1639,18 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                     key={fromEntry?.id || 'new'}
                     bookings={bookings}
                     fromEntry={fromEntry || undefined}
-                    onClose={() => { setShowAdd(false); setFromEntry(null); }}
-                    onCreated={(msg) => { setShowAdd(false); setFromEntry(null); flash(msg, 'ok'); load(); }}
+                    init={addInit || undefined}
+                    onClose={() => { setShowAdd(false); setFromEntry(null); setAddInit(null); }}
+                    onCreated={(msg) => { setShowAdd(false); setFromEntry(null); setAddInit(null); flash(msg, 'ok'); load(); }}
                 />
+            )}
+
+            {slot && (slot.open || slot.n > 0) && (
+                <QuickAdd slot={slot} setSlot={setSlot} bookings={bookings}
+                    entries={tab === 'today' ? soonEntries : weekEntries} ownOf={(list) => ownEntries(list, bookings)}
+                    knows={(iso) => (tab === 'today' ? iso >= todayISO && iso <= toISO(addDays(parseISO(todayISO), 6)) : weekDays.some((d) => toISO(d) === iso))}
+                    onMore={(d) => { setSlot(null); setAddInit(d); setShowAdd(true); }}
+                    onCreated={(msg) => { setSlot(null); flash(msg, 'ok'); load(); }} />
             )}
 
             {error && !detailOnly && <div className="text-sm text-red-300 bg-red-500/10 border border-red-400/25 rounded-xl px-3 py-2.5">{error}</div>}
@@ -1796,7 +1691,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     const iso = toISO(d);
                                     const on = iso === dayShown;
                                     const isToday = iso === todayISO;
-                                    const n = calendarSessions.filter((b) => b.date === iso && b.time).length;
+                                    const n = onCalendar.filter((b) => b.date === iso && b.time).length;
                                     return (
                                         <button key={iso} onClick={() => setPickDay(iso)} aria-pressed={on} aria-label={`${WEEKDAYS[i]} ${d.getDate()}${n ? `, ${n} session${n > 1 ? 's' : ''}` : ''}`}
                                             className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl transition-colors ${on ? 'bg-lilac text-white' : isToday ? 'bg-lilac/10 text-lilac' : 'text-text-light hover:bg-adm-hover'}`}>
@@ -1807,7 +1702,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     );
                                 })}
                             </div>
-                            <DayTimeline iso={dayShown} bookings={calendarSessions} entries={weekEntries} now={now}
+                            <DayTimeline iso={dayShown} bookings={onCalendar} entries={weekEntries} now={now} slot={slot} drag={slotDrag}
                                 onBooking={setSelectedId} onEntry={setFromEntry} />
                         </div>
 
@@ -1829,7 +1724,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                 </div>
 
                                 {/* body: time gutter + 7 day columns, 24 hours, scrolling to the bottom of the window */}
-                                <div ref={(el) => { weekFitRef(el); weekBox.current = el; }} className="overflow-y-auto overscroll-contain" style={{ height: Math.max(320, weekRoom ?? 640), scrollbarGutter: 'stable' }} data-lenis-prevent>
+                                <div ref={(el) => { weekFitRef(el); weekBox.current = el; }} data-hours className="overflow-y-auto overscroll-contain" style={{ height: Math.max(320, weekRoom ?? 640), scrollbarGutter: 'stable' }} data-lenis-prevent>
                                 <div ref={gridRef} className="grid relative select-none" style={{ gridTemplateColumns: '3.5rem repeat(7, minmax(0,1fr))' }}>
                                     {/* time gutter */}
                                     <div className="relative" style={{ height: GRID_H }}>
@@ -1844,7 +1739,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                         const isToday = dayISO === todayISO;
                                         const sessions = (byDay[dayISO] || []);
                                         return (
-                                            <div key={di} className={`relative border-l border-adm-line ${isToday ? 'bg-lilac/[0.04]' : ''}`} style={{ height: GRID_H }}>
+                                            <div key={di} data-slots onPointerDown={slotDrag.onDay(dayISO)} className={`relative border-l border-adm-line ${isToday ? 'bg-lilac/[0.04]' : ''}`} style={{ height: GRID_H }}>
                                                 {/* hour lines */}
                                                 {HOURS.map((h) => (
                                                     <div key={h} className="absolute left-0 right-0 border-t border-adm-line" style={{ top: (h - DAY_START / 60) * HOUR_H }} />
@@ -1898,12 +1793,12 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                     const start = toMin(b.time);
                                                     const dur = b.durationMin && b.durationMin > 0 ? b.durationMin : 30;
                                                     const top = Math.max(0, ((start - DAY_START) / 60) * HOUR_H);
-                                                    const height = Math.max(22, (dur / 60) * HOUR_H - 3);
-                                                    const endMin = start + dur;
+                                                    const height = Math.max(22, (Math.min(dur, DAY_END - start) / 60) * HOUR_H - 3);
+                                                    const endMin = (start + dur) % DAY_END;
                                                     const endStr = `${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}`;
                                                     return (
                                                         <div
-                                                            key={b.id}
+                                                            key={b.id} data-item
                                                             onPointerDown={(e) => beginDrag(e, b, di)}
                                                             title={`${b.time}–${endStr} · ${serviceLabel(b)} · ${b.name}${b.paymentStatus === 'paid' ? '' : ' · not paid'} — click for details, drag to reschedule`}
                                                             className={`absolute left-1 right-1 rounded-md border px-1.5 py-1 text-left overflow-hidden transition-shadow cursor-grab active:cursor-grabbing touch-none ${blockClass(b)} text-text-light ${selectedId === b.id ? 'ring-2 ring-black/60' : ''} ${drag?.id === b.id ? 'opacity-30' : ''}`}
@@ -1923,6 +1818,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                         </div>
                                                     );
                                                 })}
+                                                {slot?.iso === dayISO && <DraftBlocks slot={slot} />}
                                             </div>
                                         );
                                     })}
@@ -2059,7 +1955,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 // the time and who. Asking to pay lives in To do, so these rows have no buttons.
                 type Slot = { key: string; at: number; day: string; b?: Booking; e?: CalEvent };
                 const slots: Slot[] = [
-                    ...calendarSessions.filter((b) => !b.extraFor && b.date === todayISO)
+                    ...onCalendar.filter((b) => !b.extraFor && b.date === todayISO)
                         .map((b): Slot => ({ key: b.id, at: at(b.date, b.time), day: b.date, b })),
                     ...soonEntries.filter((e) => e.time && !isHelperEntry(e) && isSessionTitle(e.title) && e.date === todayISO)
                         .map((e): Slot => ({ key: e.id, at: at(e.date, e.time!), day: e.date, e })),
@@ -2077,22 +1973,8 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                     <span className="font-normal text-text-subtle">{sayDate(parseISO(todayISO), { weekday: 'long', day: 'numeric', month: 'short', year: '2-digit' })}</span></h2>
                                 {/* the same calendar as the Schedule's day (the board 'Today calendar, same as Schedule') */}
                                 <div className="mt-3 rounded-2xl border border-adm-line-2 bg-surface-1 overflow-hidden">
-                                {todaySlots.length === 0 ? (() => {
-                                    // no sessions at all today: a drawing instead of an empty grid, and when the next one is
-                                    const next = calendarSessions.filter((b) => !b.extraFor && b.date > todayISO)
-                                        .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))[0];
-                                    // (as tall as the calendar would be, so the panel keeps its place on the page)
-                                    return (
-                                        <div ref={todayFitRef} className="flex flex-col items-center justify-center p-5" style={{ minHeight: todayRoom == null ? 520 : Math.max(360, todayRoom) }}>
-                                            <QuietDay
-                                                note={jobs.length ? 'A good day to catch up on what’s in To do.' : 'Nothing booked and nothing waiting. Enjoy the quiet.'}
-                                                next={next && <>Next session <b className="font-semibold text-text-light">{dayShort(next.date)} · {next.time}</b> · {nameOf(next, 'someone')}</>} />
-                                        </div>
-                                    );
-                                })() : (
-                                <DayTimeline iso={todayISO} now={now} fitFrom={1024} onBooking={setSelectedId} onEntry={setFromEntry}
-                                    bookings={todaySlots.flatMap((s) => (s.b ? [s.b] : []))} entries={todaySlots.flatMap((s) => (s.e ? [s.e] : []))} />
-                                )}
+                                <DayTimeline iso={todayISO} now={now} fitFrom={1024} onBooking={setSelectedId} onEntry={setFromEntry} slot={slot} drag={slotDrag}
+                                    bookings={todaySlots.flatMap((s) => (s.b ? [s.b] : []))} entries={soonEntries} />
                                 </div>
                             </section>
 

@@ -436,7 +436,7 @@ export async function getAllBookings(token?: string, opts: { since?: string; max
     // the same as the server's getBookingsSince (the old tracker's rows are all finished)
     const live = (b: Booking) => b.source !== 'import' && (b.status === 'pending' || b.status === 'confirmed'
       || (b.paymentStatus !== 'paid' && b.status !== 'cancelled'));
-    const recent = (b: Booking) => (b.createdAt || '') >= since || (b.date || '') >= since || (b.paidAt || '') >= since;
+    const recent = (b: Booking) => (b.createdAt || '') >= since || (b.date || '') >= since || (b.eventDate || '') >= since || (b.paidAt || '') >= since;
     list = list.filter((b) => recent(b) || live(b));
   }
   // (a copy for each screen: they may change what they're given)
