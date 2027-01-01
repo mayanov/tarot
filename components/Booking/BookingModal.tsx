@@ -10,7 +10,7 @@ import PencilRule from '../UI/PencilRule';
 import PaintProgress from '../UI/PaintProgress';
 import { paperCut, PaperShadow } from '../UI/PaperEdge';
 import { FaWhatsapp } from 'react-icons/fa';
-import { SLOT_TIMES, CLOSING_TIME, getTakenSlots, createBooking, slotNeed, OrderInput, Booking, AnswerBy } from '../../services/booking';
+import { offeredTimes, getTakenSlots, createBooking, OrderInput, Booking, AnswerBy } from '../../services/booking';
 import { paypalConfig, PayPalConfig } from '../../services/paypal';
 import PayPalButtons from './PayPalButtons';
 import { midtransConfig, MidtransConfig, loadSnap, startMidtrans, midtransStatus, releaseMidtrans } from '../../services/midtrans';
@@ -598,13 +598,19 @@ const BookingModal: React.FC<BookingModalProps> = () => {
   const scheduled = service?.scheduled ?? true;
   const detailsValid = name.trim().length > 1 && dob.trim() !== '' && whatsappValid && emailValid && !!offer;
 
+  // Duration for the chosen option — drives the "start–end" slot labels and which
+  // starts fit before closing. Until a package is picked, assume its shortest one
+  // (e.g. a 1-hour meetup), so a slot never looks open for a session that can't fit.
+  const durationMin = scheduled ? offer?.durationMin || Math.min(...(service?.offers.map((o) => o.durationMin) || []), 600) : null;
+
   // Time slots: the earliest bookable one is 2 hours out (Jakarta time, wherever the
   // visitor is)
   const cutoff = Date.now() + 120 * 60_000;
   const slotsOn = (d: Date) => {
     const local = toISODate(d);
     return (ownClock ? aroundDay(d) : [local])
-      .flatMap((iso) => SLOT_TIMES.map((hhmm) => ({ iso, hhmm, at: instantOf(iso, hhmm).getTime() })))
+      .flatMap((iso) => offeredTimes(service?.id || '', durationMin || 30, taken[iso] || [])
+        .map(({ time: hhmm, free }) => ({ iso, hhmm, free, at: instantOf(iso, hhmm).getTime() })))
       .filter(({ iso, at }) => at >= cutoff && (!ownClock || (toISODate(new Date(at)) === local
         && !(DISABLED_DOWS[service?.id || ''] || []).includes(jakartaDow(iso)))))
       .sort((a, b) => a.at - b.at);
@@ -616,10 +622,6 @@ const BookingModal: React.FC<BookingModalProps> = () => {
   const awayZone = ownClock && awayFromJakarta(toISODate(date || new Date())) ? localZone(toISODate(date || new Date())) : '';
   const showLocal = !!awayZone && !!date;
 
-  // Duration for the chosen option — drives the "start–end" slot labels and which
-  // starts fit before closing. Until a package is picked, assume its shortest one
-  // (e.g. a 1-hour meetup), so a slot never looks open for a session that can't fit.
-  const durationMin = scheduled ? offer?.durationMin || Math.min(...(service?.offers.map((o) => o.durationMin) || []), 600) : null;
   const timeRange = (start: string) => (durationMin ? `${start}–${addMinutes(start, durationMin)}` : start);
   // the session on the visitor's clock, with their day ('Mon, 16 Nov · 9:00–9:30 PM GMT-5')
   const localRange = (iso: string, start: string) => {
@@ -1019,11 +1021,9 @@ const BookingModal: React.FC<BookingModalProps> = () => {
                   ) : (
                     <>
                     <div className="grid grid-cols-3 gap-x-3 gap-y-1.5">
-                      {visibleSlots.map(({ iso, hhmm: slot }) => {
-                        // Block this start if the session would run past closing time or overlaps a taken slot.
-                        // the session plus what it needs round it (rest, or travel for a meetup)
-                        const span = slotNeed(service?.id || '', slot, durationMin || 30);
-                        const isTaken = addMinutes(slot, durationMin || 30) > CLOSING_TIME || span.some((x) => (taken[iso] || []).includes(x));
+                      {visibleSlots.map(({ iso, hhmm: slot, free }) => {
+                        // not free: it would run past closing time, or overlap a booking (with its rest or travel)
+                        const isTaken = !free;
                         const chosen = time === slot && jkIso === iso;
                         return (
                           <button

@@ -74,7 +74,8 @@ async function nextRef(data) {
   }
 }
 
-// The 30-min grid slots a booking occupies, from its start time + duration.
+// The 15-min grid slots a booking occupies, from its start time + duration (one that starts
+// between two, set in the admin or on Google Calendar, holds the quarter hour it starts in).
 const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 const toHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const occupiedSlots = (time, durationMin) => {
@@ -82,7 +83,7 @@ const occupiedSlots = (time, durationMin) => {
   const start = toMin(time);
   const dur = durationMin && durationMin > 0 ? durationMin : 30;
   const out = [];
-  for (let t = start; t < start + dur; t += 30) out.push(toHHMM(t));
+  for (let t = Math.floor(start / 15) * 15; t < start + dur; t += 15) out.push(toHHMM(t));
   return out;
 };
 
@@ -270,14 +271,14 @@ function writeAll(list) {
 // time too. Looked up by its own day and the day before, for one that goes on past midnight.
 const dayBefore = (date) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 const eventDays = (date) => [dayBefore(date), date];
-/** what an event holds on that day: every quarter hour of it, and the half hour it starts in */
+/** what an event holds on that day: every quarter hour of it */
 const eventSlots = (b, date) => {
   if (b.serviceId !== 'event' || b.date || !b.eventDate || !/^\d{2}:\d{2}$/.test(b.time || '')) return [];
   if (!eventDays(date).includes(b.eventDate) || fromTracker(b) || !blocksSlot(b)) return [];
   const start = toMin(b.time) - (b.eventDate === date ? 0 : 1440);
   const end = start + (b.durationMin > 0 ? b.durationMin : 60);
   const out = [];
-  for (let t = Math.max(0, Math.floor(start / 30) * 30); t < Math.min(end, 1440); t += 15) out.push(toHHMM(t));
+  for (let t = Math.max(0, Math.floor(start / 15) * 15); t < Math.min(end, 1440); t += 15) out.push(toHHMM(t));
   return out;
 };
 
@@ -483,7 +484,7 @@ async function _createBooking(input) {
 
   checkFields(booking, { whole: true });
 
-  // A scheduled booking blocks every 30-min slot it spans; reject if any overlap.
+  // A scheduled booking blocks every 15-min slot it spans; reject if any overlap.
   const wanted = hasSlot ? footprintAt(data, data.time, data.durationMin) : [];
 
   if (db) {

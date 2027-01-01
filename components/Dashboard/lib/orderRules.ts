@@ -35,7 +35,7 @@ export const RULE_GROUPS: RuleGroup[] = [
     {
         title: 'Sessions',
         rules: [
-            { head: 'Bookable 11:00 to 19:30 (Jakarta)', body: 'Every 30 minutes, and a session must end by 20:00.' },
+            { head: 'Bookable 11:00 to 19:30 (Jakarta)', body: 'Every 30 minutes, plus right after a booked call’s 15-minute break. A session must end by 20:00.' },
             { head: 'Breathing room after Calls', body: '15 minutes after each is kept free, so nothing can be booked straight after.' },
             { head: 'Travel round a Meetup', body: '1 hour before and 30 minutes after are kept free for getting there and back.' },
             { head: 'Your Google Calendar counts', body: 'Anything that makes you busy in your calendar blocks those times on the site too.' },
