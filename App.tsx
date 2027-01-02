@@ -571,7 +571,7 @@ function App() {
           // larger WhatsApp drop below (mr-1.5 = half the difference in size)
           <button
             onClick={scrollToTop}
-            className="group/btn relative isolate grid place-items-center w-11 h-11 mr-1.5 text-cream drop-shadow-[0_1px_1.5px_rgba(20,12,40,0.4)] transition-transform duration-300 hover:-translate-y-1"
+            className="group/btn relative isolate grid place-items-center w-11 h-11 mr-1.5 max-sm:w-[38px] max-sm:h-[38px] max-sm:mr-1 text-cream drop-shadow-[0_1px_1.5px_rgba(20,12,40,0.4)] transition-transform duration-300 hover:-translate-y-1"
             title="Back to Top"
           >
             <PaintSwatch round className="transition-colors duration-300 text-[#1c1a4c] group-hover/btn:text-moon" />
@@ -610,9 +610,9 @@ const WhatsAppFab: React.FC<{ isIndonesian: boolean }> = ({ isIndonesian }) => {
         </span>
       </span>
       {/* a drop of the brand purple, a pair with the back-to-top drop */}
-      <span className="relative isolate grid place-items-center w-14 h-14 text-cream drop-shadow-[0_1px_1.5px_rgba(57,35,78,0.45)]">
+      <span className="relative isolate grid place-items-center w-14 h-14 max-sm:w-[46px] max-sm:h-[46px] text-cream drop-shadow-[0_1px_1.5px_rgba(57,35,78,0.45)]">
         <PaintSwatch round className="transition-colors duration-300 text-moon group-hover:text-plum" />
-        <span className="print-ink inline-flex"><FaWhatsapp size={24} /></span>
+        <span className="print-ink inline-flex"><FaWhatsapp size={24} className="max-sm:w-5 max-sm:h-5" /></span>
       </span>
     </a>
   );

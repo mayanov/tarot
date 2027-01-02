@@ -238,7 +238,7 @@ const SalesView: React.FC = () => {
         if (b.status === 'done' || b.serviceId === 'event' || b.source === 'import') return null;
         if (b.date && b.time && Date.parse(`${b.date}T${b.time}:00+07:00`) < Date.now()) return null;
         if (b.market !== 'ID') return <EmailConfirmButton hideIdle soft b={b} onSent={(at) => setBookings((prev) => prev.map((x) => (x.id === b.id ? { ...x, paidEmailSentAt: at } : x)))} />;
-        if (b.waConfirmSentAt) return <span className="inline-flex items-center gap-1.5 text-[14px] text-text-light whitespace-nowrap" title="Confirmation sent on WhatsApp"><Check size={13} />Sent {dayOf(b.waConfirmSentAt)}</span>;
+        if (b.waConfirmSentAt) return <span className="inline-flex items-center gap-1.5 text-[14px] max-sm:text-[13px] text-text-light whitespace-nowrap" title="Confirmation sent on WhatsApp"><Check size={13} />Sent {dayOf(b.waConfirmSentAt)}</span>;
         return <WaConfirmButton direct="confirm" b={b} onSent={markWa(b.id)} />;
     };
 
@@ -255,34 +255,34 @@ const SalesView: React.FC = () => {
                 Mark paid at the right while it isn't (the board 'Admin on mobile', compact; Ask to pay is in the booking) */}
             <div onClick={() => setOpenId(b.id)} className={`sm:hidden ${PHONE_ROW} border-b border-adm-line last:border-0 cursor-pointer`}>
                 <div className="min-w-0 flex-1">
-                    <div className="truncate text-[15.5px] font-semibold text-text-light">{nameOf(b)}</div>
-                    <div className="mt-[2px] flex items-center gap-[7px] text-[14px] text-text-subtle whitespace-nowrap min-w-0">
+                    <div className="truncate text-[15.5px] max-sm:text-[14px] font-semibold text-text-light">{nameOf(b)}</div>
+                    <div className="mt-[2px] flex items-center gap-[7px] text-[14px] max-sm:text-[13px] text-text-subtle whitespace-nowrap min-w-0">
                         <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                         <span className="truncate">{serviceGroup(b)}, {dayOf(b.createdAt)}</span>
                     </div>
                 </div>
                 <div className="shrink-0 text-right tabular-nums">
-                    <div className="text-[15.5px] font-semibold text-text-light">{a ? fmtShort(a.amount, a.currency) : '—'}</div>
-                    <div className={`mt-[2px] text-[14px] font-semibold ${paid ? 'text-sage' : 'due-soon-text'}`}>{paid ? 'Paid' : b.deposit ? 'DP paid' : 'Not paid'}</div>
+                    <div className="text-[15.5px] max-sm:text-[14px] font-semibold text-text-light">{a ? fmtShort(a.amount, a.currency) : '—'}</div>
+                    <div className={`mt-[2px] text-[14px] max-sm:text-[13px] font-semibold ${paid ? 'text-sage' : 'due-soon-text'}`}>{paid ? 'Paid' : b.deposit ? 'DP paid' : 'Not paid'}</div>
                 </div>
                 {!paid && <button type="button" onClick={(e) => { e.stopPropagation(); togglePaid(b); }} disabled={savingId === b.id} className={PHONE_BTN}>Mark paid</button>}
             </div>
             <div onClick={() => setOpenId(b.id)}
                 className={`max-sm:hidden grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-5 gap-y-1.5 items-center px-4 sm:px-5 py-3 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
-                <span className="hidden sm:block text-[14px] text-text-light tabular-nums whitespace-nowrap">{dayOf(b.createdAt)}</span>
-                <span className="hidden sm:block text-[14px] text-text-light tabular-nums truncate">{b.ref || '—'}</span>
-                <span className="min-w-0 truncate text-[14px] text-text-light">{nameOf(b)}</span>
+                <span className="hidden sm:block text-[14px] max-sm:text-[13px] text-text-light tabular-nums whitespace-nowrap">{dayOf(b.createdAt)}</span>
+                <span className="hidden sm:block text-[14px] max-sm:text-[13px] text-text-light tabular-nums truncate">{b.ref || '—'}</span>
+                <span className="min-w-0 truncate text-[14px] max-sm:text-[13px] text-text-light">{nameOf(b)}</span>
                 {/* (on a phone the amount sits beside the name) */}
-                <span className="sm:hidden text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
-                <span className="col-span-2 sm:col-span-1 min-w-0 flex items-center gap-2 text-[14px] text-text-light">
+                <span className="sm:hidden text-[14px] max-sm:text-[13px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
+                <span className="col-span-2 sm:col-span-1 min-w-0 flex items-center gap-2 text-[14px] max-sm:text-[13px] text-text-light">
                     <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} />
                     <span className="min-w-0">
                         <span className="block truncate">{serviceGroup(b)}<span className="sm:hidden text-text-subtle">{detail ? ` · ${detail}` : ''} · {dayOf(b.createdAt)}{b.ref ? ` · ${b.ref}` : ''}</span></span>
-                        {detail && <span className="hidden sm:block xl:hidden truncate text-[14px] text-text-subtle">{detail}</span>}
+                        {detail && <span className="hidden sm:block xl:hidden truncate text-[14px] max-sm:text-[13px] text-text-subtle">{detail}</span>}
                     </span>
                 </span>
-                <span className="hidden xl:block min-w-0 truncate text-[14px] text-text-light">{detail || <span className="text-text-subtle">—</span>}</span>
-                <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
+                <span className="hidden xl:block min-w-0 truncate text-[14px] max-sm:text-[13px] text-text-light">{detail || <span className="text-text-subtle">—</span>}</span>
+                <span className="hidden sm:block text-[14px] max-sm:text-[13px] text-right tabular-nums text-text-light whitespace-nowrap">{a ? fmtMoney(a.amount, a.currency) : '—'}</span>
                 <span className="col-span-2 sm:col-span-1 flex sm:flex-col xl:contents items-start gap-1.5">
                     <span className="xl:block"><PayBadge paid={paid} dp={!!b.deposit} /></span>
                     <span className="xl:block"><StatusBadge status={b.status} /></span>
@@ -299,16 +299,16 @@ const SalesView: React.FC = () => {
     const groupHead = (text: string, n?: number) => <div className="max-sm:hidden flex items-center gap-2 h-9 px-4 sm:px-5 bg-adm-hover border-b border-adm-line text-[13px] font-semibold text-text-light">{text}{n !== undefined && <span className="font-medium text-text-subtle tabular-nums">{n}</span>}</div>;
 
     return (
-        <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0">
+        <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[44px] max-sm:px-0 max-sm:space-y-0">
             <PhoneBar title="Sales">
                 <button type="button" onClick={() => setShowAdd(true)} aria-label="Add booking"><Plus size={22} /></button>
             </PhoneBar>
             <div className="max-sm:hidden flex flex-wrap items-center sm:items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Sales</h1>
+                    <h1 className="text-[26px] max-sm:text-[20px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light">Sales</h1>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Button onClick={() => setShowAdd(true)} title="Add booking" aria-label="Add booking" className="max-sm:w-[44px] max-sm:px-0">
+                    <Button onClick={() => setShowAdd(true)} title="Add booking" aria-label="Add booking" className="max-sm:w-[36px] max-sm:px-0">
                         <Plus size={16} /> <span className="hidden sm:inline">Add booking</span>
                     </Button>
                     <IconButton onClick={load} title="Refresh" aria-label="Refresh" className="max-sm:hidden"><RefreshCcw size={16} className={loading ? 'animate-spin' : ''} /></IconButton>
@@ -335,9 +335,9 @@ const SalesView: React.FC = () => {
                     return (
                         <button key={r.id} type="button" aria-pressed={on} onClick={() => setPayFilter(r.id === 'all' || on ? 'all' : (r.id as 'paid' | 'unpaid'))}
                             className={`min-w-0 text-left pl-4 pr-1 pt-[7px] pb-2 ${on ? 'bg-white/15' : ''}`}>
-                            <span className={`block text-[13px] font-semibold ${r.id === 'unpaid' && r.count > 0 ? 'text-amber-300' : 'text-white'}`}>{r.label} {r.count}</span>
-                            <span className="block truncate text-[15px] font-bold text-white">{fmtShort(lines.length ? r.money[lines[0]] : 0, lines[0] || curs[0])}</span>
-                            {lines.slice(1).map((c) => <span key={c} className="block truncate text-[12.5px] text-white/75">+ {fmtShort(r.money[c], c)}</span>)}
+                            <span className={`block text-[13px] max-sm:text-[12px] font-semibold ${r.id === 'unpaid' && r.count > 0 ? 'text-amber-300' : 'text-white'}`}>{r.label} {r.count}</span>
+                            <span className="block truncate text-[15px] max-sm:text-[14px] font-bold text-white">{fmtShort(lines.length ? r.money[lines[0]] : 0, lines[0] || curs[0])}</span>
+                            {lines.slice(1).map((c) => <span key={c} className="block truncate text-[12.5px] max-sm:text-[12px] text-white/75">+ {fmtShort(r.money[c], c)}</span>)}
                         </button>
                     );
                 })}
@@ -347,7 +347,7 @@ const SalesView: React.FC = () => {
                     how many orders and the money: rupiah and dollars the same size, one under the
                     other, each only when there is some (a zero isn't worth a line). A tile shows just its orders below;
                     picked again, all of them. */}
-                <h2 className="text-[17px] font-bold text-white truncate" title={scopeWords}>{scopeWords}</h2>
+                <h2 className="text-[17px] max-sm:text-[15px] font-bold text-white truncate" title={scopeWords}>{scopeWords}</h2>
                 <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
                     {summary.map((r) => {
                         const due = r.id === 'unpaid' && r.count > 0;
@@ -359,13 +359,13 @@ const SalesView: React.FC = () => {
                                 title={r.id === 'all' || on ? 'Show every order' : `Show only ${r.label.toLowerCase()} orders`}
                                 className={`flex flex-col justify-start text-left rounded-xl px-3 sm:px-4 py-3 tabular-nums transition-colors ${on ? 'bg-white/20 ring-1 ring-white/40' : 'bg-white/[0.07] hover:bg-white/[0.12]'}`}>
                                 <span className="flex items-baseline justify-between gap-2">
-                                    <span className={`text-[13px] font-semibold ${due ? 'text-amber-300' : 'text-white/75'}`}>{r.label}</span>
-                                    <span className="text-[12.5px] text-white/55 whitespace-nowrap">{r.count} order{r.count === 1 ? '' : 's'}</span>
+                                    <span className={`text-[13px] max-sm:text-[12px] font-semibold ${due ? 'text-amber-300' : 'text-white/75'}`}>{r.label}</span>
+                                    <span className="text-[12.5px] max-sm:text-[12px] text-white/55 whitespace-nowrap">{r.count} order{r.count === 1 ? '' : 's'}</span>
                                 </span>
                                 {lines.length === 0
-                                    ? <span className="mt-1 block text-[20px] sm:text-[26px] font-bold tracking-[-0.01em] text-white/40">{fmtMoney(0, curs[0])}</span>
+                                    ? <span className="mt-1 block text-[20px] max-sm:text-[17px] sm:text-[26px] font-bold tracking-[-0.01em] text-white/40">{fmtMoney(0, curs[0])}</span>
                                     : lines.map((c, k) => (
-                                        <span key={c} className={`block whitespace-nowrap tracking-[-0.01em] text-[20px] sm:text-[26px] font-bold text-white leading-tight ${k === 0 ? 'mt-1' : ''}`}>
+                                        <span key={c} className={`block whitespace-nowrap tracking-[-0.01em] text-[20px] max-sm:text-[17px] sm:text-[26px] font-bold text-white leading-tight ${k === 0 ? 'mt-1' : ''}`}>
                                             {fmtMoney(r.money[c], c)}
                                         </span>
                                     ))}
@@ -476,7 +476,7 @@ const SalesView: React.FC = () => {
 
             {/* one list: not paid first, then month by month (on a big screen it reaches the bottom) */}
             <div className="rounded-2xl max-sm:rounded-none bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col">
-                <div className={`hidden sm:grid ${COLS} gap-x-5 px-5 py-3 text-[12.5px] text-text-subtle border-b border-adm-line`}>
+                <div className={`hidden sm:grid ${COLS} gap-x-5 px-5 py-3 text-[12.5px] max-sm:text-[12px] text-text-subtle border-b border-adm-line`}>
                     <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" />
                     <SortHead label="ID" k="ref" sort={sort} onSort={onSort} />
                     <SortHead label="Customer" k="customer" sort={sort} onSort={onSort} />

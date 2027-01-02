@@ -249,12 +249,12 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
       <div className="mx-auto px-8">
         <FadeIn dir="blur" duration={1.15}>
           <div className="text-center">
-            <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] font-elegant font-semibold text-ink text-[2.4rem] sm:text-[3.2rem] lg:text-[4rem] leading-[1.02] tracking-[-0.025em]">
+            <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] font-elegant font-semibold text-ink text-[1.875rem] sm:text-[3.2rem] lg:text-[4rem] leading-[1.02] tracking-[-0.025em]">
               {isIndonesian ? 'Sering ditanyakan' : 'Frequently asked'}
             </h2>
 
             {/* category filter — a quiet row of words, the active one in purple italic */}
-            <p className="letterpress mt-6 md:mt-8 text-[0.95rem] md:text-base text-ink/50 font-light">
+            <p className="letterpress mt-6 md:mt-8 text-[0.9rem] md:text-base text-ink/50 font-light">
               {categories.map((cat, ci) => {
                 const active = showAll ? cat === allLabel : cat === activeCat;
                 return (
@@ -263,7 +263,7 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
                     <button
                       onClick={() => pickCat(cat)}
                       aria-pressed={active}
-                      className={`relative pb-1 font-elegant text-[1.1rem] md:text-[1.2rem] transition-colors duration-300 ${active ? 'italic text-moon' : 'text-ink/70 hover:text-moon'}`}
+                      className={`relative pb-1 font-elegant text-base md:text-[1.2rem] transition-colors duration-300 ${active ? 'italic text-moon' : 'text-ink/70 hover:text-moon'}`}
                     >
                       {cat}
                       {/* the active one is underlined in pencil */}
@@ -288,12 +288,12 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
                   <button
                     onClick={() => toggleFAQ(faq.question)}
                     aria-expanded={open}
-                    className="group w-full grid grid-cols-[2rem_1fr_auto] md:grid-cols-[2.75rem_1fr_auto] items-baseline gap-x-3 md:gap-x-5 py-4 md:py-5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-moon/40 rounded-sm"
+                    className="group w-full grid grid-cols-[2rem_1fr_auto] md:grid-cols-[2.75rem_1fr_auto] items-baseline gap-x-3 md:gap-x-5 py-3.5 md:py-5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-moon/40 rounded-sm"
                   >
                     <span aria-hidden className={`letterpress font-elegant italic text-sm tabular-nums transition-colors duration-300 ${open ? 'text-moon' : 'text-ink/35'}`}>
                       {String(index + 1).padStart(2, '0')}
                     </span>
-                    <span className={`letterpress font-elegant font-medium text-[1.1rem] md:text-[1.3rem] leading-snug tracking-[-0.01em] transition-[color,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${open ? 'text-moon' : 'text-ink group-hover:translate-x-1.5 group-hover:text-moon'}`}>
+                    <span className={`letterpress font-elegant font-medium text-base md:text-[1.3rem] leading-snug tracking-[-0.01em] transition-[color,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${open ? 'text-moon' : 'text-ink group-hover:translate-x-1.5 group-hover:text-moon'}`}>
                       {faq.question}
                     </span>
                     {/* a bare + that turns into × when open — no container */}
@@ -305,7 +305,7 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
                   <div className={`lg:hidden grid transition-all duration-500 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
                     <div className="overflow-hidden">
                       {/* the answer lines up under the question text, in a narrower column */}
-                      <p className="letterpress pb-6 md:pb-7 pl-[2.75rem] md:pl-[4rem] pr-10 max-w-3xl text-ink/65 text-[0.95rem] md:text-base leading-[1.75] whitespace-pre-line font-light">
+                      <p className="letterpress pb-6 md:pb-7 pl-[2.75rem] md:pl-[4rem] pr-10 max-w-3xl text-ink/65 text-[0.9rem] md:text-base leading-[1.75] whitespace-pre-line font-light">
                         {faq.answer}
                       </p>
                     </div>
@@ -338,7 +338,7 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
         {/* closing — ask directly */}
         <FadeIn dir="up">
           <div className="mt-16 md:mt-20 text-center">
-            <p className="letterpress-lg font-elegant italic text-ink/60 text-xl md:text-2xl">
+            <p className="letterpress-lg font-elegant italic text-ink/60 text-base md:text-2xl">
               {isIndonesian ? 'Masih penasaran?' : 'Still curious?'}
             </p>
             <a
@@ -346,7 +346,7 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackWhatsApp('faq', isIndonesian ? 'ID' : 'Global')}
-              className="group mt-3 inline-flex items-center gap-3 font-elegant font-semibold text-ink text-[1.8rem] md:text-[2.6rem] leading-tight tracking-[-0.02em] hover:text-moon transition-colors duration-300"
+              className="group mt-3 inline-flex items-center gap-3 font-elegant font-semibold text-ink text-[1.4rem] md:text-[2.6rem] leading-tight tracking-[-0.02em] hover:text-moon transition-colors duration-300"
             >
               <span className="letterpress-lg pb-[0.14em] -mb-[0.14em]">{isIndonesian ? 'Tanya langsung via WhatsApp' : 'Ask me on WhatsApp'}</span>
               <PencilArrow dir="up-right" press="display" weight="semibold" className="w-7 h-7 md:w-9 md:h-9 transition-transform duration-500 group-hover:translate-x-1 group-hover:-translate-y-1" />

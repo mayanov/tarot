@@ -35,7 +35,7 @@ const PageHeader: React.FC<Props> = ({ title, note, info, onRefresh, refreshing,
         <div className="flex flex-row justify-between items-center sm:items-end gap-4 max-sm:hidden">
             <div className="min-w-0">
                 <div className="flex items-center gap-2.5">
-                    <h1 className="text-[26px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light max-sm:truncate">{title}</h1>
+                    <h1 className="text-[26px] max-sm:text-[20px] sm:text-[40px] font-bold tracking-[-0.02em] leading-tight text-text-light max-sm:truncate">{title}</h1>
                     {info && <span className="max-sm:hidden inline-flex">{info}</span>}
                     {note && (
                         <span className="max-sm:hidden inline-flex"><Tooltip text={note} align="start" size="wide" label="More about this page">

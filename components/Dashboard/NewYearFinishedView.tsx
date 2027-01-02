@@ -116,7 +116,7 @@ const NewYearFinishedView: React.FC<Props> = ({ booking, showToast, onBack, onEd
         setAt(k);
     };
     const theme = document.querySelector('.admin-shell[data-theme]')?.getAttribute('data-theme') || 'light';
-    const barBtn = 'inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg border border-[#DCD5E6] bg-white text-[13px] font-semibold text-[#1F1A2B] whitespace-nowrap hover:bg-[#F4F0F8] transition-colors disabled:opacity-50';
+    const barBtn = 'inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg border border-[#DCD5E6] bg-white text-[13px] max-sm:text-[12px] font-semibold text-[#1F1A2B] whitespace-nowrap hover:bg-[#F4F0F8] transition-colors disabled:opacity-50';
 
     // like opening a PDF: the pages one under another on a dark backdrop, scrolled through;
     // a slim bar on top with who it's for, the page you're on, Edit, Download and Close
@@ -125,10 +125,10 @@ const NewYearFinishedView: React.FC<Props> = ({ booking, showToast, onBack, onEd
             <div className="absolute inset-0 bg-[#3A3446]" onClick={onBack} aria-hidden />
             <header className="relative shrink-0 flex items-center justify-between gap-3 px-[18px] py-3 bg-[#2B2636]">
                 <div className="min-w-0">
-                    <h2 className="truncate text-[14px] font-semibold text-white">{name}</h2>
-                    <span className="block truncate text-[12.5px] text-[#BDB4C9]">{sent}</span>
+                    <h2 className="truncate text-[14px] max-sm:text-[13px] font-semibold text-white">{name}</h2>
+                    <span className="block truncate text-[12.5px] max-sm:text-[12px] text-[#BDB4C9]">{sent}</span>
                 </div>
-                <span className="absolute left-1/2 -translate-x-1/2 text-[13px] text-[#BDB4C9] tabular-nums">{at} / 6</span>
+                <span className="absolute left-1/2 -translate-x-1/2 text-[13px] max-sm:text-[12px] text-[#BDB4C9] tabular-nums">{at} / 6</span>
                 <div className="shrink-0 flex items-center gap-2.5">
                     <button type="button" onClick={onEdit} className={barBtn}>Edit reading</button>
                     <button type="button" onClick={download} disabled={!ready || busy} className={barBtn}>
@@ -139,7 +139,7 @@ const NewYearFinishedView: React.FC<Props> = ({ booking, showToast, onBack, onEd
             </header>
             <div ref={scroller} onScroll={onScroll} className="relative flex-1 min-h-0 overflow-y-auto overscroll-contain" data-lenis-prevent onClick={(e) => { if (e.target === e.currentTarget) onBack(); }}>
                 {photo === null && (
-                    <p className="mx-auto mt-5 w-[min(92vw,560px)] rounded-lg bg-white/10 px-3.5 py-2.5 text-[13.5px] text-white/85 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <p className="mx-auto mt-5 w-[min(92vw,560px)] rounded-lg bg-white/10 px-3.5 py-2.5 text-[13.5px] max-sm:text-[12.5px] text-white/85 flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="min-w-0 flex-1">The cards photo wasn’t saved for this one, so the last page is without it.</span>
                         <button type="button" onClick={() => fileRef.current?.click()} disabled={adding}
                             className="inline-flex items-center gap-1.5 font-semibold text-white hover:underline disabled:opacity-50">
@@ -148,7 +148,7 @@ const NewYearFinishedView: React.FC<Props> = ({ booking, showToast, onBack, onEd
                         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => addPhoto(e.target.files?.[0])} />
                     </p>
                 )}
-                {failed && <p className="mt-5 text-center text-[13.5px] text-white/70">The pages couldn’t be drawn. Close and open it again to retry.</p>}
+                {failed && <p className="mt-5 text-center text-[13.5px] max-sm:text-[12.5px] text-white/70">The pages couldn’t be drawn. Close and open it again to retry.</p>}
                 <ol className="flex flex-col items-center gap-6 py-6 sm:py-8" onClick={(e) => { if (e.target === e.currentTarget) onBack(); }}>
                     {Array.from({ length: 6 }, (_, k) => (
                         <li key={k} className="relative w-[min(92vw,560px)] aspect-[9/16] rounded-[3px] overflow-hidden bg-white/5 shadow-[0_12px_40px_rgba(0,0,0,0.45)]">

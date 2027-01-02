@@ -36,6 +36,6 @@ export const PhoneBar: React.FC<{ title: React.ReactNode; children?: React.React
 export const BAR_BTN = 'grid place-items-center w-[44px] h-[44px] shrink-0 rounded-[10px] text-white/85 hover:text-white active:bg-white/10 transition-colors';
 
 // A group's band in a phone list (edge to edge, "Due today 3"), a little taller than the board's.
-export const PHONE_BAND = 'block px-4 py-[7px] bg-adm-hover text-[13.5px] font-bold text-text-light';
+export const PHONE_BAND = 'block px-4 py-[5px] bg-adm-hover text-[13.5px] max-sm:text-[12.5px] font-bold text-text-light';
 // A phone list row: two lines, about 64px, edge to edge.
-export const PHONE_ROW = 'flex items-center gap-3 min-h-[64px] px-4 py-[9px]';
+export const PHONE_ROW = 'flex items-center gap-3 min-h-[56px] px-4 py-[7px]';

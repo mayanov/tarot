@@ -19,7 +19,7 @@ const ShareLine: React.FC<{ items: SharePart[]; on: number | null; total: number
     const x = items[on ?? 0];
     if (!x) return null;
     return (
-        <p className="mt-2 flex items-center gap-1.5 text-[14px] min-w-0" aria-live="polite">
+        <p className="mt-2 flex items-center gap-1.5 text-[14px] max-sm:text-[13px] min-w-0" aria-live="polite">
             <span className="w-2 h-2 shrink-0 rounded-full" style={{ background: x.color }} aria-hidden />
             {on == null && items.length > 1 && lead && <span className="text-text-subtle">{lead}</span>}
             <span className="truncate text-text-light font-medium">{x.name}</span>
@@ -48,7 +48,7 @@ export const ShareBar: React.FC<{ items: SharePart[]; label: string; unit?: (n: 
             </div>
             {/* `every`: each part named under the bar, side by side (for two or three parts) */}
             {every ? (
-                <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-[14px]">
+                <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-[14px] max-sm:text-[13px]">
                     {items.map((x) => (
                         <span key={x.name} className="flex items-center gap-1.5 min-w-0">
                             <span className="w-2 h-2 shrink-0 rounded-full" style={{ background: x.color }} aria-hidden />

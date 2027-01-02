@@ -138,7 +138,7 @@ const Hero: React.FC<HeroProps> = ({ isIndonesian = false }) => {
 
         <Rise shown={shown} delay={Math.max(0, REVEAL_FLIGHT_MS - 550)}>
           <div ref={subRef} className={`will-change-transform${sd && ' hero-sd-lift'}`} style={{ ['--fade' as string]: '42vh', ['--speed' as string]: 0.22 }}>
-          <p className="letterpress-lg mt-7 md:mt-9 font-elegant font-medium leading-[1.2] md:leading-[1.14] tracking-[-0.01em] text-[1.3rem] sm:text-[1.6rem] md:text-[1.95rem] lg:text-[2.2rem] xl:text-[2.45rem] text-cream max-w-[20ch] md:max-w-none md:whitespace-nowrap">
+          <p className="letterpress-lg mt-7 md:mt-9 font-elegant font-medium leading-[1.2] md:leading-[1.14] tracking-[-0.01em] text-[1.15rem] sm:text-[1.6rem] md:text-[1.95rem] lg:text-[2.2rem] xl:text-[2.45rem] text-cream max-w-[20ch] md:max-w-none md:whitespace-nowrap">
             {isIndonesian ? (
               <>Pandangan <span className="italic">jernih</span> untuk langkah berikutnya.</>
             ) : (
@@ -153,7 +153,7 @@ const Hero: React.FC<HeroProps> = ({ isIndonesian = false }) => {
             <a
               href="#services"
               onClick={(e) => { e.preventDefault(); trackBookClick('hero', isIndonesian ? 'ID' : 'Global'); smoothScrollToId('services', 80); }}
-              className={`${btnPrimaryDark} inline-flex group gap-3 px-8 py-3.5 text-[1.05rem]`}
+              className={`${btnPrimaryDark} inline-flex group gap-3 px-8 py-3 md:py-3.5 text-[0.95rem] md:text-[1.05rem]`}
             >
               <ButtonInk kind="primary" tone="dark">
                 {isIndonesian ? 'Pesan Sesi' : 'Book a Reading'}

@@ -240,7 +240,7 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
             <span className="text-sm font-semibold text-text-light">{k.label}</span>
             {at && <span className="text-[11px] text-text-subtle whitespace-nowrap">Sent {sentLabel(at).split(',')[0]}</span>}
           </span>
-          <span className="block text-[12.5px] leading-snug text-text-subtle mt-0.5">{k.hint}</span>
+          <span className="block text-[12.5px] max-sm:text-[12px] leading-snug text-text-subtle mt-0.5">{k.hint}</span>
         </span>
       </button>
     );
@@ -296,7 +296,7 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
         <div role="menu" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
           className="fixed z-[120] w-72 rounded-xl bg-surface-1 border border-adm-line-3 shadow-[0_12px_40px_-8px_rgba(0,0,0,0.28)] overflow-hidden"
           style={{ top: menu.top, left: menu.left, transform: menu.up ? 'translateY(-100%)' : undefined }}>
-          <div className="flex items-center gap-2 px-4 pt-3 pb-2 border-b border-adm-line text-[12.5px] font-semibold text-text-subtle">
+          <div className="flex items-center gap-2 px-4 pt-3 pb-2 border-b border-adm-line text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle">
             <span className="text-[#1fae55]"><FaWhatsapp size={13} /></span>
             <span className="truncate">Message {(b.name || '').trim().split(/\s+/)[0] || 'them'}</span>
           </div>
@@ -307,7 +307,7 @@ const WaConfirmButton: React.FC<{ b: Booking; onSent: (field: WaField, at: strin
                 <span className="mt-0.5 shrink-0 grid place-items-center w-7 h-7 rounded-full bg-[#25D366]/15 text-[#1fae55]"><FaWhatsapp size={15} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-text-light">Open the chat</span>
-                  <span className="block text-[12.5px] leading-snug text-text-subtle mt-0.5">Nothing typed: to answer, or send a voice note</span>
+                  <span className="block text-[12.5px] max-sm:text-[12px] leading-snug text-text-subtle mt-0.5">Nothing typed: to answer, or send a voice note</span>
                 </span>
               </button>
             )}

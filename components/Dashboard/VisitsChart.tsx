@@ -19,7 +19,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 
         return (
             <div className="bg-surface-1 border border-adm-line-2 p-4 rounded-xl shadow-xl">
-                <p className="text-text-subtle text-[12.5px] font-semibold mb-3">{chartDay(label)}</p>
+                <p className="text-text-subtle text-[12.5px] max-sm:text-[12px] font-semibold mb-3">{chartDay(label)}</p>
                 <div className="space-y-2">
                     {payload.slice(0).reverse().map((entry: any, index: number) => (
                         <div key={index} className="flex items-center justify-between gap-6 text-sm">
@@ -31,8 +31,8 @@ const CustomTooltip = ({ active, payload, label }: any) => {
                         </div>
                     ))}
                     <div className="pt-2 border-t border-adm-line-2 flex justify-between items-center gap-6 mt-2">
-                        <span className="text-lilac font-semibold text-[12.5px]">Total visits</span>
-                        <span className="text-lilac font-bold text-[18px] tabular-nums">{total}</span>
+                        <span className="text-lilac font-semibold text-[12.5px] max-sm:text-[12px]">Total visits</span>
+                        <span className="text-lilac font-bold text-[18px] max-sm:text-[16px] tabular-nums">{total}</span>
                     </div>
                 </div>
             </div>

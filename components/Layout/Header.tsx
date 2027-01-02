@@ -422,7 +422,7 @@ const Header: React.FC<HeaderProps> = ({ isIndonesian = false, onSwitchRegion, p
                           <span className="inline-block transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:group-hover/link:-translate-y-2 lg:group-hover/link:opacity-0">{String(i + 1).padStart(2, '0')}</span>
                           <CelestialMark name="sparkle" className="print-ink absolute left-0 top-1/2 w-3.5 text-moon opacity-0 translate-y-0 transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:group-hover/link:opacity-100 lg:group-hover/link:-translate-y-1/2" />
                         </span>
-                        <span className={`letterpress-lg pb-[0.14em] -mb-[0.14em] pr-[0.12em] -mr-[0.12em] font-elegant font-medium text-[clamp(1.3rem,4.3dvh,2rem)] sm:text-[3rem] md:text-[3.8rem] lg:text-[clamp(2.4rem,4.2vw,3.8rem)] leading-[1.1] tracking-[-0.025em] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:group-hover/link:translate-x-3 ${active ? 'italic' : ''}`}>{link.name}</span>
+                        <span className={`letterpress-lg pb-[0.14em] -mb-[0.14em] pr-[0.12em] -mr-[0.12em] font-elegant font-medium text-[clamp(1.2rem,3.4dvh,1.625rem)] sm:text-[3rem] md:text-[3.8rem] lg:text-[clamp(2.4rem,4.2vw,3.8rem)] leading-[1.1] tracking-[-0.025em] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:group-hover/link:translate-x-3 ${active ? 'italic' : ''}`}>{link.name}</span>
                       </span>
                     </span>
                   </button>
@@ -510,7 +510,7 @@ const Header: React.FC<HeaderProps> = ({ isIndonesian = false, onSwitchRegion, p
 
               {!noBooking && <button
                 onClick={() => { trackBookClick('menu', isIndonesian ? 'ID' : 'Global'); goToServices(); }}
-                className={`${btnPrimaryLight} inline-flex group gap-3 px-6 sm:px-8 py-3 sm:py-3.5 text-[1.05rem]`}
+                className={`${btnPrimaryLight} inline-flex group gap-3 px-6 sm:px-8 py-2.5 sm:py-3.5 text-[0.95rem] sm:text-[1.05rem]`}
               >
                 <ButtonInk kind="primary" tone="light">
                   {isIndonesian ? 'Pesan Sesi' : 'Book a Reading'}

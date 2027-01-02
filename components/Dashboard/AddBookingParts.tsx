@@ -59,8 +59,8 @@ export const searchClients = (q: string, clients: Client[], max = 6): Client[] =
 export const fmtAmt = (n: number, c: 'IDR' | 'USD') => c === 'USD' ? `$${n}` : `Rp ${n.toLocaleString('id-ID')}`;
 export const rupiah = (digits: string) => (digits ? `Rp ${Number(digits).toLocaleString('id-ID')}` : '');
 export const onlyDigits = (v: string) => v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
-export const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[16px]';
-export const CHIP = (on: boolean) => `inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[36px] max-sm:rounded-[10px] max-sm:px-3.5 max-sm:text-[15px] max-sm:font-medium ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`;
+export const F8 = 'w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 px-3 text-sm text-text-light focus:border-lilac focus:outline-none max-sm:h-[36px] max-sm:rounded-[10px] max-sm:text-[14px]';
+export const CHIP = (on: boolean) => `inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[32px] max-sm:rounded-[10px] max-sm:px-3.5 max-sm:text-[14px] max-sm:font-medium ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`;
 export type EvPay = 'unpaid' | 'dp' | 'paid';
 export const EV_PAY: { id: EvPay; label: string }[] = [
     { id: 'unpaid', label: 'Not paid' }, { id: 'dp', label: 'DP paid' }, { id: 'paid', label: 'Paid in full' },
@@ -144,20 +144,20 @@ export const CustomerFields: React.FC<{
     const field = small ? `${F8} !h-[40px] sm:!text-[15px]` : F8;
     return (<>
         {picked ? row('Name', (
-            <div className={`flex-1 min-w-0 flex items-center justify-between gap-3 ${small ? 'h-[40px]' : 'h-8'} px-3 rounded-lg border border-adm-line-2 bg-surface-1 max-sm:h-[40px] max-sm:rounded-[10px]`}>
-                <span className={`min-w-0 truncate ${small ? 'text-[15px]' : 'text-sm'} max-sm:text-[16px] text-text-light`}>{picked.name}{(picked.phone || picked.email) && <span className="max-sm:hidden text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
-                <button type="button" onClick={change} className="shrink-0 text-[13px] max-sm:text-[14px] font-semibold text-lilac hover:underline">Change</button>
+            <div className={`flex-1 min-w-0 flex items-center justify-between gap-3 ${small ? 'h-[40px]' : 'h-8'} px-3 rounded-lg border border-adm-line-2 bg-surface-1 max-sm:h-[36px] max-sm:rounded-[10px]`}>
+                <span className={`min-w-0 truncate ${small ? 'text-[15px] max-sm:text-[14px]' : 'text-sm'} max-sm:text-[14px] text-text-light`}>{picked.name}{(picked.phone || picked.email) && <span className="max-sm:hidden text-text-subtle"> · {picked.phone ? fmtPhone(picked.phone) : picked.email}</span>}</span>
+                <button type="button" onClick={change} className="shrink-0 text-[13px] max-sm:text-[13px] font-semibold text-lilac hover:underline">Change</button>
             </div>
         ), true) : creating ? (<>
             {row('Name', <div className="flex-1 min-w-0 flex items-center gap-3">
                 <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" aria-label="Name" autoFocus={!name && autoFocus} className={field} />
-                <button type="button" onClick={change} className="shrink-0 text-[13px] font-semibold text-lilac hover:underline">Find existing</button>
+                <button type="button" onClick={change} className="shrink-0 text-[13px] max-sm:text-[12px] font-semibold text-lilac hover:underline">Find existing</button>
             </div>, true)}
             {row(usd ? 'Email' : 'WhatsApp', <input value={contact} onChange={(e) => setContact(e.target.value)} autoFocus={Boolean(name) && autoFocus}
                 placeholder={usd ? 'name@email.com' : '0812…'} aria-label={usd ? 'Email' : 'WhatsApp'} className={field} />)}
         </>) : row('Name', (
             <div className="relative flex-1 min-w-0">
-                {guessed && <div className="mb-1.5 text-[12.5px] text-text-subtle">From your calendar: <span className="text-text-light">“{who.guess}”</span>. Pick who it is, or add them.</div>}
+                {guessed && <div className="mb-1.5 text-[12.5px] max-sm:text-[12px] text-text-subtle">From your calendar: <span className="text-text-light">“{who.guess}”</span>. Pick who it is, or add them.</div>}
                 <input ref={ref} value={query} autoFocus={autoFocus} autoComplete="off" placeholder={placeholder} aria-label="Search or add customer"
                     onChange={(e) => { setQuery(e.target.value); setGuessed(false); setOpen(true); setHi(0); }}
                     onClick={() => setOpen(true)} onFocus={(e) => { if (!small) setOpen(true); if (guessed) e.currentTarget.select(); }}
@@ -171,7 +171,7 @@ export const CustomerFields: React.FC<{
                                 onMouseDown={(e) => { e.preventDefault(); choose(c); }} onMouseEnter={() => setHi(i)}
                                 className={`px-3 py-2 cursor-pointer flex items-baseline justify-between gap-3 ${hi === i ? 'bg-adm-hover' : ''}`}>
                                 <span className="min-w-0 truncate text-sm text-text-light">{c.name}</span>
-                                <span className="text-[13px] text-text-subtle whitespace-nowrap tabular-nums">{c.phone ? fmtPhone(c.phone) : c.email}</span>
+                                <span className="text-[13px] max-sm:text-[12px] text-text-subtle whitespace-nowrap tabular-nums">{c.phone ? fmtPhone(c.phone) : c.email}</span>
                             </li>
                         ))}
                         <li role="option" aria-selected={hi === results.length}

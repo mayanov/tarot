@@ -72,7 +72,7 @@ const EditCustomer: React.FC<{ c: Customer; dob: string; onSaved: (firstId: stri
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
     const FLD = FIELD_BOX;
-    const LBL = 'block text-[12.5px] font-medium text-text-subtle mb-1.5';
+    const LBL = 'block text-[12.5px] max-sm:text-[12px] font-medium text-text-subtle mb-1.5';
     const save = async (e: React.FormEvent) => {
         e.preventDefault();
         const n = name.trim(), p = phone.trim(), m = email.trim();
@@ -111,11 +111,11 @@ const EditCustomer: React.FC<{ c: Customer; dob: string; onSaved: (firstId: stri
             <div><label className={LBL}>Date of birth</label><DateField value={dob} onChange={(e) => setDob(e.target.value)} className={FLD} /></div>
             <div><label className={LBL}>WhatsApp</label><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0812…" className={FLD} /></div>
             <div><label className={LBL}>Email</label><input value={email} onChange={(e) => setEmail(e.target.value)} type="email" className={FLD} /></div>
-            <p className="text-[12.5px] text-text-subtle">{c.bookings.length === 1 ? 'Changes their booking too.' : `Changes all ${c.bookings.length} of their bookings too.`}</p>
-            {err && <p className="text-[12.5px] due-late-text">{err}</p>}
+            <p className="text-[12.5px] max-sm:text-[12px] text-text-subtle">{c.bookings.length === 1 ? 'Changes their booking too.' : `Changes all ${c.bookings.length} of their bookings too.`}</p>
+            {err && <p className="text-[12.5px] max-sm:text-[12px] due-late-text">{err}</p>}
             <div className="flex justify-end gap-2">
-                <button type="button" onClick={onCancel} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Cancel</button>
-                <button type="submit" disabled={busy} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90">{busy ? 'Saving…' : 'Save'}</button>
+                <button type="button" onClick={onCancel} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] max-sm:text-[12.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">Cancel</button>
+                <button type="submit" disabled={busy} className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] max-sm:text-[12.5px] bg-lilac text-white hover:bg-lilac/90">{busy ? 'Saving…' : 'Save'}</button>
             </div>
         </form>
     );
@@ -271,7 +271,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
     );
 
     return (
-        <div className={popup ? '' : 'space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0'}>
+        <div className={popup ? '' : 'space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[44px] max-sm:px-0 max-sm:space-y-0'}>
             {!popup && <>
             <PageHeader
                 title="Customers"
@@ -317,7 +317,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
             {/* list (on a big screen it reaches the bottom) */}
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col max-sm:rounded-none">
                 {/* one line per person; their history is in their details */}
-                <div className={`hidden lg:grid ${TABLE} gap-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
+                <div className={`hidden lg:grid ${TABLE} gap-4 px-5 py-3 text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle border-b border-adm-line`}>
                     <SortHead label="ID" k="id" sort={sortBy} onSort={onSort} className="lg:max-xl:hidden" />
                     <SortHead label="Customer" k="name" sort={sortBy} onSort={onSort} />
                     <SortHead label="WhatsApp" k="phone" sort={sortBy} onSort={onSort} />
@@ -334,44 +334,44 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                     const count = liveCount(c);
                     return (
                         <button key={c.key} onClick={() => setSelected(c)}
-                            className={`w-full block lg:grid ${TABLE} lg:gap-4 px-4 max-sm:px-4 max-sm:py-[9px] max-sm:min-h-[64px] max-sm:flex max-sm:items-center lg:px-5 py-3 lg:py-3.5 text-left border-b border-adm-line last:border-0 hover:bg-adm-hover transition-colors items-center`}>
+                            className={`w-full block lg:grid ${TABLE} lg:gap-4 px-4 max-sm:px-4 max-sm:py-[7px] max-sm:min-h-[56px] max-sm:flex max-sm:items-center lg:px-5 py-3 lg:py-3.5 text-left border-b border-adm-line last:border-0 hover:bg-adm-hover transition-colors items-center`}>
                             {/* narrow screens: name and what they paid, then one grey line with the rest */}
                             {/* a phone: the name and what they paid, then how many bookings over since when */}
                             <div className="sm:hidden w-full flex items-center gap-3 tabular-nums">
                                 <div className="flex-1 min-w-0">
-                                    <div className="text-[15.5px] font-semibold text-text-light truncate">{nameOf(c)}</div>
-                                    <div className="mt-[2px] truncate text-[14px] text-text-subtle">
+                                    <div className="text-[15.5px] max-sm:text-[14px] font-semibold text-text-light truncate">{nameOf(c)}</div>
+                                    <div className="mt-[2px] truncate text-[14px] max-sm:text-[13px] text-text-subtle">
                                         {eventNames(c.bookings).length > 0 ? `Event · ${eventNames(c.bookings).join(', ')}` : `${count} booking${count === 1 ? '' : 's'}`}, since {fmtDate(c.since, true)}
                                     </div>
                                 </div>
                                 <div className="shrink-0 text-right">
-                                    <div className="text-[15.5px] font-semibold text-text-light whitespace-nowrap">{moneyShort(c.paid) || '—'}</div>
-                                    {owedLabel(c) && <div className="text-[14px] due-soon-text whitespace-nowrap">{moneyShort(c.owed)} not paid</div>}
+                                    <div className="text-[15.5px] max-sm:text-[14px] font-semibold text-text-light whitespace-nowrap">{moneyShort(c.paid) || '—'}</div>
+                                    {owedLabel(c) && <div className="text-[14px] max-sm:text-[13px] due-soon-text whitespace-nowrap">{moneyShort(c.owed)} not paid</div>}
                                 </div>
                             </div>
                             <div className="lg:hidden max-sm:hidden">
                                 <div className="flex items-baseline justify-between gap-3">
-                                    <span className="text-[14px] text-text-light truncate">{nameOf(c)}</span>
-                                    <span className="text-[14px] text-text-light tabular-nums whitespace-nowrap">{spentLabel(c)}</span>
+                                    <span className="text-[14px] max-sm:text-[13px] text-text-light truncate">{nameOf(c)}</span>
+                                    <span className="text-[14px] max-sm:text-[13px] text-text-light tabular-nums whitespace-nowrap">{spentLabel(c)}</span>
                                 </div>
-                                {eventNames(c.bookings).length > 0 && <div className="text-[12.5px] text-text-subtle truncate">Event · {eventNames(c.bookings).join(', ')}</div>}
-                                <div className="mt-0.5 flex items-baseline justify-between gap-3 text-[12.5px] text-text-subtle">
+                                {eventNames(c.bookings).length > 0 && <div className="text-[12.5px] max-sm:text-[12px] text-text-subtle truncate">Event · {eventNames(c.bookings).join(', ')}</div>}
+                                <div className="mt-0.5 flex items-baseline justify-between gap-3 text-[12.5px] max-sm:text-[12px] text-text-subtle">
                                     <span className="truncate tabular-nums">{[c.clientId, c.phone ? fmtPhone(c.phone) : c.email, `${count} booking${count === 1 ? '' : 's'}`, `since ${fmtDate(c.since, true)}`].filter(Boolean).join(' · ')}</span>
                                     {owedLabel(c) && <span className="whitespace-nowrap">{owedLabel(c)} not paid</span>}
                                 </div>
                             </div>
-                            <div className="hidden xl:block text-[14px] text-text-light tabular-nums truncate">{c.clientId}</div>
-                            <div className="hidden lg:block text-[14px] text-text-light truncate">{nameOf(c)}</div>
-                            <div className="hidden lg:block text-[14px] text-text-light tabular-nums truncate">{c.phone ? fmtPhone(c.phone) : DASH}</div>
-                            <div className="hidden xl:block text-[14px] text-text-light truncate" title={c.email || undefined}>{c.email || DASH}</div>
-                            <div className="hidden lg:block lg:text-right text-[14px] text-text-light tabular-nums">{count}</div>
-                            <div className="hidden lg:block lg:text-right text-[14px] text-text-light tabular-nums">
+                            <div className="hidden xl:block text-[14px] max-sm:text-[13px] text-text-light tabular-nums truncate">{c.clientId}</div>
+                            <div className="hidden lg:block text-[14px] max-sm:text-[13px] text-text-light truncate">{nameOf(c)}</div>
+                            <div className="hidden lg:block text-[14px] max-sm:text-[13px] text-text-light tabular-nums truncate">{c.phone ? fmtPhone(c.phone) : DASH}</div>
+                            <div className="hidden xl:block text-[14px] max-sm:text-[13px] text-text-light truncate" title={c.email || undefined}>{c.email || DASH}</div>
+                            <div className="hidden lg:block lg:text-right text-[14px] max-sm:text-[13px] text-text-light tabular-nums">{count}</div>
+                            <div className="hidden lg:block lg:text-right text-[14px] max-sm:text-[13px] text-text-light tabular-nums">
                                 {moneyLabel(c.paid) || DASH}
                             </div>
                             {/* what they still owe, in its own column; empty when it's nothing */}
-                            <div className="hidden lg:block lg:text-right text-[14px] text-text-light tabular-nums">{owedLabel(c)}</div>
-                            <div className="hidden min-[1400px]:block text-[14px] text-text-light tabular-nums whitespace-nowrap">{fmtDate(c.since, true)}</div>
-                            <div className="hidden lg:block text-[14px] text-text-light tabular-nums whitespace-nowrap">{fmtDate(c.lastSeen, true)}</div>
+                            <div className="hidden lg:block lg:text-right text-[14px] max-sm:text-[13px] text-text-light tabular-nums">{owedLabel(c)}</div>
+                            <div className="hidden min-[1400px]:block text-[14px] max-sm:text-[13px] text-text-light tabular-nums whitespace-nowrap">{fmtDate(c.since, true)}</div>
+                            <div className="hidden lg:block text-[14px] max-sm:text-[13px] text-text-light tabular-nums whitespace-nowrap">{fmtDate(c.lastSeen, true)}</div>
                         </button>
                     );
                 })}
@@ -383,7 +383,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                 const next = nextOf(selected);
                 const shared = sharing(selected);
                 const copy = (text: string) => { navigator.clipboard?.writeText(text).catch(() => {}); };
-                const BTN = 'inline-flex items-center h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] font-semibold text-text-light hover:bg-adm-hover';
+                const BTN = 'inline-flex items-center h-8 px-3 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] max-sm:text-[12px] font-semibold text-text-light hover:bg-adm-hover';
                 const CARD = 'rounded-xl border border-adm-line bg-surface-1';
                 const initials = selected.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
                 // Booking history: grouped by the month it was booked, each row with its booking
@@ -423,21 +423,21 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                         phoneFooter={editOpen ? undefined : selected.phone
                             ? <a href={`https://wa.me/${normPhone(selected.phone)}`} target="_blank" rel="noopener noreferrer"
                                 className={WA_WIDE_BTN}><WaLogo size={16} />WhatsApp</a>
-                            : selected.email ? <a href={`mailto:${selected.email}`} className="inline-flex items-center justify-center h-[40px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light">Email</a> : undefined}
+                            : selected.email ? <a href={`mailto:${selected.email}`} className="inline-flex items-center justify-center h-[36px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] max-sm:text-[14px] font-semibold text-text-light">Email</a> : undefined}
                         head={<div>
                             {/* who they are: their initials, the name with where they're from, the id and
                                 since when under it; how to reach them, Edit and close on the right */}
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                                <span aria-hidden className="grid place-items-center w-14 h-14 shrink-0 rounded-full text-white font-serif text-[22px] font-bold"
+                                <span aria-hidden className="grid place-items-center w-14 h-14 shrink-0 rounded-full text-white font-serif text-[22px] max-sm:text-[18px] font-bold"
                                     style={{ background: 'linear-gradient(135deg,#8E63C7,#5B3590)' }}>{initials}</span>
                                 <div className="flex-1 min-w-0">
                                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                        <span className="font-serif text-[24px] sm:text-[28px] font-bold leading-tight text-text-light truncate">{nameOf(selected)}</span>
+                                        <span className="font-serif text-[24px] max-sm:text-[20px] sm:text-[28px] font-bold leading-tight text-text-light truncate">{nameOf(selected)}</span>
                                         {[...selected.markets].sort().reverse().map((m) => (
                                             <span key={m} className="rounded-full bg-adm-hover px-2.5 py-0.5 text-[12px] font-semibold text-text-subtle">{m === 'ID' ? 'Indonesia' : 'Global'}</span>
                                         ))}
                                     </div>
-                                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-text-subtle tabular-nums">
+                                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] max-sm:text-[12px] text-text-subtle tabular-nums">
                                         <button type="button" onClick={() => copy(selected.clientId)} title="Copy customer id" className="inline-flex items-center gap-1 hover:text-lilac">{selected.clientId}<Copy size={11} /></button>
                                         {selected.since && <span>· customer since {fmtDate(selected.since, true)}</span>}
                                     </div>
@@ -463,8 +463,8 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                     { k: 'Last booking', v: <>{selected.lastSeen ? fmtDate(selected.lastSeen, true) : '—'}</> },
                                 ].map((t, i) => (
                                     <div key={t.k} className={`min-w-0 py-3 ${i % 2 ? 'pl-5 border-l border-adm-line' : i ? 'sm:pl-5 sm:border-l border-adm-line' : ''}`}>
-                                        <div className="text-[12.5px] text-text-subtle">{t.k}</div>
-                                        <div className="mt-1 text-[18px] font-bold tabular-nums text-text-light leading-snug">{t.v}</div>
+                                        <div className="text-[12.5px] max-sm:text-[12px] text-text-subtle">{t.k}</div>
+                                        <div className="mt-1 text-[18px] max-sm:text-[16px] font-bold tabular-nums text-text-light leading-snug">{t.v}</div>
                                     </div>
                                 ))}
                             </div>
@@ -475,10 +475,10 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                         <div className="sm:hidden">
                             <div className="flex items-center gap-1 min-h-[58px] pl-4 pr-1.5 py-1.5">
                                 <div className="flex-1 min-w-0">
-                                    <div className="font-serif text-[22px] font-bold leading-[1.15] text-text-light truncate">{nameOf(selected)}</div>
-                                    <div className="text-[14px] text-text-subtle truncate">{[...[...selected.markets].sort().reverse().map((m) => m === 'ID' ? 'Indonesia' : 'Global'), selected.clientId].join(', ')}</div>
+                                    <div className="font-serif text-[22px] max-sm:text-[18px] font-bold leading-[1.15] text-text-light truncate">{nameOf(selected)}</div>
+                                    <div className="text-[14px] max-sm:text-[13px] text-text-subtle truncate">{[...[...selected.markets].sort().reverse().map((m) => m === 'ID' ? 'Indonesia' : 'Global'), selected.clientId].join(', ')}</div>
                                 </div>
-                                {!editOpen && <button type="button" onClick={() => setEditOpen(true)} className="shrink-0 h-[44px] px-2.5 text-[15px] font-semibold text-lilac">Edit</button>}
+                                {!editOpen && <button type="button" onClick={() => setEditOpen(true)} className="shrink-0 h-[44px] px-2.5 text-[15px] max-sm:text-[14px] font-semibold text-lilac">Edit</button>}
                                 <button type="button" aria-label="Close" onClick={() => setSelected(null)} className="grid place-items-center w-[44px] h-[44px] shrink-0 text-text-subtle"><X size={20} /></button>
                             </div>
                             <div className="grid grid-cols-3 border-y border-adm-line">
@@ -488,8 +488,8 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                     { k: 'Not paid', v: owedLabel(selected) ? <span className="due-soon-text">{lines(moneyShort(selected.owed))}</span> : 'Nothing' },
                                 ].map((t, i) => (
                                     <div key={t.k} className={`min-w-0 py-[7px] ${i ? 'pl-3 border-l border-adm-line' : 'pl-4'}`}>
-                                        <div className="text-[13.5px] text-text-subtle">{t.k}</div>
-                                        <div className="text-[16px] font-bold tabular-nums text-text-light">{t.v}</div>
+                                        <div className="text-[13.5px] max-sm:text-[12.5px] text-text-subtle">{t.k}</div>
+                                        <div className="text-[16px] max-sm:text-[14px] font-bold tabular-nums text-text-light">{t.v}</div>
                                     </div>
                                 ))}
                             </div>
@@ -514,21 +514,21 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                         ...(qLeft.left ? [{ k: 'Questions left', v: <>{qLeft.left} <span className="text-text-subtle">· Chat, bought {fmtDate(qLeft.since, true)}</span></> }] : []),
                                     ].map((r: { k: string; v: React.ReactNode; phone?: boolean }, i) => (
                                         <div key={r.k} className={`flex items-baseline justify-between gap-3 py-2 max-sm:items-center max-sm:justify-start max-sm:min-h-[32px] max-sm:py-0.5 max-sm:border-0 ${r.phone ? 'sm:hidden' : ''} ${i ? 'border-t border-adm-line' : ''}`}>
-                                            <span className="shrink-0 text-[13px] text-text-subtle max-sm:w-[112px] max-sm:text-[14px]">{r.k}</span>
-                                            <span className="min-w-0 text-right max-sm:text-left text-[14px] max-sm:text-[15px] text-text-light tabular-nums break-all">{r.v || <span className="text-text-subtle"><span className="max-sm:hidden">—</span><span className="sm:hidden">Not given</span></span>}</span>
+                                            <span className="shrink-0 text-[13px] text-text-subtle max-sm:w-[112px] max-sm:text-[13px]">{r.k}</span>
+                                            <span className="min-w-0 text-right max-sm:text-left text-[14px] max-sm:text-[14px] text-text-light tabular-nums break-all">{r.v || <span className="text-text-subtle"><span className="max-sm:hidden">—</span><span className="sm:hidden">Not given</span></span>}</span>
                                         </div>
                                     ))}
                                     {/* their next session, a click away */}
                                     {next && (
                                         <button type="button" onClick={() => setOpenBooking(next.id)}
                                             className="group w-full flex items-baseline justify-between gap-3 py-2 border-t border-adm-line text-left">
-                                            <span className="shrink-0 text-[13px] text-text-subtle">Next session</span>
-                                            <span className="min-w-0 inline-flex items-center gap-1 text-[14px] font-semibold text-lilac tabular-nums truncate group-hover:underline">{sessionWhen(next)}<ChevronRight size={14} className="shrink-0" /></span>
+                                            <span className="shrink-0 text-[13px] max-sm:text-[12px] text-text-subtle">Next session</span>
+                                            <span className="min-w-0 inline-flex items-center gap-1 text-[14px] max-sm:text-[13px] font-semibold text-lilac tabular-nums truncate group-hover:underline">{sessionWhen(next)}<ChevronRight size={14} className="shrink-0" /></span>
                                         </button>
                                     )}
                                     {/* different names on the same number or email: kept apart, shown here */}
                                     {shared.length > 0 && (
-                                        <p className="pt-2.5 border-t border-adm-line text-[12.5px] text-text-subtle">
+                                        <p className="pt-2.5 border-t border-adm-line text-[12.5px] max-sm:text-[12px] text-text-subtle">
                                             Same {shared.some((o) => o.contacts.some((t) => t.startsWith('p:') && selected.contacts.includes(t))) ? 'number' : 'email'} as{' '}
                                             {shared.map((o, i) => (
                                                 <React.Fragment key={o.key}>{i > 0 && ', '}
@@ -539,7 +539,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                     )}
                                 </div>
                                 <div className={`${CARD} px-4 py-3.5 max-sm:!border-0 max-sm:!rounded-none max-sm:!bg-transparent max-sm:!shadow-none max-sm:p-0 max-sm:-mx-4 max-sm:px-4 max-sm:pt-2.5 max-sm:border-t-[6px] max-sm:!border-adm-hover max-sm:[&_.grid]:text-[14px]`}>
-                                    <div className="mb-3 text-[17px] font-bold text-text-light max-sm:mb-2 max-sm:text-[15px]">What they book</div>
+                                    <div className="mb-3 text-[17px] font-bold text-text-light max-sm:mb-2 max-sm:text-[14px]">What they book</div>
                                     {tastes.length ? (() => {
                                         const total = tastes.reduce((n, [, x]) => n + x, 0);
                                         return (<>
@@ -547,7 +547,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                                 {tastes.map(([name, n]) => <span key={name} style={{ flex: n, background: colorFor(svcOf.get(name) || '') }} />)}
                                             </div>
                                             {/* on a phone: one line under the bar, a dot, a short name and the count (the board 'Admin on mobile') */}
-                                            <div className="sm:hidden mt-2.5 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[13px] text-text-light">
+                                            <div className="sm:hidden mt-2.5 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[13px] max-sm:text-[12px] text-text-light">
                                                 {tastes.map(([name, n]) => (
                                                     <span key={name} className="inline-flex items-center gap-1.5 whitespace-nowrap">
                                                         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: colorFor(svcOf.get(name) || '') }} />
@@ -557,7 +557,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                             </div>
                                             <div className="mt-2.5 max-sm:hidden">
                                                 {tastes.map(([name, n], i) => (
-                                                    <div key={name} className={`grid grid-cols-[10px_minmax(0,1fr)_2rem_2.75rem] items-center gap-x-2.5 py-1.5 text-[13px] ${i ? 'border-t border-adm-line' : ''}`}>
+                                                    <div key={name} className={`grid grid-cols-[10px_minmax(0,1fr)_2rem_2.75rem] items-center gap-x-2.5 py-1.5 text-[13px] max-sm:text-[12px] ${i ? 'border-t border-adm-line' : ''}`}>
                                                         <span className="w-2 h-2 rounded-full" style={{ background: colorFor(svcOf.get(name) || '') }} />
                                                         <span className="truncate text-text-light">{name}</span>
                                                         <span className="text-right tabular-nums text-text-light">{n}</span>
@@ -566,7 +566,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                                 ))}
                                             </div>
                                         </>);
-                                    })() : <p className="text-[13px] text-text-subtle">Nothing booked yet.</p>}
+                                    })() : <p className="text-[13px] max-sm:text-[12px] text-text-subtle">Nothing booked yet.</p>}
                                 </div>
                             </div>
                             )}
@@ -584,24 +584,24 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                 const COLS = 'grid grid-cols-[minmax(0,1fr)_auto_auto] md:grid-cols-[7rem_6.5rem_minmax(0,1.1fr)_minmax(0,1fr)_7.5rem_5.5rem_6rem] gap-x-4 items-center';
                                 const arrow = (label: string, to: number, off: boolean, ch: string) => (
                                     <button type="button" aria-label={label} disabled={off} onClick={() => setHistPage(to)}
-                                        className="grid place-items-center w-[30px] h-[30px] rounded-lg border border-adm-line-2 bg-surface-1 text-[15px] font-semibold text-text-light hover:bg-adm-hover disabled:text-text-subtle/50 disabled:hover:bg-surface-1">{ch}</button>
+                                        className="grid place-items-center w-[30px] h-[30px] rounded-lg border border-adm-line-2 bg-surface-1 text-[15px] max-sm:text-[14px] font-semibold text-text-light hover:bg-adm-hover disabled:text-text-subtle/50 disabled:hover:bg-surface-1">{ch}</button>
                                 );
                                 const STATUS_WORD: Record<string, [string, string]> = { pending: ['Pending', 'due-soon-text'], confirmed: ['Confirmed', 'text-[#2F7A4F]'], done: ['Done', 'text-[#2C6493]'], cancelled: ['Cancelled', 'text-text-subtle'] };
                                 return (<>
                                     {/* on a phone: a card, each booking on two lines (service and amount, then date and status) */}
                                     <div className="sm:hidden -mx-4 px-4 pt-2.5 border-t-[6px] border-adm-hover">
-                                        <div className="mb-0.5 text-[15px] font-bold text-text-light">Booking history <span className="font-normal text-text-subtle">· {selected.bookings.length}</span></div>
+                                        <div className="mb-0.5 text-[15px] max-sm:text-[14px] font-bold text-text-light">Booking history <span className="font-normal text-text-subtle">· {selected.bookings.length}</span></div>
                                         {shown.map((b, i) => {
                                             const amt = amountForBooking(b);
                                             const day = b.date || jktDay(b.createdAt);
                                             const [word, cls] = STATUS_WORD[b.status] || [b.status, 'text-text-subtle'];
                                             return (
-                                                <button key={b.id} type="button" onClick={() => setOpenBooking(b.id)} className={`block w-full min-h-[46px] py-[5px] text-left text-[15px] text-text-light tabular-nums ${i ? 'border-t border-adm-line' : ''}`}>
+                                                <button key={b.id} type="button" onClick={() => setOpenBooking(b.id)} className={`block w-full min-h-[46px] py-[5px] text-left text-[15px] max-sm:text-[14px] text-text-light tabular-nums ${i ? 'border-t border-adm-line' : ''}`}>
                                                     <span className="flex justify-between gap-3">
                                                         <span className="min-w-0 flex items-center gap-2"><span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: colorFor(b.serviceId) }} /><span className="truncate">{serviceGroup(b)}</span></span>
                                                         <span className={`shrink-0 ${b.status === 'cancelled' ? 'text-text-subtle line-through decoration-1' : ''}`}>{amt ? fmtShort(amt.amount, amt.currency) : '—'}</span>
                                                     </span>
-                                                    <span className="mt-px ml-4 flex justify-between gap-3 text-[14px] text-text-subtle">
+                                                    <span className="mt-px ml-4 flex justify-between gap-3 text-[14px] max-sm:text-[13px] text-text-subtle">
                                                         <span>{day ? fmtDate(day, true) : '—'}</span>
                                                         <span className={`font-semibold ${cls}`}>{word}</span>
                                                     </span>
@@ -609,17 +609,17 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                             );
                                         })}
                                         {pages > 1 && (
-                                            <div className="flex items-center justify-between py-2 border-t border-adm-line text-[14px] text-text-subtle">
+                                            <div className="flex items-center justify-between py-2 border-t border-adm-line text-[14px] max-sm:text-[13px] text-text-subtle">
                                                 <span>{page * PER + 1}–{Math.min(items.length, page * PER + PER)} of {items.length}</span>
                                                 <span className="flex gap-2">
-                                                    <button type="button" aria-label="Newer bookings" disabled={page === 0} onClick={() => setHistPage(page - 1)} className="grid place-items-center w-[44px] h-[44px] rounded-[10px] border border-adm-line-2 text-[18px] font-semibold text-text-light disabled:text-text-subtle/50">‹</button>
-                                                    <button type="button" aria-label="Older bookings" disabled={page >= pages - 1} onClick={() => setHistPage(page + 1)} className="grid place-items-center w-[44px] h-[44px] rounded-[10px] border border-adm-line-2 text-[18px] font-semibold text-text-light disabled:text-text-subtle/50">›</button>
+                                                    <button type="button" aria-label="Newer bookings" disabled={page === 0} onClick={() => setHistPage(page - 1)} className="grid place-items-center w-[44px] h-[44px] rounded-[10px] border border-adm-line-2 text-[18px] max-sm:text-[16px] font-semibold text-text-light disabled:text-text-subtle/50">‹</button>
+                                                    <button type="button" aria-label="Older bookings" disabled={page >= pages - 1} onClick={() => setHistPage(page + 1)} className="grid place-items-center w-[44px] h-[44px] rounded-[10px] border border-adm-line-2 text-[18px] max-sm:text-[16px] font-semibold text-text-light disabled:text-text-subtle/50">›</button>
                                                 </span>
                                             </div>
                                         )}
                                     </div>
                                     <div className={`${CARD} overflow-hidden max-sm:hidden`}>
-                                        <div className={`hidden md:grid ${COLS} px-5 py-3 border-b border-adm-line text-[12.5px] font-semibold text-text-subtle`} style={{ background: `color-mix(in srgb, ${PLUM} 4%, var(--adm-surface-1))` }}>
+                                        <div className={`hidden md:grid ${COLS} px-5 py-3 border-b border-adm-line text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle`} style={{ background: `color-mix(in srgb, ${PLUM} 4%, var(--adm-surface-1))` }}>
                                             <span className="text-text-light">Date ↓</span><span>ID</span><span>Service</span><span>Sub-service</span><span className="text-right">Amount</span><span>Payment</span><span>Booking</span>
                                         </div>
                                         <ol className="divide-y divide-adm-line">
@@ -630,7 +630,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                                 return (
                                                     <li key={b.id}>
                                                         <button type="button" onClick={() => setOpenBooking(b.id)}
-                                                            className={`w-full ${COLS} px-5 py-2.5 md:py-0 md:h-11 text-left text-[14px] hover:bg-adm-hover transition-colors`}>
+                                                            className={`w-full ${COLS} px-5 py-2.5 md:py-0 md:h-11 text-left text-[14px] max-sm:text-[13px] hover:bg-adm-hover transition-colors`}>
                                                             <span className="hidden md:block text-text-light tabular-nums whitespace-nowrap">{day ? fmtDate(day, true) : '—'}</span>
                                                             <span className="hidden md:block text-text-light tabular-nums truncate">{b.ref || '—'}</span>
                                                             <span className={`min-w-0 flex items-center gap-2 ${off ? 'text-text-subtle' : 'text-text-light'}`}>
@@ -638,7 +638,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                                                 <span className="min-w-0">
                                                                     <span className="block truncate">{serviceGroup(b)}</span>
                                                                     {/* (on a phone: the sub-service and date under it) */}
-                                                                    <span className="md:hidden block truncate text-[12.5px] text-text-subtle tabular-nums">{[subServiceOf(b), day ? fmtDate(day, true) : ''].filter(Boolean).join(' · ')}</span>
+                                                                    <span className="md:hidden block truncate text-[12.5px] max-sm:text-[12px] text-text-subtle tabular-nums">{[subServiceOf(b), day ? fmtDate(day, true) : ''].filter(Boolean).join(' · ')}</span>
                                                                 </span>
                                                             </span>
                                                             <span className="hidden md:block text-text-light truncate">{subServiceOf(b) || DASH}</span>
@@ -651,7 +651,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                             })}
                                         </ol>
                                         {pages > 1 && (
-                                            <div className="flex items-center justify-between px-5 py-2.5 border-t border-adm-line text-[13px] text-text-subtle" style={{ background: `color-mix(in srgb, ${PLUM} 4%, var(--adm-surface-1))` }}>
+                                            <div className="flex items-center justify-between px-5 py-2.5 border-t border-adm-line text-[13px] max-sm:text-[12px] text-text-subtle" style={{ background: `color-mix(in srgb, ${PLUM} 4%, var(--adm-surface-1))` }}>
                                                 <span><b className="font-semibold text-text-light tabular-nums">{page * PER + 1}–{Math.min(items.length, page * PER + PER)}</b> of {items.length}</span>
                                                 <span className="flex items-center gap-1.5">
                                                     {arrow('Newer bookings', page - 1, page === 0, '‹')}

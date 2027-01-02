@@ -41,15 +41,15 @@ const TodoCard: React.FC<{
             ) : (
                 <span className="shrink-0 w-[42px] text-right leading-tight">
                     <span className="block text-[12px] font-semibold text-text-subtle">{dayWord(t.at, now)}</span>
-                    <span className="block text-[14px] font-bold tabular-nums text-text-light">{clock(t.at)}</span>
+                    <span className="block text-[14px] max-sm:text-[13px] font-bold tabular-nums text-text-light">{clock(t.at)}</span>
                 </span>
             )}
             <span aria-hidden className="mt-[7px] shrink-0 w-2.5 h-2.5 rounded-full" style={{ background: colorFor(t.b.serviceId) }} />
             <span className="min-w-0 flex-1">
-                <span className={`block text-[14px] leading-snug font-semibold text-text-light ${done ? 'line-through' : ''}`}>
+                <span className={`block text-[14px] max-sm:text-[13px] leading-snug font-semibold text-text-light ${done ? 'line-through' : ''}`}>
                     {fresh && !done && <span aria-label="new" className="inline-block align-middle mr-1.5 -mt-0.5 h-2 w-2 rounded-full bg-lilac" />}{t.title}
                 </span>
-                <span className="block text-[12.5px] leading-snug text-text-subtle mt-0.5">
+                <span className="block text-[12.5px] max-sm:text-[12px] leading-snug text-text-subtle mt-0.5">
                     {t.detail} · {!done && / (left|late)$/.test(t.pill) && !(unpaid && t.kind === 'reading')
                         ? <TimePill tone={t.tone === 'calm' ? 'ok' : t.tone}>{t.pill}</TimePill>
                         : <span className={unpaid && t.kind === 'reading' ? 'due-soon-text font-semibold' : TONE[t.tone]}>{done ? 'Done' : t.pill}</span>}{badge && !done && <> · {badge}</>}
@@ -59,7 +59,7 @@ const TodoCard: React.FC<{
                         {reply && (
                             <a href={reply.href} target="_blank" rel="noopener noreferrer"
                                 title={reply.kind === 'email' ? `Open ${reply.to}'s emails in Gmail` : `Open ${t.b.name || 'their'} WhatsApp chat`}
-                                className={reply.kind === 'email' ? `${SOFT_BTN} max-sm:!h-[36px] max-sm:!text-[14px]` : WA_BTN}>
+                                className={reply.kind === 'email' ? `${SOFT_BTN} max-sm:!h-[32px] max-sm:!text-[13px]` : WA_BTN}>
                                 {reply.kind === 'email' ? <><Mail size={14} />Email</> : <><WaLogo />Reply</>}
                             </a>
                         )}

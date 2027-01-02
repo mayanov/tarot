@@ -8,13 +8,13 @@ const GREEN = 'border border-[#25D366] bg-[#25D366] text-[#1F1A2B] font-semibold
 const ROW = 'inline-flex items-center justify-center';
 
 /** on the computer: 32px tall, everywhere */
-export const WA_BTN = `${ROW} gap-1.5 h-[32px] px-[12px] rounded-[8px] text-[13px] max-sm:h-[36px] max-sm:text-[14px] ${GREEN}`;
+export const WA_BTN = `${ROW} gap-1.5 h-[32px] px-[12px] rounded-[8px] text-[13px] max-sm:h-[32px] max-sm:text-[13px] ${GREEN}`;
 /** the logo alone, only beside another button in a table */
 export const WA_ICON_BTN = `${ROW} h-[32px] w-[32px] shrink-0 rounded-[8px] ${GREEN}`;
 /** the full width of its place in a popup: 32px on the computer, 40px on a phone */
-export const WA_WIDE_BTN = `${ROW} w-full gap-2 h-[32px] px-[12px] rounded-[8px] text-[13px] max-sm:h-[40px] max-sm:rounded-[10px] max-sm:text-[15px] ${GREEN}`;
+export const WA_WIDE_BTN = `${ROW} w-full gap-2 h-[32px] px-[12px] rounded-[8px] text-[13px] max-sm:h-[36px] max-sm:rounded-[10px] max-sm:text-[14px] ${GREEN}`;
 /** in a list on a phone: 36px tall, 44px to tap (as PHONE_BTN) */
-export const WA_PHONE_BTN = `relative ${ROW} gap-1.5 h-[36px] min-w-[72px] px-3 shrink-0 rounded-[9px] text-[14px] ${GREEN} before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1`;
+export const WA_PHONE_BTN = `relative ${ROW} gap-1.5 h-[32px] min-w-[62px] px-2.5 shrink-0 rounded-[8px] text-[14px] max-sm:text-[13px] ${GREEN} before:content-[''] before:absolute before:inset-x-0 before:-inset-y-1.5`;
 
 /** the logo; marked, so a list that hides its buttons' icons keeps this one */
 export const WaLogo: React.FC<{ size?: number }> = ({ size = 14 }) => <FaWhatsapp data-wa="" aria-hidden size={size} className="shrink-0" />;

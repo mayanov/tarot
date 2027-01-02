@@ -58,7 +58,7 @@ const Events: React.FC<EventsProps> = ({ isIndonesian = false }) => {
               marooned up in the purple band */}
           <FadeIn>
             <div className="mb-6 md:mb-8 max-w-3xl">
-              <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] font-elegant font-semibold text-ink text-[2.4rem] sm:text-[3.2rem] lg:text-[4rem] leading-[1.02] tracking-[-0.025em]">
+              <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] font-elegant font-semibold text-ink text-[1.875rem] sm:text-[3.2rem] lg:text-[4rem] leading-[1.02] tracking-[-0.025em]">
                 <MaskReveal>{isIndonesian ? "Event & collaboration" : "Community & events"}</MaskReveal>
               </h2>
             </div>
@@ -115,7 +115,7 @@ const Events: React.FC<EventsProps> = ({ isIndonesian = false }) => {
                       setShowAll(true);
                     }
                   }}
-                  className={`${btnSecondaryLight} inline-flex group gap-2 min-w-[11rem] px-7 py-3 text-[1.05rem]`}
+                  className={`${btnSecondaryLight} inline-flex group gap-2 min-w-[11rem] px-7 py-2.5 md:py-3 text-[0.95rem] md:text-[1.05rem]`}
                 >
                   <ButtonInk kind="secondary" tone="light">
                     {expanded ? (isIndonesian ? "Sembunyikan" : "Show less") : (isIndonesian ? "Lihat Semua" : "View All")}
@@ -130,7 +130,7 @@ const Events: React.FC<EventsProps> = ({ isIndonesian = false }) => {
                 href="https://wa.link/5peyhb"
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`${btnPrimaryLight} inline-flex px-7 py-3 text-[1.05rem]`}
+                className={`${btnPrimaryLight} inline-flex px-7 py-2.5 md:py-3 text-[0.95rem] md:text-[1.05rem]`}
               >
                 <ButtonInk kind="primary" tone="light">
                   Yuk Collab

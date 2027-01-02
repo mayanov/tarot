@@ -26,7 +26,7 @@ const Dot: React.FC<{ cls: string }> = ({ cls }) => <span className={`inline-blo
 
 /** the status as a dot and a word (read-only) */
 export const StatusPill: React.FC<{ status: Booking['status']; className?: string }> = ({ status, className = '' }) => (
-    <span className={`inline-flex items-center gap-1.5 text-[14px] text-text-light whitespace-nowrap ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 text-[14px] max-sm:text-[13px] text-text-light whitespace-nowrap ${className}`}>
         <Dot cls={STATUS_DOT[status]} />{NAME[status]}
     </span>
 );
@@ -36,14 +36,14 @@ const OPTIONS = () => STATUSES.map((v) => ({ value: v, label: NAME[v], dot: SOLI
 /** the status as a dot and a word; click it to pick another */
 export const StatusSelect: React.FC<{ status: Booking['status']; onChange: (s: Booking['status']) => void; className?: string }> = ({ status, onChange, className = '' }) => (
     <Dropdown label="Status" value={status} options={OPTIONS()} onChange={(v) => onChange(v as Booking['status'])} minWidth={180}
-        triggerClassName={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[14px] text-text-light hover:bg-adm-hover-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-lilac/40 ${className}`}
+        triggerClassName={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[14px] max-sm:text-[13px] text-text-light hover:bg-adm-hover-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-lilac/40 ${className}`}
         trigger={<><Dot cls={STATUS_DOT[status]} />{NAME[status]}<ChevronDown size={12} className="text-text-subtle" /></>} />
 );
 
 /** Paid / Unpaid; a button that flips it when `onToggle` is given. Unpaid is the one in colour. */
 export const PaymentPill: React.FC<{ paid: boolean; onToggle?: () => void; busy?: boolean; dp?: boolean }> = ({ paid, onToggle, busy, dp }) => {
     // paid in green; not paid in amber, the colour of money still to come in
-    const cls = `inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[14px] font-medium whitespace-nowrap transition-colors disabled:opacity-50 ${paid ? 'text-sage' : 'due-soon-text'}`;
+    const cls = `inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[14px] max-sm:text-[13px] font-medium whitespace-nowrap transition-colors disabled:opacity-50 ${paid ? 'text-sage' : 'due-soon-text'}`;
     const inner = <><Dot cls={paid ? 'bg-sage' : 'bg-amber-500'} />{paid ? 'Paid' : dp ? 'DP paid' : 'Not paid'}</>;
     return onToggle
         ? <button type="button" onClick={(e) => { e.stopPropagation(); onToggle(); }} disabled={busy} title={paid ? 'Mark not paid' : 'Mark paid'} className={`${cls} hover:bg-adm-hover-2`}>{inner}</button>
@@ -56,7 +56,7 @@ export const SOLID: Record<Booking['status'], string> = { pending: '#B26B12', co
 /** the status as a solid coloured button (white word on the status colour); click it to pick another */
 export const StatusButton: React.FC<{ status: Booking['status']; onChange: (s: Booking['status']) => void }> = ({ status, onChange }) => (
     <Dropdown label="Status" value={status} options={OPTIONS()} onChange={(v) => onChange(v as Booking['status'])} minWidth={180} triggerStyle={{ background: SOLID[status] }}
-        triggerClassName="inline-flex items-center gap-1.5 h-[28px] pl-3 pr-2.5 rounded-full text-[13px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-lilac/60"
+        triggerClassName="inline-flex items-center gap-1.5 h-[28px] pl-3 pr-2.5 rounded-full text-[13px] max-sm:text-[12px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-lilac/60"
         trigger={<>{NAME[status]}<ChevronDown size={14} /></>} />
 );
 
@@ -68,7 +68,7 @@ export const TimePill: React.FC<{ tone: 'ok' | 'soon' | 'late'; children: React.
 
 // the two statuses as plain coloured words (no pill), in the same colours as the status
 // button: green is settled, amber is waiting on something, blue is finished, red is cancelled
-const wordCls = 'inline-block text-[14px] font-medium whitespace-nowrap';
+const wordCls = 'inline-block text-[14px] max-sm:text-[13px] font-medium whitespace-nowrap';
 /** the booking's status as a coloured word: Pending, Confirmed, Done, Cancelled */
 export const StatusBadge: React.FC<{ status: Booking['status']; className?: string }> = ({ status, className = '' }) => (
     <span className={`${wordCls} ${className}`} style={{ color: SOLID[status] }}>{NAME[status]}</span>

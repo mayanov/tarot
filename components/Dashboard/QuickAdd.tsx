@@ -130,7 +130,7 @@ export const DraftBlocks: React.FC<{ slot: SlotDraft; onHandle?: (e: React.Point
     return (<>
         {(svc === 'meetup' || svc === 'event') && travel(Math.max(0, start - 60), start, 'Travel there')}
         {(svc === 'meetup' || svc === 'event') && travel(stop, Math.min(DAY, stop + 30), 'Travel back')}
-        <div data-draft className={`absolute left-1 right-1 z-[22] rounded-md px-2 text-white text-[12.5px] leading-[1.35] pointer-events-none shadow-[0_6px_16px_rgba(31,26,43,.28)] ${h < 30 ? 'py-[2px]' : 'py-[5px]'}`}
+        <div data-draft className={`absolute left-1 right-1 z-[22] rounded-md px-2 text-white text-[12.5px] max-sm:text-[12px] leading-[1.35] pointer-events-none shadow-[0_6px_16px_rgba(31,26,43,.28)] ${h < 30 ? 'py-[2px]' : 'py-[5px]'}`}
             style={{ top: start * PX, height: h, background: SOLID[svc || 'none'] }}>
             <div className="overflow-hidden h-full">
                 <div className="font-semibold whitespace-nowrap tabular-nums">{clock(start)} – {clock(start + dur)}</div>
@@ -185,7 +185,7 @@ const clash = (busy: Busy[], svc: string, start: number, dur: number) => {
 type Len = Offer & { cur: 'idr' | 'usd'; key: string };
 const lenName = (min: number) => (min < 60 ? `${min} min` : `${min / 60} hour${min === 60 ? '' : 's'}`);
 const F = `${F8} !h-[40px] sm:!text-[15px]`;
-const C = (on: boolean) => `${CHIP(on)} !h-[38px] sm:!text-[14px] sm:!px-3.5 max-sm:!h-[36px] max-sm:!px-3`;
+const C = (on: boolean) => `${CHIP(on)} !h-[38px] sm:!text-[14px] sm:!px-3.5 max-sm:!h-[32px] max-sm:!px-3`;
 const OFF = '!border-dashed !border-adm-line-2 !bg-adm-hover !text-text-subtle line-through cursor-not-allowed';
 
 /** a time always written 24-hour ("15:00"), whatever the computer's own way: typed as 15, 1530 or
@@ -389,7 +389,7 @@ const QuickAdd: React.FC<{
 
     const row = (label: string, field: React.ReactNode) => (
         <div className="grid grid-cols-[84px_minmax(0,1fr)] max-sm:grid-cols-[72px_minmax(0,1fr)] gap-x-2 items-start py-[6px] max-sm:py-[4px]">
-            <span className="text-[14px] leading-[40px] text-text-subtle">{label}</span>
+            <span className="text-[14px] max-sm:text-[13px] leading-[40px] text-text-subtle">{label}</span>
             <div className="min-w-0 flex flex-wrap items-center gap-2 min-h-[40px]">{field}</div>
         </div>
     );
@@ -404,9 +404,9 @@ const QuickAdd: React.FC<{
             style={phone ? undefined : { left: pos?.left ?? 0, top: Math.max(12, Math.min(pos?.top ?? 12, window.innerHeight - tall - 12)) }}>
             <form onSubmit={add} className="bg-surface-1 rounded-[14px] max-sm:rounded-b-none max-sm:rounded-t-[20px] overflow-hidden max-h-[calc(100vh-24px)] max-sm:max-h-[78vh] flex flex-col shadow-[0_0_0_1px_var(--adm-line-2,rgba(31,26,43,.14)),0_16px_40px_rgba(31,26,43,.24)]">
                 <div aria-hidden className="sm:hidden w-10 h-1 rounded-full bg-adm-line-3 mx-auto mt-2" />
-                <header className="shrink-0 flex items-center justify-between pl-6 pr-4 pt-4 pb-2 max-sm:px-4 max-sm:pt-0 max-sm:pb-0 max-sm:h-[44px]">
-                    <h2 className="font-serif text-[26px] font-bold leading-tight max-sm:font-sans max-sm:text-[19px]">Add booking</h2>
-                    <button type="button" aria-label="Close" onClick={close} className="grid place-items-center w-[36px] h-[36px] rounded-lg border border-adm-line-2 text-text-subtle hover:bg-adm-hover max-sm:w-[44px] max-sm:h-[44px] max-sm:-mr-3 max-sm:border-0"><X size={phone ? 20 : 17} /></button>
+                <header className="shrink-0 flex items-center justify-between pl-6 pr-4 pt-4 pb-2 max-sm:px-4 max-sm:pt-0 max-sm:pb-0 max-sm:h-[36px]">
+                    <h2 className="font-serif text-[26px] font-bold leading-tight max-sm:font-sans max-sm:text-[17px]">Add booking</h2>
+                    <button type="button" aria-label="Close" onClick={close} className="grid place-items-center w-[36px] h-[36px] rounded-lg border border-adm-line-2 text-text-subtle hover:bg-adm-hover max-sm:w-[36px] max-sm:h-[36px] max-sm:-mr-3 max-sm:border-0"><X size={phone ? 20 : 17} /></button>
                 </header>
                 <div className="min-h-0 overflow-y-auto overscroll-contain px-6 pb-4 max-sm:px-4 max-sm:pb-0" data-lenis-prevent>
                     <CustomerFields who={who} row={row} usd={currency === 'USD'} small autoFocus={!phone || settled} placeholder="Search name or number" />
@@ -427,14 +427,14 @@ const QuickAdd: React.FC<{
                                 return (
                                     <button key={o.key} type="button" disabled={no} onClick={() => setLenKey(o.key)} aria-pressed={on} title={no ? why(o) : undefined}
                                         aria-label={`${o.cur === 'usd' ? 'Global, ' : ''}${lenName(o.durationMin)}, ${fmtAmt(o.amount, o.cur === 'usd' ? 'USD' : 'IDR')}`}
-                                        className={`min-w-0 h-[54px] max-sm:h-[44px] px-3 max-sm:px-2 rounded-lg max-sm:rounded-[10px] border text-left leading-[1.25] transition-colors ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'} ${no ? OFF : ''}`}>
-                                        <span className="block truncate text-[14px] font-semibold">{usdOnly ? 'Global' : o.cur === 'usd' ? `Global ${lenName(o.durationMin)}` : lenName(o.durationMin)}</span>
-                                        <span className="block truncate text-[13px] tabular-nums">{phone ? fmtShort(o.amount, o.cur === 'usd' ? 'USD' : 'IDR') : fmtAmt(o.amount, o.cur === 'usd' ? 'USD' : 'IDR')}</span>
+                                        className={`min-w-0 h-[54px] max-sm:h-[36px] px-3 max-sm:px-2 rounded-lg max-sm:rounded-[10px] border text-left leading-[1.25] transition-colors ${on ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'} ${no ? OFF : ''}`}>
+                                        <span className="block truncate text-[14px] max-sm:text-[13px] font-semibold">{usdOnly ? 'Global' : o.cur === 'usd' ? `Global ${lenName(o.durationMin)}` : lenName(o.durationMin)}</span>
+                                        <span className="block truncate text-[13px] max-sm:text-[12px] tabular-nums">{phone ? fmtShort(o.amount, o.cur === 'usd' ? 'USD' : 'IDR') : fmtAmt(o.amount, o.cur === 'usd' ? 'USD' : 'IDR')}</span>
                                     </button>
                                 );
                             })}
                         </div>
-                        {note && <p className="w-full -mt-0.5 text-[13px] leading-[1.4] due-soon-text">{note}</p>}
+                        {note && <p className="w-full -mt-0.5 text-[13px] max-sm:text-[12px] leading-[1.4] due-soon-text">{note}</p>}
                     </>)}
                     {isEvent && phone ? <>
                         {row('Date', dateField(''))}
@@ -445,20 +445,20 @@ const QuickAdd: React.FC<{
                         {isEvent ? <><span className="text-text-subtle -mx-0.5">–</span>{timeField(evEnd, setEvEnd, 'End time')}</>
                             : <span className="max-sm:hidden text-[14px] text-text-subtle tabular-nums">to {clock(start + dur)}</span>}
                     </>)}
-                    {isEvent && note && <p className="pl-[92px] max-sm:pl-[80px] pb-1 text-[13px] leading-[1.4] due-soon-text">{note}</p>}
+                    {isEvent && note && <p className="pl-[92px] max-sm:pl-[80px] pb-1 text-[13px] max-sm:text-[12px] leading-[1.4] due-soon-text">{note}</p>}
                     {isEvent && row('Price', <input inputMode="numeric" value={rupiah(price)} onChange={(e) => setPrice(onlyDigits(e.target.value))} placeholder="Rp 0" aria-label="Price" className={`${F} !w-[170px] max-sm:!w-[150px] tabular-nums`} />)}
                     {row('Payment', isEvent
                         ? EV_PAY.map((p) => <button key={p.id} type="button" onClick={() => setEvPay(p.id)} aria-pressed={evPay === p.id} className={C(evPay === p.id)}>{phone && p.id === 'paid' ? 'Paid' : p.label}</button>)
                         : (['paid', 'unpaid'] as const).map((p) => <button key={p} type="button" onClick={() => setPayment(p)} aria-pressed={payment === p} className={C(payment === p)}>{p === 'paid' ? 'Paid' : 'Not paid'}</button>))}
                     {isEvent && evPay === 'dp' && row('DP', <>
                         <input inputMode="numeric" value={rupiah(evDp)} onChange={(e) => setEvDp(onlyDigits(e.target.value))} placeholder="Rp 0" aria-label="DP" className={`${F} !w-[170px] max-sm:!w-[150px] tabular-nums`} />
-                        {total > 0 && dp >= total && <span className="text-[13px] due-late-text">Less than the price</span>}
+                        {total > 0 && dp >= total && <span className="text-[13px] max-sm:text-[12px] due-late-text">Less than the price</span>}
                     </>)}
-                    {err && <p role="alert" className="pt-1 text-[13px] due-late-text">{err}</p>}
+                    {err && <p role="alert" className="pt-1 text-[13px] max-sm:text-[12px] due-late-text">{err}</p>}
                 </div>
                 <footer className="shrink-0 flex items-center justify-between gap-2.5 px-6 py-[14px] border-t border-adm-line bg-adm-hover max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(14px,env(safe-area-inset-bottom))] max-sm:border-t-0 max-sm:bg-transparent">
-                    <button type="button" onClick={more} className="text-[14px] font-semibold text-lilac hover:underline max-sm:h-[44px] max-sm:px-3.5 max-sm:rounded-[10px] max-sm:border max-sm:border-adm-line-2 max-sm:text-[15px] max-sm:text-text-light max-sm:no-underline">More options</button>
-                    <button type="submit" disabled={!ready || busyNow} className="h-[40px] px-5 rounded-lg bg-lilac text-white text-[14px] font-semibold hover:bg-lilac/90 disabled:opacity-50 max-sm:flex-1 max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[15px]">{busyNow ? 'Adding…' : words}</button>
+                    <button type="button" onClick={more} className="text-[14px] font-semibold text-lilac hover:underline max-sm:h-[36px] max-sm:px-3.5 max-sm:rounded-[10px] max-sm:border max-sm:border-adm-line-2 max-sm:text-[14px] max-sm:text-text-light max-sm:no-underline">More options</button>
+                    <button type="submit" disabled={!ready || busyNow} className="h-[40px] px-5 rounded-lg bg-lilac text-white text-[14px] font-semibold hover:bg-lilac/90 disabled:opacity-50 max-sm:flex-1 max-sm:h-[36px] max-sm:rounded-[10px] max-sm:text-[14px]">{busyNow ? 'Adding…' : words}</button>
                 </footer>
             </form>
         </div>,

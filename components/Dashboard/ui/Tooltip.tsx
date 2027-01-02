@@ -40,7 +40,7 @@ export const Tooltip: React.FC<{
             </span>
             {open && (
                 <span role="tooltip" id={id}
-                    className={`absolute z-40 top-full mt-2 ${edge} ${width} rounded-lg bg-[#2A2236] px-3 py-2 whitespace-normal text-left text-[12.5px] font-normal normal-case tracking-normal leading-relaxed text-[#EEE9F5] shadow-lg`}>
+                    className={`absolute z-40 top-full mt-2 ${edge} ${width} rounded-lg bg-[#2A2236] px-3 py-2 whitespace-normal text-left text-[12.5px] max-sm:text-[12px] font-normal normal-case tracking-normal leading-relaxed text-[#EEE9F5] shadow-lg`}>
                     {text}
                 </span>
             )}

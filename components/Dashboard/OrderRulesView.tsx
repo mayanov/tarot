@@ -24,9 +24,9 @@ const TITLE: Record<Kind, string> = { auto: 'text-text-light', you: 'text-text-l
 const StepBox: React.FC<{ n: number; title: string; sub?: React.ReactNode; kind: Kind; arrow?: string; noDown?: boolean; className?: string }> = ({ n, title, sub, kind, arrow, noDown, className = '' }) => (
     <div className={`relative ${className}`}>
         <div className={`lg:h-full rounded-2xl border-[1.5px] px-5 py-4 ${BOX[kind]}`}>
-            <div className="text-[12.5px] font-semibold text-text-subtle">Step {n}</div>
-            <div className={`mt-0.5 text-[20px] font-bold leading-tight ${TITLE[kind]}`}>{title}</div>
-            {sub && <div className="mt-1.5 text-[14px] leading-snug text-text-subtle">{sub}</div>}
+            <div className="text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle">Step {n}</div>
+            <div className={`mt-0.5 text-[20px] max-sm:text-[17px] font-bold leading-tight ${TITLE[kind]}`}>{title}</div>
+            {sub && <div className="mt-1.5 text-[14px] max-sm:text-[13px] leading-snug text-text-subtle">{sub}</div>}
         </div>
         {arrow !== undefined && (
             <>
@@ -43,15 +43,15 @@ const StepBox: React.FC<{ n: number; title: string; sub?: React.ReactNode; kind:
 
 const Branch: React.FC<{ title: string; kind: Kind; children: React.ReactNode; className?: string }> = ({ title, kind, children, className = '' }) => (
     <div className={`rounded-2xl border-[1.5px] px-5 py-4 ${BOX[kind]} ${className}`}>
-        <div className={`text-[16px] font-bold leading-snug ${TITLE[kind]}`}>{title}</div>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-text-subtle">{children}</p>
+        <div className={`text-[16px] max-sm:text-[14px] font-bold leading-snug ${TITLE[kind]}`}>{title}</div>
+        <p className="mt-1.5 text-[14px] max-sm:text-[13px] leading-relaxed text-text-subtle">{children}</p>
     </div>
 );
 
 const Note: React.FC<{ title: React.ReactNode; children: React.ReactNode; className?: string }> = ({ title, children, className = '' }) => (
     <div className={`border-l-[3px] border-adm-line-2 pl-4 py-1 ${className}`}>
-        <div className="text-[16px] font-bold text-text-light">{title}</div>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-text-subtle">{children}</p>
+        <div className="text-[16px] max-sm:text-[14px] font-bold text-text-light">{title}</div>
+        <p className="mt-1.5 text-[14px] max-sm:text-[13px] leading-relaxed text-text-subtle">{children}</p>
     </div>
 );
 
@@ -66,7 +66,7 @@ const FACTS: [string, string][] = [
 
 const Flow: React.FC = () => (
     <section className="rounded-2xl bg-surface-1 p-4 sm:p-6" aria-label="Order rules as a flow">
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-text-subtle">
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] max-sm:text-[12px] text-text-subtle">
             {KEY.map(([k, label]) => (
                 <span key={k} className="inline-flex items-center gap-2"><span aria-hidden className={`w-4 h-3 rounded border-[1.5px] ${BOX[k]}`} />{label}</span>
             ))}
@@ -78,7 +78,7 @@ const Flow: React.FC = () => (
             <StepBox n={1} title="Someone books" sub="the time is held for them" kind="auto" arrow="" className="lg:col-start-1 lg:row-start-1" />
             <StepBox n={2} title="Paid?" kind="ask" arrow="yes" noDown className="lg:col-start-2 lg:row-start-1" />
             <div className="lg:col-start-1 lg:col-span-2 lg:row-start-2 lg:mt-3">
-                <div className="flex items-center justify-center gap-1.5 py-2 text-[13px] font-semibold due-late-text"><ArrowDown size={16} aria-hidden />not yet</div>
+                <div className="flex items-center justify-center gap-1.5 py-2 text-[13px] max-sm:text-[12px] font-semibold due-late-text"><ArrowDown size={16} aria-hidden />not yet</div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:gap-6">
                     <Branch title="Global: 1 hour to pay" kind="cancel">or it cancels itself and the time is free again. Mark it paid later and it comes back.</Branch>
                     <Branch title="Indonesian, or added by you" kind="you">waits for you to mark it paid (or cancel it). Never cancels itself.</Branch>
@@ -96,8 +96,8 @@ const Flow: React.FC = () => (
         <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
             {FACTS.map(([t, body]) => (
                 <div key={t} className="border-t border-adm-line pt-3">
-                    <div className="text-[14px] font-bold text-text-light">{t}</div>
-                    <p className="mt-1 text-[14px] leading-relaxed text-text-subtle">{body}</p>
+                    <div className="text-[14px] max-sm:text-[13px] font-bold text-text-light">{t}</div>
+                    <p className="mt-1 text-[14px] max-sm:text-[13px] leading-relaxed text-text-subtle">{body}</p>
                 </div>
             ))}
         </div>
@@ -105,20 +105,20 @@ const Flow: React.FC = () => (
 );
 
 const OrderRulesView: React.FC = () => (
-    <div className="space-y-5 pt-20 lg:pt-8 max-sm:pt-[48px] p-4 md:px-8">
+    <div className="space-y-5 pt-20 lg:pt-8 max-sm:pt-[44px] p-4 md:px-8">
         <PageHeader title="Order rules" tone="admin"
             note="What the site does to bookings by itself, and what it leaves for you. Each booking's popup also shows the rules that apply to it." />
         <Flow />
-        <h2 className="pt-3 text-[18px] font-bold text-text-light">Every rule, written out</h2>
+        <h2 className="pt-3 text-[18px] max-sm:text-[16px] font-bold text-text-light">Every rule, written out</h2>
         <div className="grid gap-4 xl:grid-cols-2 items-start">
             {RULE_GROUPS.map((g) => (
                 <section key={g.title} className="rounded-2xl bg-surface-1 p-4 sm:p-5">
-                    <h3 className="text-[15px] font-bold text-text-light">{g.title}</h3>
+                    <h3 className="text-[15px] max-sm:text-[14px] font-bold text-text-light">{g.title}</h3>
                     <ul className="mt-2 divide-y divide-adm-line">
                         {g.rules.map((r) => (
                             <li key={r.head} className="py-3">
-                                <p className="text-[14px] font-semibold text-text-light">{r.head}</p>
-                                <p className="mt-0.5 text-[14px] leading-relaxed text-text-subtle">{r.body}</p>
+                                <p className="text-[14px] max-sm:text-[13px] font-semibold text-text-light">{r.head}</p>
+                                <p className="mt-0.5 text-[14px] max-sm:text-[13px] leading-relaxed text-text-subtle">{r.body}</p>
                             </li>
                         ))}
                     </ul>
