@@ -84,7 +84,7 @@ const AgentView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                                     return (
                                         <li key={x.id} onClick={go} className={`border-b border-adm-line cursor-pointer hover:bg-adm-hover transition-colors ${PHONE_ROW} sm:gap-4 sm:px-5 sm:py-2.5`}>
                                             <div className="min-w-0 flex-1">
-                                                <p className="flex items-center gap-2 text-[14px] max-sm:text-[14px] font-semibold text-text-light"><span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: KIND_COLOR[x.kind] }} />{kindOf(x)}</p>
+                                                <p className="flex items-center gap-2 text-[14px] max-sm:text-[14px] font-semibold text-text-light"><span aria-hidden className="w-2.5 h-2.5 max-sm:w-[7px] max-sm:h-[7px] shrink-0 rounded-full" style={{ background: KIND_COLOR[x.kind] }} />{kindOf(x)}</p>
                                                 <p className="mt-0.5 pl-[18px] text-[14px] max-sm:text-[13px] text-text-light sm:truncate">{x.title}</p>
                                                 {day && <p className="sm:hidden mt-0.5 pl-[18px] text-[13px] max-sm:text-[12px] text-text-subtle">{day}</p>}
                                             </div>

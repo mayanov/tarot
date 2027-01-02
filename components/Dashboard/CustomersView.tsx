@@ -543,7 +543,7 @@ const CustomersView: React.FC<{ popup?: boolean; onClosed?: () => void }> = ({ p
                                     {tastes.length ? (() => {
                                         const total = tastes.reduce((n, [, x]) => n + x, 0);
                                         return (<>
-                                            <div className="flex h-4 rounded-full overflow-hidden gap-[3px]" role="img" aria-label="Bookings by service">
+                                            <div className="flex h-4 max-sm:h-[8px] rounded-full overflow-hidden gap-[3px]" role="img" aria-label="Bookings by service">
                                                 {tastes.map(([name, n]) => <span key={name} style={{ flex: n, background: colorFor(svcOf.get(name) || '') }} />)}
                                             </div>
                                             {/* on a phone: one line under the bar, a dot, a short name and the count (the board 'Admin on mobile') */}

@@ -25,7 +25,7 @@ const StepBox: React.FC<{ n: number; title: string; sub?: React.ReactNode; kind:
     <div className={`relative ${className}`}>
         <div className={`lg:h-full rounded-2xl border-[1.5px] px-5 py-4 ${BOX[kind]}`}>
             <div className="text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle">Step {n}</div>
-            <div className={`mt-0.5 text-[20px] max-sm:text-[17px] font-bold leading-tight ${TITLE[kind]}`}>{title}</div>
+            <div className={`mt-0.5 text-[20px] max-sm:text-[15px] font-bold leading-tight ${TITLE[kind]}`}>{title}</div>
             {sub && <div className="mt-1.5 text-[14px] max-sm:text-[13px] leading-snug text-text-subtle">{sub}</div>}
         </div>
         {arrow !== undefined && (
@@ -109,7 +109,7 @@ const OrderRulesView: React.FC = () => (
         <PageHeader title="Order rules" tone="admin"
             note="What the site does to bookings by itself, and what it leaves for you. Each booking's popup also shows the rules that apply to it." />
         <Flow />
-        <h2 className="pt-3 text-[18px] max-sm:text-[16px] font-bold text-text-light">Every rule, written out</h2>
+        <h2 className="pt-3 text-[18px] max-sm:text-[15px] font-bold text-text-light">Every rule, written out</h2>
         <div className="grid gap-4 xl:grid-cols-2 items-start">
             {RULE_GROUPS.map((g) => (
                 <section key={g.title} className="rounded-2xl bg-surface-1 p-4 sm:p-5">

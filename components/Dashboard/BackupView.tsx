@@ -64,7 +64,7 @@ const BackupView: React.FC<{ showToast: (message: string, type: 'success' | 'err
 
             <div className="grid gap-4 md:grid-cols-2">
                 <section className="rounded-2xl bg-surface-1 p-5 sm:p-6 flex flex-col">
-                    <h2 className="text-[18px] max-sm:text-[16px] font-bold text-text-light">Download backup</h2>
+                    <h2 className="text-[18px] max-sm:text-[15px] font-bold text-text-light">Download backup</h2>
                     <p className="mt-1 flex-1 text-[14px] max-sm:text-[13px] leading-relaxed text-text-subtle">One file with everything below. Keep it in Google Drive; the bell reminds you every two weeks.</p>
                     <button type="button" onClick={() => get('backup')} disabled={!!busy}
                         className="mt-5 self-start inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] max-sm:text-[12.5px] bg-lilac text-white hover:bg-lilac/90">
@@ -72,7 +72,7 @@ const BackupView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     </button>
                 </section>
                 <section className="rounded-2xl bg-surface-1 p-5 sm:p-6 flex flex-col">
-                    <h2 className="text-[18px] max-sm:text-[16px] font-bold text-text-light">Bookings for Google Sheets</h2>
+                    <h2 className="text-[18px] max-sm:text-[15px] font-bold text-text-light">Bookings for Google Sheets</h2>
                     <p className="mt-1 flex-1 text-[14px] max-sm:text-[13px] leading-relaxed text-text-subtle">Just your bookings, one per row, to look through or sort in Google Sheets. Not a backup.</p>
                     <button type="button" onClick={() => get('sheet')} disabled={!!busy}
                         className="mt-5 self-start inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] max-sm:text-[12.5px] border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover">
@@ -82,12 +82,12 @@ const BackupView: React.FC<{ showToast: (message: string, type: 'success' | 'err
             </div>
 
             <section className="rounded-2xl bg-surface-1 p-5 sm:p-6">
-                <h2 className="text-[18px] max-sm:text-[16px] font-bold text-text-light">What’s in a backup</h2>
+                <h2 className="text-[18px] max-sm:text-[15px] font-bold text-text-light">What’s in a backup</h2>
                 {!c ? (failed ? <p className="pt-3 text-sm text-text-subtle">—</p> : <div className="pt-4"><InlineLoader /></div>) : (
                     <dl className="mt-4 grid gap-3 grid-cols-2 lg:grid-cols-5">
                         {tiles.map(([v, k, sub]) => (
                             <div key={k} className="rounded-xl bg-adm-hover px-4 py-3.5">
-                                <dd className="text-[26px] max-sm:text-[20px] font-bold leading-none tabular-nums text-text-light">{v}</dd>
+                                <dd className="text-[26px] max-sm:text-[17px] font-bold leading-none tabular-nums text-text-light">{v}</dd>
                                 <dt className="mt-2 text-[14px] max-sm:text-[13px] font-semibold text-text-light">{k}</dt>
                                 <p className="text-[13px] max-sm:text-[12px] text-text-subtle">{sub}</p>
                             </div>

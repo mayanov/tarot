@@ -61,7 +61,7 @@ const Disclaimer: React.FC<DisclaimerProps> = ({ isIndonesian = false }) => {
 
                     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-5">
                         {/* the title carries the weight: large, in the brand purple */}
-                        <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] flex items-center gap-3 font-elegant font-bold text-moon text-[1.7rem] sm:text-[2.6rem] md:text-[3.1rem] leading-none tracking-[-0.02em]">
+                        <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] flex items-center gap-3 font-elegant font-bold text-moon text-[1.4rem] sm:text-[2.6rem] md:text-[3.1rem] leading-none tracking-[-0.02em]">
                             <CelestialMark name="sparkle" className="print-ink w-6 md:w-8 text-moon" />
                             Disclaimer
                         </h2>

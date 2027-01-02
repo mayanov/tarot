@@ -241,7 +241,7 @@ export const PhoneFilter: React.FC<{
                 <button ref={ref} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={active ? 'Filter, on' : 'Filter'}
                     className={`relative shrink-0 grid place-items-center w-[44px] h-[44px] rounded-[10px] active:bg-adm-hover ${active ? 'text-lilac' : 'text-text-light'}`}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M4 7h16" /><path d="M7 12h10" /><path d="M10 17h4" /></svg>
-                    {active && <span aria-hidden className="absolute top-[9px] right-[9px] w-2 h-2 rounded-full bg-lilac" />}
+                    {active && <span aria-hidden className="absolute top-[9px] right-[9px] w-2 h-2 max-sm:w-[6px] max-sm:h-[6px] rounded-full bg-lilac" />}
                 </button>
             ) : (
             <button ref={ref} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
@@ -255,7 +255,7 @@ export const PhoneFilter: React.FC<{
                     <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} aria-hidden />
                     <div role="dialog" aria-modal="true" aria-label="Filter" className="relative h-[calc(100%-150px)] flex flex-col bg-surface-1 rounded-t-[20px] overflow-hidden">
                         <div className="shrink-0 flex items-center justify-between pl-4 pr-1.5 pt-2.5 pb-1.5 border-b border-adm-line-2">
-                            <span className="font-serif text-[24px] max-sm:text-[20px] font-bold">Filter</span>
+                            <span className="font-serif text-[24px] max-sm:text-[17px] font-bold">Filter</span>
                             <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="grid place-items-center w-[44px] h-[44px] text-text-subtle"><X size={20} /></button>
                         </div>
                         <div className="flex-1 min-h-0 overflow-y-auto pb-4">{children}</div>

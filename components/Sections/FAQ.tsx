@@ -346,10 +346,10 @@ const FAQ: React.FC<FAQProps> = ({ isIndonesian = false }) => {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackWhatsApp('faq', isIndonesian ? 'ID' : 'Global')}
-              className="group mt-3 inline-flex items-center gap-3 font-elegant font-semibold text-ink text-[1.4rem] md:text-[2.6rem] leading-tight tracking-[-0.02em] hover:text-moon transition-colors duration-300"
+              className="group mt-3 inline-flex items-center gap-3 font-elegant font-semibold text-ink text-[1.15rem] md:text-[2.6rem] leading-tight tracking-[-0.02em] hover:text-moon transition-colors duration-300"
             >
               <span className="letterpress-lg pb-[0.14em] -mb-[0.14em]">{isIndonesian ? 'Tanya langsung via WhatsApp' : 'Ask me on WhatsApp'}</span>
-              <PencilArrow dir="up-right" press="display" weight="semibold" className="w-7 h-7 md:w-9 md:h-9 transition-transform duration-500 group-hover:translate-x-1 group-hover:-translate-y-1" />
+              <PencilArrow dir="up-right" press="display" weight="semibold" className="w-5 h-5 md:w-9 md:h-9 transition-transform duration-500 group-hover:translate-x-1 group-hover:-translate-y-1" />
             </a>
           </div>
         </FadeIn>

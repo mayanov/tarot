@@ -419,9 +419,9 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                 <div id="phone-bar-title" className="sm:hidden flex-1 min-w-0 text-[20px] max-sm:text-[17px] font-bold tracking-[-0.01em] text-white" />
                 <button onClick={() => setNotesOpen((v) => !v)} aria-label={unreadNotes ? `Notifications, ${unreadNotes} new` : 'Notifications'} aria-expanded={notesOpen}
                     className={`relative ml-auto p-2 -mr-2 max-sm:p-0 max-sm:mr-0 max-sm:w-[36px] max-sm:h-[36px] max-sm:grid max-sm:place-items-center rounded-lg transition-colors hover:bg-white/10 ${onNotesPage ? 'text-white bg-white/10' : 'text-white/80 hover:text-white'}`}>
-                    <Bell size={21} />
+                    <Bell size={21} className="max-sm:w-[20px] max-sm:h-[20px]" />
                     {unreadNotes > 0 && (
-                        <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-[var(--adm-nav)] text-[10px] font-bold flex items-center justify-center">{badge}</span>
+                        <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 max-sm:min-w-[15px] max-sm:h-[15px] max-sm:px-[3px] max-sm:top-[3px] max-sm:right-[2px] rounded-full bg-white text-[var(--adm-nav)] text-[10px] max-sm:text-[9px] font-bold flex items-center justify-center">{badge}</span>
                     )}
                 </button>
                 <div id="phone-bar-actions" className="sm:hidden flex items-center [&_button]:text-white" />
@@ -435,7 +435,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
             {/* SIDEBAR — static on desktop, slide-in drawer on mobile */}
             <aside className={`fixed lg:static inset-y-0 left-0 z-50 w-72 lg:w-60 shrink-0 max-w-[82vw] bg-[var(--adm-nav)] text-[#E9E3F5] flex flex-col transition-transform duration-300 ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}>
                 <div className="px-5 pt-5 pb-3 flex items-center justify-between">
-                    <h2 className="text-[26px] max-sm:text-[20px] leading-none font-serif font-bold text-white">Mayanov</h2>
+                    <h2 className="text-[26px] max-sm:text-[18px] leading-none font-serif font-bold text-white">Mayanov</h2>
                     <button onClick={() => setNotesOpen((v) => !v)} aria-label={unreadNotes ? `Notifications, ${unreadNotes} new` : 'Notifications'} aria-expanded={notesOpen}
                         className={`hidden lg:inline-flex relative p-2 -mr-2 rounded-lg transition-colors ${notesOpen ? 'text-white bg-white/15' : 'text-white/75 hover:text-white hover:bg-white/10'}`}>
                         <Bell size={19} />
@@ -711,7 +711,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                     {/* 1. Visual Traffic Trend */}
                                     <div className="bg-surface-1 p-5 rounded-2xl relative min-h-[400px]">
                                         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                                            <h3 className="text-[18px] max-sm:text-[16px] font-semibold text-text-light flex items-center gap-2">
+                                            <h3 className="text-[18px] max-sm:text-[15px] font-semibold text-text-light flex items-center gap-2">
                                                 <Calendar size={20} className="text-lilac" />
                                                 Visual Traffic Trend
                                             </h3>
@@ -741,7 +741,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                     {/* 2. Service Engagement Section */}
                                     <div className="bg-surface-1 rounded-2xl overflow-hidden relative min-h-[300px]">
                                         <div className="p-5 border-b border-adm-line flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                                            <h3 className="text-[18px] max-sm:text-[16px] font-semibold text-text-light flex items-center gap-2">
+                                            <h3 className="text-[18px] max-sm:text-[15px] font-semibold text-text-light flex items-center gap-2">
                                                 <BarChart2 size={20} className="text-gold-accent" />
                                                 Booking Funnel
                                             </h3>
@@ -769,7 +769,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                         return (
                                             <div className="bg-surface-1 p-5 rounded-2xl flex flex-col relative">
                                                 <div className="flex items-start justify-between gap-4 mb-6">
-                                                    <h3 className="text-[18px] max-sm:text-[16px] font-semibold text-text-light flex items-center gap-2">
+                                                    <h3 className="text-[18px] max-sm:text-[15px] font-semibold text-text-light flex items-center gap-2">
                                                         <BarChart2 size={20} className="text-gold-accent" />
                                                         Booking form steps
                                                     </h3>
@@ -829,13 +829,13 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                     {/* WhatsApp clicks: in all (and how many people), then per place on the site */}
                                     <div className="bg-surface-1 p-5 rounded-2xl flex flex-col relative">
                                         <div className="flex items-start justify-between gap-4 mb-6">
-                                            <h3 className="text-[18px] max-sm:text-[16px] font-semibold text-text-light flex items-center gap-2">
+                                            <h3 className="text-[18px] max-sm:text-[15px] font-semibold text-text-light flex items-center gap-2">
                                                 <span className="text-teal-accent inline-flex"><FaWhatsapp size={20} /></span>
                                                 WhatsApp clicks
                                             </h3>
                                             {!isLoading && (
                                                 <div className="text-right">
-                                                    <div className="text-[26px] max-sm:text-[20px] tabular-nums text-text-light leading-none">{data?.whatsapp ? data.whatsapp.clicks : '—'}</div>
+                                                    <div className="text-[26px] max-sm:text-[18px] tabular-nums text-text-light leading-none">{data?.whatsapp ? data.whatsapp.clicks : '—'}</div>
                                                     <div className="mt-1 text-[12.5px] max-sm:text-[12px] text-text-subtle">
                                                         {data?.whatsapp ? `by ${data.whatsapp.people} ${data.whatsapp.people === 1 ? 'person' : 'people'}` : 'couldn’t load'}
                                                     </div>
@@ -888,7 +888,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                         const Card = ({ icon, title, sub, children }: { icon: React.ReactNode; title: string; sub?: string; children: React.ReactNode }) => (
                                             <div className="bg-surface-1 p-5 rounded-2xl flex flex-col relative">
                                                 <div className="flex items-start justify-between gap-4 mb-6">
-                                                    <h3 className="text-[18px] max-sm:text-[16px] font-semibold text-text-light flex items-center gap-2">{icon}{title}</h3>
+                                                    <h3 className="text-[18px] max-sm:text-[15px] font-semibold text-text-light flex items-center gap-2">{icon}{title}</h3>
                                                     {sub && <span className="text-[12.5px] max-sm:text-[12px] text-text-subtle mt-1.5 whitespace-nowrap">{sub}</span>}
                                                 </div>
                                                 {isLoading ? (
@@ -997,7 +997,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                                     {/* 3. Geography Breakdown: with the visits, on Overview */}
                                     {aTab === 'overview' && (
                                     <div className="bg-surface-1 p-5 rounded-2xl flex flex-col relative min-h-[400px]">
-                                        <h3 className="text-[18px] max-sm:text-[16px] font-semibold text-text-light mb-6 flex items-center gap-2">
+                                        <h3 className="text-[18px] max-sm:text-[15px] font-semibold text-text-light mb-6 flex items-center gap-2">
                                             <Globe size={20} className="text-teal-accent" />
                                             Geography
                                         </h3>
@@ -1038,7 +1038,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                         const Icon = item.icon;
                         return (
                             <button key={id} type="button" onClick={() => { setActiveView(id); setSidebarOpen(false); }} aria-current={active ? 'page' : undefined}
-                                className={`relative flex flex-col items-center justify-center gap-[3px] max-sm:gap-[2px] text-[12px] transition-colors [&_svg]:max-sm:w-[21px] [&_svg]:max-sm:h-[21px] ${active ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
+                                className={`relative flex flex-col items-center justify-center gap-[3px] max-sm:gap-[2px] text-[12px] max-sm:text-[11px] transition-colors [&_svg]:max-sm:w-[20px] [&_svg]:max-sm:h-[20px] ${active ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
                                 <Icon size={23} />
                                 {item.name}
                             </button>
@@ -1049,7 +1049,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ onLogout }) => 
                         const elsewhere = !TAB_BAR.includes(menuView);
                         return (
                             <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Menu, more pages"
-                                className={`relative flex flex-col items-center justify-center gap-[3px] max-sm:gap-[2px] text-[12px] transition-colors [&_svg]:max-sm:w-[21px] [&_svg]:max-sm:h-[21px] ${elsewhere ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
+                                className={`relative flex flex-col items-center justify-center gap-[3px] max-sm:gap-[2px] text-[12px] max-sm:text-[11px] transition-colors [&_svg]:max-sm:w-[20px] [&_svg]:max-sm:h-[20px] ${elsewhere ? 'text-lilac font-bold' : 'text-text-subtle font-medium'}`}>
                                 <Menu size={23} strokeWidth={1.7} />
                                 More
                             </button>
@@ -1096,7 +1096,7 @@ const SummaryCard = ({ icon, label, value, trend, isNegative, loading }: any) =>
                 </div>
                 <div>
                     <h4 className="text-text-subtle text-sm mb-0.5">{label}</h4>
-                    <p className="text-[26px] max-sm:text-[20px] font-bold tracking-[-0.02em] tabular-nums text-text-light">{value}</p>
+                    <p className="text-[26px] max-sm:text-[18px] font-bold tracking-[-0.02em] tabular-nums text-text-light">{value}</p>
                 </div>
             </>
         )}

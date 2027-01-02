@@ -904,7 +904,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
                     className="group w-full flex items-center gap-4 text-left px-2 py-3.5"
                   >
                     {/* a drop of the card's colour, painted on */}
-                    <span className="relative isolate shrink-0 grid place-items-center w-11 h-11" style={{ color: look?.accent || '#39234E' }}>
+                    <span className="relative isolate shrink-0 grid place-items-center w-9 h-9 md:w-11 md:h-11" style={{ color: look?.accent || '#39234E' }}>
                       <PaintSwatch round />
                       <CelestialMark name={look?.mark || 'star'} className="w-5 text-cream" />
                     </span>
@@ -1218,9 +1218,9 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
               {/* a global booking reaching here isn't paid yet (a live session paid on
                   WhatsApp): no tick, no "booked", just the step that's left */}
               {(idr || paidHere) && (
-              <div className="relative isolate mx-auto w-14 h-14 grid place-items-center text-moon mb-4">
+              <div className="relative isolate mx-auto w-11 h-11 md:w-14 md:h-14 grid place-items-center text-moon mb-4">
                 <PaintSwatch round className="opacity-[0.16]" />
-                <Check className="w-8 h-8" strokeWidth={1.9} />
+                <Check className="w-6 h-6 md:w-8 md:h-8" strokeWidth={1.9} />
               </div>
               )}
               <h3 className="letterpress-lg font-serif font-semibold text-2xl text-ink">{paidHere ? t('Booking terkonfirmasi!', `Thank you, ${name || 'friend'} ✨`) : t('Booking diterima!', idr ? 'Booking received!' : 'One last step')}</h3>
@@ -1240,7 +1240,7 @@ const BookingModal: React.FC<BookingModalProps> =({ isIndonesian = false }) => {
                   <ol className="space-y-3.5">
                     {afterPaid.steps.map((txt, i) => (
                       <li key={i} className="flex items-start gap-3">
-                        <span className="relative isolate shrink-0 w-7 h-7 grid place-items-center font-serif font-semibold text-[14px] text-moon">
+                        <span className="relative isolate shrink-0 w-6 h-6 md:w-7 md:h-7 grid place-items-center font-serif font-semibold text-[13px] md:text-[14px] text-moon">
                           <PaintSwatch round className="opacity-[0.16]" />{i + 1}
                         </span>
                         <span className="letterpress text-[15px] leading-snug text-ink/75 pt-[3px]">{txt}</span>
