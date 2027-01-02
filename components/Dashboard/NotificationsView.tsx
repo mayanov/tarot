@@ -98,7 +98,7 @@ const NotificationsView: React.FC<{
         return (
             <li key={n.id}>
                 <button onClick={() => setOpenId(n.bookingId)} className="w-full text-left flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-adm-hover">
-                    <span className={`shrink-0 h-9 w-9 rounded-full flex items-center justify-center ${TONE[n.tone].icon}`}><Icon size={16} /></span>
+                    <span className={`shrink-0 h-9 w-9 max-sm:h-[28px] max-sm:w-[28px] [&_svg]:max-sm:w-[14px] rounded-full flex items-center justify-center ${TONE[n.tone].icon}`}><Icon size={16} /></span>
                     <span className="min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-3">
                             <span className="min-w-0 truncate text-[14px] max-sm:text-[13px] leading-snug">
@@ -107,7 +107,7 @@ const NotificationsView: React.FC<{
                             </span>
                             <span className="shrink-0 flex items-center gap-1.5 text-[12.5px] max-sm:text-[12px] text-text-subtle whitespace-nowrap">
                                 {ago(n.at, now)}
-                                {fresh && <span aria-label="new" className="h-2 w-2 rounded-full bg-lilac" />}
+                                {fresh && <span aria-label="new" className="h-2 w-2 max-sm:h-[6px] max-sm:w-[6px] rounded-full bg-lilac" />}
                             </span>
                         </span>
                         <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] max-sm:text-[12px]">
@@ -134,7 +134,7 @@ const NotificationsView: React.FC<{
     return (
         <div className="flex flex-col h-full min-h-0">
             <div className="shrink-0 flex items-center gap-1 pl-4 pr-2 h-14 border-b border-adm-line bg-surface-1">
-                <h2 className="font-bold tracking-[-0.01em] text-lg text-text-light">Notifications</h2>
+                <h2 className="font-bold tracking-[-0.01em] text-lg max-sm:text-[15px] text-text-light">Notifications</h2>
                 {unread > 0 && <span className="ml-1.5 px-1.5 py-px rounded-full bg-coral-deep/12 text-coral-deep text-[11px] font-semibold">{unread} new</span>}
                 <span className="flex-1" />
                 {unread > 0 && (
@@ -154,7 +154,7 @@ const NotificationsView: React.FC<{
                 {/* the database's free reads for today running low (they start again at 15:00) */}
                 {reads && (
                     <div className="flex items-center gap-3 px-4 py-3.5 bg-surface-1 border-b border-adm-line">
-                        <span className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-amber-600 bg-amber-500/15"><DatabaseBackup size={16} /></span>
+                        <span className="shrink-0 h-9 w-9 max-sm:h-[28px] max-sm:w-[28px] [&_svg]:max-sm:w-[14px] rounded-full flex items-center justify-center text-amber-600 bg-amber-500/15"><DatabaseBackup size={16} /></span>
                         <span className="min-w-0 flex-1">
                             <span className="block text-[14px] max-sm:text-[13px] font-semibold text-text-light">Database: {Math.round((reads.used / reads.limit) * 100)}% of today's free reads used</span>
                             <span className="block text-[12.5px] max-sm:text-[12px] text-text-subtle">
@@ -166,7 +166,7 @@ const NotificationsView: React.FC<{
                 {/* one quiet line: time for a backup (gone once it's downloaded) */}
                 {backup && (
                     <div className="flex items-center gap-3 px-4 py-3.5 bg-surface-1 border-b border-adm-line">
-                        <span className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-lilac bg-lilac/10"><DatabaseBackup size={16} /></span>
+                        <span className="shrink-0 h-9 w-9 max-sm:h-[28px] max-sm:w-[28px] [&_svg]:max-sm:w-[14px] rounded-full flex items-center justify-center text-lilac bg-lilac/10"><DatabaseBackup size={16} /></span>
                         <span className="min-w-0 flex-1">
                             <span className="block text-[14px] max-sm:text-[13px] font-semibold text-text-light">Time for a backup</span>
                             <span className="block text-[12.5px] max-sm:text-[12px] text-text-subtle">{backup.days === null ? 'No backup yet' : `Last one ${backup.days === 1 ? 'yesterday' : `${backup.days} days ago`}`}</span>
@@ -180,7 +180,7 @@ const NotificationsView: React.FC<{
                 {loading ? <p className="px-4 py-10 text-center text-sm text-text-subtle">Loading…</p> : <>
                     <section className="px-3 pt-4 pb-4">
                         <div className="px-1 pb-2.5 flex items-baseline justify-between">
-                            <h3 className="text-[17px] max-sm:text-[15px] font-bold text-text-light">To do</h3>
+                            <h3 className="text-[17px] max-sm:text-[14px] font-bold text-text-light">To do</h3>
                             {left > 0 && <span className="text-[12.5px] max-sm:text-[12px] text-text-subtle">{left} left</span>}
                         </div>
                         {err && <p className="mb-2 px-1 text-[12.5px] max-sm:text-[12px] due-late-text">{err}</p>}
@@ -190,7 +190,7 @@ const NotificationsView: React.FC<{
                     </section>
 
                     <section className="bg-surface-1 border-t border-adm-line pb-3 min-h-[40%]">
-                        <h3 className="px-4 pt-4 pb-1 text-[17px] max-sm:text-[15px] font-bold text-text-light">Latest</h3>
+                        <h3 className="px-4 pt-4 pb-1 text-[17px] max-sm:text-[14px] font-bold text-text-light">Latest</h3>
                         {days.length === 0 ? (
                             <EmptyState art="bell" size="sm" title="Nothing new" note="No bookings in the last two weeks." />
                         ) : days.map((d) => (

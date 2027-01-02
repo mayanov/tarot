@@ -2009,16 +2009,16 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                                                     className={`flex items-center gap-1.5 min-h-[58px] pl-1.5 pr-4 py-[7px] cursor-pointer ${k ? 'border-t border-adm-line' : ''} ${j.group === 'Late' && !done ? 'bg-red-500/[0.05]' : ''}`}>
                                                     <button type="button" onClick={(ev) => { ev.stopPropagation(); if (done) undoTick(j.b.id); else startTick(j.b, j.done); }}
                                                         aria-label={done ? `Undo: ${j.b.name || 'this booking'}` : `Mark ${j.done}: ${j.b.name || 'this booking'}`}
-                                                        className="grid place-items-center w-[40px] h-[44px] shrink-0">
-                                                        <span className={`grid place-items-center w-6 h-6 rounded-full border-2 ${done ? 'bg-sage border-sage text-white' : 'border-adm-line-3 text-transparent'}`}><Check size={13} strokeWidth={3} /></span>
+                                                        className="grid place-items-center w-[36px] h-[44px] shrink-0">
+                                                        <span className={`grid place-items-center w-[18px] h-[18px] rounded-full border-[1.5px] ${done ? 'bg-sage border-sage text-white' : 'border-adm-line-3 text-transparent'}`}><Check size={11} strokeWidth={3} /></span>
                                                     </button>
                                                     <div className="min-w-0 flex-1">
                                                         <div className="flex items-center gap-[7px] whitespace-nowrap">
-                                                            <span aria-hidden className="w-[9px] h-[9px] shrink-0 rounded-full" style={{ background: dotOf(j.b) }} />
+                                                            <span aria-hidden className="w-[7px] h-[7px] shrink-0 rounded-full" style={{ background: dotOf(j.b) }} />
                                                             <span className={`shrink-0 text-[15.5px] max-sm:text-[14px] font-bold ${done ? 'line-through text-text-subtle' : 'text-text-light'}`}>{serviceGroup(j.b)}</span>
                                                             <span className="min-w-0 truncate text-[13.5px] max-sm:text-[12.5px] text-text-subtle">{j.phoneSub}</span>
                                                         </div>
-                                                        <div className="mt-[3px] pl-4 flex items-center gap-2 whitespace-nowrap text-[14px] max-sm:text-[13px] text-text-light">
+                                                        <div className="mt-[3px] pl-[14px] flex items-center gap-2 whitespace-nowrap text-[14px] max-sm:text-[13px] text-text-light">
                                                             <span className="min-w-0 truncate">{nameOf(j.b, 'Someone')}</span>
                                                             <span className="shrink-0">{done ? <span className="text-text-subtle">Marked {j.done}</span> : j.phonePill}</span>
                                                         </div>
@@ -2191,7 +2191,7 @@ const BookingsView: React.FC<{ view: 'today' | 'calendar' | 'orders' | 'detail';
                 const glass = { background: 'color-mix(in srgb, var(--adm-surface-1) 65%, transparent)' };
                 const copy = (text: string, what: string) => navigator.clipboard?.writeText(text).then(() => flash(`${what} copied.`, 'ok'), () => {});
                 const contactShown = phone ? fmtPhone(phone) : email;
-                const svcDot = <span aria-hidden className="w-[10px] h-[10px] shrink-0 rounded-full" style={{ background: tone }} />;
+                const svcDot = <span aria-hidden className="w-[10px] h-[10px] max-sm:w-[7px] max-sm:h-[7px] shrink-0 rounded-full" style={{ background: tone }} />;
                 const head = (
                     <div>
                         {/* on a phone (the board 'Admin on mobile', compact): the chips and close on one line, then the status, where it's from and Edit */}

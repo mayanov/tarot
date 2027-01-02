@@ -74,7 +74,7 @@ export const Dialog: React.FC<{
                     style={accent ? { background: `color-mix(in srgb, ${accent} 14%, var(--adm-surface-1))` } : undefined}>
                     <div className="min-w-0 flex-1">
                         {eyebrow && <div className="text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle mb-1">{eyebrow}</div>}
-                        <h2 className="text-[26px] font-bold tracking-[-0.02em] text-text-light leading-tight break-words max-sm:font-serif max-sm:text-[20px] max-sm:tracking-normal">{title}</h2>
+                        <h2 className="text-[26px] font-bold tracking-[-0.02em] text-text-light leading-tight break-words max-sm:font-serif max-sm:text-[17px] max-sm:tracking-normal">{title}</h2>
                         {subtitle && <div className="mt-1 text-sm text-text-subtle">{subtitle}</div>}
                         {hero && <div className="mt-3">{hero}</div>}
                     </div>
@@ -108,7 +108,7 @@ export const Section: React.FC<{ title?: React.ReactNode; aside?: React.ReactNod
     <section className={`px-5 sm:px-6 py-4 ${className}`}>
         {(title || aside) && (
             <div className="flex items-center justify-between gap-3 mb-2">
-                {title && <h3 className="text-[17px] max-sm:text-[15px] font-bold text-text-light">{title}</h3>}
+                {title && <h3 className="text-[17px] max-sm:text-[14px] font-bold text-text-light">{title}</h3>}
                 {aside}
             </div>
         )}

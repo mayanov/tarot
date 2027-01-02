@@ -142,7 +142,7 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                                     <button type="button" onClick={() => open({ kind: 'view', user: u })} aria-label={`Open ${callName(u)}`}
                                         className="w-full text-left grid grid-cols-[1fr_32px] md:grid-cols-[1.3fr_1.5fr_1fr_1fr_32px] gap-x-4 gap-y-0.5 items-center px-5 py-3 hover:bg-adm-hover transition-colors">
                                         <div className="flex items-center gap-3 min-w-0">
-                                            <span aria-hidden className="md:hidden w-9 h-9 shrink-0 rounded-full bg-lilac/10 grid place-items-center text-sm font-bold text-lilac">{callName(u).charAt(0).toUpperCase()}</span>
+                                            <span aria-hidden className="md:hidden w-9 h-9 max-sm:w-[28px] max-sm:h-[28px] shrink-0 rounded-full bg-lilac/10 grid place-items-center text-sm max-sm:text-[12px] font-bold text-lilac">{callName(u).charAt(0).toUpperCase()}</span>
                                             <div className="min-w-0">
                                                 {u.name
                                                     ? <span className="text-[14px] max-sm:text-[13px] max-md:font-semibold text-text-light">{u.name}</span>
@@ -199,7 +199,7 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                                     style={{ background: 'linear-gradient(135deg,#8E63C7,#5B3590)' }}>{callName(u).charAt(0).toUpperCase()}</span>
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2.5">
-                                        <span className="min-w-0 truncate font-serif text-[22px] max-sm:text-[18px] sm:text-[28px] font-bold leading-[1.15] text-text-light">{callName(u)}</span>
+                                        <span className="min-w-0 truncate font-serif text-[22px] max-sm:text-[17px] sm:text-[28px] font-bold leading-[1.15] text-text-light">{callName(u)}</span>
                                         {u.email === me && <span className="shrink-0 rounded-full bg-adm-hover px-2.5 py-0.5 text-[12px] font-semibold text-text-subtle">You</span>}
                                     </div>
                                     <div className="mt-1 max-sm:mt-0.5 text-[13px] max-sm:text-[13px] text-text-subtle tabular-nums">Admin since {sinceLabel(u.since)}</div>
