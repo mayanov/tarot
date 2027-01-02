@@ -102,11 +102,11 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
     /** where a paper stands: a quotation nothing; an invoice paid, DP paid or not paid; a receipt paid or DP */
     const statusOf = (x: Paper) => {
         const st = paperState(x, papers);
-        if (st === 'none') return <span className="text-[14px] text-text-subtle">—</span>;
+        if (st === 'none') return <span className="text-[14px] max-sm:text-[13px] text-text-subtle">—</span>;
         return <PayBadge paid={st === 'paid'} dp={st === 'dp'} />;
     };
     return (
-        <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0">
+        <div className="space-y-6 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[44px] max-sm:px-0 max-sm:space-y-0">
             <PageHeader title="Quotes & invoices" note="Every quotation, invoice and receipt (bukti bayar) made here. Add document makes one; click a row to open it again. From a quotation, Make invoice; from an invoice, Make receipt, once for each payment.">
                 <div className="relative">
                     <Button onClick={() => setNewOpen((o) => !o)} aria-expanded={newOpen} aria-label="Add document"><Plus size={16} /><span className="max-sm:hidden inline-flex items-center gap-1.5">Add document<ChevronDown size={15} /></span></Button>
@@ -115,7 +115,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                             <button type="button" aria-label="Close" className="fixed inset-0 z-20 cursor-default" onClick={() => setNewOpen(false)} />
                             <div role="menu" className="absolute right-0 z-30 top-full mt-1 w-52 rounded-xl border border-adm-line-2 bg-surface-1 shadow-lg p-1.5">
                                 {(['quotation', 'invoice', 'receipt'] as PaperType[]).map((t) => (
-                                    <button key={t} type="button" role="menuitem" onClick={() => startNew(t)} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[14px] text-text-light hover:bg-adm-hover-2">
+                                    <button key={t} type="button" role="menuitem" onClick={() => startNew(t)} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[14px] max-sm:text-[13px] text-text-light hover:bg-adm-hover-2">
                                         <span aria-hidden className="w-2.5 h-2.5 rounded-full" style={{ background: TYPE_COLOR[t] }} />{TYPE_WORD[t]}
                                     </button>
                                 ))}
@@ -147,7 +147,7 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
             </FilterBar>
 
             <div className="rounded-2xl bg-surface-1 overflow-hidden lg:flex-1 lg:flex lg:flex-col max-sm:rounded-none">
-                <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line`}>
+                <div className={`hidden sm:grid ${COLS} gap-x-4 px-5 py-3 text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle border-b border-adm-line`}>
                     <SortHead label="Date" k="date" sort={sort} onSort={onSort} first="desc" /><SortHead label="Paper" k="paper" sort={sort} onSort={onSort} /><SortHead label="Customer" k="customer" sort={sort} onSort={onSort} /><SortHead label="Event" k="event" sort={sort} onSort={onSort} className="max-[1359px]:hidden" /><SortHead label="Amount" k="amount" sort={sort} onSort={onSort} first="desc" align="right" /><SortHead label="Payment" k="status" sort={sort} onSort={onSort} /><span className="text-right font-semibold">Left to pay</span><span className="text-right font-semibold">Next</span>
                 </div>
                 {!loaded && <InlineLoader />}
@@ -166,33 +166,33 @@ const PapersView: React.FC<{ showToast: (message: string, type: 'success' | 'err
                     return (
                         <React.Fragment key={x.id}>
                         {/* on a phone: the name, what it is over its date, the amount and a download icon */}
-                        <div onClick={() => open(x)} className={`sm:hidden ${PHONE_ROW} border-b border-adm-line last:border-0 cursor-pointer text-[15.5px] tabular-nums`}>
+                        <div onClick={() => open(x)} className={`sm:hidden ${PHONE_ROW} border-b border-adm-line last:border-0 cursor-pointer text-[15.5px] max-sm:text-[14px] tabular-nums`}>
                             <div className="flex-1 min-w-0">
                                 <div className="flex justify-between gap-3 font-semibold text-text-light"><span className="truncate">{x.client.name || 'No name'}</span><span className="shrink-0">{fmtShort(amountOf(x), x.currency)}</span></div>
-                                <div className="mt-[2px] truncate text-[14px] text-text-subtle">{TYPE_WORD[x.type]} · {fmtDate(x.issued)}</div>
+                                <div className="mt-[2px] truncate text-[14px] max-sm:text-[13px] text-text-subtle">{TYPE_WORD[x.type]} · {fmtDate(x.issued)}</div>
                             </div>
                             <button type="button" aria-label={`Download ${paper}`} onClick={(e) => { e.stopPropagation(); downloadOnly(x); }}
                                 className={`${PHONE_BTN} !min-w-0 w-[40px] !px-0`}><Download size={17} /></button>
                         </div>
                         <div onClick={() => open(x)}
                             className={`max-sm:hidden grid grid-cols-[minmax(0,1fr)_auto] ${COLS} gap-x-4 gap-y-1 items-center px-4 sm:px-5 py-3.5 border-b border-adm-line last:border-0 cursor-pointer transition-colors hover:bg-adm-hover`}>
-                            <span className="hidden sm:block text-[14px] text-text-light tabular-nums whitespace-nowrap">{shortDay(x.issued)}</span>
-                            <span className="hidden sm:flex min-w-0 items-center gap-2 text-[14px] text-text-light">
+                            <span className="hidden sm:block text-[14px] max-sm:text-[13px] text-text-light tabular-nums whitespace-nowrap">{shortDay(x.issued)}</span>
+                            <span className="hidden sm:flex min-w-0 items-center gap-2 text-[14px] max-sm:text-[13px] text-text-light">
                                 <span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: TYPE_COLOR[x.type] }} />
                                 <span className="truncate tabular-nums">{paper}</span>
                             </span>
-                            <span className="min-w-0 truncate text-[14px] text-text-light">{x.client.name || 'No name'}</span>
+                            <span className="min-w-0 truncate text-[14px] max-sm:text-[13px] text-text-light">{x.client.name || 'No name'}</span>
                             {/* (on a phone the amount sits beside the name) */}
-                            <span className="sm:hidden text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{amount}</span>
-                            <span className="hidden min-[1360px]:block min-w-0 truncate text-[14px] text-text-light">{x.client.event || <span className="text-text-subtle">—</span>}</span>
-                            <span className="sm:hidden col-span-2 flex items-center gap-2 text-[12.5px] text-text-subtle min-w-0">
+                            <span className="sm:hidden text-[14px] max-sm:text-[13px] text-right tabular-nums text-text-light whitespace-nowrap">{amount}</span>
+                            <span className="hidden min-[1360px]:block min-w-0 truncate text-[14px] max-sm:text-[13px] text-text-light">{x.client.event || <span className="text-text-subtle">—</span>}</span>
+                            <span className="sm:hidden col-span-2 flex items-center gap-2 text-[12.5px] max-sm:text-[12px] text-text-subtle min-w-0">
                                 <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: TYPE_COLOR[x.type] }} />
                                 <span className="truncate">{[paper, shortDay(x.issued), owed > 0 ? `${money(owed, x.currency)} to pay` : ''].filter(Boolean).join(' · ')}</span>
                             </span>
-                            <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{amount}</span>
+                            <span className="hidden sm:block text-[14px] max-sm:text-[13px] text-right tabular-nums text-text-light whitespace-nowrap">{amount}</span>
                             <span className="hidden sm:block">{statusOf(x)}</span>
                             {/* (empty when there's nothing left) */}
-                            <span className="hidden sm:block text-[14px] text-right tabular-nums text-text-light whitespace-nowrap">{owed > 0 && paperState(x, papers) !== 'none' && paperState(x, papers) !== 'paid' ? money(owed, x.currency) : ''}</span>
+                            <span className="hidden sm:block text-[14px] max-sm:text-[13px] text-right tabular-nums text-text-light whitespace-nowrap">{owed > 0 && paperState(x, papers) !== 'none' && paperState(x, papers) !== 'paid' ? money(owed, x.currency) : ''}</span>
                             <span className="col-span-2 sm:col-span-1 mt-1.5 sm:mt-0 flex items-center sm:justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                                 {x.type === 'quotation' && <button type="button" className={SOFT_BTN} onClick={() => makeFrom(x)}>Make invoice</button>}
                                 {x.type === 'invoice' && !settled && <button type="button" className={SOFT_BTN} onClick={() => makeFrom(x)}>Make receipt</button>}

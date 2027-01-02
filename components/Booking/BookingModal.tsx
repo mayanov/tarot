@@ -679,7 +679,7 @@ const BookingModal: React.FC<BookingModalProps> = () => {
   const label = 'letterpress block text-[13px] font-medium text-ink/75 mb-1.5';
   // fields are lines to write on, ruled in pencil (.pencil-field), not boxes; the line
   // darkens to the brand purple while you write on it
-  const field = 'letterpress pencil-field w-full bg-transparent px-1 pt-2 pb-2.5 font-elegant text-[17px] text-ink placeholder-ink/30 focus:outline-none';
+  const field = 'letterpress pencil-field w-full bg-transparent px-1 pt-2 pb-2.5 font-elegant text-[16px] md:text-[17px] text-ink placeholder-ink/30 focus:outline-none';
   // a package or duration: a box sketched round it in pencil, so each choice reads as its
   // own; hovering lays a pale wash in it, and the chosen one is drawn over in purple with
   // the wash left in (put {chipInk(active)} as the first child)
@@ -904,7 +904,7 @@ const BookingModal: React.FC<BookingModalProps> = () => {
                 </button>
               )}
               {/* the last step speaks for itself: no title above it */}
-              {step < 4 && <div className="letterpress font-serif font-semibold text-ink text-[1.2rem] md:text-[1.3rem] leading-tight truncate">
+              {step < 4 && <div className="letterpress font-serif font-semibold text-ink text-[1.1rem] md:text-[1.3rem] leading-tight truncate">
                 {step === 0 ? t('Pilih layanan', 'Choose a service') : (service?.name ?? t('Booking Sesi', 'Book a Session'))}
               </div>}
             </div>
@@ -1146,7 +1146,7 @@ const BookingModal: React.FC<BookingModalProps> = () => {
                           {COUNTRY_CODES.map(([iso, n, dial]) => <option key={iso} value={iso} className="text-ink">{n} (+{dial})</option>)}
                         </select>
                         {/* the closed picker shows just the code; the list shows the countries */}
-                        <span aria-hidden className={`letterpress pointer-events-none absolute inset-0 px-1 pt-2 pb-2.5 font-elegant text-[17px] ${waCountry ? 'text-ink' : 'text-ink/30'}`}>
+                        <span aria-hidden className={`letterpress pointer-events-none absolute inset-0 px-1 pt-2 pb-2.5 font-elegant text-[16px] md:text-[17px] ${waCountry ? 'text-ink' : 'text-ink/30'}`}>
                           {waCountry ? `+${COUNTRY_CODES.find(([c]) => c === waCountry)?.[2]}` : 'Code'}
                         </span>
                         <PencilArrow dir="down" className={`pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${waCountry ? 'text-ink' : 'text-ink/35'}`} />

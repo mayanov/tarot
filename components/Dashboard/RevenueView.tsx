@@ -284,7 +284,7 @@ const RevenueView: React.FC = () => {
         const rows = payload.filter((p: any) => p.value > 0);
         const tot = rows.reduce((s: number, p: any) => s + p.value, 0);
         return (
-            <div className="rounded-xl bg-surface-1 border border-adm-line-2 shadow-lg px-3 py-2 text-[12.5px]">
+            <div className="rounded-xl bg-surface-1 border border-adm-line-2 shadow-lg px-3 py-2 text-[12.5px] max-sm:text-[12px]">
                 <div className="font-semibold text-text-light mb-1">{label}</div>
                 {rows.map((p: any) => (
                     <div key={p.dataKey} className="flex items-center justify-between gap-4">
@@ -328,18 +328,18 @@ const RevenueView: React.FC = () => {
         <div className="rounded-2xl bg-surface-1 p-4 sm:p-5 min-w-0 flex flex-col max-sm:rounded-none max-sm:px-4 max-sm:pt-2.5 max-sm:pb-3 max-sm:border-t-[6px] max-sm:border-adm-hover">
             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-3 max-sm:flex-nowrap max-sm:items-center max-sm:mb-1.5 max-sm:min-h-[32px]">
                 <div className="min-w-0">
-                    <h2 className="text-[17px] font-bold text-text-light max-sm:text-[15px]">{title}{currency && <span className="font-normal"> · {curName(currency)}</span>}</h2>
+                    <h2 className="text-[17px] font-bold text-text-light max-sm:text-[14px]">{title}{currency && <span className="font-normal"> · {curName(currency)}</span>}</h2>
                     {figure !== undefined && (
                         <div className="mt-1 flex flex-wrap items-baseline gap-x-2 max-sm:hidden">
-                            <span className="text-[22px] sm:text-[26px] font-bold tracking-[-0.02em] text-text-light tabular-nums">{figure}</span>
-                            {note && <span className="text-[12.5px] text-text-subtle inline-flex items-baseline gap-1.5">{note}</span>}
+                            <span className="text-[22px] max-sm:text-[18px] sm:text-[26px] font-bold tracking-[-0.02em] text-text-light tabular-nums">{figure}</span>
+                            {note && <span className="text-[12.5px] max-sm:text-[12px] text-text-subtle inline-flex items-baseline gap-1.5">{note}</span>}
                         </div>
                     )}
                 </div>
                 {extra && <div className={`flex items-center gap-2 ${phoneExtra ? 'max-sm:hidden' : ''}`}>{extra}</div>}
                 {phoneExtra && <div className="sm:hidden shrink-0 flex items-center">{phoneExtra}</div>}
                 {/* (on a phone the figure is a quiet note at the right, when there's room) */}
-                {!extra && figure !== undefined && <span className="sm:hidden shrink-0 text-[14px] text-text-subtle tabular-nums">{figure}{note ? <> {note}</> : null}</span>}
+                {!extra && figure !== undefined && <span className="sm:hidden shrink-0 text-[14px] max-sm:text-[13px] text-text-subtle tabular-nums">{figure}{note ? <> {note}</> : null}</span>}
             </div>
             <div className="flex-1 min-h-0 flex flex-col">{children}</div>
         </div>
@@ -366,7 +366,7 @@ const RevenueView: React.FC = () => {
     const initialLoading = loading && bookings.length === 0;
 
     return (
-        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0">
+        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 lg:min-h-full lg:flex lg:flex-col max-sm:pt-[44px] max-sm:px-0 max-sm:space-y-0">
             <PageHeader
                 title="Money report"
                 tone="site"
@@ -384,14 +384,14 @@ const RevenueView: React.FC = () => {
                 side), and the range, as the filters on Sales; on a line that stays under the top
                 bar while scrolling */}
             {/* on a phone: one row under the top bar, the market as tabs and the range at the right (the board 'Admin on mobile', compact) */}
-            <div className="sm:hidden sticky top-[48px] z-20 flex items-center gap-2 pl-4 pr-1.5 bg-surface-1 border-b border-adm-line">
+            <div className="sm:hidden sticky top-[44px] z-20 flex items-center gap-2 pl-4 pr-1.5 bg-surface-1 border-b border-adm-line">
                 <div className="min-w-0 flex-1"><PhoneTabs bare label="Which market" value={mkt} onChange={setMkt} options={[{ id: 'IDR', label: 'Indonesia' }, { id: 'USD', label: 'Global' }]} /></div>
                 <span className="shrink-0 [&_button]:border-0 [&_button]:bg-transparent [&_button]:font-semibold [&_button]:px-2"><DateRangeMenu from={from} to={to} active={quickRangeOf(from, to) !== 'Last 30 days'} onChange={(f, t) => { setFrom(f); setTo(t); setGranPick(null); }} /></span>
             </div>
             <div className="max-sm:hidden sticky top-14 lg:top-0 z-20 -mx-4 md:-mx-8 px-4 md:px-8 bg-bg-deep/85 backdrop-blur-md">
                 <FilterBar tabs={<ViewTabs label="Which market" value={mkt} onChange={setMkt}
                     options={[{ id: 'IDR', label: 'Indonesia' }, { id: 'USD', label: 'Global' }]} />}>
-                    <span className="text-[12.5px] text-text-subtle">{fmtRange(startISO, endISO)}</span>
+                    <span className="text-[12.5px] max-sm:text-[12px] text-text-subtle">{fmtRange(startISO, endISO)}</span>
                     <DateRangeMenu from={from} to={to} active={quickRangeOf(from, to) !== 'Last 30 days'} icon={<CalendarDays size={15} className="mr-0.5" />}
                         onChange={(f, t) => { setFrom(f); setTo(t); setGranPick(null); }} />
                 </FilterBar>
@@ -428,7 +428,7 @@ const RevenueView: React.FC = () => {
                     extra={<Seg value={gran} options={[{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }]} onChange={setGranPick} />}
                     phoneExtra={(['day', 'week'] as const).map((g) => (
                         <button key={g} type="button" aria-pressed={gran === g} onClick={() => setGranPick(g)}
-                            className={`h-[44px] -my-2 px-2 text-[14px] ${gran === g ? 'font-bold text-lilac' : 'text-text-subtle'}`}>{g === 'day' ? 'Day' : 'Week'}</button>
+                            className={`h-[44px] -my-2 px-2 text-[14px] max-sm:text-[13px] ${gran === g ? 'font-bold text-lilac' : 'text-text-subtle'}`}>{g === 'day' ? 'Day' : 'Week'}</button>
                     ))}>
                     {r.total === 0 ? <Empty text={`Nothing paid ${where} in this range.`} />
                         : <>
@@ -446,10 +446,10 @@ const RevenueView: React.FC = () => {
             {/* most booked in the range: the services by their number of bookings (not money),
                 a donut and its ranking; then who booked, and who spent most */}
             <div className="grid gap-4 max-sm:gap-0 xl:grid-cols-3">
-                <Card title="Most booked" phoneExtra={m.total ? <span className="text-[14px] text-text-subtle">{m.total} {m.total === 1 ? 'booking' : 'bookings'}</span> : undefined}>
+                <Card title="Most booked" phoneExtra={m.total ? <span className="text-[14px] max-sm:text-[13px] text-text-subtle">{m.total} {m.total === 1 ? 'booking' : 'bookings'}</span> : undefined}>
                     {/* on a phone: one short row each, a bar for its share (the board 'Admin on mobile', compact) */}
                     {!!m.total && <div className="sm:hidden -mt-0.5">{m.rows.map((x) => (
-                        <div key={x.id} className="flex items-center gap-[9px] h-[36px] text-[15px] text-text-light">
+                        <div key={x.id} className="flex items-center gap-[9px] h-[36px] text-[15px] max-sm:text-[14px] text-text-light">
                             <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: x.color }} />
                             <span className="w-[136px] shrink-0 truncate">{x.name}</span>
                             <span className="flex-1 h-2 rounded bg-adm-hover-2 overflow-hidden"><span className="block h-full rounded" style={{ width: `${Math.round(x.share * 100)}%`, background: x.color }} /></span>
@@ -465,20 +465,20 @@ const RevenueView: React.FC = () => {
                     {!r.count ? <Empty text="Nothing paid in this range." /> : (
                         <div>
                             <div className="flex items-baseline gap-2">
-                                <span className="text-[26px] font-bold tracking-[-0.02em] text-text-light tabular-nums">{c.all}</span>
-                                <span className="text-[12.5px] text-text-subtle">{c.all === 1 ? 'person booked' : 'people booked'}</span>
+                                <span className="text-[26px] max-sm:text-[20px] font-bold tracking-[-0.02em] text-text-light tabular-nums">{c.all}</span>
+                                <span className="text-[12.5px] max-sm:text-[12px] text-text-subtle">{c.all === 1 ? 'person booked' : 'people booked'}</span>
                             </div>
                             <div className="mt-3">
-                                <div className="text-[12.5px] text-text-subtle mb-1.5">People</div>
+                                <div className="text-[12.5px] max-sm:text-[12px] text-text-subtle mb-1.5">People</div>
                                 <ShareBar label="New or back again" keepOrder lead="" every
                                     items={[{ name: 'New', n: c.fresh, color: 'rgb(var(--sec-people))' }, { name: 'Came back', n: c.cameBack, color: 'rgb(var(--sec-money))' }]} />
                             </div>
                             <div className="mt-4">
-                                <div className="text-[12.5px] text-text-subtle mb-1.5">Money</div>
+                                <div className="text-[12.5px] max-sm:text-[12px] text-text-subtle mb-1.5">Money</div>
                                 <ShareBar label="Money from new and returning" keepOrder lead="" every unit={(n) => fmtMoney(n, r.currency, true)}
                                     items={[{ name: 'New', n: r.freshMoney, color: 'rgb(var(--sec-people))' }, { name: 'Came back', n: r.backMoney, color: 'rgb(var(--sec-money))' }]} />
                             </div>
-                            <div className="mt-4 pt-3 border-t border-adm-line space-y-1 text-[13px] text-text-subtle">
+                            <div className="mt-4 pt-3 border-t border-adm-line space-y-1 text-[13px] max-sm:text-[12px] text-text-subtle">
                                 {c.cameBack > 0 && c.fresh > 0 && <p>Someone coming back spent {fmtMoney(r.backMoney / c.cameBack, r.currency)} on average, a new person {fmtMoney(r.freshMoney / c.fresh, r.currency)}.</p>}
                                 {r.prev && <p>{c.fresh} new {c.fresh === 1 ? 'person' : 'people'}, {vs(c.fresh, r.prev.fresh)}.</p>}
                             </div>
@@ -488,10 +488,10 @@ const RevenueView: React.FC = () => {
                 <Card title="Top customers">
                     {!r.count ? <Empty text="Nothing paid in this range." /> : (
                         <div>
-                            <div className="flex justify-between gap-3 pb-2 border-b border-adm-line text-[12.5px] font-semibold text-text-subtle"><span>Customer</span><span>Paid</span></div>
+                            <div className="flex justify-between gap-3 pb-2 border-b border-adm-line text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle"><span>Customer</span><span>Paid</span></div>
                             <ol className="divide-y divide-adm-line">
                                 {r.top.map((t, i) => (
-                                    <li key={i} className="flex items-baseline justify-between gap-3 py-2.5 text-[14px] text-text-light">
+                                    <li key={i} className="flex items-baseline justify-between gap-3 py-2.5 text-[14px] max-sm:text-[13px] text-text-light">
                                         <span className="truncate">{t.name}</span><span className="tabular-nums whitespace-nowrap">{fmtMoney(t.amount, r.currency)}</span>
                                     </li>
                                 ))}
@@ -518,21 +518,21 @@ const RevenueView: React.FC = () => {
                             <div className="mt-1.5 flex justify-between text-[12px] text-text-subtle tabular-nums">
                                 <span>First booked {r.comeBack[0].label}</span><span>{r.comeBack[r.comeBack.length - 1].label}</span>
                             </div>
-                            <p className="mt-3 text-[12.5px] text-text-subtle">By the month of each person's first booking, once 6 months have passed. All time, not only this range.</p>
+                            <p className="mt-3 text-[12.5px] max-sm:text-[12px] text-text-subtle">By the month of each person's first booking, once 6 months have passed. All time, not only this range.</p>
                         </div>
                     )}
                 </Card>
                 <Card title="Regulars">
                     {!r.regulars.length ? <Empty text="No one has come back yet." /> : (
                         <div>
-                            <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-4 text-[12.5px] font-semibold text-text-subtle pb-2">
+                            <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-4 text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle pb-2">
                                 <span>All time</span><span>Visits</span><span>Last</span><span className="text-right">Paid</span>
                             </div>
                             <ol className="divide-y divide-adm-line border-t border-adm-line">
                                 {r.regulars.map((t) => (
                                     <li key={t.last.b.id}>
                                         <button type="button" onClick={() => openCustomerOf(t.last.b.id)}
-                                            className="w-full grid grid-cols-[1fr_auto_auto_auto] gap-x-4 items-baseline py-2 text-[14px] text-left hover:bg-adm-hover rounded-md">
+                                            className="w-full grid grid-cols-[1fr_auto_auto_auto] gap-x-4 items-baseline py-2 text-[14px] max-sm:text-[13px] text-left hover:bg-adm-hover rounded-md">
                                             <span className="truncate text-text-light">{t.name}</span>
                                             <span className="tabular-nums text-text-light text-right">{t.visits}</span>
                                             <span className="tabular-nums whitespace-nowrap text-text-light"
@@ -552,7 +552,7 @@ const RevenueView: React.FC = () => {
                             {r.winBack.map((x) => (
                                 <li key={x.v.b.id}>
                                     <button type="button" onClick={() => openCustomerOf(x.v.b.id)}
-                                        className="w-full grid grid-cols-[1fr_auto_auto] gap-x-4 items-baseline py-2 text-[14px] text-left hover:bg-adm-hover rounded-md">
+                                        className="w-full grid grid-cols-[1fr_auto_auto] gap-x-4 items-baseline py-2 text-[14px] max-sm:text-[13px] text-left hover:bg-adm-hover rounded-md">
                                         <span className="truncate text-text-light">{x.name}</span>
                                         <span className="truncate text-text-light">{SERVICE_LABEL[x.v.b.serviceId] || x.v.b.serviceId} · {fmtDate(x.v.day)}</span>
                                         <span className="tabular-nums text-text-light whitespace-nowrap text-right">{ago(x.ago)}</span>

@@ -114,7 +114,7 @@ const EventsView: React.FC = () => {
     }, [events]);
 
     return (
-        <div className="space-y-6 max-sm:space-y-3.5 pt-20 lg:pt-8 max-sm:pt-[48px] p-4 md:px-8 pb-16">
+        <div className="space-y-6 max-sm:space-y-3.5 pt-20 lg:pt-8 max-sm:pt-[44px] p-4 md:px-8 pb-16">
             <PageHeader
                 title="Site events"
                 tone="admin"
@@ -140,10 +140,10 @@ const EventsView: React.FC = () => {
                 ) : (
                     <>
                     {/* Event and Venue side by side, a band per year (on a phone the venue sits under the name) */}
-                    <div className="hidden sm:grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_120px] gap-x-5 px-5 py-3 text-[12.5px] font-semibold text-text-subtle border-b border-adm-line"><span>Event</span><span>Venue</span></div>
+                    <div className="hidden sm:grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_120px] gap-x-5 px-5 py-3 text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle border-b border-adm-line"><span>Event</span><span>Venue</span></div>
                     {byYear.map((g) => (
                         <div key={g.year} className="border-b border-adm-line last:border-0">
-                            <div className="flex items-center h-9 px-5 bg-adm-hover border-b border-adm-line text-[13px] font-semibold text-text-light">{g.year}</div>
+                            <div className="flex items-center h-9 px-5 bg-adm-hover border-b border-adm-line text-[13px] max-sm:text-[12px] font-semibold text-text-light">{g.year}</div>
                             <ul>
                                 {g.items.map((ev, idx) => {
                                     const busy = busyId === ev.id;
@@ -158,8 +158,8 @@ const EventsView: React.FC = () => {
                                         <li key={ev.id} className="px-5 py-2 max-sm:px-3.5 max-sm:py-2 border-t border-adm-line first:border-t-0">
                                                 <div className="flex items-center gap-4 sm:grid sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_120px] sm:gap-x-5">
                                                     <div className="min-w-0 flex-1 sm:contents">
-                                                        <p className="text-[14px] max-sm:text-[15px] max-sm:font-medium text-text-light truncate">{ev.title}</p>
-                                                        <p className={`text-[14px] text-text-light max-sm:text-text-subtle truncate max-sm:mt-0.5 ${ev.loc ? '' : 'max-sm:hidden'}`}>{ev.loc || <span className="text-text-subtle">—</span>}</p>
+                                                        <p className="text-[14px] max-sm:text-[14px] max-sm:font-medium text-text-light truncate">{ev.title}</p>
+                                                        <p className={`text-[14px] max-sm:text-[13px] text-text-light max-sm:text-text-subtle truncate max-sm:mt-0.5 ${ev.loc ? '' : 'max-sm:hidden'}`}>{ev.loc || <span className="text-text-subtle">—</span>}</p>
                                                     </div>
                                                     {/* on a phone: Edit, and the rest in ⋯ (44px each) */}
                                                     <div className="sm:hidden flex items-center gap-1 shrink-0">
@@ -193,7 +193,7 @@ const EventsView: React.FC = () => {
                             <FormRow id="ev-year" label="Year" inputMode="numeric" maxLength={4} value={form.year} onChange={typed('year')} />
                             <FormRow id="ev-title" label="Event" autoFocus maxLength={140} placeholder="Halloween Night at…" value={form.title} onChange={typed('title')} />
                             <FormRow id="ev-loc" label="Venue" maxLength={140} placeholder="Hotel Ciputra Jakarta" value={form.loc} onChange={typed('loc')} />
-                            {formError && <p role="alert" className="pt-1.5 text-[13px] due-late-text">{formError}</p>}
+                            {formError && <p role="alert" className="pt-1.5 text-[13px] max-sm:text-[12px] due-late-text">{formError}</p>}
                         </form>
                     </Dialog>
                 );

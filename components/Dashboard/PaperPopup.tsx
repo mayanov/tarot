@@ -23,8 +23,8 @@ import DateField from './ui/DateField';
 // right. Once it's downloaded it has its number, so its booking stays.
 
 const INPUT = FIELD_BOX;
-const LABEL = 'flex flex-col gap-1.5 text-[12.5px] font-medium text-text-subtle';
-const H2 = 'font-serif text-[19px] font-bold text-lilac';
+const LABEL = 'flex flex-col gap-1.5 text-[12.5px] max-sm:text-[12px] font-medium text-text-subtle';
+const H2 = 'font-serif text-[19px] max-sm:text-[17px] font-bold text-lilac';
 const digits = (s: string) => Number(s.replace(/[^\d]/g, '')) || 0;
 const plain = (n: number) => (n ? new Intl.NumberFormat('id-ID').format(n) : '');
 const amountIn = (v: string, c: Paper['currency']) => (c === 'IDR' ? digits(v) : Number(v.replace(/[^\d.]/g, '')) || 0);
@@ -34,7 +34,7 @@ const METHODS = ['Transfer BCA', 'QRIS', 'Cash'];
 const Rows: React.FC<{ rows: [React.ReactNode, React.ReactNode, boolean?][] }> = ({ rows }) => (
     <section className="border-t border-adm-line">
         {rows.map(([a, b, strong], i) => (
-            <div key={i} className="flex items-center justify-between gap-3 py-2.5 border-b border-adm-line last:border-0 text-[14.5px] tabular-nums">
+            <div key={i} className="flex items-center justify-between gap-3 py-2.5 border-b border-adm-line last:border-0 text-[14.5px] max-sm:text-[13px] tabular-nums">
                 <span className="text-text-subtle">{a}</span>
                 <span className={strong ? 'font-bold text-text-light' : 'font-semibold text-text-light'}>{b}</span>
             </div>
@@ -121,7 +121,7 @@ export const PaperPopup: React.FC<{
     // the services, as rows: a quotation's own part; on an invoice or a receipt they sit under Edit
     const services = (
         <div className="space-y-2.5">
-            <div className="hidden sm:grid grid-cols-[1fr_56px_130px_20px] gap-2.5 text-[12.5px] font-medium text-text-subtle"><span>Service</span><span>Qty</span><span>Price</span><span /></div>
+            <div className="hidden sm:grid grid-cols-[1fr_56px_130px_20px] gap-2.5 text-[12.5px] max-sm:text-[12px] font-medium text-text-subtle"><span>Service</span><span>Qty</span><span>Price</span><span /></div>
             {p.items.map((it, i) => (
                 <div key={i} className="grid grid-cols-[1fr_56px_130px_20px] gap-2.5 items-center max-sm:grid-cols-[1fr_56px_110px_20px]">
                     <input aria-label={`Service ${i + 1}`} className={INPUT} value={it.service} onChange={(e) => setItem(i, { service: e.target.value })} placeholder="e.g. Event Tarot Reading" />
@@ -136,8 +136,8 @@ export const PaperPopup: React.FC<{
             ))}
             <div className="flex items-center justify-between gap-3">
                 {p.items.length < 3
-                    ? <button type="button" onClick={() => set({ items: [...p.items, { service: '', qty: '1', price: 0 }] })} className="inline-flex items-center gap-1 text-[14px] font-semibold text-lilac"><Plus size={15} />Add a row</button>
-                    : <span className="text-[13px] text-text-subtle">The page has room for 3 rows.</span>}
+                    ? <button type="button" onClick={() => set({ items: [...p.items, { service: '', qty: '1', price: 0 }] })} className="inline-flex items-center gap-1 text-[14px] max-sm:text-[13px] font-semibold text-lilac"><Plus size={15} />Add a row</button>
+                    : <span className="text-[13px] max-sm:text-[12px] text-text-subtle">The page has room for 3 rows.</span>}
                 <Segmented size="sm" value={p.currency} onChange={(v) => set({ currency: v })} options={[{ id: 'IDR', label: 'Rp' }, { id: 'USD', label: '$' }]} />
             </div>
         </div>
@@ -168,10 +168,10 @@ export const PaperPopup: React.FC<{
         <section className="space-y-2.5">
             <h3 className={H2}>{p.id && !p.bookingId ? 'For' : 'Booking'}</h3>
             {p.id
-                ? <div className="flex items-center min-h-[42px] px-3.5 rounded-[10px] bg-adm-hover-2 text-[15px] font-semibold text-text-light">{who}</div>
+                ? <div className="flex items-center min-h-[42px] px-3.5 rounded-[10px] bg-adm-hover-2 text-[15px] max-sm:text-[14px] font-semibold text-text-light">{who}</div>
                 : <BookingField value={p.bookingId ? who : manual ? 'No booking' : ''} current={p.bookingId} onPick={pick} />}
             {ask && (
-                <div role="alert" className="flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] bg-adm-hover-2 px-3.5 py-2.5 text-[14px] text-text-light">
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] bg-adm-hover-2 px-3.5 py-2.5 text-[14px] max-sm:text-[13px] text-text-light">
                     <span>{ask === 'none' ? 'Clear what you typed?' : 'Replace what you typed with this booking?'}</span>
                     <span className="flex gap-2">
                         <button type="button" className={SOFT_BTN} onClick={() => setAsk(null)}>Keep mine</button>
@@ -183,10 +183,10 @@ export const PaperPopup: React.FC<{
                 <div className="space-y-4 rounded-xl border border-adm-line-2 p-4">
                     {details}
                     {p.type !== 'quotation' && <div className="pt-3.5 border-t border-adm-line">{services}</div>}
-                    {p.client.name.trim() && <button type="button" onClick={() => setEditFor(false)} className="text-[14px] font-semibold text-lilac">Done</button>}
+                    {p.client.name.trim() && <button type="button" onClick={() => setEditFor(false)} className="text-[14px] max-sm:text-[13px] font-semibold text-lilac">Done</button>}
                 </div>
             ) : (
-                <div className="flex items-start justify-between gap-4 px-0.5 text-[14px] leading-snug text-text-subtle">
+                <div className="flex items-start justify-between gap-4 px-0.5 text-[14px] max-sm:text-[13px] leading-snug text-text-subtle">
                     <div className="min-w-0 break-words">
                         {[[p.sessionDay && fmtDate(p.sessionDay), p.sessionTime.trim().replace(' - ', ' – ')].filter(Boolean).join(', ') || 'No session date', p.client.contact].filter(Boolean).join(' · ')}
                         {/* no time on it: say so, so it's added before the PDF goes out */}
@@ -200,7 +200,7 @@ export const PaperPopup: React.FC<{
 
     return (
         <Dialog onClose={onClose} size="page" label={title}
-            title={<span className="flex items-baseline gap-3 flex-wrap">{title}{!p.id && started && <span className="text-[14px] font-normal tracking-normal text-text-subtle tabular-nums">{no}</span>}</span>}>
+            title={<span className="flex items-baseline gap-3 flex-wrap">{title}{!p.id && started && <span className="text-[14px] max-sm:text-[13px] font-normal tracking-normal text-text-subtle tabular-nums">{no}</span>}</span>}>
             <div className="flex flex-col md:flex-row gap-7 px-5 sm:px-6 py-5">
                 <div className="flex-1 min-w-0 flex flex-col gap-6">
                     {forPart}
@@ -216,15 +216,15 @@ export const PaperPopup: React.FC<{
                         [`Still to pay after this`, money(owedOf(p), p.currency), true],
                     ]} />}
                     <div className="mt-auto space-y-2">
-                        {error && <p className="text-[13.5px] text-coral-deep">{error}</p>}
+                        {error && <p className="text-[13.5px] max-sm:text-[12.5px] text-coral-deep">{error}</p>}
                         <Button className="w-full !h-auto !py-3 !text-[15px]" onClick={download} disabled={!canSave}>{busy ? 'Making the PDF…' : 'Download PDF'}</Button>
-                        {!canSave && !busy && <p className="text-[13px] text-text-subtle text-center">{p.bookingId || p.id || manual ? 'Add a name and at least one service with a price.' : 'Choose a booking first, or No booking.'}</p>}
+                        {!canSave && !busy && <p className="text-[13px] max-sm:text-[12px] text-text-subtle text-center">{p.bookingId || p.id || manual ? 'Add a name and at least one service with a price.' : 'Choose a booking first, or No booking.'}</p>}
                     </div>
                 </div>
                 <div className="w-full md:w-[360px] flex-none">
                     <div className="relative md:sticky md:top-0 rounded overflow-hidden bg-[#F6F3EE] aspect-[595/842] shadow-[0_10px_30px_rgba(37,27,58,0.22)]">
                         <div ref={previewRef} role="img" aria-label={`Preview of the ${word.toLowerCase()}`} />
-                        {!started && <p className="absolute inset-0 grid place-items-center text-center text-[14px] leading-normal text-[#5E5670]"><span>The page appears here<br />as you fill it in</span></p>}
+                        {!started && <p className="absolute inset-0 grid place-items-center text-center text-[14px] max-sm:text-[13px] leading-normal text-[#5E5670]"><span>The page appears here<br />as you fill it in</span></p>}
                     </div>
                 </div>
             </div>
@@ -282,10 +282,10 @@ const ReceiptPart: React.FC<{ p: Paper; set: (patch: Partial<Paper>) => void }> 
     const method = (p.method || '').trim();
     const other = !!method && !METHODS.includes(method);
     const [typing, setTyping] = useState(other);
-    const chip = (on: boolean) => `h-9 px-3.5 rounded-full text-[14px] font-semibold transition-colors max-sm:h-[40px] ${on ? 'bg-text-light text-bg-deep' : 'bg-adm-hover-2 text-text-light hover:bg-adm-hover-3'}`;
+    const chip = (on: boolean) => `h-9 px-3.5 rounded-full text-[14px] max-sm:text-[13px] font-semibold transition-colors max-sm:h-[36px] ${on ? 'bg-text-light text-bg-deep' : 'bg-adm-hover-2 text-text-light hover:bg-adm-hover-3'}`;
     return (
         <section className="space-y-3">
-            <h3 className={H2}>Payment received <span className="font-sans text-[13px] font-medium text-text-subtle">· {receiptKind(p).toLowerCase()}</span></h3>
+            <h3 className={H2}>Payment received <span className="font-sans text-[13px] max-sm:text-[12px] font-medium text-text-subtle">· {receiptKind(p).toLowerCase()}</span></h3>
             <div className="grid sm:grid-cols-2 gap-3.5">
                 <label className={LABEL}>Amount
                     <input inputMode="decimal" className={`${INPUT} tabular-nums font-semibold`} value={shownAmount(p.paid, p.currency)}
@@ -342,7 +342,7 @@ const BookingField: React.FC<{ value: string; current?: string; onPick: (b: Book
     return (
         <div className="relative" onKeyDown={open ? onKey : undefined}>
             <button ref={field} type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={value ? `Booking: ${value}` : 'Choose a booking'} onClick={() => (open ? close() : setOpen(true))}
-                className={`w-full flex items-center justify-between gap-2.5 h-[42px] max-sm:h-[48px] px-3.5 rounded-[10px] bg-surface-1 text-left text-[15px] max-sm:text-[16px] focus:outline-none focus-visible:border-lilac ${open ? 'border-2 border-lilac' : 'border border-adm-line-2'} ${value ? 'font-semibold text-text-light' : 'text-text-subtle'}`}>
+                className={`w-full flex items-center justify-between gap-2.5 h-[42px] max-sm:h-[44px] px-3.5 rounded-[10px] bg-surface-1 text-left text-[15px] max-sm:text-[14px] focus:outline-none focus-visible:border-lilac ${open ? 'border-2 border-lilac' : 'border border-adm-line-2'} ${value ? 'font-semibold text-text-light' : 'text-text-subtle'}`}>
                 <span className="truncate">{value || 'Choose a booking'}</span><ChevronDown size={16} className="shrink-0 text-text-subtle" />
             </button>
             {open && (
@@ -351,15 +351,15 @@ const BookingField: React.FC<{ value: string; current?: string; onPick: (b: Book
                     <div className="absolute z-20 left-0 right-0 top-full mt-1.5 p-2 rounded-xl border border-adm-line-2 bg-surface-1 shadow-[0_14px_34px_rgba(37,27,58,0.2)]">
                         <SearchInput autoFocus role="combobox" aria-expanded aria-controls="paper-bookings" aria-activedescendant={`paper-booking-${at}`} aria-label="Search bookings"
                             value={q} onChange={(e) => { setQ(e.target.value); setAt(0); }} placeholder="Search a name or booking code" />
-                        {!q.trim() && shown.length > 0 && <div className="px-3 pt-2.5 pb-1 text-[12.5px] font-semibold text-text-subtle">Coming up</div>}
+                        {!q.trim() && shown.length > 0 && <div className="px-3 pt-2.5 pb-1 text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle">Coming up</div>}
                         <div ref={list} id="paper-bookings" role="listbox" aria-label="Bookings" className={`max-h-[209px] max-sm:max-h-[345px] overflow-y-auto overscroll-contain ${q.trim() ? 'mt-1.5' : ''}`}>
-                            {bookings === null ? <p className="px-3 py-2.5 text-[14px] text-text-subtle">Loading bookings…</p>
-                                : shown.length === 0 ? <p className="px-3 py-2.5 text-[14px] text-text-subtle">{q.trim() ? 'No booking matches.' : 'No coming sessions. Search a name to find an older one.'}</p>
+                            {bookings === null ? <p className="px-3 py-2.5 text-[14px] max-sm:text-[13px] text-text-subtle">Loading bookings…</p>
+                                : shown.length === 0 ? <p className="px-3 py-2.5 text-[14px] max-sm:text-[13px] text-text-subtle">{q.trim() ? 'No booking matches.' : 'No coming sessions. Search a name to find an older one.'}</p>
                                 : shown.map((b, i) => (
                                     <button key={b.id} id={`paper-booking-${i}`} type="button" role="option" aria-selected={b.id === current} tabIndex={-1} data-on={i === at || undefined}
                                         onMouseMove={() => i !== at && setAt(i)} onClick={() => choose(b)}
-                                        className={`w-full grid grid-cols-[130px_minmax(0,1fr)_auto] items-center gap-x-3 h-[38px] px-3 rounded-lg text-left text-[14px] max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:h-auto max-sm:py-2.5 ${i === at ? 'bg-adm-hover-2' : ''}`}>
-                                        <span className="truncate font-semibold text-text-light max-sm:text-[15.5px]">{nameOf(b)}</span>
+                                        className={`w-full grid grid-cols-[130px_minmax(0,1fr)_auto] items-center gap-x-3 h-[38px] px-3 rounded-lg text-left text-[14px] max-sm:text-[13px] max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:h-auto max-sm:py-2.5 ${i === at ? 'bg-adm-hover-2' : ''}`}>
+                                        <span className="truncate font-semibold text-text-light max-sm:text-[14px]">{nameOf(b)}</span>
                                         <span className="truncate text-text-subtle max-sm:row-start-2 max-sm:col-span-2 max-sm:mt-0.5">{serviceLabel(b).replace(/ · /g, ', ')}</span>
                                         <span className="tabular-nums whitespace-nowrap text-text-light max-sm:text-text-subtle">{fmtDate(dayOf(b))}</span>
                                     </button>
@@ -367,7 +367,7 @@ const BookingField: React.FC<{ value: string; current?: string; onPick: (b: Book
                         </div>
                         <div className="mt-1.5 pt-1.5 border-t border-adm-line">
                             <button id={`paper-booking-${shown.length}`} type="button" onClick={() => choose('none')} onMouseMove={() => at !== shown.length && setAt(shown.length)}
-                                className={`w-full px-3 py-2 max-sm:py-3 rounded-lg text-left text-[14px] font-semibold text-lilac ${at === shown.length ? 'bg-adm-hover-2' : ''}`}>No booking, type the details</button>
+                                className={`w-full px-3 py-2 max-sm:py-3 rounded-lg text-left text-[14px] max-sm:text-[13px] font-semibold text-lilac ${at === shown.length ? 'bg-adm-hover-2' : ''}`}>No booking, type the details</button>
                         </div>
                     </div>
                 </>

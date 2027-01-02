@@ -256,7 +256,7 @@ const Testimonials: React.FC<TestimonialsProps> = ({ isIndonesian = false }) => 
       {/* intro — a warm, human framing (no star-rating stat) */}
       <FadeIn>
         <div className="mx-auto px-8 max-w-2xl text-center">
-          <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] font-elegant font-semibold text-ink text-[2rem] sm:text-[2.6rem] lg:text-[3rem] leading-[1.06] tracking-[-0.02em]">
+          <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] font-elegant font-semibold text-ink text-[1.625rem] sm:text-[2.6rem] lg:text-[3rem] leading-[1.06] tracking-[-0.02em]">
             {isIndonesian ? 'Dalam kata mereka' : 'In their own words'}
           </h2>
         </div>
@@ -301,13 +301,13 @@ const Testimonials: React.FC<TestimonialsProps> = ({ isIndonesian = false }) => 
                 className={`flex flex-col items-center text-center ${active ? '' : 'pointer-events-none'}`}
               >
                 {/* the customer's own words, in italic: set apart from the headings and Mayanov's voice */}
-                <p className="letterpress-lg font-elegant italic text-plum text-[1.3rem] md:text-[1.9rem] leading-[1.42] tracking-[-0.005em]">
+                <p className="letterpress-lg font-elegant italic text-plum text-[1.125rem] md:text-[1.9rem] leading-[1.42] tracking-[-0.005em]">
                   {r.text}
                 </p>
                 {/* signed by hand, in the same script as Mayanov's signature in About */}
                 <footer className="mt-6 md:mt-8 flex items-center justify-center gap-3 font-elegant">
                   <span className="letterpress text-moon">&mdash;</span>
-                  <span className="letterpress-lg inline-block py-[0.3em] -my-[0.3em] px-2 -mx-2 font-signature text-moon text-[2.2rem] md:text-[2.6rem] leading-none">{r.author}</span>
+                  <span className="letterpress-lg inline-block py-[0.3em] -my-[0.3em] px-2 -mx-2 font-signature text-moon text-[1.85rem] md:text-[2.6rem] leading-none">{r.author}</span>
                 </footer>
               </blockquote>
             );
@@ -330,7 +330,7 @@ const Testimonials: React.FC<TestimonialsProps> = ({ isIndonesian = false }) => 
           href="https://share.google/4LrmhpcgHNXX9bTzr"
           target="_blank"
           rel="noopener noreferrer"
-          className={`${btnSecondaryLight} inline-flex gap-2 whitespace-nowrap px-5 sm:px-7 py-3 text-[0.95rem] sm:text-[1.05rem]`}
+          className={`${btnSecondaryLight} inline-flex gap-2 whitespace-nowrap px-5 sm:px-7 py-2.5 sm:py-3 text-[0.9rem] sm:text-[1.05rem]`}
         >
           <ButtonInk kind="secondary" tone="light">
             <span>{isIndonesian ? 'Lihat semua review di Google' : 'Read all reviews on Google'}</span>

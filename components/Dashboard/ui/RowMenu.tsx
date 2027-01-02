@@ -42,14 +42,14 @@ export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; trigger?:
         const up = r.bottom + items.length * 36 + 24 > window.innerHeight;
         setPos({ top: up ? r.top - 4 : r.bottom + 4, right: Math.max(8, window.innerWidth - r.right), up });
     };
-    const row = 'w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-[14px] text-text-light hover:bg-adm-hover disabled:opacity-45 disabled:hover:bg-transparent';
+    const row = 'w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-[14px] max-sm:text-[13px] text-text-light hover:bg-adm-hover disabled:opacity-45 disabled:hover:bg-transparent';
     return (
         <>
             {trigger ? (
                 <button ref={btn} type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={!!pos}
-                    className="inline-flex items-center gap-1 text-[13px] font-semibold text-lilac hover:underline">{trigger}</button>
+                    className="inline-flex items-center gap-1 text-[13px] max-sm:text-[12px] font-semibold text-lilac hover:underline">{trigger}</button>
             ) : <button ref={btn} type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={!!pos} aria-label={label} title={label}
-                className={`inline-flex items-center justify-center h-[32px] w-[32px] shrink-0 rounded-[8px] border bg-surface-1 transition-colors max-sm:h-[44px] max-sm:w-[44px] max-sm:rounded-[10px] ${phoneBare ? 'max-sm:!border-transparent max-sm:!bg-transparent' : ''} ${pos ? 'border-lilac text-text-light' : 'border-adm-line-2 text-text-subtle hover:bg-adm-hover hover:text-text-light'}`}>
+                className={`inline-flex items-center justify-center h-[32px] w-[32px] shrink-0 rounded-[8px] border bg-surface-1 transition-colors max-sm:h-[36px] max-sm:w-[36px] max-sm:rounded-[10px] ${phoneBare ? 'max-sm:!border-transparent max-sm:!bg-transparent' : ''} ${pos ? 'border-lilac text-text-light' : 'border-adm-line-2 text-text-subtle hover:bg-adm-hover hover:text-text-light'}`}>
                 <MoreHorizontal size={16} className={phoneBare ? 'max-sm:w-[22px] max-sm:h-[22px]' : ''} />
             </button>}
             {pos && (

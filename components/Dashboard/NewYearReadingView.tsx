@@ -75,8 +75,8 @@ const words = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 // +62 812 0000 1148
 const showNumber = (d: string) => (d.startsWith('62') ? `+62 ${d.slice(2, 5)} ${d.slice(5, 9)} ${d.slice(9)}`.trim() : `+${d}`);
 
-const SMALL = 'text-[13px] text-text-subtle';
-const LINK = 'text-[13px] font-semibold text-lilac hover:underline disabled:opacity-40 disabled:no-underline';
+const SMALL = 'text-[13px] max-sm:text-[12px] text-text-subtle';
+const LINK = 'text-[13px] max-sm:text-[12px] font-semibold text-lilac hover:underline disabled:opacity-40 disabled:no-underline';
 
 // what the footer says while the paragraphs are being written (about 20-30 s), one after another
 const WRITING_STEPS = ['Reading your card notes…', 'Writing Looking back & ahead…', 'Writing Love…', 'Writing Career…', 'Writing Money…', 'Polishing the words…', 'Almost done…'];
@@ -338,11 +338,11 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     }, []);
 
     const theme = document.querySelector('.admin-shell[data-theme]')?.getAttribute('data-theme') || 'light';
-    const BTN = 'inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg text-[13px] font-semibold max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[15px] whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
+    const BTN = 'inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg text-[13px] font-semibold max-sm:h-[36px] max-sm:rounded-[10px] max-sm:text-[14px] whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
     const PRIMARY = `${BTN} bg-lilac border border-lilac text-white hover:opacity-90`;
     const OUTLINE = `${BTN} border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`;
     // a phone's 44px buttons
-    const P_BTN = "relative inline-flex items-center justify-center gap-2 h-[40px] rounded-[10px] border text-[15px] font-semibold whitespace-nowrap disabled:opacity-50 before:content-[''] before:absolute before:inset-x-0 before:-inset-y-0.5";
+    const P_BTN = "relative inline-flex items-center justify-center gap-2 h-[36px] rounded-[10px] border text-[15px] max-sm:text-[14px] font-semibold whitespace-nowrap disabled:opacity-50 before:content-[''] before:absolute before:inset-x-0 before:-inset-y-0.5";
     const P_OUT = `${P_BTN} border-adm-line-2 bg-surface-1 text-text-light`;
 
     // ---- the parts of the popup ----
@@ -354,7 +354,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
             {/* (on the pages, a back arrow to the card notes: the one line on top, the board 'Admin on mobile') */}
             <span className="sm:hidden min-w-0 flex items-center">
                 {view === 1 && <button type="button" aria-label="Back to the card notes" onClick={() => { setEditing(null); setView(0); }} className="shrink-0 grid place-items-center w-[40px] h-[44px] -ml-3 text-text-light"><ChevronLeft size={22} /></button>}
-                <h2 className="min-w-0 truncate font-serif text-[22px] font-bold text-text-light">{first ? `${first}’s ${YEAR} reading` : `${YEAR} reading`}</h2>
+                <h2 className="min-w-0 truncate font-serif text-[22px] max-sm:text-[18px] font-bold text-text-light">{first ? `${first}’s ${YEAR} reading` : `${YEAR} reading`}</h2>
             </span>
             <div className="shrink-0 flex items-center gap-3 max-sm:gap-0 max-sm:-mr-2.5">
                 <span className={`${SMALL} hidden sm:inline`} aria-live="polite">
@@ -367,7 +367,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                     { label: 'Clear reading…', icon: <RotateCcw size={14} />, onSelect: clearReading },
                 ]} />
                 <button type="button" aria-label="Close" title="Close: back to where you were" onClick={onClose}
-                    className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover transition-colors max-sm:w-[44px] max-sm:h-[44px] max-sm:border-0 max-sm:bg-transparent"><X size={17} className="max-sm:w-5 max-sm:h-5" /></button>
+                    className="grid place-items-center w-8 h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover transition-colors max-sm:w-[36px] max-sm:h-[36px] max-sm:border-0 max-sm:bg-transparent"><X size={17} className="max-sm:w-5 max-sm:h-5" /></button>
             </div>
         </header>
     );
@@ -385,7 +385,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                             <span className={`grid place-items-center w-[22px] h-[22px] rounded-full text-[12px] font-bold ${isDone ? 'bg-sage text-white' : on ? 'bg-lilac text-white' : 'border-[1.5px] border-adm-line-2 text-text-subtle'}`}>
                                 {isDone ? <Check size={13} strokeWidth={3} /> : k + 1}
                             </span>
-                            <span className={`text-[14px] ${on ? 'font-bold text-text-light' : isDone ? 'font-semibold text-text-light' : 'font-semibold text-text-subtle'}`}>{label}</span>
+                            <span className={`text-[14px] max-sm:text-[13px] ${on ? 'font-bold text-text-light' : isDone ? 'font-semibold text-text-light' : 'font-semibold text-text-subtle'}`}>{label}</span>
                         </button>
                     </li>
                 );
@@ -396,16 +396,16 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     // ---- step 1: only the notes, 9 short lines ----
     const noteRow = (key: string, label: string, field: React.ReactNode) => (
         <div key={key} className="grid grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)] gap-x-5 gap-y-1 items-center min-h-[52px] py-1 sm:py-0">
-            <label htmlFor={`nyr-${key}`} className="text-[14px] text-text-light">{label}</label>
+            <label htmlFor={`nyr-${key}`} className="text-[14px] max-sm:text-[13px] text-text-light">{label}</label>
             {field}
         </div>
     );
-    const INPUT = 'w-full h-9 max-sm:h-[44px] max-sm:rounded-[10px] rounded-lg border border-adm-line-2 bg-surface-1 px-3.5 text-[14px] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15';
+    const INPUT = 'w-full h-9 max-sm:h-[36px] max-sm:rounded-[10px] rounded-lg border border-adm-line-2 bg-surface-1 px-3.5 text-[14px] max-sm:text-[13px] text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/15';
     const stepNotes = (
         <div className="flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
             <div className="w-full max-w-[760px] mx-auto px-6 max-sm:px-4 sm:px-0 pt-5 pb-6">
                 {local && (
-                    <div className="mb-3 rounded-lg bg-lilac/[0.06] px-3 py-2.5 text-[13.5px] text-text-light flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <div className="mb-3 rounded-lg bg-lilac/[0.06] px-3 py-2.5 text-[13.5px] max-sm:text-[12.5px] text-text-light flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="min-w-0 flex-1">A reading from before is kept in this browser{local.name.trim() ? ` (for ${local.name.trim()})` : ''}, {filled(local.texts) ? `${filled(local.texts)} of 8 written` : `${filled(local.points)} of 8 notes in`}.</span>
                         <button type="button" onClick={useLocal} className="font-semibold text-lilac hover:underline">Use it here</button>
                         <button type="button" onClick={dropLocal} className="text-text-subtle hover:text-text-light hover:underline">Delete it</button>
@@ -435,9 +435,9 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                         style={{ fontFamily: '"NYR Switzer", Inter, sans-serif' }} />
                 )}
                 <div className="flex items-center justify-between gap-3 mt-2.5 pt-2.5 border-t border-adm-line">
-                    <span className={`text-[12.5px] tabular-nums ${count}`}>{n} {n === 1 ? 'word' : 'words'}, aim for {AIM_MIN}–{AIM_MAX}</span>
+                    <span className={`text-[12.5px] max-sm:text-[12px] tabular-nums ${count}`}>{n} {n === 1 ? 'word' : 'words'}, aim for {AIM_MIN}–{AIM_MAX}</span>
                     <span className="flex items-center gap-3.5">
-                        {undo?.i === i && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 text-[13px] font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
+                        {undo?.i === i && <button type="button" onClick={undoRewrite} className="inline-flex items-center gap-1 text-[13px] max-sm:text-[12px] font-semibold text-text-light hover:underline"><Undo2 size={12} />Undo</button>}
                         <button type="button" onClick={() => rewriteOne(i)} disabled={rewriting !== null || !points[i].trim()}
                             title={points[i].trim() ? 'Write only this paragraph again, from its card note' : 'Add its card note first'} className={LINK}>↻ Rewrite</button>
                         <button type="button" onClick={() => setEditing(null)} className={OUTLINE}>Done</button>
@@ -461,7 +461,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
                         <button key={j} type="button" onClick={(e) => { e.stopPropagation(); setEditing(i); }} title="Click to change this paragraph" aria-label={`Change ${PART_NAMES[i]}`}
                             className={`absolute -mx-2 -my-1 rounded-md transition-colors hover:bg-lilac/[0.06] hover:ring-2 hover:ring-lilac/40 ${texts[i].trim() ? '' : 'ring-2 ring-dashed ring-lilac/40 bg-lilac/[0.04]'}`}
                             style={{ ...style, height: `max(2.5rem, ${(b.bottom - b.top) * 100}%)`, width: `calc(${(PARA_X.right - PARA_X.left) * 100}% + 1rem)`, right: undefined }}>
-                            {!texts[i].trim() && <span className="text-[13px] font-semibold text-lilac">Click to write {PART_NAMES[i]}</span>}
+                            {!texts[i].trim() && <span className="text-[13px] max-sm:text-[12px] font-semibold text-lilac">Click to write {PART_NAMES[i]}</span>}
                         </button>
                     );
                 })}
@@ -470,8 +470,8 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
     };
     const sideRow = (label: string, middle: React.ReactNode, action: React.ReactNode, last = false) => (
         <div className={`grid grid-cols-[80px_minmax(0,1fr)] gap-x-3 items-center py-[18px] ${last ? '' : 'border-b border-adm-line'}`}>
-            <span className="text-[13px] text-text-subtle">{label}</span>
-            <span className="min-w-0 text-[14px] text-text-light truncate">{middle}</span>
+            <span className="text-[13px] max-sm:text-[12px] text-text-subtle">{label}</span>
+            <span className="min-w-0 text-[14px] max-sm:text-[13px] text-text-light truncate">{middle}</span>
             <span className="col-span-2 mt-3 grid">{action}</span>
         </div>
     );
@@ -480,7 +480,7 @@ const NewYearReadingView: React.FC<Props> = ({ booking, showToast, onClose, onSa
             <div className="relative md:w-[60%] md:shrink-0 min-h-0 max-sm:flex-1 bg-[#EEE8F4] overflow-y-auto" data-lenis-prevent onClick={() => setEditing(null)}>
                 <div className="flex flex-col items-center gap-5 py-6 px-5 max-sm:gap-3.5 max-sm:py-3.5 max-sm:px-4">
                     {writing ? (
-                        <div className="w-full max-w-[560px] aspect-[9/16] rounded-md bg-white/70 flex flex-col items-center justify-center gap-3 text-[14px] text-text-subtle">
+                        <div className="w-full max-w-[560px] aspect-[9/16] rounded-md bg-white/70 flex flex-col items-center justify-center gap-3 text-[14px] max-sm:text-[13px] text-text-subtle">
                             <Loader2 size={22} className="animate-spin text-lilac" />{writingStep}
                         </div>
                     ) : pages.length === 6 ? pages.map((c, k) => <div key={k} className="w-full max-w-[560px]">{pageView(c, k)}</div>)

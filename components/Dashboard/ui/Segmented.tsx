@@ -15,7 +15,7 @@ interface Props<T extends string> {
 }
 
 function Segmented<T extends string>({ value, options, onChange, size = 'md', className = '' }: Props<T>) {
-    const pad = size === 'sm' ? 'px-3 py-1 text-[12.5px]' : 'px-3.5 py-1.5 text-[14px]';
+    const pad = size === 'sm' ? 'px-3 py-1 text-[12.5px] max-sm:text-[12px]' : 'px-3.5 py-1.5 text-[14px] max-sm:text-[13px]';
     return (
         <div role="tablist" className={`inline-flex flex-wrap items-center gap-1.5 ${className}`}>
             {options.map((o) => {
@@ -27,7 +27,7 @@ function Segmented<T extends string>({ value, options, onChange, size = 'md', cl
                         role="tab"
                         aria-selected={on}
                         onClick={() => onChange(o.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap transition-colors ${pad} max-sm:h-[44px] max-sm:px-4 max-sm:text-[15px] ${on
+                        className={`inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap transition-colors ${pad} max-sm:h-[36px] max-sm:px-4 max-sm:text-[14px] ${on
                             ? 'bg-text-light text-bg-deep'
                             : 'bg-adm-hover-2 text-text-light hover:bg-adm-hover-3'}`}
                     >

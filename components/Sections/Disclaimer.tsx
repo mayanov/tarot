@@ -52,7 +52,7 @@ const Disclaimer: React.FC<DisclaimerProps> = ({ isIndonesian = false }) => {
         // booking. Printed fine print, lifted just enough to read as important: a pale
         // watercolour wash (no ruled box), one large very faint star in the corner, the
         // two hard rules as stamped labels, the notes as running text in two columns.
-        <section id="disclaimer" className="mx-auto px-4 md:px-8 pt-8 md:pt-12 pb-20 md:pb-28">
+        <section id="disclaimer" className="mx-auto px-4 md:px-8 pt-8 md:pt-12 pb-14 md:pb-28">
             <FadeIn>
                 <div className="relative isolate px-6 py-9 md:px-12 md:py-12">
                     {/* a hand-painted watercolour wash behind the notes instead of a ruled box */}
@@ -61,7 +61,7 @@ const Disclaimer: React.FC<DisclaimerProps> = ({ isIndonesian = false }) => {
 
                     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-5">
                         {/* the title carries the weight: large, in the brand purple */}
-                        <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] flex items-center gap-3 font-elegant font-bold text-moon text-[2.2rem] sm:text-[2.6rem] md:text-[3.1rem] leading-none tracking-[-0.02em]">
+                        <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] flex items-center gap-3 font-elegant font-bold text-moon text-[1.7rem] sm:text-[2.6rem] md:text-[3.1rem] leading-none tracking-[-0.02em]">
                             <CelestialMark name="sparkle" className="print-ink w-6 md:w-8 text-moon" />
                             Disclaimer
                         </h2>
@@ -80,14 +80,14 @@ const Disclaimer: React.FC<DisclaimerProps> = ({ isIndonesian = false }) => {
 
                     <div className="letterpress mt-6 md:columns-2 md:gap-12">
                         {items.map((it, index) => (
-                            <p key={index} className="mb-4 break-inside-avoid text-[0.9rem] md:text-[0.95rem] leading-[1.7] text-ink/65 font-light">
+                            <p key={index} className="mb-4 break-inside-avoid text-[0.84rem] md:text-[0.95rem] leading-[1.7] text-ink/65 font-light">
                                 <span className="font-medium text-ink">{it.label}.</span> {it.text}
                             </p>
                         ))}
                     </div>
 
                     <PencilRule collapse={false} className="mt-2 text-moon/70" />
-                    <p className="letterpress mt-4 font-elegant italic font-medium text-moon text-[1rem] md:text-[1.05rem]">
+                    <p className="letterpress mt-4 font-elegant italic font-medium text-moon text-[0.9rem] md:text-[1.05rem]">
                         {agreement}
                     </p>
                 </div>

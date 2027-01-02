@@ -101,17 +101,17 @@ const NotificationsView: React.FC<{
                     <span className={`shrink-0 h-9 w-9 rounded-full flex items-center justify-center ${TONE[n.tone].icon}`}><Icon size={16} /></span>
                     <span className="min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-3">
-                            <span className="min-w-0 truncate text-[14px] leading-snug">
+                            <span className="min-w-0 truncate text-[14px] max-sm:text-[13px] leading-snug">
                                 <span className={`${fresh ? 'font-semibold' : 'font-medium'} text-text-light`}>{n.name}</span>
                                 <span className="text-text-subtle"> · {n.service}</span>
                             </span>
-                            <span className="shrink-0 flex items-center gap-1.5 text-[12.5px] text-text-subtle whitespace-nowrap">
+                            <span className="shrink-0 flex items-center gap-1.5 text-[12.5px] max-sm:text-[12px] text-text-subtle whitespace-nowrap">
                                 {ago(n.at, now)}
                                 {fresh && <span aria-label="new" className="h-2 w-2 rounded-full bg-lilac" />}
                             </span>
                         </span>
-                        <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
-                            <span className={`px-2 py-0.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap ${TONE[n.tone].pill}`}>{n.status}</span>
+                        <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] max-sm:text-[12px]">
+                            <span className={`px-2 py-0.5 rounded-full text-[12.5px] max-sm:text-[12px] font-semibold whitespace-nowrap ${TONE[n.tone].pill}`}>{n.status}</span>
                             {n.amount && <span className="font-semibold text-text-light tabular-nums">{n.amount}</span>}
                             {n.detail && <span className="text-text-subtle">{n.detail}</span>}
                         </span>
@@ -156,8 +156,8 @@ const NotificationsView: React.FC<{
                     <div className="flex items-center gap-3 px-4 py-3.5 bg-surface-1 border-b border-adm-line">
                         <span className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-amber-600 bg-amber-500/15"><DatabaseBackup size={16} /></span>
                         <span className="min-w-0 flex-1">
-                            <span className="block text-[14px] font-semibold text-text-light">Database: {Math.round((reads.used / reads.limit) * 100)}% of today's free reads used</span>
-                            <span className="block text-[12.5px] text-text-subtle">
+                            <span className="block text-[14px] max-sm:text-[13px] font-semibold text-text-light">Database: {Math.round((reads.used / reads.limit) * 100)}% of today's free reads used</span>
+                            <span className="block text-[12.5px] max-sm:text-[12px] text-text-subtle">
                                 {reads.used >= reads.limit * 0.8 ? 'The admin now checks every 5 minutes instead of every minute. ' : ''}Close admin tabs you don't need. It starts again at 15:00.
                             </span>
                         </span>
@@ -168,11 +168,11 @@ const NotificationsView: React.FC<{
                     <div className="flex items-center gap-3 px-4 py-3.5 bg-surface-1 border-b border-adm-line">
                         <span className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-lilac bg-lilac/10"><DatabaseBackup size={16} /></span>
                         <span className="min-w-0 flex-1">
-                            <span className="block text-[14px] font-semibold text-text-light">Time for a backup</span>
-                            <span className="block text-[12.5px] text-text-subtle">{backup.days === null ? 'No backup yet' : `Last one ${backup.days === 1 ? 'yesterday' : `${backup.days} days ago`}`}</span>
+                            <span className="block text-[14px] max-sm:text-[13px] font-semibold text-text-light">Time for a backup</span>
+                            <span className="block text-[12.5px] max-sm:text-[12px] text-text-subtle">{backup.days === null ? 'No backup yet' : `Last one ${backup.days === 1 ? 'yesterday' : `${backup.days} days ago`}`}</span>
                         </span>
                         <button type="button" onClick={backup.onDownload} disabled={backup.busy}
-                            className="shrink-0 px-3 py-1.5 rounded-lg text-[14px] font-semibold text-lilac hover:bg-lilac/10 transition-colors disabled:opacity-60">
+                            className="shrink-0 px-3 py-1.5 rounded-lg text-[14px] max-sm:text-[13px] font-semibold text-lilac hover:bg-lilac/10 transition-colors disabled:opacity-60">
                             {backup.busy ? 'Preparing…' : 'Download'}
                         </button>
                     </div>
@@ -180,22 +180,22 @@ const NotificationsView: React.FC<{
                 {loading ? <p className="px-4 py-10 text-center text-sm text-text-subtle">Loading…</p> : <>
                     <section className="px-3 pt-4 pb-4">
                         <div className="px-1 pb-2.5 flex items-baseline justify-between">
-                            <h3 className="text-[17px] font-bold text-text-light">To do</h3>
-                            {left > 0 && <span className="text-[12.5px] text-text-subtle">{left} left</span>}
+                            <h3 className="text-[17px] max-sm:text-[15px] font-bold text-text-light">To do</h3>
+                            {left > 0 && <span className="text-[12.5px] max-sm:text-[12px] text-text-subtle">{left} left</span>}
                         </div>
-                        {err && <p className="mb-2 px-1 text-[12.5px] due-late-text">{err}</p>}
+                        {err && <p className="mb-2 px-1 text-[12.5px] max-sm:text-[12px] due-late-text">{err}</p>}
                         {todos.length ? <ul className="divide-y divide-adm-line">{todos.map(card)}</ul> : (
                             <EmptyState art="done" size="sm" title="All caught up" note="Nothing to send, and no session in the next day." />
                         )}
                     </section>
 
                     <section className="bg-surface-1 border-t border-adm-line pb-3 min-h-[40%]">
-                        <h3 className="px-4 pt-4 pb-1 text-[17px] font-bold text-text-light">Latest</h3>
+                        <h3 className="px-4 pt-4 pb-1 text-[17px] max-sm:text-[15px] font-bold text-text-light">Latest</h3>
                         {days.length === 0 ? (
                             <EmptyState art="bell" size="sm" title="Nothing new" note="No bookings in the last two weeks." />
                         ) : days.map((d) => (
                             <div key={d.heading}>
-                                <p className="px-4 pt-4 pb-1 text-[12.5px] font-semibold text-text-subtle">{d.heading}</p>
+                                <p className="px-4 pt-4 pb-1 text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle">{d.heading}</p>
                                 <ul className="divide-y divide-adm-line">{d.items.map(feedItem)}</ul>
                             </div>
                         ))}

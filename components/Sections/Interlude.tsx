@@ -136,7 +136,7 @@ const Interlude: React.FC<InterludeProps> = ({ isIndonesian = false }) => {
     <section
       ref={sectionRef}
       id="interlude"
-      className="relative overflow-hidden text-cream py-28 md:py-32"
+      className="relative overflow-hidden text-cream py-20 md:py-32"
     >
       {/* a watercolour evening sky, lighter than the hero's twilight, its top and bottom
           brushed out onto the paper rather than cut straight across (washEdges), and
@@ -171,11 +171,11 @@ const Interlude: React.FC<InterludeProps> = ({ isIndonesian = false }) => {
       <div className="relative z-10 mx-auto px-8 max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem] grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-x-20 xl:gap-x-24 gap-y-14 lg:gap-y-10">
         {/* the question, and the reassurance */}
         <FadeIn dir="left" className="lg:self-end">
-          <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] [text-wrap:balance] font-elegant italic font-bold text-cream text-[2.5rem] sm:text-[3.2rem] md:text-[3.8rem] lg:text-[4.2rem] leading-[1.02] tracking-[-0.02em]">
+          <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] [text-wrap:balance] font-elegant italic font-bold text-cream text-[1.95rem] sm:text-[3.2rem] md:text-[3.8rem] lg:text-[4.2rem] leading-[1.02] tracking-[-0.02em]">
             {isIndonesian ? 'Bingung mau tanya apa?' : 'Not sure what to ask?'}
           </h2>
           {/* pressed with the heading's own impression, so the two read as one voice */}
-          <p className="letterpress-lg mt-6 md:mt-7 max-w-[36rem] lg:max-w-[44ch] font-elegant text-cream text-lg md:text-[1.35rem] leading-[1.5]">
+          <p className="letterpress-lg mt-6 md:mt-7 max-w-[36rem] lg:max-w-[44ch] font-elegant text-cream text-base md:text-[1.35rem] leading-[1.5]">
             {isIndonesian
               ? 'Kamu nggak perlu datang dengan pertanyaan yang sempurna. Ini beberapa yang sering dibawa ke meja, atau cukup cerita, kita cari pertanyaannya bareng.'
               : 'You don’t need the perfect question. Here are a few that often come to the table, or just tell me what’s going on and we’ll find it together.'}
@@ -189,10 +189,10 @@ const Interlude: React.FC<InterludeProps> = ({ isIndonesian = false }) => {
               <FadeIn delay={i * 110} dir="up" distance={0.5}>
                 {i > 0 && <PencilRule weight="fine" className="text-cream/40" />}
                 {/* labelled by hand in pencil, like a note in the margin */}
-                <div className="py-6 md:py-7">
+                <div className="py-4 md:py-7">
                   <div>
-                    <span className="inline-block -rotate-2 font-['Reenie_Beanie',cursive] text-cream/90 text-[1.75rem] md:text-[2.05rem] leading-none [filter:url(#pencil-icon)]">{t(item.topic)}</span>
-                    <p className="letterpress-lg mt-1 font-elegant text-cream text-[1.35rem] sm:text-[1.5rem] md:text-[1.75rem] leading-[1.25] tracking-[-0.01em] [text-wrap:pretty]">
+                    <span className="inline-block -rotate-2 font-['Reenie_Beanie',cursive] text-cream/90 text-[1.45rem] md:text-[2.05rem] leading-none [filter:url(#pencil-icon)]">{t(item.topic)}</span>
+                    <p className="letterpress-lg mt-1 font-elegant text-cream text-[1.125rem] sm:text-[1.5rem] md:text-[1.75rem] leading-[1.25] tracking-[-0.01em] [text-wrap:pretty]">
                       &ldquo;{t(item.q)}&rdquo;
                     </p>
                   </div>
@@ -205,7 +205,7 @@ const Interlude: React.FC<InterludeProps> = ({ isIndonesian = false }) => {
         {/* the way in (after the list on a phone, under the heading beside it on a
             wide screen) */}
         <FadeIn dir="left" delay={150} className="lg:col-start-1 lg:row-start-2 lg:self-start">
-          <button type="button" onClick={() => { trackBookClick('interlude', isIndonesian ? 'ID' : 'Global'); openBooking(); }} className={`${btnPrimaryDark} inline-flex group gap-3 px-8 py-3.5 text-[1.05rem]`}>
+          <button type="button" onClick={() => { trackBookClick('interlude', isIndonesian ? 'ID' : 'Global'); openBooking(); }} className={`${btnPrimaryDark} inline-flex group gap-3 px-8 py-3 md:py-3.5 text-[0.95rem] md:text-[1.05rem]`}>
             <ButtonInk kind="primary" tone="dark">
               {isIndonesian ? 'Pesan Sesi' : 'Book a Reading'}
             </ButtonInk>

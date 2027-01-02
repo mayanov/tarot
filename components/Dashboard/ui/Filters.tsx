@@ -47,7 +47,7 @@ export function ViewTabs<T extends string>({ value, options, onChange, label }: 
                 const on = o.id === value;
                 return (
                     <button key={o.id} type="button" role="tab" aria-selected={on} onClick={() => onChange(o.id)}
-                        className={`-mb-px inline-flex items-center gap-2 border-b-2 py-2.5 text-[14px] whitespace-nowrap transition-colors ${on ? 'border-lilac font-semibold text-text-light' : 'border-transparent font-medium text-text-subtle hover:text-text-light'}`}>
+                        className={`-mb-px inline-flex items-center gap-2 border-b-2 py-2.5 text-[14px] max-sm:text-[13px] whitespace-nowrap transition-colors ${on ? 'border-lilac font-semibold text-text-light' : 'border-transparent font-medium text-text-subtle hover:text-text-light'}`}>
                         {o.label}
                         {/* the count in a small soft badge (amber when it's work waiting) */}
                         {o.count != null && o.count > 0 && (
@@ -114,8 +114,8 @@ export const FilterMenu: React.FC<{
         <div ref={ref} className={field ? 'relative w-full' : 'relative'}>
             <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
                 className={field
-                    ? `w-full flex items-center justify-between gap-2 h-8 px-3 rounded-lg border bg-surface-1 text-sm text-left max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[16px] transition-colors ${open ? 'border-lilac' : 'border-adm-line-2 hover:bg-adm-hover'} ${active ? 'text-text-light' : 'text-text-subtle'}`
-                    : `inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[15px] ${active ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>
+                    ? `w-full flex items-center justify-between gap-2 h-8 px-3 rounded-lg border bg-surface-1 text-sm text-left max-sm:h-[36px] max-sm:rounded-[10px] max-sm:text-[14px] transition-colors ${open ? 'border-lilac' : 'border-adm-line-2 hover:bg-adm-hover'} ${active ? 'text-text-light' : 'text-text-subtle'}`
+                    : `inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[36px] max-sm:rounded-[10px] max-sm:text-[14px] ${active ? 'border-lilac/60 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>
                 <span className="min-w-0 truncate inline-flex items-center gap-1.5">{icon}{label}</span><ChevronDown size={14} className={`shrink-0 transition-transform ${field ? 'text-text-subtle' : ''} ${open ? 'rotate-180' : ''}`} />
             </button>
             {open && !field && (
@@ -136,7 +136,7 @@ export const FilterMenu: React.FC<{
 
 /** a small grey heading inside a menu */
 export const MenuHead: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-    <div className="px-2.5 pt-2 pb-1 text-[12.5px] text-text-subtle">{children}</div>
+    <div className="px-2.5 pt-2 pb-1 text-[12.5px] max-sm:text-[12px] text-text-subtle">{children}</div>
 );
 
 /** a line between groups in a menu */
@@ -148,7 +148,7 @@ export const MenuOption: React.FC<{ on: boolean; onPick: () => void; keepOpen?: 
     const close = useContext(CloseMenu);
     return (
         <button type="button" role="menuitemradio" aria-checked={on} onClick={() => { onPick(); if (!keepOpen) close(); }}
-            className={`w-full flex items-center justify-between gap-2 py-1 min-h-[34px] max-sm:min-h-[44px] rounded-md text-left hover:bg-adm-hover ${sub ? 'pl-6 pr-2.5 text-[14px] text-text-subtle hover:text-text-light' : 'px-2.5 text-[14px] text-text-light'} ${dim && !on ? 'opacity-45' : ''} ${on ? 'font-semibold bg-adm-hover !text-text-light' : ''}`}>
+            className={`w-full flex items-center justify-between gap-2 py-1 min-h-[34px] max-sm:min-h-[36px] rounded-md text-left hover:bg-adm-hover ${sub ? 'pl-6 pr-2.5 text-[14px] max-sm:text-[13px] text-text-subtle hover:text-text-light' : 'px-2.5 text-[14px] max-sm:text-[13px] text-text-light'} ${dim && !on ? 'opacity-45' : ''} ${on ? 'font-semibold bg-adm-hover !text-text-light' : ''}`}>
             {children}{on && <Check size={14} className="text-lilac shrink-0" />}
         </button>
     );
@@ -160,14 +160,14 @@ export const useCloseMenu = () => useContext(CloseMenu);
 /** a date picked inside a menu */
 export const MenuDate: React.FC<{ label: string } & React.InputHTMLAttributes<HTMLInputElement>> = ({ label, ...rest }) => (
     <label className="block">
-        <span className="block text-[12.5px] text-text-subtle mb-1">{label}</span>
+        <span className="block text-[12.5px] max-sm:text-[12px] text-text-subtle mb-1">{label}</span>
         <DateField {...rest} className={FIELD_BOX} />
     </label>
 );
 
 /** "Clear", once any filter is set */
 export const ClearFilters: React.FC<{ show: boolean; onClear: () => void }> = ({ show, onClear }) => show ? (
-    <button type="button" onClick={onClear} className="py-2 text-[14px] font-medium text-lilac hover:underline">Clear</button>
+    <button type="button" onClick={onClear} className="py-2 text-[14px] max-sm:text-[13px] font-medium text-lilac hover:underline">Clear</button>
 ) : null;
 
 // ---- on a phone (the board 'Admin on mobile') ----
@@ -187,7 +187,7 @@ export function PhoneTabs<T extends string>({ value, options, onChange, label, b
                 const on = o.id === value;
                 return (
                     <button key={o.id} type="button" role="tab" aria-selected={on} onClick={() => onChange(o.id)}
-                        className={`h-[42px] shrink-0 inline-flex items-center gap-1.5 text-[15px] whitespace-nowrap ${on ? 'font-bold text-lilac shadow-[inset_0_-2px_0_rgb(var(--adm-accent))]' : 'font-medium text-text-subtle'}`}>
+                        className={`h-[42px] shrink-0 inline-flex items-center gap-1.5 text-[15px] max-sm:text-[14px] whitespace-nowrap ${on ? 'font-bold text-lilac shadow-[inset_0_-2px_0_rgb(var(--adm-accent))]' : 'font-medium text-text-subtle'}`}>
                         {o.label}{o.count != null && o.count > 0 ? ` ${o.count}` : ''}
                     </button>
                 );
@@ -199,13 +199,13 @@ export function PhoneTabs<T extends string>({ value, options, onChange, label, b
 /** one choice in the phone's filter sheet: a 44px chip, violet when picked */
 export const PhoneChip: React.FC<{ on: boolean; onPick: () => void; children: React.ReactNode }> = ({ on, onPick, children }) => (
     <button type="button" aria-pressed={on} onClick={onPick}
-        className={`h-[44px] px-3.5 rounded-[10px] border text-[15px] font-medium whitespace-nowrap ${on ? 'border-lilac/40 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>{children}</button>
+        className={`h-[36px] px-3.5 rounded-[10px] border text-[15px] max-sm:text-[14px] font-medium whitespace-nowrap ${on ? 'border-lilac/40 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>{children}</button>
 );
 
 /** a group of choices in the sheet: its grey name, then the chips */
 export const PhoneFilterGroup: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
     <div className="px-4 pt-3.5 pb-0.5">
-        <div className="mb-2 text-[14px] text-text-subtle">{label}</div>
+        <div className="mb-2 text-[14px] max-sm:text-[13px] text-text-subtle">{label}</div>
         <div className="flex flex-wrap gap-2">{children}</div>
     </div>
 );
@@ -236,7 +236,7 @@ export const PhoneFilter: React.FC<{
         <>
             {label ? (
                 <button ref={ref} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
-                    className="min-w-0 h-[44px] inline-flex items-center gap-1 text-[15px] font-bold text-text-light whitespace-nowrap"><span className="truncate">{label}</span><ChevronDown size={16} className="shrink-0" /></button>
+                    className="min-w-0 h-[44px] inline-flex items-center gap-1 text-[15px] max-sm:text-[14px] font-bold text-text-light whitespace-nowrap"><span className="truncate">{label}</span><ChevronDown size={16} className="shrink-0" /></button>
             ) : icon ? (
                 <button ref={ref} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={active ? 'Filter, on' : 'Filter'}
                     className={`relative shrink-0 grid place-items-center w-[44px] h-[44px] rounded-[10px] active:bg-adm-hover ${active ? 'text-lilac' : 'text-text-light'}`}>
@@ -245,7 +245,7 @@ export const PhoneFilter: React.FC<{
                 </button>
             ) : (
             <button ref={ref} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
-                className={`shrink-0 inline-flex items-center gap-2 h-[44px] px-4 rounded-[10px] border text-[15px] font-semibold whitespace-nowrap ${active ? 'border-lilac/40 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>
+                className={`shrink-0 inline-flex items-center gap-2 h-[36px] px-4 rounded-[10px] border text-[15px] max-sm:text-[14px] font-semibold whitespace-nowrap ${active ? 'border-lilac/40 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light'}`}>
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden><path d="M4 7h16" /><path d="M7 12h10" /><path d="M10 17h4" /></svg>Filter
             </button>
             )}
@@ -255,13 +255,13 @@ export const PhoneFilter: React.FC<{
                     <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} aria-hidden />
                     <div role="dialog" aria-modal="true" aria-label="Filter" className="relative h-[calc(100%-150px)] flex flex-col bg-surface-1 rounded-t-[20px] overflow-hidden">
                         <div className="shrink-0 flex items-center justify-between pl-4 pr-1.5 pt-2.5 pb-1.5 border-b border-adm-line-2">
-                            <span className="font-serif text-[24px] font-bold">Filter</span>
+                            <span className="font-serif text-[24px] max-sm:text-[20px] font-bold">Filter</span>
                             <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="grid place-items-center w-[44px] h-[44px] text-text-subtle"><X size={20} /></button>
                         </div>
                         <div className="flex-1 min-h-0 overflow-y-auto pb-4">{children}</div>
                         <div className="shrink-0 flex gap-2 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] border-t border-adm-line-2">
-                            <button type="button" onClick={onClear} className="flex-1 h-[44px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] font-semibold">Clear</button>
-                            <button type="button" onClick={() => setOpen(false)} className="flex-[1.8] h-[44px] rounded-[10px] bg-lilac text-white text-[15px] font-semibold">Show {count} {count === 1 ? noun[0] : noun[1]}</button>
+                            <button type="button" onClick={onClear} className="flex-1 h-[36px] rounded-[10px] border border-adm-line-2 bg-surface-1 text-[15px] max-sm:text-[14px] font-semibold">Clear</button>
+                            <button type="button" onClick={() => setOpen(false)} className="flex-[1.8] h-[36px] rounded-[10px] bg-lilac text-white text-[15px] max-sm:text-[14px] font-semibold">Show {count} {count === 1 ? noun[0] : noun[1]}</button>
                         </div>
                     </div>
                 </div>,
@@ -304,8 +304,8 @@ export const PhoneToolbar: React.FC<{
             {search && shown && (
                 <div className="flex items-center gap-2 px-4 pb-2.5">
                     <input ref={input} type="search" value={search.value} onChange={(e) => search.onChange(e.target.value)} placeholder={search.placeholder}
-                        className="min-w-0 flex-1 h-[44px] px-3 rounded-[10px] border border-adm-line-2 bg-bg-dark text-[16px] text-text-light focus:border-lilac focus:outline-none" />
-                    <button type="button" onClick={() => { search.onChange(''); setOpen(false); }} className="shrink-0 h-[44px] px-1.5 text-[15px] font-semibold text-lilac">Cancel</button>
+                        className="min-w-0 flex-1 h-[36px] px-3 rounded-[10px] border border-adm-line-2 bg-bg-dark text-[16px] max-sm:text-[14px] text-text-light focus:border-lilac focus:outline-none" />
+                    <button type="button" onClick={() => { search.onChange(''); setOpen(false); }} className="shrink-0 h-[44px] px-1.5 text-[15px] max-sm:text-[14px] font-semibold text-lilac">Cancel</button>
                 </div>
             )}
         </div>

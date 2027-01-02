@@ -31,7 +31,7 @@ const NewYearPdfCard: React.FC<{
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [booking.id, name]);
     const sentNote = r?.sentAt ? `Sent ${sayDate(new Date(r.sentAt), { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Jakarta' })}` : sent ? 'Done' : 'Not sent yet';
-    const btn = 'shrink-0 inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors';
+    const btn = 'shrink-0 inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-lg text-[13px] max-sm:text-[12px] font-semibold whitespace-nowrap transition-colors';
 
     return (
         <div className="rounded-[14px] border border-adm-line-2 pl-3 pr-4 py-3">
@@ -40,8 +40,8 @@ const NewYearPdfCard: React.FC<{
             <button ref={box} type="button" onClick={onOpen} aria-label={sent ? 'View the PDF' : 'Open reading'}
                 className={`relative shrink-0 w-[60px] aspect-[9/16] rounded-[3px] overflow-hidden shadow-[0_3px_10px_rgba(31,26,43,0.22)] hover:-translate-y-0.5 transition-transform ${drawn ? '' : 'bg-lilac/15 animate-pulse'}`} />
             <div className="min-w-0 flex-1">
-                <div className="text-[15px] font-semibold text-text-light truncate max-sm:whitespace-normal max-sm:overflow-visible max-sm:break-words">{name} · {YEAR} reading</div>
-                <div className="mt-[3px] text-[13px] text-text-subtle">PDF, 6 pages · {sentNote}</div>
+                <div className="text-[15px] max-sm:text-[14px] font-semibold text-text-light truncate max-sm:whitespace-normal max-sm:overflow-visible max-sm:break-words">{name} · {YEAR} reading</div>
+                <div className="mt-[3px] text-[13px] max-sm:text-[12px] text-text-subtle">PDF, 6 pages · {sentNote}</div>
             </div>
             {sent ? (
                 <button type="button" onClick={onOpen} className={`${btn} max-sm:hidden border border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover`}>View PDF</button>
@@ -51,7 +51,7 @@ const NewYearPdfCard: React.FC<{
             </div>
             {/* on a phone: the button full width under the card */}
             <button type="button" onClick={onOpen}
-                className={`sm:hidden mt-3 w-full h-[44px] inline-flex items-center justify-center rounded-[10px] text-[15px] font-semibold ${sent ? 'border border-adm-line-2 bg-surface-1 text-text-light' : 'bg-lilac text-white'}`}>Open reading</button>
+                className={`sm:hidden mt-3 w-full h-[36px] inline-flex items-center justify-center rounded-[10px] text-[15px] max-sm:text-[14px] font-semibold ${sent ? 'border border-adm-line-2 bg-surface-1 text-text-light' : 'bg-lilac text-white'}`}>Open reading</button>
         </div>
     );
 };

@@ -65,7 +65,7 @@ const Footer: React.FC<FooterProps> = ({ isIndonesian = false }) => {
                     <a
                         href="#services"
                         onClick={(e) => { e.preventDefault(); trackBookClick('footer', market); smoothScrollToId('services', 80); }}
-                        className={`${btnPrimaryDark} mt-8 inline-flex group gap-3 px-8 py-3.5 text-[1.05rem]`}
+                        className={`${btnPrimaryDark} mt-8 inline-flex group gap-3 px-7 md:px-8 py-3 md:py-3.5 text-[0.95rem] md:text-[1.05rem]`}
                     >
                       <ButtonInk kind="primary" tone="dark">
                         {isIndonesian ? 'Pesan Sesi' : 'Book a Reading'}

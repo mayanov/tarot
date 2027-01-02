@@ -9,7 +9,7 @@ import FloatingList from './FloatingList';
 export type DropOption = { value: string; label: string; /** a dot in this colour before it */ dot?: string; disabled?: boolean };
 
 /** a form's field: 32px tall, 44px on a phone */
-export const FIELD_BOX = 'w-full h-[32px] rounded-[8px] border border-adm-line-2 bg-surface-1 px-[11px] text-[14px] text-text-light placeholder:text-text-subtle focus:border-lilac focus:outline-none max-sm:h-[44px] max-sm:rounded-[10px] max-sm:text-[16px]';
+export const FIELD_BOX = 'w-full h-[32px] rounded-[8px] border border-adm-line-2 bg-surface-1 px-[11px] text-[14px] text-text-light placeholder:text-text-subtle focus:border-lilac focus:outline-none max-sm:h-[36px] max-sm:rounded-[10px] max-sm:text-[14px]';
 
 export const Dropdown: React.FC<{
     value: string;
@@ -73,7 +73,7 @@ export const Dropdown: React.FC<{
                     {options.map((o, i) => (
                         <li key={o.value} id={`${id}-${i}`} role="option" aria-selected={o.value === value} aria-disabled={o.disabled}
                             onMouseEnter={() => setAt(i)} onClick={(e) => { e.stopPropagation(); pick(o); }}
-                            className={`flex items-center justify-between gap-2 min-h-[34px] max-sm:min-h-[44px] px-[10px] rounded-[6px] text-[14px] max-sm:text-[16px] font-sans ${o.disabled ? 'text-text-subtle cursor-default' : 'text-text-light cursor-pointer'} ${o.value === value ? 'font-semibold' : 'font-normal'} ${(at === i && !o.disabled) || o.value === value ? 'bg-adm-hover' : ''}`}>
+                            className={`flex items-center justify-between gap-2 min-h-[34px] max-sm:min-h-[36px] px-[10px] rounded-[6px] text-[14px] max-sm:text-[14px] font-sans ${o.disabled ? 'text-text-subtle cursor-default' : 'text-text-light cursor-pointer'} ${o.value === value ? 'font-semibold' : 'font-normal'} ${(at === i && !o.disabled) || o.value === value ? 'bg-adm-hover' : ''}`}>
                             <span className="min-w-0 flex items-center gap-2">{o.dot && <span aria-hidden className="w-2 h-2 shrink-0 rounded-full" style={{ background: o.dot }} />}<span className="truncate">{o.label}</span></span>
                             {o.value === value && <Check size={15} className="shrink-0 text-lilac" />}
                         </li>

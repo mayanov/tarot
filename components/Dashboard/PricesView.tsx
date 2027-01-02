@@ -106,7 +106,7 @@ const PricesView: React.FC = () => {
         const key = keyOf(id, cur);
         const tone = bad.has(key) ? 'border-[#C2412D] ring-[3px] ring-[#C2412D]/15' : changed.has(key) ? 'border-lilac shadow-[inset_0_0_0_1px_rgb(var(--adm-accent))]' : 'border-adm-line-2 focus-within:border-lilac focus-within:ring-[3px] focus-within:ring-lilac/15';
         return (
-            <label className={`flex items-center gap-1.5 h-[32px] px-2.5 rounded-[8px] border bg-surface-1 text-sm max-sm:h-[44px] max-sm:text-[16px] ${tone}`}>
+            <label className={`flex items-center gap-1.5 h-[32px] px-2.5 rounded-[8px] border bg-surface-1 text-sm max-sm:h-[36px] max-sm:text-[14px] ${tone}`}>
                 <span className="text-text-subtle">{sign}</span>
                 <input value={typed?.[key] ?? ''} onChange={(e) => type(key, cur, e.target.value)} inputMode={cur === 'idr' ? 'numeric' : 'decimal'} placeholder="Not sold"
                     aria-label={`${name}, ${lang.toLowerCase()}`} aria-invalid={bad.has(key) || undefined}
@@ -144,12 +144,12 @@ const PricesView: React.FC = () => {
                     <>
                     {/* computer: a table, a band per group */}
                     <div className="max-sm:hidden">
-                        <div className={`${COLS} items-center h-10 text-[12.5px] font-semibold text-text-subtle`}>
+                        <div className={`${COLS} items-center h-10 text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle`}>
                             <span>Service</span>{CURS.map((c) => <span key={c.cur} className="text-right">{c.name}</span>)}
                         </div>
                         {GROUPS.map((g) => (
                             <React.Fragment key={g.name}>
-                                <div className="flex items-center h-[34px] px-[18px] bg-adm-hover border-t border-adm-line text-[13px] font-semibold text-text-light">{g.name}</div>
+                                <div className="flex items-center h-[34px] px-[18px] bg-adm-hover border-t border-adm-line text-[13px] max-sm:text-[12px] font-semibold text-text-light">{g.name}</div>
                                 {g.items.map((i) => (
                                     <div key={i.id} className={`${COLS} items-center h-[42px] border-t border-adm-line text-sm text-text-light`}>
                                         <span className="flex items-center gap-2.5 min-w-0"><Dot id={i.serviceId} /><span className="truncate">{i.name}</span></span>
@@ -162,16 +162,16 @@ const PricesView: React.FC = () => {
                     </div>
                     {/* phone: each service over its two prices */}
                     <div className="sm:hidden">
-                        <div className="grid grid-cols-2 gap-2.5 px-4 py-[11px] bg-adm-hover text-[13px] font-semibold text-text-light">{CURS.map((c) => <span key={c.cur}>{c.name}</span>)}</div>
+                        <div className="grid grid-cols-2 gap-2.5 px-4 py-[11px] bg-adm-hover text-[13px] max-sm:text-[12px] font-semibold text-text-light">{CURS.map((c) => <span key={c.cur}>{c.name}</span>)}</div>
                         {GROUPS.map((g, gi) => (
                             <React.Fragment key={g.name}>
-                                {gi > 0 && <div className="px-4 py-[9px] bg-adm-hover border-t border-adm-line text-[13px] font-semibold text-text-light">{g.name}</div>}
+                                {gi > 0 && <div className="px-4 py-[9px] bg-adm-hover border-t border-adm-line text-[13px] max-sm:text-[12px] font-semibold text-text-light">{g.name}</div>}
                                 {g.items.map((i) => (
-                                    <div key={i.id} className="px-4 py-3 border-t border-adm-line text-[16px] text-text-light">
+                                    <div key={i.id} className="px-4 py-3 border-t border-adm-line text-[16px] max-sm:text-[14px] text-text-light">
                                         <div className={`flex items-center gap-2.5 ${typed ? 'mb-[9px]' : 'mb-1'}`}><Dot id={i.serviceId} />{i.name}</div>
                                         <div className="grid grid-cols-2 gap-2.5">
                                             {CURS.map(({ cur, name, sign }) => (typed ? <React.Fragment key={cur}>{field(i.id, i.name, cur, sign, name)}</React.Fragment>
-                                                : <span key={cur} className="text-[15px]">{value(saved.prices[i.id][cur], cur)}</span>))}
+                                                : <span key={cur} className="text-[15px] max-sm:text-[14px]">{value(saved.prices[i.id][cur], cur)}</span>))}
                                         </div>
                                     </div>
                                 ))}
@@ -202,10 +202,10 @@ const PricesView: React.FC = () => {
                         <Button className={PHONE_FOOT} onClick={save} disabled={saving || !changes.length}>{saving ? 'Saving…' : 'Save new prices'}</Button>
                     </>}>
                     <div className="px-6 py-5 max-sm:px-4 max-sm:py-4">
-                        {popError && <p role="alert" className="mb-3 text-[13.5px] leading-normal due-late-text">{popError}</p>}
+                        {popError && <p role="alert" className="mb-3 text-[13.5px] max-sm:text-[12.5px] leading-normal due-late-text">{popError}</p>}
                         <table className="w-full border-separate border-spacing-0 border border-adm-line-2 rounded-xl overflow-hidden text-text-light">
                             <thead>
-                                <tr className="h-9 text-[12.5px] text-text-subtle [&>th]:font-semibold">
+                                <tr className="h-9 text-[12.5px] max-sm:text-[12px] text-text-subtle [&>th]:font-semibold">
                                     <th className="pl-4 text-left">Service</th><th className="px-2 text-right">Old price</th><th className="pr-4 text-right price-new text-lilac w-[148px] max-sm:w-[112px] max-sm:pr-3">New price</th>
                                 </tr>
                             </thead>
@@ -214,16 +214,16 @@ const PricesView: React.FC = () => {
                                     <tr key={keyOf(c.item.id, c.cur)} className="h-[68px] [&>td]:border-t [&>td]:border-adm-line">
                                         <td className="pl-4 py-2">
                                             <span className="flex items-center gap-[11px]"><Dot id={c.item.serviceId} />
-                                                <span><span className="block text-[15.5px] font-semibold leading-[1.4]">{c.item.name}</span><span className="block text-[13px] leading-[1.4] text-text-subtle">{c.lang}</span></span>
+                                                <span><span className="block text-[15.5px] max-sm:text-[14px] font-semibold leading-[1.4]">{c.item.name}</span><span className="block text-[13px] max-sm:text-[12px] leading-[1.4] text-text-subtle">{c.lang}</span></span>
                                             </span>
                                         </td>
-                                        <td className={`px-2 text-right text-[15px] max-sm:text-[14px] whitespace-nowrap tabular-nums text-text-subtle ${c.was === null ? '' : 'line-through'}`}>{asPrice(c.was, c.cur)}</td>
-                                        <td className="pr-4 text-right price-new text-lilac text-[19px] max-sm:text-[16px] max-sm:pr-3 font-bold whitespace-nowrap tabular-nums">{asPrice(c.now ?? null, c.cur)}</td>
+                                        <td className={`px-2 text-right text-[15px] max-sm:text-[13px] whitespace-nowrap tabular-nums text-text-subtle ${c.was === null ? '' : 'line-through'}`}>{asPrice(c.was, c.cur)}</td>
+                                        <td className="pr-4 text-right price-new text-lilac text-[19px] max-sm:text-[14px] max-sm:pr-3 font-bold whitespace-nowrap tabular-nums">{asPrice(c.now ?? null, c.cur)}</td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
-                        <p className="mt-3.5 text-[13.5px] leading-normal text-text-subtle">For new bookings only. Past orders don’t change.</p>
+                        <p className="mt-3.5 text-[13.5px] max-sm:text-[12.5px] leading-normal text-text-subtle">For new bookings only. Past orders don’t change.</p>
                     </div>
                 </Dialog>
             )}

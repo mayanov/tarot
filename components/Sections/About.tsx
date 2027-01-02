@@ -181,7 +181,7 @@ const About: React.FC<AboutProps> = ({ isIndonesian = false }) => {
 
         <FadeIn dir="left" className="w-full pt-12 md:pt-14 lg:pt-0">
           {/* hook title */}
-          <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] font-elegant font-semibold text-press text-[2.4rem] sm:text-[3.1rem] lg:text-[3.7rem] leading-[1.02] tracking-[-0.03em]">
+          <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] font-elegant font-semibold text-press text-[1.875rem] sm:text-[3.1rem] lg:text-[3.7rem] leading-[1.02] tracking-[-0.03em]">
             <MaskReveal>
               {isIndonesian ? 'Perkenalkan, saya Mayanov' : 'Meet Mayanov'}
             </MaskReveal>
@@ -245,7 +245,7 @@ const About: React.FC<AboutProps> = ({ isIndonesian = false }) => {
                 <path d="M85 15 C76 20 71 26 70 32 C81 30 91 38 91 49 C91 60 83 67 73 67 C63 67 56 59 56 48 C56 34 67 22 85 15 Z" fillOpacity="0.9" />
               </g>
             </svg>
-            <blockquote className="letterpress-lg font-elegant text-press text-[1.6rem] md:text-[2.1rem] leading-[1.2] tracking-[-0.02em]">
+            <blockquote className="letterpress-lg font-elegant text-press text-[1.35rem] md:text-[2.1rem] leading-[1.2] tracking-[-0.02em]">
               {isIndonesian
                 ? <>Tujuan saya simpel: memberikan <em className="italic text-moon">kejelasan</em> agar kamu bisa mengambil keputusan dengan percaya diri.</>
                 : <>My goal is simple: to give you the <em className="italic text-moon">clarity</em> to make decisions with confidence.</>}
@@ -253,7 +253,7 @@ const About: React.FC<AboutProps> = ({ isIndonesian = false }) => {
             {/* signed by hand (a script face, loaded for just these letters), printed in plum */}
             <figcaption className="mt-4 flex items-center gap-3 text-moon">
               <PencilRule fade="start" className="w-6 text-moon/60" />
-              <span className="letterpress-lg inline-block py-[0.3em] -my-[0.3em] pr-3 font-signature text-[2.5rem] md:text-[2.9rem] leading-none">Mayanov</span>
+              <span className="letterpress-lg inline-block py-[0.3em] -my-[0.3em] pr-3 font-signature text-[2.1rem] md:text-[2.9rem] leading-none">Mayanov</span>
             </figcaption>
           </figure>
 
@@ -269,10 +269,10 @@ const About: React.FC<AboutProps> = ({ isIndonesian = false }) => {
               <div key={i} className={i > 0 ? 'relative pl-5 sm:pl-8' : undefined}>
                 {i > 0 && <PencilRule vertical className="absolute inset-y-0 left-0 text-ink/30" />}
                 {/* (only the faint grain here — two masks stacked washed the purple out) */}
-                <div className="letterpress-lg font-elegant font-semibold text-moon text-[1.7rem] sm:text-[2rem] md:text-[2.6rem] leading-none tracking-[-0.02em] pb-[0.14em] -mb-[0.14em] pr-2 -mr-2">
+                <div className="letterpress-lg font-elegant font-semibold text-moon text-[1.4rem] sm:text-[2rem] md:text-[2.6rem] leading-none tracking-[-0.02em] pb-[0.14em] -mb-[0.14em] pr-2 -mr-2">
                   {'still' in s ? s.n : <CountUp value={s.n} duration={1400 + i * 200} />}
                 </div>
-                <div className="letterpress mt-2.5 font-elegant italic text-press/65 text-[0.95rem] md:text-[1.05rem] leading-snug">{s.l}</div>
+                <div className="letterpress mt-2.5 font-elegant italic text-press/65 text-[0.85rem] md:text-[1.05rem] leading-snug">{s.l}</div>
               </div>
             ))}
           </div>

@@ -94,7 +94,7 @@ const TarotIntro: React.FC<TarotIntroProps> = ({ isIndonesian = false }) => {
     >
       {/* (unpinned, the padding is inside the sky's box, so the sky fills the whole section: on the
           section itself it showed as dark bands above and below) */}
-      <div className={`${reduce ? 'relative overflow-hidden py-24 md:py-32' : 'sticky top-0 h-screen h-[100svh] overflow-hidden'} flex items-center`}>
+      <div className={`${reduce ? 'relative overflow-hidden py-20 md:py-32' : 'sticky top-0 h-screen h-[100svh] overflow-hidden'} flex items-center`}>
         {/* sky — night, with dawn and then sunrise painted over it, faded in by scroll */}
         {/* (standing still, only the dawn shows: the night under it and the sunrise
             over it, unseen, aren't painted at all) */}
@@ -124,7 +124,7 @@ const TarotIntro: React.FC<TarotIntroProps> = ({ isIndonesian = false }) => {
 
         <div ref={stackRef} className="mx-auto px-8 relative z-10 w-full max-w-3xl text-center will-change-transform">
           <h2
-            className="letterpress-lg pb-[0.14em] -mb-[0.14em] font-elegant font-medium text-[clamp(2.2rem,6vw,4.2rem)] leading-[1.06] tracking-[-0.02em]"
+            className="letterpress-lg pb-[0.14em] -mb-[0.14em] max-md:[text-wrap:balance] font-elegant font-medium text-[1.75rem] md:text-[clamp(2.2rem,6vw,4.2rem)] leading-[1.06] tracking-[-0.02em]"
           >
             {isIndonesian ? 'Ruang tenang untuk berpikir dengan jujur.' : 'A calm space to think out loud.'}
           </h2>
@@ -132,7 +132,7 @@ const TarotIntro: React.FC<TarotIntroProps> = ({ isIndonesian = false }) => {
           <p
             ref={paraRef}
             style={hidden}
-            className="letterpress on-dark mt-9 md:mt-10 mx-auto max-w-[36rem] font-elegant text-cream text-lg md:text-[1.35rem] leading-[1.5] will-change-[opacity,transform]"
+            className="letterpress on-dark mt-9 md:mt-10 mx-auto max-w-[36rem] font-elegant text-cream text-base md:text-[1.35rem] leading-[1.5] will-change-[opacity,transform]"
           >
             {isIndonesian
               ? 'Kita buka kartunya dan baca energi yang sedang kamu bawa — pola yang sedang kamu jalani, perasaan yang belum sempat kamu ucapkan — lalu kita ubah jadi langkah yang jelas dan bisa kamu ambil.'
@@ -144,7 +144,7 @@ const TarotIntro: React.FC<TarotIntroProps> = ({ isIndonesian = false }) => {
           <div
             ref={affirmRef}
             style={hidden}
-            className="mt-10 md:mt-12 mx-auto grid w-fit grid-cols-[auto_auto] justify-items-center gap-x-6 gap-y-3.5 sm:inline-flex sm:flex-wrap sm:justify-center sm:items-center sm:gap-x-4 sm:gap-y-3 -rotate-1 font-['Reenie_Beanie',cursive] text-cream/90 text-[1.4rem] sm:text-[1.6rem] md:text-[1.8rem] leading-none [filter:url(#pencil-icon)] will-change-[opacity,transform]"
+            className="mt-10 md:mt-12 mx-auto grid w-fit grid-cols-[auto_auto] justify-items-center gap-x-6 gap-y-3.5 sm:inline-flex sm:flex-wrap sm:justify-center sm:items-center sm:gap-x-4 sm:gap-y-3 -rotate-1 font-['Reenie_Beanie',cursive] text-cream/90 text-[1.2rem] sm:text-[1.6rem] md:text-[1.8rem] leading-none [filter:url(#pencil-icon)] will-change-[opacity,transform]"
           >
             {affirmations.map((w, i) => (
               <span key={w} className="inline-flex items-center gap-4 whitespace-nowrap">

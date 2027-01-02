@@ -10,8 +10,8 @@ import { AgentAsk, AgentItem, AgentList, askAgent, changeAgent, writeAgain } fro
 import { KIND_COLOR, LINES, TIMES, kindOf, plusDays, today } from './lib/agent';
 import { drawPicture, pictureCount, pictureFiles, savePictures } from './lib/agentPicture';
 
-const LABEL = 'block mb-1.5 text-[13px] text-text-subtle max-sm:text-[14px]';
-const AREA = 'w-full rounded-[8px] border border-adm-line-2 bg-surface-1 px-[11px] py-2 text-[14px] leading-[1.55] text-text-light placeholder:text-text-subtle focus:border-lilac focus:outline-none max-sm:rounded-[10px] max-sm:text-[16px]';
+const LABEL = 'block mb-1.5 text-[13px] text-text-subtle max-sm:text-[13px]';
+const AREA = 'w-full rounded-[8px] border border-adm-line-2 bg-surface-1 px-[11px] py-2 text-[14px] leading-[1.55] text-text-light placeholder:text-text-subtle focus:border-lilac focus:outline-none max-sm:rounded-[10px] max-sm:text-[14px]';
 const BODY = 'px-5 sm:px-6 py-5 max-sm:px-4 max-sm:py-3.5';
 
 /** the pictures as they will be saved, drawn again shortly after their words change: the one
@@ -43,7 +43,7 @@ const Pictures: React.FC<{ item: AgentItem; at: number; onPick: (n: number) => v
     return (
         <div className="shrink-0 max-sm:mx-auto">
             <div className={`rounded-[10px] overflow-hidden bg-[#E9E4F0] ${shape}`}>
-                {failed ? <p className="p-4 text-[13px] text-[#1F1A2B]">The picture couldn’t be drawn. Close this and open it again.</p>
+                {failed ? <p className="p-4 text-[13px] max-sm:text-[12px] text-[#1F1A2B]">The picture couldn’t be drawn. Close this and open it again.</p>
                     : src[at] && <img src={src[at]} alt={words(at)} className="block w-full h-full object-cover" />}
             </div>
             {many > 1 && (
@@ -144,7 +144,7 @@ export const AgentReview: React.FC<{
 
     return (
         <Dialog size={social ? 'page' : 'wide'} phoneFit onClose={onClose} label={item.title}
-            eyebrow={<span className="inline-flex items-center gap-2 font-normal text-[13px]"><span aria-hidden className="w-2.5 h-2.5 rounded-full" style={{ background: KIND_COLOR[item.kind] }} />{kindOf(item)}</span>}
+            eyebrow={<span className="inline-flex items-center gap-2 font-normal text-[13px] max-sm:text-[12px]"><span aria-hidden className="w-2.5 h-2.5 rounded-full" style={{ background: KIND_COLOR[item.kind] }} />{kindOf(item)}</span>}
             title={<span className={TITLE}>{item.title}</span>} footer={buttons(false)} phoneFooter={buttons(true)}>
             {social ? (
                 <div className={`${BODY} flex gap-6 max-sm:flex-col max-sm:gap-4`}>
@@ -174,16 +174,16 @@ export const AgentReview: React.FC<{
                                 {locked ? <div className={`${FIELD_BOX} flex items-center`}>{v.time}</div>
                                     : <Dropdown label="Time" value={v.time} onChange={(t) => setV((x) => ({ ...x, time: t }))} options={[...new Set([...TIMES, v.time])].sort().map((t) => ({ value: t, label: t }))} />}</div>
                         </div>
-                        {busy === 'again' && <p role="status" className="text-[13px] text-text-subtle">Writing three versions and keeping the best. This takes up to a minute.</p>}
-                        {error && <p role="alert" className="text-[13px] due-late-text">{error}</p>}
+                        {busy === 'again' && <p role="status" className="text-[13px] max-sm:text-[12px] text-text-subtle">Writing three versions and keeping the best. This takes up to a minute.</p>}
+                        {error && <p role="alert" className="text-[13px] max-sm:text-[12px] due-late-text">{error}</p>}
                     </div>
                 </div>
             ) : (
-                <div className={`${BODY} space-y-4 text-[14px] leading-[1.6] text-text-light max-sm:text-[15px]`}>
+                <div className={`${BODY} space-y-4 text-[14px] leading-[1.6] text-text-light max-sm:text-[14px]`}>
                     <div><h3 className={LABEL}>What I found</h3><p>{item.found}</p></div>
                     <div><h3 className={LABEL}>What changes</h3><p className="whitespace-pre-line">{item.change}</p></div>
                     {item.status !== 'done' && <p className="text-text-subtle">{waiting ? 'Approving changes nothing yet. Claude makes the change, and you check it on staging.' : 'Copy it and paste it in the project chat. Claude makes the change, and you check it on staging.'}</p>}
-                    {error && <p role="alert" className="text-[13px] due-late-text">{error}</p>}
+                    {error && <p role="alert" className="text-[13px] max-sm:text-[12px] due-late-text">{error}</p>}
                 </div>
             )}
         </Dialog>
@@ -210,7 +210,7 @@ export const AgentAskPopup: React.FC<{ onClose: () => void; onMade: (d: AgentLis
     };
     const choice = (on: boolean, label: string, pick: () => void) => (
         <button key={label} type="button" aria-pressed={on} disabled={busy} onClick={pick}
-            className={`h-[38px] max-sm:h-[44px] px-1 rounded-[8px] text-[14px] font-semibold whitespace-nowrap transition-colors ${on ? 'bg-lilac/10 text-lilac shadow-[inset_0_0_0_2px_rgb(var(--adm-accent))]' : 'bg-surface-1 text-text-light shadow-[inset_0_0_0_1px_var(--adm-line-2)] hover:bg-adm-hover'}`}>{label}</button>
+            className={`h-[38px] max-sm:h-[36px] px-1 rounded-[8px] text-[14px] max-sm:text-[13px] font-semibold whitespace-nowrap transition-colors ${on ? 'bg-lilac/10 text-lilac shadow-[inset_0_0_0_2px_rgb(var(--adm-accent))]' : 'bg-surface-1 text-text-light shadow-[inset_0_0_0_1px_var(--adm-line-2)] hover:bg-adm-hover'}`}>{label}</button>
     );
     const buttons = (c = '') => <>
         <Button type="button" variant="secondary" size="sm" className={c} onClick={onClose}>Cancel</Button>
@@ -238,7 +238,7 @@ export const AgentAskPopup: React.FC<{ onClose: () => void; onMade: (d: AgentLis
                         {ask.kind === 'campaign' && <div><span className={LABEL}>To</span><DateField aria-label="To" min={ask.from} value={ask.to} disabled={busy} onChange={(e) => set({ to: e.target.value })} className={FIELD_BOX} /></div>}
                     </div>
                 )}
-                {error && <p role="alert" className="text-[13px] due-late-text">{error}</p>}
+                {error && <p role="alert" className="text-[13px] max-sm:text-[12px] due-late-text">{error}</p>}
             </div>
         </Dialog>
     );

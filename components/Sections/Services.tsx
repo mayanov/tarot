@@ -754,10 +754,10 @@ const Services: React.FC<ServicesProps> = ({ isIndonesian = false }) => {
             <div className="mx-auto px-8 pt-14 md:pt-20 pb-6 md:pb-10">
                 <FadeIn>
                     {/* centred over the spread */}
-                    <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] text-center font-elegant font-semibold text-ink text-[2.4rem] sm:text-[3.2rem] lg:text-[4rem] leading-[1.02] tracking-[-0.025em]">
+                    <h2 className="letterpress-lg pb-[0.14em] -mb-[0.14em] text-center font-elegant font-semibold text-ink text-[1.875rem] sm:text-[3.2rem] lg:text-[4rem] leading-[1.02] tracking-[-0.025em]">
                         {isIndonesian ? 'Pilih layanan tarotmu' : 'Ways we can work together'}
                     </h2>
-                    <p className="letterpress mt-4 text-center text-ink/65 text-[1.05rem] md:text-[1.15rem] leading-relaxed">Every reading comes in English or Indonesian. The price follows the language.</p>
+                    <p className="letterpress mt-4 text-center text-ink/65 text-[0.95rem] md:text-[1.15rem] leading-relaxed">Every reading comes in English or Indonesian. The price follows the language.</p>
                 </FadeIn>
             </div>
 

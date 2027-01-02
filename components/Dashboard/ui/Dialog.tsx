@@ -73,8 +73,8 @@ export const Dialog: React.FC<{
                 <header className={`shrink-0 flex items-start justify-between gap-3 px-5 sm:px-6 pt-4 sm:pt-5 pb-4 max-sm:items-center max-sm:px-4 max-sm:pt-2.5 max-sm:pb-1.5 ${accent ? '' : 'border-b border-adm-line'}`}
                     style={accent ? { background: `color-mix(in srgb, ${accent} 14%, var(--adm-surface-1))` } : undefined}>
                     <div className="min-w-0 flex-1">
-                        {eyebrow && <div className="text-[12.5px] font-semibold text-text-subtle mb-1">{eyebrow}</div>}
-                        <h2 className="text-[26px] font-bold tracking-[-0.02em] text-text-light leading-tight break-words max-sm:font-serif max-sm:text-[24px] max-sm:tracking-normal">{title}</h2>
+                        {eyebrow && <div className="text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle mb-1">{eyebrow}</div>}
+                        <h2 className="text-[26px] font-bold tracking-[-0.02em] text-text-light leading-tight break-words max-sm:font-serif max-sm:text-[20px] max-sm:tracking-normal">{title}</h2>
                         {subtitle && <div className="mt-1 text-sm text-text-subtle">{subtitle}</div>}
                         {hero && <div className="mt-3">{hero}</div>}
                     </div>
@@ -98,7 +98,7 @@ export const Dialog: React.FC<{
 /** a small square button in the header (Edit, Close) */
 export const DialogIconButton: React.FC<{ label: string; onClick: () => void; children: React.ReactNode }> = ({ label, onClick, children }) => (
     <button type="button" aria-label={label} title={label} onClick={onClick}
-        className="grid place-items-center w-9 h-9 max-sm:w-[44px] max-sm:h-[44px] rounded-lg text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors">
+        className="grid place-items-center w-9 h-9 max-sm:w-[36px] max-sm:h-[36px] rounded-lg text-text-subtle hover:text-text-light hover:bg-adm-hover-2 transition-colors">
         {children}
     </button>
 );
@@ -108,7 +108,7 @@ export const Section: React.FC<{ title?: React.ReactNode; aside?: React.ReactNod
     <section className={`px-5 sm:px-6 py-4 ${className}`}>
         {(title || aside) && (
             <div className="flex items-center justify-between gap-3 mb-2">
-                {title && <h3 className="text-[17px] font-bold text-text-light">{title}</h3>}
+                {title && <h3 className="text-[17px] max-sm:text-[15px] font-bold text-text-light">{title}</h3>}
                 {aside}
             </div>
         )}
@@ -125,7 +125,7 @@ export const KV: React.FC<{ label: React.ReactNode; children: React.ReactNode; s
 );
 
 /** form field styles shared by the popups */
-export const FIELD_LABEL = 'block text-[12.5px] font-medium text-text-subtle mb-1.5';
+export const FIELD_LABEL = 'block text-[12.5px] max-sm:text-[12px] font-medium text-text-subtle mb-1.5';
 export const FIELD = 'w-full rounded-lg border border-adm-line-2 bg-bg-dark px-3 py-2 text-sm text-text-light placeholder:text-text-subtle/60 focus:border-lilac focus:outline-none focus:ring-2 focus:ring-lilac/20';
 
 export default Dialog;

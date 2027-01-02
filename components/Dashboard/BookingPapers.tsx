@@ -61,22 +61,22 @@ const BookingPapers: React.FC<{ b: Booking; onLeave?: () => void }> = ({ b }) =>
     return (
         <div className="px-5 sm:px-6 pb-4 max-sm:px-4 max-sm:py-2.5">
             <div className="rounded-[14px] border border-adm-line-2 px-[18px] pt-2.5 pb-1.5 max-sm:border-0 max-sm:rounded-none max-sm:p-0">
-                <div className="flex items-center justify-between h-6 max-sm:h-[28px]">
-                    <span className="text-[12px] font-semibold text-text-subtle max-sm:text-[15px] max-sm:font-bold max-sm:text-text-light">Documents</span>
+                <div className="flex items-center justify-between h-6 max-sm:h-[26px]">
+                    <span className="text-[12px] font-semibold text-text-subtle max-sm:text-[14px] max-sm:font-bold max-sm:text-text-light">Documents</span>
                     {all && <RowMenu label="Add a document" trigger={<>+ Add <ChevronDown size={13} /></>} items={makeItems} />}
                 </div>
-                {failed ? <p className="py-2 text-[13.5px] text-text-subtle">Couldn’t load the documents just now.</p>
-                    : !all ? <p className="py-2 text-[13.5px] text-text-subtle">Loading…</p>
+                {failed ? <p className="py-2 text-[13.5px] max-sm:text-[12.5px] text-text-subtle">Couldn’t load the documents just now.</p>
+                    : !all ? <p className="py-2 text-[13.5px] max-sm:text-[12.5px] text-text-subtle">Loading…</p>
                     : ordered.length > 0 && <div className="divide-y divide-adm-line">{ordered.map((x) => (
                         <div key={x.id}>
                         {/* on a phone: what it is over its date, the amount, a download icon (the board 'Admin on mobile') */}
                         <div role="button" tabIndex={0} onClick={() => go(x)} onKeyDown={(e) => { if (e.key === 'Enter') go(x); }}
                             className="sm:hidden flex items-center gap-3 min-h-[50px] py-1 tabular-nums cursor-pointer">
                             <span className="min-w-0 flex-1">
-                                <span className="block truncate text-[15px] font-semibold text-text-light">{name(x)}</span>
-                                <span className="block text-[13.5px] text-text-subtle">{fmtDate(x.issued)}</span>
+                                <span className="block truncate text-[15px] max-sm:text-[14px] font-semibold text-text-light">{name(x)}</span>
+                                <span className="block text-[13.5px] max-sm:text-[12.5px] text-text-subtle">{fmtDate(x.issued)}</span>
                             </span>
-                            <span className="shrink-0 text-[15px] text-text-light">{fmtShort(amountOf(x), x.currency)}</span>
+                            <span className="shrink-0 text-[15px] max-sm:text-[14px] text-text-light">{fmtShort(amountOf(x), x.currency)}</span>
                             <button type="button" onClick={(e) => { e.stopPropagation(); download(x); }} aria-label={`Download ${TYPE_WORD[x.type].toLowerCase()} ${x.no}`}
                                 className="relative shrink-0 grid place-items-center w-[36px] h-[36px] rounded-[9px] border border-adm-line-2 bg-surface-1 text-text-light before:content-[''] before:absolute before:-inset-1"><Download size={16} /></button>
                         </div>
@@ -86,7 +86,7 @@ const BookingPapers: React.FC<{ b: Booking; onLeave?: () => void }> = ({ b }) =>
                             <span className="whitespace-nowrap">{fmtDate(x.issued)}</span>
                             <span className="whitespace-nowrap text-right pr-5">{money(amountOf(x), x.currency)}</span>
                             <button type="button" onClick={(e) => { e.stopPropagation(); download(x); }} aria-label={`Download ${TYPE_WORD[x.type].toLowerCase()} ${x.no}`}
-                                className="w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] font-semibold text-text-light hover:bg-adm-hover">Download</button>
+                                className="w-full h-8 rounded-lg border border-adm-line-2 bg-surface-1 text-[13px] max-sm:text-[12px] font-semibold text-text-light hover:bg-adm-hover">Download</button>
                         </div>
                         </div>
                     ))}</div>}

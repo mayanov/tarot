@@ -53,7 +53,7 @@ const AgentView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
     const open = data?.items.find((x) => x.id === openId);
 
     return (
-        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 pb-16 max-sm:pt-[48px] max-sm:px-0 max-sm:space-y-0">
+        <div className="space-y-5 pt-20 lg:pt-8 p-4 md:px-8 pb-16 max-sm:pt-[44px] max-sm:px-0 max-sm:space-y-0">
             <PageHeader title="AI agent">
                 <Button onClick={() => setAsking(true)} aria-label="Ask for something"><Plus size={16} /><span className="max-sm:hidden">Ask for something</span></Button>
             </PageHeader>
@@ -61,13 +61,13 @@ const AgentView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
             <div role="group" aria-label="Show" className="flex gap-2 max-sm:px-4 max-sm:py-2.5">
                 {FILTERS.map(([id, label]) => (
                     <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}
-                        className={`h-[30px] px-3 rounded-[8px] border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[44px] max-sm:px-3.5 max-sm:rounded-[10px] max-sm:text-[15px] ${filter === id ? 'border-lilac/50 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>{label}</button>
+                        className={`h-[30px] px-3 rounded-[8px] border text-[13px] font-semibold whitespace-nowrap transition-colors max-sm:h-[36px] max-sm:px-3.5 max-sm:rounded-[10px] max-sm:text-[14px] ${filter === id ? 'border-lilac/50 bg-lilac/10 text-lilac' : 'border-adm-line-2 bg-surface-1 text-text-light hover:bg-adm-hover'}`}>{label}</button>
                 ))}
             </div>
 
-            {busy && <p role="status" className="text-[14px] text-text-subtle max-sm:px-4 max-sm:pb-3">Preparing new drafts. This takes up to a minute.</p>}
-            {error && <p role="alert" className="text-[14px] due-late-text max-sm:px-4 max-sm:pb-3">{error}</p>}
-            {data && !data.ready && !error && <p className="text-[14px] due-soon-text max-sm:px-4 max-sm:pb-3">The writing needs the free Cloudflare key, the same one as New Year readings. SEO checks work without it.</p>}
+            {busy && <p role="status" className="text-[14px] max-sm:text-[13px] text-text-subtle max-sm:px-4 max-sm:pb-3">Preparing new drafts. This takes up to a minute.</p>}
+            {error && <p role="alert" className="text-[14px] max-sm:text-[13px] due-late-text max-sm:px-4 max-sm:pb-3">{error}</p>}
+            {data && !data.ready && !error && <p className="text-[14px] max-sm:text-[13px] due-soon-text max-sm:px-4 max-sm:pb-3">The writing needs the free Cloudflare key, the same one as New Year readings. SEO checks work without it.</p>}
 
             <Card className="overflow-hidden max-sm:rounded-none">
                 {!data ? (error ? <EmptyState art="box" title="Nothing to show" note="Refresh the page to try again." /> : <InlineLoader />)
@@ -84,9 +84,9 @@ const AgentView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                                     return (
                                         <li key={x.id} onClick={go} className={`border-b border-adm-line cursor-pointer hover:bg-adm-hover transition-colors ${PHONE_ROW} sm:gap-4 sm:px-5 sm:py-2.5`}>
                                             <div className="min-w-0 flex-1">
-                                                <p className="flex items-center gap-2 text-[14px] max-sm:text-[15px] font-semibold text-text-light"><span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: KIND_COLOR[x.kind] }} />{kindOf(x)}</p>
-                                                <p className="mt-0.5 pl-[18px] text-[14px] text-text-light sm:truncate">{x.title}</p>
-                                                {day && <p className="sm:hidden mt-0.5 pl-[18px] text-[13px] text-text-subtle">{day}</p>}
+                                                <p className="flex items-center gap-2 text-[14px] max-sm:text-[14px] font-semibold text-text-light"><span aria-hidden className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: KIND_COLOR[x.kind] }} />{kindOf(x)}</p>
+                                                <p className="mt-0.5 pl-[18px] text-[14px] max-sm:text-[13px] text-text-light sm:truncate">{x.title}</p>
+                                                {day && <p className="sm:hidden mt-0.5 pl-[18px] text-[13px] max-sm:text-[12px] text-text-subtle">{day}</p>}
                                             </div>
                                             {day && <span className="max-sm:hidden text-[14px] text-text-subtle">{day}</span>}
                                             <button type="button" aria-label={`${word} ${x.title}`} onClick={(e) => { e.stopPropagation(); go(); }} className={`max-sm:hidden ${BTN} w-[84px]`}>{word}</button>

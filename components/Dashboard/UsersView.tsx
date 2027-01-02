@@ -122,14 +122,14 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                     {users && <p className="mt-1 text-sm text-text-subtle">{users.length} {users.length === 1 ? 'person' : 'people'} can sign in to this dashboard</p>}
                 </div>
                 <button type="button" onClick={() => open({ kind: 'add' })}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] bg-lilac text-white hover:bg-lilac/90">
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed h-9 px-4 text-[13.5px] max-sm:text-[12.5px] bg-lilac text-white hover:bg-lilac/90">
                     <Plus size={17} /><span>Add admin</span>
                 </button>
             </div>
 
             {users === null ? <LoaderCard /> : users.length === 0 ? <EmptyState art="box" title="No admins yet" /> : (
                 <div className="bg-surface-1 rounded-2xl overflow-hidden">
-                    <div className="hidden md:grid grid-cols-[1.3fr_1.5fr_1fr_1fr_32px] gap-4 px-5 py-2.5 border-b border-adm-line text-[12.5px] font-semibold text-text-subtle">
+                    <div className="hidden md:grid grid-cols-[1.3fr_1.5fr_1fr_1fr_32px] gap-4 px-5 py-2.5 border-b border-adm-line text-[12.5px] max-sm:text-[12px] font-semibold text-text-subtle">
                         <SortHead label="Name" k="name" sort={sort} onSort={onSort} /><SortHead label="Email" k="email" sort={sort} onSort={onSort} /><SortHead label="Since" k="since" sort={sort} onSort={onSort} first="desc" /><SortHead label="Last active" k="active" sort={sort} onSort={onSort} first="desc" /><span />
                     </div>
                     <ul className="divide-y divide-adm-line">
@@ -145,17 +145,17 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                                             <span aria-hidden className="md:hidden w-9 h-9 shrink-0 rounded-full bg-lilac/10 grid place-items-center text-sm font-bold text-lilac">{callName(u).charAt(0).toUpperCase()}</span>
                                             <div className="min-w-0">
                                                 {u.name
-                                                    ? <span className="text-[14px] max-md:font-semibold text-text-light">{u.name}</span>
-                                                    : <span className="text-[14px] max-md:font-semibold text-text-light">No name yet</span>}
-                                                {mine && <span className="ml-2 text-[14px] text-text-subtle">You</span>}
+                                                    ? <span className="text-[14px] max-sm:text-[13px] max-md:font-semibold text-text-light">{u.name}</span>
+                                                    : <span className="text-[14px] max-sm:text-[13px] max-md:font-semibold text-text-light">No name yet</span>}
+                                                {mine && <span className="ml-2 text-[14px] max-sm:text-[13px] text-text-subtle">You</span>}
                                                 {/* on a phone the other facts sit under the name */}
-                                                <div className="md:hidden text-[12.5px] text-text-subtle truncate">{u.email}</div>
-                                                <div className="md:hidden text-[12.5px] text-text-subtle">Since {sinceLabel(u.since)} · Last active <span className={a.now ? 'text-sage font-medium' : ''}>{a.text}</span></div>
+                                                <div className="md:hidden text-[12.5px] max-sm:text-[12px] text-text-subtle truncate">{u.email}</div>
+                                                <div className="md:hidden text-[12.5px] max-sm:text-[12px] text-text-subtle">Since {sinceLabel(u.since)} · Last active <span className={a.now ? 'text-sage font-medium' : ''}>{a.text}</span></div>
                                             </div>
                                         </div>
-                                        <span className="hidden md:block text-[14px] text-text-light truncate">{u.email}</span>
-                                        <span className="hidden md:block text-[14px] text-text-light tabular-nums">{sinceLabel(u.since)}</span>
-                                        <span className={`hidden md:flex items-center gap-2 text-[14px] tabular-nums text-text-light`}>
+                                        <span className="hidden md:block text-[14px] max-sm:text-[13px] text-text-light truncate">{u.email}</span>
+                                        <span className="hidden md:block text-[14px] max-sm:text-[13px] text-text-light tabular-nums">{sinceLabel(u.since)}</span>
+                                        <span className={`hidden md:flex items-center gap-2 text-[14px] max-sm:text-[13px] tabular-nums text-text-light`}>
                                             {a.text}
                                         </span>
                                         <ChevronRight aria-hidden size={18} className="justify-self-end text-text-subtle" />
@@ -166,7 +166,7 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                     </ul>
                 </div>
             )}
-            <p className="text-[12.5px] text-text-subtle">Last active is the last time they used the dashboard, kept to within 10 minutes.</p>
+            <p className="text-[12.5px] max-sm:text-[12px] text-text-subtle">Last active is the last time they used the dashboard, kept to within 10 minutes.</p>
 
             {step?.kind === 'add' && (() => {
                 const main = (cls = '') => <Button type="submit" form="admin-form" size="sm" className={cls} disabled={busy}>{busy ? 'Adding…' : 'Add admin'}</Button>;
@@ -178,7 +178,7 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                             <FormRow id="adm-name" label="Name" required autoFocus maxLength={60} value={name} onChange={typed(setName)} />
                             <FormRow id="adm-email" label="Email" type="email" required value={email} onChange={typed(setEmail)} bad={bad('email')} />
                             <FormRow id="adm-pw" label="Password" type="text" autoComplete="new-password" required minLength={6} placeholder="At least 6 characters" value={password} onChange={typed(setPassword)} bad={bad('password')} />
-                            {err && !err.field && <p role="alert" className="pt-1.5 text-[13px] due-late-text">{err.text}</p>}
+                            {err && !err.field && <p role="alert" className="pt-1.5 text-[13px] max-sm:text-[12px] due-late-text">{err.text}</p>}
                         </form>
                     </Dialog>
                 );
@@ -199,10 +199,10 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                                     style={{ background: 'linear-gradient(135deg,#8E63C7,#5B3590)' }}>{callName(u).charAt(0).toUpperCase()}</span>
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2.5">
-                                        <span className="min-w-0 truncate font-serif text-[22px] sm:text-[28px] font-bold leading-[1.15] text-text-light">{callName(u)}</span>
+                                        <span className="min-w-0 truncate font-serif text-[22px] max-sm:text-[18px] sm:text-[28px] font-bold leading-[1.15] text-text-light">{callName(u)}</span>
                                         {u.email === me && <span className="shrink-0 rounded-full bg-adm-hover px-2.5 py-0.5 text-[12px] font-semibold text-text-subtle">You</span>}
                                     </div>
-                                    <div className="mt-1 max-sm:mt-0.5 text-[13px] max-sm:text-[14px] text-text-subtle tabular-nums">Admin since {sinceLabel(u.since)}</div>
+                                    <div className="mt-1 max-sm:mt-0.5 text-[13px] max-sm:text-[13px] text-text-subtle tabular-nums">Admin since {sinceLabel(u.since)}</div>
                                 </div>
                                 <div className="shrink-0 flex items-center gap-1.5 sm:-mr-2 max-sm:gap-0">
                                     <button type="button" onClick={() => open({ kind: 'edit', user: u })} className={`${BTN} max-sm:!border-0 max-sm:!bg-transparent max-sm:!px-2.5 max-sm:!text-lilac`}>Edit</button>
@@ -214,9 +214,9 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                             <div className="rounded-xl border border-adm-line bg-surface-1 px-4 pt-3.5 pb-1.5 max-sm:border-0 max-sm:rounded-none max-sm:p-0">
                                 <div className="mb-1.5 text-[17px] font-bold text-text-light max-sm:hidden">Details</div>
                                 {facts.map((f, i) => (
-                                    <div key={f.k} className={`flex items-baseline justify-between gap-3 py-2 max-sm:items-center max-sm:justify-start max-sm:min-h-[36px] max-sm:py-0.5 max-sm:border-0 ${i ? 'border-t border-adm-line' : ''}`}>
-                                        <span className="shrink-0 text-[13px] text-text-subtle max-sm:w-[100px] max-sm:text-[14px]">{f.k}</span>
-                                        <span className={`min-w-0 text-right max-sm:text-left text-[14px] max-sm:text-[15px] tabular-nums ${f.cls}`}>{f.v}</span>
+                                    <div key={f.k} className={`flex items-baseline justify-between gap-3 py-2 max-sm:items-center max-sm:justify-start max-sm:min-h-[32px] max-sm:py-0.5 max-sm:border-0 ${i ? 'border-t border-adm-line' : ''}`}>
+                                        <span className="shrink-0 text-[13px] text-text-subtle max-sm:w-[100px] max-sm:text-[13px]">{f.k}</span>
+                                        <span className={`min-w-0 text-right max-sm:text-left text-[14px] max-sm:text-[14px] tabular-nums ${f.cls}`}>{f.v}</span>
                                     </div>
                                 ))}
                             </div>
@@ -236,14 +236,14 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                 return (
                     <Dialog size="person" phoneFit onClose={close} label={`Edit ${callName(u)}`} title={<span className={TITLE}>Edit admin</span>}
                         phoneFooter={<>{cancel(PHONE_FOOT)}{main(PHONE_FOOT)}</>}
-                        footer={<>{remove('mr-auto py-1.5 text-[13px]')}{cancel()}{main()}</>}>
+                        footer={<>{remove('mr-auto py-1.5 text-[13px] max-sm:text-[12px]')}{cancel()}{main()}</>}>
                         <form id="admin-form" onSubmit={save} className="px-5 sm:px-6 pt-3.5 pb-4 max-sm:px-4 max-sm:pt-0 max-sm:pb-2.5">
                             <FormRow id="adm-name" label="Name" autoFocus maxLength={60} value={name} onChange={typed(setName)} />
                             <FormRow id="adm-email" label="Email" type="email" required value={email} onChange={typed(setEmail)} bad={bad('email')}
                                 note={moved ? `${mine ? 'You sign' : `${u.name || 'They'} ${u.name ? 'signs' : 'sign'}`} in with this from now on.${password ? '' : ' Same password.'}` : undefined} />
                             <FormRow id="adm-pw" label="New password" type="text" autoComplete="new-password" minLength={6} placeholder="Leave empty to keep the current one" value={password} onChange={typed(setPassword)} bad={bad('password')} />
-                            {err && !err.field && <p role="alert" className="pt-1.5 text-[13px] due-late-text">{err.text}</p>}
-                            {remove('sm:hidden py-[13px] text-[15px]')}
+                            {err && !err.field && <p role="alert" className="pt-1.5 text-[13px] max-sm:text-[12px] due-late-text">{err.text}</p>}
+                            {remove('sm:hidden py-[13px] text-[15px] max-sm:text-[14px]')}
                         </form>
                     </Dialog>
                 );
@@ -258,9 +258,9 @@ const UsersView: React.FC<{ showToast: (message: string, type: 'success' | 'erro
                 return (
                     <Dialog size="person" phoneFit onClose={close} label={`Remove ${who}?`} title={<span className={TITLE}>Remove {who}?</span>}
                         phoneFooter={<>{keep(PHONE_FOOT)}{main(PHONE_FOOT)}</>} footer={<>{keep()}{main()}</>}>
-                        <div className="px-5 sm:px-6 pt-[18px] pb-5 max-sm:px-4 max-sm:pt-2 text-[14px] max-sm:text-[15px] leading-[1.55] text-text-light">
+                        <div className="px-5 sm:px-6 pt-[18px] pb-5 max-sm:px-4 max-sm:pt-2 text-[14px] max-sm:text-[14px] leading-[1.55] text-text-light">
                             {who} is signed out and can’t sign in any more.{u.name ? ' Their name stays in the booking history.' : ''}
-                            {err && <p role="alert" className="pt-2 text-[13px] due-late-text">{err.text}</p>}
+                            {err && <p role="alert" className="pt-2 text-[13px] max-sm:text-[12px] due-late-text">{err.text}</p>}
                         </div>
                     </Dialog>
                 );
